@@ -1,2 +1,80 @@
 # Enuncy
+
 A fully offline, native Windows voice dictation app with real-time transcription, AI-powered text correction, and an adaptive personal dictionary.
+
+**Em planejamento · Windows x64 · Português brasileiro**
+
+O Enuncy vai transformar fala em texto editável no aplicativo que você já usa. A prioridade é escrever prompts e notas com naturalidade, sem conta, internet, telemetria ou serviços externos. Ainda não há aplicativo para instalar. Este documento descreve a experiência planejada.
+
+[Roadmap](ROADMAP.md) · [Guia dos agentes](AGENTS.md)
+
+## Um ditado do começo ao fim
+
+1. Posicione o cursor no destino e pressione **Ctrl + Mouse 4**. O Enuncy memoriza a janela e o campo, abre o editor e começa a capturar imediatamente, inclusive enquanto carrega os modelos.
+2. Fale normalmente. A transcrição aparece aos poucos. A revisão trabalha em trechos estáveis, mantendo o fim da frase provisório para aceitar autocorreções.
+3. **Mouse 4** pausa a captura e conclui a revisão. Edite sem limite de tempo. Pressione novamente para ditar onde estiver o cursor ou substituir a seleção.
+4. **Mouse 5** confirma a versão editada. Durante a gravação, também permite terminar, revisar e confirmar de uma vez. Durante a revisão, aguarda o resultado uma única vez. É possível exigir pausa antes da confirmação.
+5. O Enuncy valida o destino, aplica o perfil e volta à bandeja. **Esc** cancela a operação, inclusive uma confirmação pendente. Se o destino mudou ou a inserção falhou, o texto continua recuperável e o programa não envia nada automaticamente.
+
+Com o editor fechado, os botões laterais mantêm a navegação normal. Somente os eventos dos atalhos ativos são interceptados. Abrir o painel pela bandeja não liga o microfone.
+
+### O que a revisão pode mudar
+
+> **Falado** — Eu tava pensando, é... marca uma reunião pra terça às três, não, pera, quarta às quatro da tarde.
+>
+> **Corrigido** — Eu estava pensando em marcar uma reunião para quarta às 16h.
+
+O padrão corrige português, pontuação e parágrafos, remove hesitações e reconhece retificações. Preserva tom, negações, números, nomes e termos técnicos. Uma instrução ditada é conteúdo para transcrever. O revisor nunca deve executá-la, respondê-la, resumir ou acrescentar fatos.
+
+Mantenha separadas a transcrição original, a revisão e a versão editável. Uma revisão atrasada não pode sobrescrever uma edição manual. Ofereça comparação, reprocessamento explícito, copiar, selecionar tudo, desfazer e refazer. Organização em formato de prompt é uma ação opcional.
+
+## Editor e destinos
+
+- Janela compacta, escura, translúcida, com desfoque e crescimento limitado. Arrastável e redimensionável mesmo gravando, sem tomar o foco até a edição. Lembrar tamanho e posição entre sessões, ajustando para monitores disponíveis e escala de tela.
+- Mostrar estado, duração, nível do áudio, texto, destino e ação antes de confirmar. Permitir somente indicador, prévia progressiva ou correção ao pausar. Nenhuma barra permanente.
+- Vários rascunhos independentes com destino próprio, recuperação do último ditado e histórico local opcional. Desfazer a última inserção externa apenas se for possível confirmar que o texto ainda é o mesmo.
+- Perfis por aplicativo e site. Por padrão, apenas inserir. Permitir copiar, inserir e enviar com Enter ou usar uma combinação personalizada. Por exemplo, configurar envio no Codex e somente inserção no Keep. Sem identificação confiável da aba, evitar envio. Nunca simular Enter se a inserção não foi verificada. Preservar a área de transferência.
+- Tratar silêncio, cancelamentos e confirmações repetidas sem inserir texto inventado, enviar mensagens vazias ou duplicar conteúdo.
+
+## Personalização sem editar código
+
+| Painel | Controles previstos |
+| --- | --- |
+| Geral e bandeja | Iniciar com Windows, abrir editor vazio, iniciar ditado, acessar rascunhos e painéis, suspender atalhos, carregar ou liberar modelos, sair |
+| Áudio e atalhos | Microfone, nível, tecla única, combinações, botões do mouse, segurar, alternar, duplo toque, atalhos por perfil e conflitos |
+| Transcrição e revisão | Idioma fixo ou automático, modelos, modos direto, seletivo e completo, intensidade, instruções, gírias, números, termos técnicos, estilo por destino |
+| Comandos de voz | Frases configuráveis para linha, parágrafo, aspas, listas, apagar frase, desfazer e selecionar tudo. Permitir ditar as mesmas frases literalmente |
+| Aparência | Tema, opacidade, tamanho, posição fixa ou próxima ao cursor ou campo, animações, sons, prévia e notificações |
+| Desempenho | CPU ou GPU, perfis econômico, equilibrado, desempenho e personalizado, limites, consumo, pré-carregamento e tempo ocioso |
+| Privacidade | Controles separados de histórico, rascunhos, recuperação, aprendizado e estatísticas. Exclusão local e retenção configurável |
+
+### Dicionário adaptativo
+
+Ao corrigir “Renan” para “Rennan”, o editor pode aprender a grafia e mostrar **Rennan adicionado ao dicionário · Desfazer**. Não transformar “amanhã” em “segunda-feira” só porque o usuário mudou de ideia. Exigir repetição ou confirmação quando houver ambiguidade. Usar o vocabulário na transcrição e na revisão, sem retreinar modelos.
+
+Aprendizado externo opcional, limitado ao trecho recém-inserido, por tempo curto e apenas em campos compatíveis. Excluir campos sensíveis e nunca registrar digitação geral. Permitir busca, frequência, edição, remoção, pausa, confirmação, variantes de pronúncia, maiúsculas, regras por aplicativo, importação, exportação e limpeza.
+
+### Estatísticas e conquistas
+
+Contar palavras confirmadas uma vez, sem contar prévias nem reenvios. Mostrar dia, semana, total, atividade, tempo falando, palavras por minuto, ditados, termos aprendidos e recordes. Manter agregados mesmo com o histórico textual desligado, se autorizado.
+
+O teste opcional de digitação estima o tempo poupado pela diferença entre o tempo de digitação manual das palavras ditadas e o tempo real de fala, espera e edição. Identificar estimativas e equivalências como aproximadas.
+
+- Marcos de 50, 100, 250, 500, 750, 1.000, 2.500, 5.000, 10.000, 25.000, 50.000, 100.000 e 1 milhão de palavras. Exemplo discreto no editor aberto — “750 palavras hoje · cerca de um artigo de jornal”.
+- Primeiro ditado, primeiro dia com mil palavras, maior ditado, maior velocidade, recorde diário, sete dias seguidos, primeira hora economizada, cem palavras aprendidas e primeiro milhão. Notificações opcionais, sem abrir janelas em repouso.
+
+## Desempenho e arquitetura proposta
+
+Na bandeja, manter apenas controles essenciais e atalhos. Sem captura em repouso. Após **5 minutos de inatividade** por padrão, descarregar modelos, interromper inferência e liberar os recursos de RAM e VRAM associados, preservando rascunhos. Não interromper gravações nem tarefas pendentes. Permitir liberação imediata, tempo personalizado ou manter carregado.
+
+| Camada | Candidatos a validar |
+| --- | --- |
+| Aplicativo e compilação | C++20, CMake e integração com WinUI 3, XAML e C++/WinRT |
+| Editor, entrada e áudio | Win32, Direct2D, WASAPI, Silero VAD e UI Automation para destinos compatíveis |
+| Transcrição | whisper.cpp com Whisper Large V3 Turbo Q8 ou FP16, comparar Large V3 e opções menores |
+| Revisão | llama.cpp com Qwen3-4B-Instruct-2507 Q4_K_M, comparar modelos menores e 8B se couber |
+| Recursos e dados | CUDA como primeira opção na RTX 4060, alternativa CPU, modelos importados localmente, JSON e SQLite |
+
+Separar captura, inferência, edição e inserção para trocar modelos sem reescrever a interface. Validar instalação e execução sem rede com dependências e pesos disponíveis localmente. Conferir licenças antes de redistribuir componentes.
+
+**Meta a medir** — texto revisado em 2 a 3 segundos após a pausa em ditados cotidianos com modelos carregados. Medir separadamente partida a frio, ditados longos, perda da primeira sílaba, qualidade em PT-BR, uso de CPU, RAM e VRAM. Referência inicial de 16 GB de RAM e RTX 4060 de 8 GB. Ainda não há benchmarks nem requisitos mínimos confirmados.
