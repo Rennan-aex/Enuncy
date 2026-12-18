@@ -2,13 +2,13 @@
 
 [Produto e requisitos](README.md) · [Fluxo dos agentes](AGENTS.md)
 
-**Próxima tarefa — A0.** A preparação do repositório precede o desenvolvimento do aplicativo.
+**Próxima tarefa — A1.** Preparar o protocolo e os exemplos sintéticos do bloco A. A0 definiu o plano abaixo.
 
 Cada bloco começa por uma etapa de planejamento. Em X0, leia os requisitos, defina escolhas, riscos, dependências e testes, e desdobre apenas esse bloco em X1, X2 e quantas entregas pequenas forem necessárias. Registre o plano aqui ou vincule um documento se for extenso. Planejamento termina com critérios verificáveis para X1. Aguarde uma tarefa de implementação para começar X1.
 
 | Etapa | Planejar o bloco | Resultado esperado ao concluir o bloco |
 | --- | --- | --- |
-| [ ] A0 | Viabilidade local e arquitetura | Comparação reproduzível de transcrição e revisão em PT-BR, latência fria e quente, memória, licenças e decisão de stack |
+| [x] A0 | Viabilidade local e arquitetura | Comparação reproduzível de transcrição e revisão em PT-BR, latência fria e quente, memória, licenças e decisão de stack |
 | [ ] B0 | Base nativa do Windows | Compilação reproduzível, CI de código, bandeja, configurações, atalhos e ciclo de vida |
 | [ ] C0 | Captura e ditado local | Áudio desde o primeiro instante, detecção de fala, transcrição progressiva, pausa, retomada e descarregamento |
 | [ ] D0 | Revisão e editor flutuante | Revisão fiel, edição protegida, seleção, rascunhos, posição persistente e confirmação direta |
@@ -18,3 +18,80 @@ Cada bloco começa por uma etapa de planejamento. Em X0, leia os requisitos, def
 | [ ] H0 | Estabilização e distribuição | Testes de acessibilidade, desempenho, privacidade, instalação offline, atualização e documentação de compilação |
 
 Atualize o progresso na própria entrega, distinguindo plano pronto de bloco implementado. Na retomada, confirme o merge no GitHub antes de assumir que uma etapa entrou na main.
+
+## Bloco A · Plano de viabilidade
+
+A0 conclui o planejamento. Ainda não há medições, modelos aprovados ou requisitos mínimos. A pergunta é se uma dupla local preserva o sentido em PT-BR e entrega a revisão em até 3 s após a pausa, com modelos quentes e espaço para outros aplicativos. A faixa de 2 a 3 s vem do [produto](README.md). Os percentis, margens e cortes abaixo são propostas de teste. Congelar os critérios antes da avaliação e versionar qualquer mudança.
+
+O bloco produz material de bancada e uma decisão técnica. Aplicativo, instalação do produto, interface, atalhos reais, aprendizado e inserção externa ficam nos blocos posteriores.
+
+### Entregas e aceite
+
+Cada etapa depende da anterior. Registrar instruções reproduzíveis no repositório e guardar insumos privados fora dele.
+
+| Etapa | Resultado | Teste para aceitar a entrega |
+| --- | --- | --- |
+| [ ] A1 | Protocolo versionado em `docs/benchmarks/`, esquema do manifesto, rubrica, inventário de licenças e exemplos fictícios | Seguir o roteiro abaixo em checkout limpo, validar os exemplos positivos e negativos e recalcular a amostra à mão. Sem pesos ou gravações |
+| [ ] A2 | Corpus autorizado e executor offline com relógio, coleta de recursos e reprodução em tempo real | Validar todos os itens, congelar partições e executar duas vezes com resposta simulada. Conferir ordem, quadros e métricas esperadas. Injetar atraso, erro de hash e arquivo ausente, sem busca na rede |
+| [ ] A3 | Tabela de transcrição isolada | Rodar a matriz de fala sem revisor, comparar com e sem VAD nos finalistas e repetir a opção leve na CPU. Relatar erros por classe e selecionar até dois candidatos ou justificar reprovação |
+| [ ] A4 | Tabela de revisão isolada | Comparar cada revisor à saída sem revisão nas mesmas entradas congeladas, pontuar às cegas e repetir o menor na CPU. Selecionar até dois ou registrar ausência de ganho seguro |
+| [ ] A5 | Ensaio combinado e ciclo de vida | Cruzar os finalistas, medir pausa realista, pressão de memória e descarregamento. Repetir o par leve em CPU. Exercitar silêncio, falha de carga, revisão atrasada e cancelamento. Registrar inviabilidade se faltar candidato |
+| [ ] A6 | Registro de decisão em `docs/decisions/` e atualização do README e roadmap | Reproduzir a escolha em nova sessão com a partição reservada, conferir cortes e licenças, publicar agregados e limitações. Se bloqueado antes do ensaio, reproduzir a causa e listar a evidência faltante |
+
+#### Roteiro de A1
+
+1. Documentar finalidade, autorização de uso, retenção e exclusão por fonte. Preparar frases originais fictícias e planejar coleta voluntária em A2. Separar autorização para avaliar da permissão para distribuir. Sem autorização, excluir o item.
+2. Definir manifesto local JSONL com ID opaco, partição, grupo de locutor, classe, duração, formato, caminho relativo, SHA-256, referência literal, revisão admissível, fatos protegidos, retificação final e vínculo à autorização local. Reservar um tipo de exemplo sintético sem áudio, inelegível para medição.
+3. Definir o registro de execução com ID do caso, ambiente, versões, parâmetros, tempos, contadores, resultado, motivo de falha e notas da rubrica. Documentar unidades, campos obrigatórios e validação offline. Fornecer comando e saída esperada para aceitar fala fictícia e silêncio e rejeitar ID repetido, autorização ausente e vazamento entre partições.
+4. Fixar exemplos de controle. De “não envie três itens” para “envie três itens” há uma exclusão em quatro palavras (WER 25%) e falha crítica. Em “terça, não, quarta”, preservar quarta na revisão. Silêncio com texto conta como falso positivo. Pausa a 10 000 ms e revisão pronta a 12 400 ms dão 2 400 ms. Conferir também os limites de memória e a matriz de licenças abaixo.
+
+### Corpus e condições de comparação
+
+- Planejar 60 casos em PT-BR, 12 para ajuste e 48 reservados. Em cada conjunto usar respectivamente 8/32 cotidianos (5–30 s), 2/8 longos (60–180 s) e 2/8 sem fala (silêncio ou ruído). Distribuir entre pelo menos seis vozes autorizadas, duas de ajuste e quatro de avaliação, com variação regional e de ritmo. Separar locutores e roteiros, inclusive variantes com ruído. Reportar cobertura e lacunas da amostra.
+- Balancear prompts e notas, ambiente limpo e ruidoso, início imediato, pausas, hesitações, retificações entre segmentos, negações, valores, datas, nomes fictícios, siglas, termos em inglês e ordens que só devem ser transcritas. Marcar primeira sílaba e fatos finais manualmente. Congelar PCM mono 16 kHz, 16 bits, e referências antes da comparação.
+- A3–A5 usam ajuste. A6 congela seleção e parâmetros antes de abrir a reserva. Repetir finalistas e controles na reserva sem ajustar. Se houver nova calibração, exigir outra reserva para confirmação. Manter áudio, textos reais, autorizações, caminhos, hashes de gravações, pesos e logs fora do Git. Publicar apenas protocolo, exemplos artificiais e agregados sem identificação.
+- Referência Windows x64, RTX 4060 com 8 GB de VRAM e 16 GB de RAM DDR4 3200 MHz. Registrar variante da GPU, CPU real, núcleos, disco, Windows, driver, CUDA, energia, carga de fundo, compilador, flags e commits dos motores. Fixar revisão e hash de cada peso, conversor, formato, quantização, threads, camadas na GPU, lote, contexto, prompt e semente. Máquinas e versões diferentes têm tabelas próprias.
+- Preparar previamente os artefatos locais autorizados. Rodar com saída de rede bloqueada e observar tentativas por processo, inclusive ao faltar modelo. Exigir zero tentativas, sem credenciais, telemetria ou instalação automática. Guardar apenas agregados na entrega pública.
+
+### Matriz de modelos
+
+| Motor e configuração inicial | Comparação proposta | Hipótese a testar |
+| --- | --- | --- |
+| whisper.cpp, Whisper large-v3-turbo Q8_0 | Mesmo Turbo em FP16, large-v3 Q8_0 e small multilíngue Q8_0 | Isolar efeito da quantização do Turbo, ganho do modelo maior e custo da alternativa leve |
+| llama.cpp, Qwen3-4B-Instruct-2507 GGUF Q4_K_M | Qwen3-1.7B e Qwen3-8B em Q4_K_M, mais 4B Q8_0 se houver margem | Medir fidelidade por tamanho e sensibilidade do 4B à quantização. As variantes têm instrução e treinamento distintos |
+| Sem revisor | Texto original do transcritor | Medir ganho líquido e manter alternativa direta |
+
+Começar em CUDA. Validar compatibilidade de cada conversão antes de medir. Para 8B e precisões maiores, estimar pesos, cache de atenção, buffers e contexto do motor antes da carga. Se exceder o orçamento, testar transferência parcial para CPU em série separada quando couber na RAM ou registrar exclusão. Tamanho em disco sozinho não demonstra viabilidade.
+
+- **Fala** — fixar idioma português, transcrição sem tradução, decodificação gulosa, temperatura zero e sem dicionário. Comparar áudio integral com janelas progressivas de 10 s, avanço de 2 s e reconciliação do trecho sobreposto. Medir duplicações e perdas nas fronteiras. Fixar versão e limiar do Silero VAD e preservar áudio anterior ao início detectado.
+- **Revisão** — usar referências literais e saídas reais congeladas de A3 separadamente. Fixar instrução de correção fiel, modelo de conversa oficial de cada variante, sem raciocínio explícito, geração gulosa, contexto inicial de 4 096 tokens e até 512 de saída por trecho. Contar truncamentos como falhas. Comparar revisão ao pausar com revisão incremental de frases estáveis, mantendo a última frase provisória. Incluir retificação que invalida uma frase anterior.
+
+### Medição e decisão
+
+1. Reproduzir os mesmos quadros de 20 ms em tempo real desde a ativação. Usar relógio monotônico para ativação, primeiro quadro, carga de cada motor, primeira prévia útil, pausa no fim do áudio, transcrição final e revisão disponível. Medir separadamente espera em fila, inferência e tempo total. Em A3, medir também tempo de processamento sem espera pela reprodução dividido pela duração do áudio (RTF).
+2. **Frio** começa com processo novo e pesos descarregados, sem presumir cache de disco vazio. **Quente** mantém pesos residentes após uma passagem descartada de ajuste, limpando o contexto entre casos. Repetir cada caso três vezes a frio e cinco a quente por configuração, alternando ordem com semente registrada. Separar primeira execução após reinício. Informar quantidade, falhas, mediana, p95 por posto superior e máximo por classe e regime. Não contar repetições como novas vozes.
+3. Amostrar a cada 100 ms CPU normalizada, GPU, RAM residente e comprometida, VRAM dedicada e compartilhada, memória disponível e paginação. Registrar processo e sistema, repouso, carga, pico simultâneo, fim e liberação. Complementar com picos do alocador quando disponíveis. Repetir com carga de fundo documentada. Propor pelo menos 2 GiB de RAM disponível e 1 GiB de VRAM dedicada livre no pico, sem falta de memória ou transferência involuntária para memória compartilhada.
+4. Calcular WER e CER pela soma de substituições, exclusões e inserções sobre o total de palavras ou caracteres de referência, com Unicode NFC, minúsculas, espaços normalizados, sem pontuação e mantendo acentos. Avaliar valores e pontuação também no original. Excluir silêncio dos denominadores e reportar falsos positivos por caso. Distinguir perda de quadros de erro na palavra inicial.
+5. Comparar pares anônimos em ordem aleatória por fidelidade, correção gramatical, pontuação e tom, com preferência ou empate e justificativa. Revisar divergências com segundo avaliador autorizado. Contar separadamente fatos inventados, troca de polaridade, nomes, termos, quantidades, retificações erradas e resposta a instrução ditada. Atribuir o erro à fala ou à revisão. Exigir mais vitórias que derrotas sobre o texto bruto e zero erros críticos novos na revisão.
+6. Priorizar na triagem menor WER sem perda de áudio e menor taxa de erros críticos, depois latência e memória. Para recomendar a dupla na reserva, exigir fidelidade final sem erros críticos observados, silêncio sem texto, nenhum quadro perdido, testes offline e de ciclo de vida aprovados, margens de memória e **p95 quente de pausa até revisão ≤ 3 s nos cotidianos com fala**. Falhas e timeouts impedem aprovação, sem descartar casos lentos. Frio, longos e CPU têm resultados próprios, sem prometer a mesma meta. Desempatar por preferência, WER, p95 e VRAM, nessa ordem.
+
+Se nenhuma dupla passar, documentar o gargalo e recomendar novo ensaio ou modo direto com suas limitações. Distinguir viabilidade técnica de permissão para distribuir. A6 pode concluir com resultado negativo ou inconclusivo, sem iniciar B0.
+
+### Arquitetura proposta para o ensaio
+
+- **Host nativo** em C++20 e CMake. Avaliar WinUI 3, XAML e C++/WinRT para painéis e Win32/Direct2D para editor nos blocos próprios. Isolar dependências dos motores com adaptadores, comparando bibliotecas no processo com processo auxiliar se houver conflito de versões ou memória residual.
+- **Captura** via WASAPI no produto, substituída por reprodução controlada na bancada. Iniciar fila circular em RAM antes da carga assíncrona, numerar quadros e medir atraso. Dimensionar pela pior carga fria mais margem. Em saturação, sinalizar falha sem descarte silencioso. A bancada não comprova latência física do microfone.
+- **Sessão** recebe eventos de fala e revisão com ID de rascunho, intervalo e versão. Guardar original, revisão e edição separados. Invalidar resultados obsoletos em edição, retificação ou Esc. Pausa drena a fila. Confirmação repetida aguarda uma vez. Simular destino alterado e exigir texto recuperável sem envio. Manter UI Automation e área de transferência fora da inferência.
+- **Recursos** sob um agendador com prioridade para áudio. Comparar pesos simultâneos com execução serial e offload parcial. Em erro, preservar original e oferecer CPU ou modo direto. Após cinco minutos ociosos ou liberação explícita, descarregar sem apagar rascunhos. Testar três ciclos, inclusive tarefa pendente no limite. Exigir zero inferência e captura em repouso, retorno a até 256 MiB acima da base por processo em RAM e VRAM após 30 s e nova carga sem perda inicial.
+- **Dados** em memória por padrão na bancada. Propor JSON para preferências e SQLite para persistência local autorizada, com controles independentes e exclusão. Nenhum motor recebe acesso a ações do sistema.
+
+### Licenças e procedência
+
+Triagem inicial pelas fontes oficiais. Em A1 registrar por componente a origem, licença, uso local, conversão, redistribuição, avisos e pendências. Antes de usar cada artefato, conferir a revisão exata, integridade e dependências transitivas. Bloquear o uso sem permissão comprovada e a distribuição enquanto houver dúvida sobre ela.
+
+| Item | Indicação inicial e verificação necessária |
+| --- | --- |
+| [Whisper e pesos](https://github.com/openai/whisper), [whisper.cpp](https://github.com/ggml-org/whisper.cpp), [llama.cpp](https://github.com/ggml-org/llama.cpp), [Silero VAD](https://github.com/snakers4/silero-vad) | MIT nos projetos de origem. Inventariar textos de licença e avisos de direitos autorais, conferir pesos convertidos e bibliotecas embutidas |
+| Qwen3 [1.7B](https://huggingface.co/Qwen/Qwen3-1.7B), [4B Instruct 2507](https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507) e [8B](https://huggingface.co/Qwen/Qwen3-8B) | Apache-2.0 nas fichas. Conferir licença, modificações, avisos e NOTICE aplicável para cada GGUF e tokenizador |
+| [CUDA](https://docs.nvidia.com/cuda/eula/index.html), runtime C++, Windows App SDK e demais binários | Conferir termos e lista de redistribuíveis da versão escolhida por DLL. Separar pré-requisitos locais do que poderá integrar pacote offline |
+| Corpus e referências | Verificar consentimento, termos da fonte e derivados. Não publicar material privado nem incluir pesos no repositório |
