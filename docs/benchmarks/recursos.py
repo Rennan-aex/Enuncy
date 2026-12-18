@@ -33,6 +33,25 @@ CONTADORES = {
 }
 
 
+def cobertura(serie):
+    """Contagens por alvo sem expor valores, caminhos ou identificadores."""
+    resumo = {}
+    for alvo in ("processo", "sistema"):
+        linhas = [s for s in serie if s["alvo"] == alvo]
+        intervalos = [b["ms"] - a["ms"] for a, b in zip(linhas, linhas[1:])]
+        campos = ["cpu", "gpu", "ram_residente", "ram_comprometida", "ram_disponivel",
+                  "vram_dedicada", "vram_compartilhada"]
+        if alvo == "sistema":
+            campos.extend(["vram_livre", "paginacao"])
+        resumo[alvo] = dict(
+            amostras=len(linhas),
+            maior_intervalo_ms=max(intervalos, default=None),
+            fases={fase: sum(s["fase"] == fase for s in linhas)
+                   for fase in ("repouso", "carga", "reproducao", "fim", "liberacao")},
+            presentes={k: sum(s.get(k) is not None for s in linhas) for k in campos})
+    return resumo
+
+
 class Coleta:
     def __init__(self, ram, vram):
         self.ram, self.vram = ram, vram
@@ -99,10 +118,11 @@ class Coleta:
                 cpu=cpu / (os.cpu_count() if proc else 1) if cpu is not None else None,
                 gpu=min(100, max(motores.values())) if motores else None,
                 ram_residente=dados["residente"].get(nome) if proc else
-                (self.ram - livre if livre is not None else None),
+                (self.ram - livre if self.ram is not None and livre is not None else None),
                 ram_comprometida=dados["privada"].get(nome) if proc else dados["commit"].get("total"),
                 ram_disponivel=livre, vram_dedicada=dedicada,
-                vram_livre=self.vram - dedicada if not proc and dedicada is not None else None,
+                vram_livre=self.vram - dedicada if not proc and self.vram is not None
+                and dedicada is not None else None,
                 vram_compartilhada=memoria("compartilhada"),
                 paginacao=None if proc or paginas is None else paginas * 4096, pico_alocador=None))
 
