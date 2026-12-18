@@ -188,8 +188,11 @@ def conferir_log(raiz, nome, itens, cfg, config, rodada, sequencia):
                "resposta")
 
 
-def executar(raiz, rodada):
-    casos, selo = preparar(raiz)
+def executar(raiz, rodada, pessoal=False):
+    fonte = raiz
+    casos, selo = preparar(raiz, pessoal=pessoal)
+    if pessoal:
+        raiz = raiz / "Tecnica"
     ambiente = ler(raiz, "ambiente.json")
     a = json.loads(ambiente, object_pairs_hook=objeto)
     exigir(all(texto(a[k]) for k in ("gpu", "cpu", "disco", "windows", "driver", "cuda",
@@ -197,11 +200,14 @@ def executar(raiz, rodada):
     exigir(all(type(a[k]) is int and a[k] > 0 for k in
                ("nucleos", "ram_bytes", "vram_bytes")), "capacidades")
     exigir(type(a["reinicio"]) is bool, "reinicio")
-    cfg = dict(protocolo="e712cb187edf903f7aaba58c845a15f8e3b366b1", selo=selo,
+    cfg = dict(protocolo="pessoal-v2" if pessoal else "e712cb187edf903f7aaba58c845a15f8e3b366b1", selo=selo,
                manifesto=digest(ler(raiz, "manifesto.jsonl")), semente=4060,
                timeout_ms=200000, backend="simulado", threads=1, fila=100,
                executor={p: digest(Path(__file__).with_name(p).read_bytes())
                          for p in ("executor.py", "corpus.py", "recursos.py", "validar.py")})
+    if pessoal:
+        for p in ("pessoal.py", "pessoal.txt"):
+            cfg["executor"][p] = digest(Path(__file__).with_name(p).read_bytes())
     config = json.dumps(cfg, sort_keys=True).encode()
     for dados in (config, ambiente):
         p = raiz / (digest(dados) + ".json")
@@ -217,7 +223,7 @@ def executar(raiz, rodada):
         for n, i in enumerate([aquecimento["id"], *sequencia]):
             c = itens[i]
             coleta = Coleta(a["ram_bytes"], a["vram_bytes"])
-            r = tentativa(c, lambda: pcm(raiz, c), (c["literal"], c["revisao"]),
+            r = tentativa(c, lambda: pcm(fonte, c), (c["literal"], c["revisao"]),
                           coleta, cfg["timeout_ms"])
             r.update(ambiente=digest(ambiente), configuracao=digest(config), regime="quente",
                      repeticao=rodada, ordem=max(1, n), reinicio=a["reinicio"] and n == 0,
@@ -235,13 +241,14 @@ if __name__ == "__main__":
         if sys.argv[1:] == ["sondar"]:
             print(json.dumps(sondar()))
             sys.exit(0)
-        _, modo, nome = sys.argv
+        pessoal = sys.argv[1:2] == ["v2"]
+        modo, nome = sys.argv[2 if pessoal else 1:]
         raiz = raiz_local(nome)
         if modo == "congelar":
-            preparar(raiz, True)
+            preparar(raiz, True, pessoal)
         else:
             exigir(modo in ("1", "2"), "rodada")
-            executar(raiz, int(modo))
+            executar(raiz, int(modo), pessoal)
         print("OK", modo)
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         sys.exit("ERRO local: confira campanha, selo, ambiente e registros privados")
