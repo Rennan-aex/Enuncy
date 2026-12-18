@@ -2,7 +2,7 @@
 
 [Produto e requisitos](README.md) · [Fluxo dos agentes](AGENTS.md)
 
-**Próxima tarefa — A1.** Preparar o protocolo e os exemplos sintéticos do bloco A. A0 definiu o plano abaixo.
+**Próxima tarefa — A2.** Preparar o corpus autorizado e o executor offline conforme o [protocolo v1](docs/benchmarks/README.md). A1 validou apenas controles sintéticos, sem medições de modelos.
 
 Cada bloco começa por uma etapa de planejamento. Em X0, leia os requisitos, defina escolhas, riscos, dependências e testes, e desdobre apenas esse bloco em X1, X2 e quantas entregas pequenas forem necessárias. Registre o plano aqui ou vincule um documento se for extenso. Planejamento termina com critérios verificáveis para X1. Aguarde uma tarefa de implementação para começar X1.
 
@@ -31,7 +31,7 @@ Cada etapa depende da anterior. Registrar instruções reproduzíveis no reposit
 
 | Etapa | Resultado | Teste para aceitar a entrega |
 | --- | --- | --- |
-| [ ] A1 | Protocolo versionado em `docs/benchmarks/`, esquema do manifesto, rubrica, inventário de licenças e exemplos fictícios | Seguir o roteiro abaixo em checkout limpo, validar os exemplos positivos e negativos e recalcular a amostra à mão. Sem pesos ou gravações |
+| [x] A1 | [Protocolo e manifesto v1](docs/benchmarks/README.md), [rubrica](docs/benchmarks/rubrica.md), [inventário](docs/benchmarks/licencas.md) e exemplos fictícios | Seguir o roteiro abaixo em checkout limpo, validar os exemplos positivos e negativos e recalcular a amostra à mão. Sem pesos ou gravações |
 | [ ] A2 | Corpus autorizado e executor offline com relógio, coleta de recursos e reprodução em tempo real | Validar todos os itens, congelar partições e executar duas vezes com resposta simulada. Conferir ordem, quadros e métricas esperadas. Injetar atraso, erro de hash e arquivo ausente, sem busca na rede |
 | [ ] A3 | Tabela de transcrição isolada | Rodar a matriz de fala sem revisor, comparar com e sem VAD nos finalistas e repetir a opção leve na CPU. Relatar erros por classe e selecionar até dois candidatos ou justificar reprovação |
 | [ ] A4 | Tabela de revisão isolada | Comparar cada revisor à saída sem revisão nas mesmas entradas congeladas, pontuar às cegas e repetir o menor na CPU. Selecionar até dois ou registrar ausência de ganho seguro |
