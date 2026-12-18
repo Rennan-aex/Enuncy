@@ -1,5 +1,7 @@
 # Bancada PT-BR · Protocolo v1
 
+A campanha pessoal atual segue o [protocolo v2](pessoal.md). Esta versão permanece para a validação geral futura.
+
 A1 congela o contrato e os controles. Para reproduzir esta versão, use o commit da entrega, incluindo as seções de corpus, matriz, medição e arquitetura do [plano A0](../../ROADMAP.md). Qualquer mudança em critérios, esquema ou normalização exige nova versão e tabela separada. Nenhum resultado de modelo foi medido.
 
 ## Ensaio de contrato em checkout limpo

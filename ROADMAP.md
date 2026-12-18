@@ -2,7 +2,7 @@
 
 [Produto e requisitos](README.md) · [Fluxo dos agentes](AGENTS.md)
 
-**Em andamento — A2.** [Infraestrutura de coleta](docs/benchmarks/coleta.md) preparada com 60 roteiros, seis vagas, modelo de consentimento, gravador e inventário local. [Executor](docs/benchmarks/a2.md) validado em controles. Faltam autorizações, coleta real, revisão das referências e fichas, cobertura, congelamento e duas rodadas privadas com isolamento e auditoria de rede comprovados conforme o [protocolo v1](docs/benchmarks/README.md). Sem medições de modelos. A3 aguarda o aceite.
+**A2 aberta** — [Infraestrutura pessoal v2](docs/benchmarks/pessoal.md) concluída. Coleta humana pendente. Conferência, validação e congelamento pendentes. Duas rodadas privadas com auditoria pendentes. Sem medições de modelos. A3 aguarda aceite.
 
 Cada bloco começa por uma etapa de planejamento. Em X0, leia os requisitos, defina escolhas, riscos, dependências e testes, e desdobre apenas esse bloco em X1, X2 e quantas entregas pequenas forem necessárias. Registre o plano aqui ou vincule um documento se for extenso. Planejamento termina com critérios verificáveis para X1. Aguarde uma tarefa de implementação para começar X1.
 
@@ -47,7 +47,8 @@ Cada etapa depende da anterior. Registrar instruções reproduzíveis no reposit
 
 ### Corpus e condições de comparação
 
-- Planejar 60 casos em PT-BR, 12 para ajuste e 48 reservados. Em cada conjunto usar respectivamente 8/32 cotidianos (5–30 s), 2/8 longos (60–180 s) e 2/8 sem fala (silêncio ou ruído). Distribuir entre pelo menos seis vozes autorizadas, duas de ajuste e quatro de avaliação, com variação regional e de ritmo. Separar locutores e roteiros, inclusive variantes com ruído. Reportar cobertura e lacunas da amostra.
+- Fase pessoal v2 para A2–A6 com uma única voz e 20 tomadas, dez por partição em sessões independentes. Aceitar A2 após validar e congelar as 20 e reproduzir o ajuste duas vezes com auditoria. Qualidade, naturalidade e desempenho valem só para o titular.
+- Fase geral posterior, independente do avanço pessoal. Preservar o [protocolo v1](docs/benchmarks/README.md) para avaliar generalização com voluntários. Planejar 60 casos em PT-BR, 12 para ajuste e 48 reservados. Em cada conjunto usar respectivamente 8/32 cotidianos (5–30 s), 2/8 longos (60–180 s) e 2/8 sem fala (silêncio ou ruído). Distribuir entre pelo menos seis vozes autorizadas, duas de ajuste e quatro de avaliação, com variação regional e de ritmo. Separar locutores e roteiros, inclusive variantes com ruído. Reportar cobertura e lacunas da amostra.
 - Balancear prompts e notas, ambiente limpo e ruidoso, início imediato, pausas, hesitações, retificações entre segmentos, negações, valores, datas, nomes fictícios, siglas, termos em inglês e ordens que só devem ser transcritas. Marcar primeira sílaba e fatos finais manualmente. Congelar PCM mono 16 kHz, 16 bits, e referências antes da comparação.
 - A3–A5 usam ajuste. A6 congela seleção e parâmetros antes de abrir a reserva. Repetir finalistas e controles na reserva sem ajustar. Se houver nova calibração, exigir outra reserva para confirmação. Manter áudio, textos reais, autorizações, caminhos, hashes de gravações, pesos e logs fora do Git. Publicar apenas protocolo, exemplos artificiais e agregados sem identificação.
 - Referência Windows x64, RTX 4060 com 8 GB de VRAM e 16 GB de RAM DDR4 3200 MHz. Registrar variante da GPU, CPU real, núcleos, disco, Windows, driver, CUDA, energia, carga de fundo, compilador, flags e commits dos motores. Fixar revisão e hash de cada peso, conversor, formato, quantização, threads, camadas na GPU, lote, contexto, prompt e semente. Máquinas e versões diferentes têm tabelas próprias.

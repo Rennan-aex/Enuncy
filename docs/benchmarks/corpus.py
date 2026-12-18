@@ -122,19 +122,30 @@ def pcm(raiz, c):
     return dados
 
 
-def preparar(raiz, congelar=False):
-    arquivos = {k: ler(raiz, k + ".jsonl") for k in ("manifesto", "fichas", "autorizacoes")}
+def preparar(raiz, congelar=False, pessoal=False):
+    pasta = raiz / "Tecnica" if pessoal else raiz
+    if pessoal:
+        from pessoal import conferir, permissao, avaliar
+        sem_link(pasta)
+        permissao(raiz)
+    lock = "v2.lock" if pessoal else "v1.lock"
+    arquivos = {k: ler(pasta, k + ".jsonl") for k in ("manifesto", "fichas", "autorizacoes")}
     casos, fichas, permissoes = map(tabela, arquivos.values())
     exigir(casos.keys() == fichas.keys(), "fichas")
     for i, c in casos.items():
         validar_item(c, fichas[i])
         autorizar(permissoes[c["autorizacao"]], i, date.today())
-    particoes(list(casos.values()))
+    if pessoal:
+        conferir(casos, fichas)
+    else:
+        particoes(list(casos.values()))
     for c in casos.values():
-        pcm(raiz, c)
+        b = pcm(raiz, c)
+        if pessoal:
+            exigir(avaliar(c["id"], b) == b, "PCM v2")
     selo = json.dumps({k: digest(v) for k, v in arquivos.items()}, sort_keys=True).encode()
     if congelar:
-        with (raiz / "v1.lock").open("xb") as f:
+        with (pasta / lock).open("xb") as f:
             f.write(selo)
-    exigir(ler(raiz, "v1.lock") == selo, "congelamento")
+    exigir(ler(pasta, lock) == selo, "congelamento")
     return [c for c in casos.values() if c["particao"] == "ajuste"], digest(selo)

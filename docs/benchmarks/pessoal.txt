@@ -1,0 +1,20 @@
+Literal · normal|Leia o README e confira o último commit no GitHub. Não altere nenhum arquivo antes de explicar o problema.
+Literal · rápida|No backend em Python, rode o pytest com o cache desligado e mostre só os três primeiros erros.
+Literal · devagar|Anota aí, é... comprar dois cadernos na sexta, não, no sábado, por até quarenta e cinco reais.
+Literal · normal|Se o build do Docker falhar, confira as variáveis de ambiente. Se passar, abra uma pull request em rascunho e espere minha revisão.
+Literal · comece logo|O que mudou no TypeScript? Compare a interface antiga com a nova e dê um exemplo usando React.
+Literal · pausa entre frases|A feira ficou para doze de março às oito e meia. Preciso sair quinze minutos antes e levar uma sacola.
+Literal · normal|Crie uma função em C++ que leia um arquivo WAV e retorne a duração em milissegundos sem carregar tudo na memória.
+Improviso · 70 a 100 s|Simule um pedido ao agente para organizar um catálogo fictício de livros offline. Explique como pesquisar por título, corrigir acentos, salvar favoritos e recuperar um arquivo corrompido. Dê dois exemplos de livros inventados. Mude uma regra no meio. Faça uma pausa de parágrafo e termine pedindo testes e um resumo.
+Silêncio · 8 s|Fique em silêncio sem tocar na mesa.
+Ruído · 8 s|Digite suavemente no teclado sem falar e sem acionar atalhos.
+Literal · normal|Investigue a lentidão da API em Rust e liste duas hipóteses. Não aumente o timeout nem reinicie o servidor.
+Literal · rápida|Abra o Visual Studio Code, procure o hook de autenticação e confira se o token expira depois de vinte minutos.
+Literal · devagar|Lembrar de devolver a bicicleta no dia vinte e sete de agosto às dezoito horas. A taxa foi de doze reais e noventa centavos.
+Literal · normal|Se a consulta do PostgreSQL usar o índice certo, mantenha o schema. Caso contrário, proponha uma migração reversível e estime o impacto.
+Literal · comece logo|Exporte a lista em CSV, quer dizer, em JSON, e preserve a ordem original das colunas.
+Literal · pausa entre frases|Ainda falta reservar o salão para a festa. Hum... será que cabem trinta pessoas se a gente tirar a mesa do fundo?
+Literal · normal|No Windows, configure o CMake para compilar em modo release com CUDA e registre o pico de memória da GPU.
+Improviso · 70 a 100 s|Simule uma nota de planejamento de uma viagem fictícia de trem. Invente cidades, datas, preços e horários. Compare duas rotas, hesite e corrija o destino depois de uma pausa. Em outro parágrafo, diga o que não levar, o que fazer se chover e como dividir os gastos.
+Silêncio · 10 s|Aguarde em silêncio com as mãos longe do computador.
+Ruído · 10 s|Folheie um caderno perto da mesa sem falar.
