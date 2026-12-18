@@ -22,3 +22,4 @@ jobs:
       - run: python scripts/check_docs.py
       - run: python -m py_compile scripts/check_identity.py
       - run: python -B docs/benchmarks/test_a2.py -v
+      - run: python -B docs/benchmarks/test_coleta.py -v

@@ -24,7 +24,7 @@ from threading import Thread
 
 from corpus import (digest, exigir, ler, normalizar, objeto, pcm, preparar,
                     raiz_local, texto)
-from recursos import Coleta
+from recursos import Coleta, cobertura
 
 
 def erros(ref, saida):
@@ -154,6 +154,15 @@ def tentativa(c, carregar, resposta, coleta, timeout, atraso=0, capacidade=100):
     return registro
 
 
+def sondar():
+    """Exercita PDH sem abrir campanha nem supor capacidades de memória."""
+    controle = dict(id="ctl", duracao_ms=2000, literal="")
+    r = tentativa(controle, lambda: bytes(64000), ("", ""), Coleta(None, None),
+                  timeout=5000, atraso=300)
+    exigir(r["resultado"] == "ok", "sonda")
+    return cobertura(r["recursos"])
+
+
 def conferir_log(raiz, nome, itens, cfg, config, rodada, sequencia):
     linhas = ler(raiz, nome).decode("utf8").splitlines()
     exigir(len(linhas) == len(sequencia)+1, "serie incompleta")
@@ -215,11 +224,17 @@ def executar(raiz, rodada):
                      aquecimento=n == 0)
             print(json.dumps(r), file=log, flush=True)
             exigir(r["resultado"] == "ok", "tentativa")
+            print(json.dumps(cobertura(r["recursos"])))
     conferir_log(raiz, nome, itens, cfg, config, rodada, sequencia)
 
 
 if __name__ == "__main__":
+    import os
+    print("PID", os.getpid(), flush=True)
     try:
+        if sys.argv[1:] == ["sondar"]:
+            print(json.dumps(sondar()))
+            sys.exit(0)
         _, modo, nome = sys.argv
         raiz = raiz_local(nome)
         if modo == "congelar":

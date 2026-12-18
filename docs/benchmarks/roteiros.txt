@@ -1,0 +1,60 @@
+a01|prompt|limpo|inicio negacao valores siglas|Abra a lista de compras da oficina e não inclua os três cabos USB que já chegaram ontem.
+a01|nota|ruidoso|pausa datas nomes|Na sexta, dia doze de maio, a Lia Prado vai buscar as chaves. [pausa] Deixar o envelope azul na portaria.
+a01|prompt|ruidoso|hesitacao ingles ordem|Crie um checklist para o passeio de bicicleta, é... com uma seção só para os equipamentos de chuva.
+a01|nota|limpo|retificacao valores|O ingresso da feira custou quarenta reais. [pausa] Corrigindo a informação anterior, custou quatorze reais.
+a01|prompt|limpo|longo ordem pausa negacao|Dite um pedido de organização de uma biblioteca de brinquedos. Descreva três faixas etárias e os jogos de cada uma. Explique como etiquetar caixas, contar peças e registrar empréstimos. Faça uma pausa. Peça um exemplo de devolução com uma peça faltando e proíba a cobrança automática de multa. Termine pedindo uma lista de tarefas para sábado.
+a02|nota|ruidoso|inicio siglas ingles|O backup do mapa em PDF ficou na pasta de projetos antigos e a cópia impressa está na gaveta.
+a02|prompt|limpo|nomes datas ordem|Escreva um convite para Beto Lima visitar o jardim de esculturas no dia vinte e um de junho pela manhã.
+a02|nota|limpo|hesitacao negacao|Eu ia colocar, hum, as canecas na prateleira de cima, mas não tem espaço perto da janela.
+a02|prompt|ruidoso|retificacao valores|Compare cinco opções de lanche para o intervalo. [pausa] Pensando bem, compare só duas opções sem açúcar.
+a02|nota|ruidoso|longo pausa datas|Narre um diário fictício de uma travessia de balsa em sete de abril. Descreva a fila, a compra dos bilhetes e o embarque com bicicletas. Pare entre a partida e a chegada. Conte como a maré mudou, onde guardou a mochila e o que viu do convés. Termine com o horário da volta e dois lembretes.
+b01|prompt|limpo|inicio ordem siglas|Gere uma tabela em CSV com as cores das tintas e o prazo de secagem de cada amostra.
+b01|nota|ruidoso|pausa valores|A cortina da sala mede dois metros e meio. [pausa] Ainda faltam oito argolas para terminar a montagem.
+b01|prompt|ruidoso|ingles negacao|Revise o texto da landing page do curso de cerâmica sem mudar o título e não acrescente depoimentos.
+b01|nota|limpo|retificacao datas|A vistoria do elevador ficou para segunda. [pausa] Mudei de ideia, ficou para quinta às nove da manhã.
+b01|prompt|limpo|hesitacao nomes|Monte um roteiro de entrevista com a chef fictícia Nina Sol sobre, ah, a origem dos pratos do litoral.
+b01|nota|ruidoso|siglas valores|A antena de TV do salão precisa de quinze metros de fio para alcançar a tomada do fundo.
+b01|prompt|ruidoso|pausa ordem|Desenhe um labirinto para imprimir. [pausa] Deixe uma passagem larga no centro e marque a saída com uma estrela.
+b01|nota|limpo|inicio ingles|Foi no último sprint que a equipe decidiu trocar o ícone do calendário por um desenho de lua.
+b01|prompt|limpo|longo negacao retificacao|Peça um plano de irrigação para uma horta de varanda. Descreva sol, vento, espaço e quatro espécies de temperos. Diga que há dois regadores. Explique a rotina dos dias úteis. Após uma pausa, corrija o total para um regador. Peça cuidados durante uma viagem, sem usar temporizador elétrico, e um quadro de consumo semanal.
+b01|nota|ruidoso|longo datas pausa|Faça uma ata fictícia do clube de fotografia de quinze de março. Descreva o tema da exposição, a seleção de imagens e a votação das molduras. Pause. Registre a divisão das equipes de montagem e divulgação, os custos de impressão e o destino das cópias após o evento. Termine com o local da próxima reunião.
+b02|nota|limpo|inicio nomes|A Cora Neves emprestou o telescópio para a turma estudar as crateras da Lua no pátio da escola.
+b02|prompt|ruidoso|valores negacao ordem|Calcule o troco de cinquenta reais para uma compra de dezoito e noventa e não arredonde os centavos.
+b02|nota|ruidoso|hesitacao datas|O ensaio do coral vai ser em, deixa eu ver, nove de agosto no auditório do bairro.
+b02|prompt|limpo|retificacao ingles|Faça um resumo do workshop em tópicos. [pausa] Melhor dizendo, entregue o resumo em um único parágrafo.
+b02|nota|limpo|siglas pausa|O leitor de QR Code ficou perto dos armários. [pausa] A etiqueta verde corresponde ao turno da noite.
+b02|prompt|ruidoso|inicio ordem|Invente uma adivinha sobre um animal que vive no mangue e guarde a resposta para o final.
+b02|nota|ruidoso|negacao valores|Das vinte caixas de papel reciclado, seis ainda não receberam o carimbo da cooperativa de artesanato.
+b02|prompt|limpo|ingles nomes|Prepare o briefing da campanha de inverno da loja fictícia Vento Roxo com destaque para os cachecóis.
+b02|nota|limpo|longo pausa hesitacao|Conte como foi restaurar uma cadeira de balanço fictícia. Descreva a madeira, os defeitos e a escolha das ferramentas. Hesite ao escolher a cor. Faça uma pausa e detalhe a sequência de lixamento, as demãos, o tempo de secagem e a troca do assento. Termine descrevendo onde a peça ficou e o que faria diferente.
+b02|prompt|ruidoso|longo ordem datas|Dite instruções para um guia de observação de aves no parque em dois de setembro. Peça uma introdução para iniciantes e explique os três pontos da trilha. Defina horários, sinais de orientação, cuidados com os ninhos e alternativas para chuva. Peça uma ficha de anotações e termine com critérios para comparar os avistamentos.
+b03|prompt|ruidoso|inicio ordem ingles|Organize o feedback dos visitantes do aquário por área e separe as sugestões sobre iluminação das demais.
+b03|nota|limpo|retificacao nomes|A mediação do debate será da Dora Luz. [pausa] Uma correção sobre a abertura, quem vai mediar é Raul Melo.
+b03|prompt|limpo|valores siglas|Converta os quatro desenhos do mascote para PNG com largura de oitocentos pixels e fundo transparente.
+b03|nota|ruidoso|pausa negacao|A trilha da cachoeira está aberta. [pausa] O acesso pela ponte de madeira ainda não foi liberado.
+b03|prompt|ruidoso|hesitacao datas|Sugira uma atividade para o dia, é, vinte de novembro com leitura em grupo e uma roda de conversa.
+b03|nota|limpo|inicio valores|Faltam trezentos e vinte gramas de farinha para completar a segunda receita de pão de milho.
+b03|prompt|limpo|negacao ordem|Separe os instrumentos de sopro por tamanho e não inclua as peças que estão em manutenção.
+b03|nota|ruidoso|siglas ingles|A versão de teste da API já aceita o upload de imagens pequenas pela tela de cadastro.
+b03|prompt|ruidoso|longo pausa valores|Peça a criação de um jogo de tabuleiro sobre rotas de trem. Descreva o mapa, as estações e os papéis de quatro jogadores. Explique o orçamento de dez fichas por pessoa e as condições para construir pontes. Pause. Solicite exemplos de dois turnos, regras de desempate e um modo cooperativo mais curto.
+b03|nota|limpo|longo retificacao|Relate uma visita fictícia ao moinho da serra. Diga que a roda tinha doze pás. Descreva o canal de água, o som das engrenagens e o percurso do grão até a farinha. Faça uma pausa e corrija a contagem para dezesseis pás. Detalhe a embalagem, o transporte e uma curiosidade sobre o prédio.
+b04|nota|ruidoso|inicio datas|No dia trinta de janeiro começa a troca das placas de sinalização das salas do centro cultural.
+b04|prompt|limpo|negacao ordem ingles|Explique a diferença entre download e atualização para quem usa computador pela primeira vez, mas não use analogias.
+b04|nota|limpo|hesitacao valores|A encomenda de velas ficou em, hum, cento e oito reais com o frete para a zona norte.
+b04|prompt|ruidoso|pausa nomes|Escreva um diálogo entre Ivo Vale e Zélia Reis. [pausa] Os dois estão perdidos numa estação espacial.
+b04|nota|ruidoso|retificacao siglas|O prêmio da gincana era um HD externo. [pausa] Na verdade, o prêmio anunciado foi um SSD portátil.
+b04|prompt|limpo|inicio valores|Divida noventa minutos de estudo em blocos iguais para história, geografia e literatura com uma pausa no final.
+b04|nota|limpo|negacao ingles|O notebook do laboratório não reconheceu o projetor depois que a turma mudou a resolução da tela.
+b04|prompt|ruidoso|ordem siglas|Transforme as regras da pista de patinação em uma seção de perguntas frequentes com o título FAQ.
+b04|nota|ruidoso|longo pausa valores|Faça um relato fictício de uma corrida de rua de cinco quilômetros. Descreva a retirada do kit, o aquecimento, o clima e o começo do percurso. Pause. Comente o ritmo em cada trecho, a subida mais difícil, as paradas para água e o tempo de chegada. Termine avaliando a organização e o descanso.
+b04|prompt|limpo|longo nomes negacao|Peça um plano de iluminação para a peça fictícia O Farol de Luma. Narre o cenário e a passagem de uma noite de neblina para o amanhecer. Explique a entrada dos atores, as mudanças de cor e três sinais da sonoplastia. Proíba flashes. Solicite um mapa de posições, um ensaio técnico e uma alternativa para falha de energia.
+---|silencio|limpo|controle|Sala de leitura vazia com porta fechada.
+---|ruido|ruidoso|controle|Virar folhas de um caderno sem falar.
+---|silencio|limpo|controle|Quarto vazio com janela fechada.
+---|ruido|ruidoso|controle|Girar uma colher em um copo com água.
+---|silencio|limpo|controle|Corredor interno vazio em horário tranquilo.
+---|ruido|ruidoso|controle|Abrir e fechar um zíper de tecido.
+---|silencio|limpo|controle|Despensa vazia sem equipamentos ligados.
+---|ruido|ruidoso|controle|Rolar uma bola de madeira sobre uma bandeja.
+---|silencio|limpo|controle|Ateliê vazio com máquinas desligadas.
+---|ruido|ruidoso|controle|Sacudir uma caixa fechada de botões.

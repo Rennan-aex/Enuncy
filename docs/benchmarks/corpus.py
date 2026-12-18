@@ -33,6 +33,7 @@ def raiz_local(nome):
     p = p.resolve(strict=True)
     exigir(p.is_dir() and not p.is_relative_to(REPO) and not REPO.is_relative_to(p),
            "fora do checkout")
+    exigir(not any((d / ".git").exists() for d in (p, *p.parents)), "checkout")
     return p
 
 

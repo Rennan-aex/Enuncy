@@ -1,7 +1,10 @@
 """Controles isolados. Nenhum manifesto de áudio ou permissão é produzido."""
 import sys
+import os
 import unittest
+from contextlib import redirect_stdout
 from datetime import date
+from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
@@ -26,10 +29,24 @@ class Relogio:
         pass
 
     def finalizar(self, zero):
-        return [{"ms": (e.time.monotonic_ns()-zero)/1e6}]
+        return [dict(ms=(e.time.monotonic_ns()-zero)/1e6, alvo="processo", fase="fim")]
 
 
 class Contrato(unittest.TestCase):
+    def test_cobertura(self):
+        serie = [dict(ms=-90, alvo="processo", fase="repouso", cpu=0, gpu=None),
+                 dict(ms=120, alvo="processo", fase="reproducao", cpu=None, gpu=0)]
+        resumo = e.cobertura(serie)
+        p = resumo["processo"]
+        self.assertEqual(p["maior_intervalo_ms"], 210)
+        self.assertEqual(p["fases"]["carga"], 0)
+        self.assertEqual(p["fases"]["repouso"], 1)
+        self.assertEqual((p["presentes"]["cpu"], p["presentes"]["gpu"]), (1, 1))
+        self.assertNotIn("vram_livre", p["presentes"])
+        self.assertEqual(resumo["sistema"]["amostras"], 0)
+        self.assertIsNone(resumo["sistema"]["maior_intervalo_ms"])
+        self.assertEqual(resumo["sistema"]["presentes"]["vram_livre"], 0)
+
     def test_registro(self):
         with TemporaryDirectory() as pasta:
             raiz = Path(pasta)
@@ -41,9 +58,13 @@ class Contrato(unittest.TestCase):
             item = dict(id="ctl", duracao_ms=60, literal="", revisao="")
             with patch.object(e, "preparar", return_value=([item], "controle")), \
                     patch.object(e, "pcm", return_value=bytes(1920)), \
-                    patch.object(e, "Coleta", Relogio):
+                    patch.object(e, "Coleta", Relogio), redirect_stdout(StringIO()) as saida:
                 for rodada in (1, 2):
                     e.executar(raiz, rodada)
+                linhas = saida.getvalue().splitlines()
+                self.assertEqual(len(linhas), 4)
+                for linha in linhas:
+                    self.assertEqual(e.json.loads(linha)["processo"]["amostras"], 1)
             self.assertEqual(len(list(raiz.glob("*.jsonl"))), 3)
 
     def test_manifesto(self):
@@ -134,5 +155,6 @@ def controle(i, resposta, timeout=5000, **opcoes):
 
 
 if __name__ == "__main__":
+    print("PID", os.getpid(), flush=True)
     sys.addaudithook(e.bloquear)
     unittest.main()

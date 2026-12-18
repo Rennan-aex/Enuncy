@@ -2,7 +2,7 @@
 
 [Produto e requisitos](README.md) · [Fluxo dos agentes](AGENTS.md)
 
-**Em andamento — A2.** [Executor e roteiro de coleta](docs/benchmarks/a2.md) disponíveis. Duas rodadas de controle passaram com respostas simuladas. Faltam os 60 itens autorizados, fichas, conferência de cobertura, congelamento e duas rodadas privadas com isolamento e monitoramento de rede verificados conforme o [protocolo v1](docs/benchmarks/README.md). Sem medições de modelos. A3 aguarda o aceite.
+**Em andamento — A2.** [Infraestrutura de coleta](docs/benchmarks/coleta.md) preparada com 60 roteiros, seis vagas, modelo de consentimento, gravador e inventário local. [Executor](docs/benchmarks/a2.md) validado em controles. Faltam autorizações, coleta real, revisão das referências e fichas, cobertura, congelamento e duas rodadas privadas com isolamento e auditoria de rede comprovados conforme o [protocolo v1](docs/benchmarks/README.md). Sem medições de modelos. A3 aguarda o aceite.
 
 Cada bloco começa por uma etapa de planejamento. Em X0, leia os requisitos, defina escolhas, riscos, dependências e testes, e desdobre apenas esse bloco em X1, X2 e quantas entregas pequenas forem necessárias. Registre o plano aqui ou vincule um documento se for extenso. Planejamento termina com critérios verificáveis para X1. Aguarde uma tarefa de implementação para começar X1.
 
