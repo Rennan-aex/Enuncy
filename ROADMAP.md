@@ -2,7 +2,7 @@
 
 [Produto e requisitos](README.md) · [Fluxo dos agentes](AGENTS.md)
 
-**Próxima tarefa — A2.** Preparar o corpus autorizado e o executor offline conforme o [protocolo v1](docs/benchmarks/README.md). A1 validou apenas controles sintéticos, sem medições de modelos.
+**Em andamento — A2.** [Executor e roteiro de coleta](docs/benchmarks/a2.md) disponíveis. Duas rodadas de controle passaram com respostas simuladas. Faltam os 60 itens autorizados, fichas, conferência de cobertura, congelamento e duas rodadas privadas com isolamento e monitoramento de rede verificados conforme o [protocolo v1](docs/benchmarks/README.md). Sem medições de modelos. A3 aguarda o aceite.
 
 Cada bloco começa por uma etapa de planejamento. Em X0, leia os requisitos, defina escolhas, riscos, dependências e testes, e desdobre apenas esse bloco em X1, X2 e quantas entregas pequenas forem necessárias. Registre o plano aqui ou vincule um documento se for extenso. Planejamento termina com critérios verificáveis para X1. Aguarde uma tarefa de implementação para começar X1.
 

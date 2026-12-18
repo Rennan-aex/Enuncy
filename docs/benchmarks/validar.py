@@ -35,6 +35,10 @@ def validar(caso):
     exigir(caso.keys() == CAMPOS, "campos")
     exigir(caso["tipo"] == "sintetico", "tipo")
     exigir(all(caso[k] is None for k in ("duracao_ms", "formato", "caminho", "sha256")), "audio")
+    referencias(caso)
+
+
+def referencias(caso):
     exigir(opaco(caso["id"]) and opaco(caso["roteiro"]), "identificador")
     exigir(caso["particao"] in ("ajuste", "reserva"), "particao")
     exigir(caso["classe"] in ("cotidiano", "longo", "silencio", "ruido"), "classe")
