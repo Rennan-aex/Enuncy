@@ -2,7 +2,7 @@
 
 [Produto e requisitos](README.md) · [Fluxo dos agentes](AGENTS.md)
 
-**A2 aberta** — [Infraestrutura pessoal v2](docs/benchmarks/pessoal.md) concluída. Coleta humana pendente. Conferência, validação e congelamento pendentes. Duas rodadas privadas com auditoria pendentes. Sem medições de modelos. A3 aguarda aceite.
+**A2 aberta** — [Coleta pessoal v2](docs/benchmarks/pessoal.md) concluída. As 20 tomadas passaram na triagem de integridade, duração e sinal. Autorização local vigente, sem distribuição. Duas sessões distintas, cada uma com sete cotidianos, um longo, um silêncio e um ruído, sem duplicatas exatas de áudio ou origem. Faltam a conferência humana das referências e variantes, a validação final, o congelamento e duas rodadas simuladas de ajuste com isolamento externo, auditoria por processo e coleta de recursos. Sem medições de modelos. A3 aguarda aceite.
 
 Cada bloco começa por uma etapa de planejamento. Em X0, leia os requisitos, defina escolhas, riscos, dependências e testes, e desdobre apenas esse bloco em X1, X2 e quantas entregas pequenas forem necessárias. Registre o plano aqui ou vincule um documento se for extenso. Planejamento termina com critérios verificáveis para X1. Aguarde uma tarefa de implementação para começar X1.
 
