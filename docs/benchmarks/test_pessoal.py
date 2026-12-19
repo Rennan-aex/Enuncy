@@ -76,6 +76,15 @@ class Artificial(unittest.TestCase):
         self.assertEqual(len(ajuste), 10)
         self.assertTrue(all(c["particao"] == "ajuste" for c in ajuste))
         self.assertEqual(preparar(self.r, pessoal=True)[1], selo)
+        from a3 import ajuste as ler_ajuste
+        (self.r / a.c["p11"]["caminho"]).unlink()
+        casos, assinatura = ler_ajuste(self.r)
+        self.assertEqual(list(casos.values()), ajuste)
+        self.assertEqual(assinatura, selo)
+        with (self.r / "Tecnica/manifesto.jsonl").open("ab") as f:
+            f.write(b" ")
+        with self.assertRaises(ValueError):
+            ler_ajuste(self.r)
         with self.assertRaises(ValueError):
             Campanha(self.r)
 
