@@ -1,5 +1,22 @@
 # Enuncy A2 · Coleta pessoal v2
 
+## Resultado da campanha pessoal
+
+O titular conferiu as 20 referências, incluindo os dois improvisos com transcrição assistida autorizada. Essa preparação teve assistência externa. O isolamento medido abrange a bancada, desde os controles até as duas rodadas. A autorização de avaliação estava vigente, sem distribuição. As duas sessões independentes tiveram sete cotidianos, um longo, um silêncio e um ruído cada. A validação conferiu formato declarado, tamanho, duração, sinal, SHA-256, origens distintas e separação das sessões. Sem pendências no congelamento. O selo tem cópia privada e proteção contra escrita.
+
+| Rodada | Casos de ajuste | Quadros de 20 ms | Quadros de aquecimento excluídos | Amostras por alvo com aquecimento | CPU global ausente |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | 10 | 7.512 | 310 | 1.610 | 29 |
+| 2 | 10 | 7.512 | 388 | 1.626 | 33 |
+
+Em cada rodada a ordem correspondeu à semente prevista, sem reprodução da reserva. Os 150,24 s de ajuste chegaram sem perda ou duplicação. As respostas simuladas reproduziram as referências, com zero substituições, exclusões, inserções e falsos positivos. Essa igualdade testa o executor. A precisão e a latência de modelos continuam desconhecidas.
+
+O controle positivo produziu um evento 5157 do processo esperado. O monitor encontrou zero eventos 5156 e 5157 para cada PID dos testes de executor e coleta, sonda, congelamento e duas rodadas. Os controles incluíram atraso, saturação, timeout, arquivo ausente e hash incorreto. O monitor confirmou a restauração da política e remoção da regra.
+
+O intervalo máximo observado foi de 115,7 ms para alvo de 100 ms. Houve amostras em repouso, reprodução, fim e liberação em todas as tentativas. A carga simulada durou menos de 0,06 ms e não apareceu nas amostras das rodadas. A sonda de 300 ms capturou três amostras de carga por alvo. CPU do processo e RAM dos dois alvos tiveram cobertura completa nas rodadas. GPU e VRAM globais foram registradas, mas os contadores gráficos do processo ficaram indisponíveis. Não inferir consumo zero ou margem de hardware. A amostra de uma voz e a conferência por um único titular limitam a generalização.
+
+## Coleta e conferência
+
 1. Abra **Enuncy A2** na Área de Trabalho ou **Gravar** na pasta privada. Escolha o microfone. Clique em Testar, leia a autorização e decida. Fale, pare, ouça e descarte o teste.
 2. Clique em Gravar. Espere aparecer Gravando. Nos casos literais, leia só o texto grande, incluindo hesitações. Faça pausas naturais para indicar pontuação. Nos improvisos invente tudo, sem ler as instruções. Nos controles simule apenas o som indicado, sem outras vozes.
 3. Pare, ouça e aceite se estiver completo. Se cortou o início, faltou texto ou houve interferência, descarte e repita. Se o ditado curto durar menos de cinco segundos, fale mais devagar. A ferramenta salva ao aceitar. Fechar descarta a prévia e preserva os aceitos.
@@ -18,3 +35,18 @@ A fase pessoal mede precisão, naturalidade e desempenho para uma voz. Os 60 cas
 Execute [instalar-v2.ps1](instalar-v2.ps1) uma vez na base restrita existente com Python, Tk e FFmpeg com DirectShow no PATH. Mantenha o checkout no lugar e use a main verificada. Só atalhos ficam no desktop local. Use uma única janela. A coleta usa FFmpeg local, sem rede, conversão em memória e preenchimento final inferior a 20 ms. O formato da ficha descreve a entrada canônica. Pico, fração ativa, duração, tamanho e SHA-256 detectam problemas técnicos e cópias exatas. Silêncio digital, fala cortada, reencodes e conteúdo exigem ouvido humano. Sessões registram a abertura da ferramenta. Para importações confirme também a origem independente.
 
 Na raiz do projeto rode python -B docs/benchmarks/test_pessoal.py para controles descartáveis. Antes de congelar audite cobertura, sessões, consentimento, pendências e fichas. Registre carga de fundo e reinício reais no inventário técnico. Siga [isolamento e auditoria](coleta.md) com rede.ps1 para cada comando do [executor](a2.md), usando python -B -S docs/benchmarks/executor.py v2 congelar seguido do caminho absoluto da pasta v2. Troque congelar por 1 e depois 2. Exija zero tentativas por PID, cobertura de recursos e ordem, quadros e métricas conforme v1, agora com um aquecimento e dez tentativas de ajuste por rodada. Preserve Tecnica/v2.lock e os registros privados. Não execute modelos nesta etapa.
+
+### Assistente de bancada no Windows com Hyper-V
+
+Depois da aprovação humana, feche a janela de coleta e demais instâncias do Python. Em Windows PowerShell 5.1 comum, defina `$raiz` com a pasta privada v2 absoluta. Use uma sessão dedicada. Confira antes se a rede virtual Default Switch está isolada e sem convidados ativos.
+
+~~~powershell
+& .\docs\benchmarks\rodadas-v2.ps1 -Raiz $raiz -Verificar
+& .\docs\benchmarks\rodadas-v2.ps1 -Raiz $raiz
+~~~
+
+O primeiro comando compara o inventário e confere pré-requisitos locais. O segundo pede a desconexão física e o UAC. Mantenha a janela aberta e aguarde o aviso para reconectar. Apenas o [monitor](monitor-v2.ps1) é elevado. Ele registra a política WFP inicial, habilita sucesso e falha se necessário, bloqueia a saída de todas as instâncias do binário Python selecionado e verifica a regra e a continuidade do log Security antes e depois de cada processo.
+
+O [controle positivo](controle-rede.py) tenta enviar um datagrama vazio ao broadcast da rede virtual privada. Exige bloqueio local e evento 5157 do mesmo PID e executável. Exija zero eventos 5156 e 5157 para os testes, sonda, congelamento e duas rodadas. A sonda precede as duas passagens, por isso ambas registram reinicio falso. A carga de fundo é uma leitura de CPU, RAM disponível e número de processos antes de cada rodada.
+
+Confira em Tecnica a pasta de auditoria da sessão, o registro de restauração, a cópia do selo e os resultados privados. Em caso de interrupção, confira a regra temporária pelo nome registrado e restaure a política anterior se necessário (0 desabilitada, 1 sucesso, 2 falha, 3 ambas). Nunca limpe o log. Preserve um selo já criado. Se uma rodada falhar após o congelamento, investigue a falha e use o procedimento individual auditado para retomar. Não presuma cobertura de rede ou de recursos apenas pela conclusão do processo.

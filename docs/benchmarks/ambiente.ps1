@@ -1,4 +1,5 @@
 # Inventario local sem identificadores pessoais. Requer uma GPU NVIDIA.
+param([switch]$Consultar)
 $ErrorActionPreference = 'Stop'
 $cpu = Get-CimInstance Win32_Processor
 $os = Get-CimInstance Win32_OperatingSystem
@@ -29,6 +30,7 @@ $dados = [ordered]@{
     fundo = $null
     reinicio = $null
 }
+if ($Consultar) { return $dados }
 $env:ENUNCY_INVENTARIO = $dados | ConvertTo-Json
 try {
     python -B -S "$PSScriptRoot\coleta.py" ambiente

@@ -2,7 +2,7 @@
 
 [Protocolo v1](README.md) · [Executor e campos obrigatórios](a2.md) · [Roteiros](roteiros.txt) · [Consentimento](consentimento.md)
 
-**A2 aberta.** Execute da raiz do projeto com PowerShell 7 e Python 3.11+ x64 local confiável. Sem dependências de áudio externas. Não abra o microfone antes da autorização. Use editor local sem sincronização ou cópias automáticas, fones de ouvido e ambiente reservado. Não compartilhe formulários, telas, caminhos reais, referências, áudio, hashes ou logs.
+**Campanha geral v1 pendente.** Para a fase pessoal, consulte a [v2](pessoal.md). Execute da raiz do projeto com PowerShell 7 e Python 3.11+ x64 local confiável. Sem dependências de áudio externas. Não abra o microfone antes da autorização. Use editor local sem sincronização ou cópias automáticas, fones de ouvido e ambiente reservado. Não compartilhe formulários, telas, caminhos reais, referências, áudio, hashes ou logs.
 
 ## Preparar uma única vez
 
