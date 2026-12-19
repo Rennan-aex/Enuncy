@@ -175,6 +175,11 @@ def ensaio(audio, motor, progressiva, coleta, ultimo):
                 previstos=n, recebidos=len(quadros), recursos=recursos)
 
 
+def triagem():
+    # Uma passagem quente independente das cinco de validação.
+    return [lote for lote in plano() if lote.endswith("-3-0")]
+
+
 def plano():
     for rodada in range(8):
         lotes = []
@@ -191,7 +196,7 @@ def executar(base, r, destino, lote):
     nome, modo, vad, rodada, indice = lote.split("-")
     casos, selo = ajuste(r)
     ambiente = json.loads(ler(destino, lote + ".json"))
-    ordem = executor.ordem(casos, 4060, int(rodada))
+    ordem = executor.ordem(casos, 4060, 8 if destino.name == "triagem" else int(rodada))
     ids = [f"p{int(indice):02}"] if int(indice) else [ordem[0], *ordem]
     motor = Motor(base, nome, vad == "vad")
     with (destino / (lote + ".jsonl")).open("x", encoding="utf8") as arquivo:
@@ -215,7 +220,7 @@ def executar(base, r, destino, lote):
 if __name__ == "__main__":
     sys.addaudithook(executor.bloquear)
     if sys.argv[1:] == ["plano"]:
-        print(*plano(), sep="\n")
+        print(*triagem(), sep="\n")
     else:
         print("PID", os.getpid(), flush=True)
         base = raiz_local(Path(os.environ["LOCALAPPDATA"]) / "Enuncy-A3")

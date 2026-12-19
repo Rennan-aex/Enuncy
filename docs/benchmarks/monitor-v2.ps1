@@ -6,6 +6,7 @@ $categoria = '{0CCE9226-69AE-11D9-BED3-505054503030}'
 $nome = "Enuncy-A2-$Canal"
 $programa = (Get-Item -LiteralPath $Python).FullName
 if ($programa -notmatch '^[A-Za-z]:\\.+\\python\.exe$') { throw 'Python local invalido' }
+$dedicado = $programa.EndsWith("\Enuncy-A3\motor-$Canal\python.exe", [StringComparison]::OrdinalIgnoreCase)
 $pipe = [IO.Pipes.NamedPipeClientStream]::new('.', $nome, 'InOut', 'Asynchronous', 'Identification')
 $pipe.Connect(15000)
 $entrada = [IO.StreamReader]::new($pipe)
@@ -87,19 +88,45 @@ function Medir-EventosA2([long]$marca, [int]$processo) {
     $saida.WriteLine("EVENTOS $processo $sim $nao")
 }
 
+function Restaurar-AnteriorA3 {
+    # A descricao da propria regra persistente guarda o estado anterior ao bloqueio.
+    $base = Split-Path (Split-Path $programa)
+    $anteriores = @(Get-NetFirewallRule -PolicyStore PersistentStore -Name 'Enuncy-A2-*' -ErrorAction SilentlyContinue |
+        Where-Object { $_.Description -match '^Enuncy A3 WFP [0-3]$' })
+    foreach ($regra in $anteriores) {
+        if ($regra.Name -notmatch '^Enuncy-A2-([a-f0-9-]{36})$') { throw 'Identificador residual' }
+        $id = [guid]$Matches[1]
+        $exe = Join-Path $base "motor-$id\python.exe"
+        if (($regra | Get-NetFirewallApplicationFilter).Program -ne $exe -or
+            $regra.Direction -ne 'Outbound' -or $regra.Action -ne 'Block' -or
+            (Get-Process python -ErrorAction SilentlyContinue | Where-Object Path -eq $exe)) {
+            throw 'Confira o monitor anterior'
+        }
+        $anterior = [int]$regra.Description.Substring('Enuncy A3 WFP '.Length)
+        $atual = Ler-PoliticaA2
+        if ($atual -ne $anterior) {
+            if ($atual -ne 3) { throw 'Politica alterada externamente' }
+            Definir-PoliticaA2 $anterior
+        }
+        Remove-NetFirewallRule -Name $regra.Name -PolicyStore PersistentStore
+    }
+}
+
 $alterar = $false
 $criada = $false
 try {
     try {
         $log = Get-WinEvent -ListLog Security
         if (!$log.IsEnabled -or $log.LogMode -ne 'Circular') { throw 'Verifique retencao do Security' }
+        if ($dedicado) { Restaurar-AnteriorA3 }
         $antes = Ler-PoliticaA2
         $saida.WriteLine("WFP $antes $($log.MaximumSizeInBytes) $nome")
+        $descricao = if ($dedicado) { "Enuncy A3 WFP $antes" } else { "Enuncy A2" }
+        New-NetFirewallRule -Name $nome -DisplayName $nome -Description $descricao -Direction Outbound -Action Block -Profile Any -Program $programa | Out-Null
+        $criada = $true
         $alterar = $antes -ne 3
         if ($alterar) { Definir-PoliticaA2 3 }
         $saida.WriteLine('POLITICA OK')
-        New-NetFirewallRule -Name $nome -DisplayName $nome -Direction Outbound -Action Block -Profile Any -Program $programa | Out-Null
-        $criada = $true
         Start-Sleep -Seconds 2
         while ($true) {
             $pedido = Ler-MensagemA2
@@ -113,15 +140,18 @@ try {
             Medir-EventosA2 $marca ([int]$numero)
         }
     } finally {
-        try {
-            if ($criada) {
-                Remove-NetFirewallRule -Name $nome
-                if (Get-NetFirewallRule -PolicyStore ActiveStore -Name $nome -ErrorAction SilentlyContinue) {
-                    throw 'Regra residual'
+        if ($criada) {
+            if ($dedicado) {
+                while (Get-Process python -ErrorAction SilentlyContinue | Where-Object Path -eq $programa) {
+                    Start-Sleep -Seconds 1
                 }
             }
-        } finally {
-            if ($alterar) { Definir-PoliticaA2 $antes }
+            if ($dedicado -and $alterar) { Definir-PoliticaA2 $antes }
+            try { Remove-NetFirewallRule -Name $nome }
+            finally { if (!$dedicado -and $alterar) { Definir-PoliticaA2 $antes } }
+            if (Get-NetFirewallRule -PolicyStore ActiveStore -Name $nome -ErrorAction SilentlyContinue) {
+                throw 'Regra residual'
+            }
         }
     }
     $saida.WriteLine('RESTAURADO')

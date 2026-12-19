@@ -39,7 +39,7 @@ function Receber-A2([string]$padrao) {
 }
 function Executar-A2([string]$etapa, [string]$argumentos) {
     Write-Host "Executando $etapa..."
-    Confirmar-OfflineA2
+    if (!$A3) { Confirmar-OfflineA2 }
     if ($etapa -eq 'controle') { $saida.WriteLine('CONTROLE') }
     else { $saida.WriteLine('INICIAR') }
     $null = Receber-A2 '^PRONTO \d+$'
@@ -63,6 +63,7 @@ function Executar-A2([string]$etapa, [string]$argumentos) {
             Registrar-A2 'Interrompido por tempo, rede ou monitor'
             break
         }
+        if ($A3) { continue }
         foreach ($adaptador in [Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces()) {
             if ($adaptador.OperationalStatus -eq 'Up' -and $adaptador.GetIPProperties().GatewayAddresses.Count) { $rede = $true }
         }
@@ -78,7 +79,7 @@ function Executar-A2([string]$etapa, [string]$argumentos) {
         if ($bloqueio -ne "BLOQUEADO $ip") { throw 'Destino do controle divergente' }
     }
     $eventos = Receber-A2 "^EVENTOS $($p.Id) \d+ \d+$"
-    Confirmar-OfflineA2
+    if (!$A3) { Confirmar-OfflineA2 }
     if ($rede -or $p.ExitCode -ne 0 -or (Get-Content -LiteralPath $log -First 1) -ne "PID $($p.Id)") {
         throw "Falha em $etapa. Confira o registro local."
     }
@@ -119,7 +120,7 @@ public static class FundoA3 {
 "@
     }
     $trava = [IO.File]::Open((Join-Path $pasta 'janela.lock'),'Open','ReadWrite','None')
-    if (Get-Process python -ErrorAction SilentlyContinue) { throw 'Feche outras instancias do Python' }
+    if (!$A3 -and (Get-Process python -ErrorAction SilentlyContinue)) { throw 'Feche outras instancias do Python' }
     $inventario = Join-Path $pasta 'ambiente.json'
     $anterior = Get-Content -LiteralPath $inventario -Raw -Encoding UTF8 | ConvertFrom-Json
     $dados = & "$PSScriptRoot\ambiente.ps1" -Consultar
@@ -132,27 +133,33 @@ public static class FundoA3 {
     if ($A3) {
         $selo = Join-Path $pasta 'v2.lock'
         if (!(Get-Item -LiteralPath $selo).IsReadOnly) { throw 'Confira o selo da A2' }
-        & "$PSScriptRoot\preparar-a3.ps1" -Verificar
+        . "$PSScriptRoot\ambiente-a3.ps1"
+        $python = Novo-PythonA3 $python $canal
+        if (!$Verificar) { & "$PSScriptRoot\preparar-a3.ps1" -Verificar }
         $lotes = @(& $python -E -s -B -S "$PSScriptRoot\a3.py" plano)
-        if ($LASTEXITCODE -or $lotes.Count -ne 700) { throw 'Matriz A3' }
+        if ($LASTEXITCODE -or $lotes.Count -ne 20) { throw 'Matriz A3' }
     }
-    if ($Verificar) { $ok = $true; Write-Host 'Pre-requisitos locais OK'; return }
+    if ($Verificar) { $ok = $true; Write-Host 'Inventario e executor OK. Confira a memoria antes de iniciar.'; return }
     $destino = (New-Item -ItemType Directory -Path (Join-Path $pasta "auditoria-$canal")).FullName
     $diario = Join-Path $destino 'monitor.txt'
     Registrar-A2 'Preparacao'
-    Write-Host 'Desconecte o cabo Ethernet e desligue o Wi-Fi. Mantenha as redes virtuais locais.'
-    do {
-        Read-Host 'Com o cabo fora do PC, pressione ENTER para verificar e depois aceite o UAC' | Out-Null
-        Write-Host 'Verificando adaptadores e rotas...'
-        $ativos = @(Get-NetAdapter -Physical | Where-Object Status -eq 'Up')
-        $rotas = @(Obter-RotasAtivasA2)
-        if ($ativos.Count -or $rotas.Count) {
-            Write-Host "Ainda conectado. Adaptadores: $($ativos.Name) Rotas: $($rotas.InterfaceAlias)"
-            Write-Host 'Aguarde alguns segundos e tente novamente. Para cancelar, feche agora.'
-        }
-    } while ($ativos.Count -or $rotas.Count)
-    Write-Host 'Sem rota externa. Aguarde o pedido do UAC.'
-    Confirmar-OfflineA2
+    if ($A3) {
+        Write-Host 'Mantenha a internet ligada. Aceite o UAC para bloquear apenas o motor da A3.'
+    } else {
+        Write-Host 'Desconecte o cabo Ethernet e desligue o Wi-Fi. Mantenha as redes virtuais locais.'
+        do {
+            Read-Host 'Com o cabo fora do PC, pressione ENTER para verificar e depois aceite o UAC' | Out-Null
+            Write-Host 'Verificando adaptadores e rotas...'
+            $ativos = @(Get-NetAdapter -Physical | Where-Object Status -eq 'Up')
+            $rotas = @(Obter-RotasAtivasA2)
+            if ($ativos.Count -or $rotas.Count) {
+                Write-Host "Ainda conectado. Adaptadores: $($ativos.Name) Rotas: $($rotas.InterfaceAlias)"
+                Write-Host 'Aguarde alguns segundos e tente novamente. Para cancelar, feche agora.'
+            }
+        } while ($ativos.Count -or $rotas.Count)
+        Write-Host 'Sem rota externa. Aguarde o pedido do UAC.'
+        Confirmar-OfflineA2
+    }
     $pipe = [IO.Pipes.NamedPipeServerStream]::new("Enuncy-A2-$canal",'InOut',1,'Byte','Asynchronous')
     $conexao = $pipe.BeginWaitForConnection($null,$null)
     $argsMonitor = "-NoProfile -NonInteractive -File ""$PSScriptRoot\monitor-v2.ps1"" -Canal $canal -Python ""$python"""
@@ -171,26 +178,45 @@ public static class FundoA3 {
         Executar-A2 sonda 'executor.py sondar'
         if ($A3) {
             Executar-A2 ausente 'a3.py ausente'
+            Write-Host 'ATENCAO: testes de GPU comecam em 20 segundos. Prefira tarefas leves ate o fim.' -ForegroundColor Yellow
+            try { [Console]::Beep(700,300) } catch { Write-Host 'Aviso sonoro indisponivel' }
+            Start-Sleep -Seconds 20
+            $null = Aguardar-RecursosA3 $true
             foreach ($motor in 'turbo8','turbo16','large','small','cpu') {
                 Executar-A2 "prova-$motor" "a3.py prova $motor"
             }
             Copy-Item "$env:LOCALAPPDATA\Enuncy-A3\integridade.json" $destino
-            foreach ($fundo in 'normal','carga') {
-                $serie = (New-Item -ItemType Directory -Path (Join-Path $destino $fundo)).FullName
+            $progresso = Abrir-ProgressoA3
+            foreach ($fase in 'triagem','normal','carga') {
+                New-Item -ItemType Directory -Path (Join-Path $destino $fase) | Out-Null
+            }
+            Executar-A2 retomar "retomar_a3.py ""$Raiz"" ""$destino"" ""$progresso"""
+            $retomados = Get-Content -Raw (Join-Path $destino 'retomados.json') | ConvertFrom-Json
+            Write-Host "Lotes recuperados: $(@($retomados.PSObject.Properties | ForEach-Object Name).Count)"
+            foreach ($fundo in 'triagem','normal','carga') {
+                if ($fundo -eq 'normal') {
+                    Executar-A2 selecionar "resumo_a3.py ""$destino"" selecionar"
+                    $lotes = @(Get-Content -LiteralPath (Join-Path $destino 'plano.txt'))
+                    $formato = '^(turbo8|turbo16|small|large|cpu)-(integral|progressiva)-(sem|vad)-([0-2]-([1-9]|10)|[3-7]-0)$'
+                    if ($lotes.Count -ne 210 -or ($lotes -notmatch $formato).Count -or
+                        @($lotes | Sort-Object -Unique).Count -ne 210) { throw 'Plano invalido' }
+                }
+                Write-Host "Fase $fundo. Mantenha a GPU livre e evite tarefas pesadas." -ForegroundColor Yellow
+                $serie = Join-Path $destino $fundo
                 if ($fundo -eq 'carga') { [FundoA3]::Iniciar() }
                 try {
                     $n = 0
                     foreach ($lote in $lotes) {
                         $n++
+                        if ($retomados."$fundo-$lote") { continue }
                         Write-Host "$fundo $n/$($lotes.Count) - para parar crie PARAR.txt na pasta A3."
-                        if (Test-Path "$env:LOCALAPPDATA\Enuncy-A3\PARAR.txt") { throw 'Parada solicitada' }
-                        $os = Get-CimInstance Win32_OperatingSystem
-                        if ($os.FreePhysicalMemory -lt 2097152) { throw 'RAM insuficiente' }
-                        $dados.fundo = "$fundo, $($os.FreePhysicalMemory) KiB livres, $(@(Get-Process).Count) processos"
+                        $estado = Aguardar-RecursosA3 ($lote -notlike 'cpu-*')
+                        $dados.fundo = "$fundo, $estado, $(@(Get-Process).Count) processos"
                         $dados.reinicio = $false
                         $json = $dados | ConvertTo-Json
                         [IO.File]::WriteAllText((Join-Path $serie "$lote.json"), $json, $utf)
                         Executar-A2 "$fundo-$lote" "a3.py ""$Raiz"" ""$serie"" $lote"
+                        Salvar-LoteA3 $fundo $lote
                     }
                 } finally { [FundoA3]::Parar() }
             }
@@ -227,7 +253,7 @@ public static class FundoA3 {
     if (!$Verificar) {
         if ($ok -and $restaurado) { Write-Host 'Rodadas concluidas.' -ForegroundColor Green }
         if ($monitor -and !$restaurado) { Write-Host 'Confira a restauracao do firewall e da auditoria.' }
-        if ($monitor -and !$restaurado) { Read-Host 'Pressione Enter para fechar' | Out-Null }
+        if ($A3 -or ($monitor -and !$restaurado)) { Read-Host 'Pressione Enter para fechar' | Out-Null }
         else { Read-Host 'Pode reconectar a internet. Pressione Enter para fechar' | Out-Null }
     }
 }

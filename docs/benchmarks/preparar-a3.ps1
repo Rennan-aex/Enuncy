@@ -1,12 +1,13 @@
 # Preparacao local, sem acesso ao corpus. Entradas ja baixadas e licencas conferidas.
 param([switch]$Verificar)
 $ErrorActionPreference = 'Stop'
+. "$PSScriptRoot\ambiente-a3.ps1"
 $base = Join-Path $env:LOCALAPPDATA 'Enuncy-A3'
 $lista = Join-Path $base 'integridade.json'
 function Conferir-A3($nome, $hash) {
     $item = Get-Item -LiteralPath (Join-Path $base $nome)
     if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
-        (Get-FileHash -LiteralPath $item.FullName).Hash -ne $hash) { throw "Integridade: $nome" }
+        (Obter-HashA3 $item.FullName) -ne $hash) { throw "Integridade: $nome" }
 }
 if ($Verificar) {
     if (!(Get-Item -LiteralPath $lista).IsReadOnly) { throw 'Inventario nao protegido' }
@@ -64,7 +65,7 @@ try {
     $itens = Get-ChildItem cpu,cuda -File
     $itens += Get-ChildItem ggml-*.bin,vad.bin,*.h,cpu.zip,cuda.zip -File
     $itens | ForEach-Object {
-        [ordered]@{nome=$_.FullName.Substring($base.Length+1); hash=(Get-FileHash $_.FullName).Hash}
+        [ordered]@{nome=$_.FullName.Substring($base.Length+1); hash=(Obter-HashA3 $_.FullName)}
     } | ConvertTo-Json | Set-Content -LiteralPath $lista -Encoding UTF8
     (Get-Item $lista).IsReadOnly = $true
 } finally { Pop-Location }

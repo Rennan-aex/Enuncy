@@ -6,6 +6,16 @@ from a3 import ensaio, janelas, plano, unir
 
 
 class Transcricao(unittest.TestCase):
+    def test_interferencia(self):
+        from resumo_a3 import interferencia
+        serie = [dict(ms=10, cpu=85, alvo="sistema", gpu_externa=10),
+                 dict(ms=10, cpu=70, alvo="processo")]
+        self.assertEqual(interferencia(serie), "normal")
+        serie[0]["gpu_externa"] = 50
+        self.assertEqual(interferencia(serie), "alta")
+        serie[0]["gpu_externa"] = None
+        self.assertEqual(interferencia(serie), "incompleta")
+
     def test_resumo(self):
         from resumo_a3 import estatistica, taxa
         self.assertEqual(estatistica(range(1, 21)), dict(n=20, mediana=10.5, p95=19, maximo=20))
@@ -26,8 +36,11 @@ class Transcricao(unittest.TestCase):
                     selo="artificial", resultado="ok", previstos=1, recebidos=1,
                     recursos=[], rtf=.1, tempos=dict(transcricao=22, pausa=20, previa=None,
                     carga_inicio=0, carga_fim=1, tarefas=[]), **medir("um", "um", ""))
-        with tempfile.TemporaryDirectory() as temp, patch("resumo_a3.plano", return_value=[lote]):
+        with (tempfile.TemporaryDirectory() as temp,
+              patch("resumo_a3.selecionar", return_value=[lote]),
+              patch("resumo_a3.triagem", return_value=[])):
             raiz = Path(temp)
+            (raiz/"plano.txt").write_text(lote)
             for fundo in ("normal", "carga"):
                 (raiz/fundo).mkdir()
                 (raiz/fundo/(lote+".jsonl")).write_text(json.dumps(item), encoding="utf8")
@@ -40,6 +53,105 @@ class Transcricao(unittest.TestCase):
             resumo = reunir(raiz)
             self.assertEqual(len(resumo), 2)
             self.assertTrue(all(r["pausa_ms"]["p95"] == 2 for r in resumo.values()))
+
+    def test_selecao(self):
+        from a3 import triagem
+        from executor import medir
+        from resumo_a3 import escolher
+        self.assertEqual(len(set(triagem())), 20)
+        resultados = {l: [medir("um", "dois", "")] for l in triagem()}
+        for l in ("turbo8-progressiva-vad-3-0", "turbo16-integral-sem-3-0"):
+            resultados[l] = [medir("um", "um", "")]
+        lotes = escolher(resultados)
+        self.assertEqual(len(set(lotes)), 210)
+        for par in ("turbo8-progressiva", "turbo16-integral", "cpu-integral"):
+            for vad in ("sem", "vad"):
+                grupo = [l for l in lotes if l.startswith(f"{par}-{vad}-")]
+                self.assertEqual(len(grupo), 35)
+                self.assertEqual(sum(l.endswith("-0") for l in grupo), 5)
+        self.assertEqual(lotes, escolher(dict(reversed(list(resultados.items())))))
+
+    def test_queda(self):
+        import json
+        import tempfile
+        import uuid
+        from pathlib import Path
+        from corpus import digest
+        from retomar_a3 import recuperar
+        from a3 import triagem
+        with tempfile.TemporaryDirectory() as temp:
+            raiz = Path(temp).resolve()
+            progresso = raiz/"controle"
+            progresso.mkdir()
+            sessao = str(uuid.uuid4())
+            antigo = raiz/"Tecnica"/("auditoria-"+sessao)
+            (antigo/"triagem").mkdir(parents=True)
+            lote = triagem()[0]
+            id_lote = "triagem-"+lote
+            registro = dict(sessao=sessao, etapa=id_lote, arquivos={})
+            diario = antigo/"monitor.txt"
+            diario.write_text(f"t {id_lote} PID 5\nt Saida 0\nt EVENTOS 5 0 0\nt {id_lote} OK\n")
+            for nome, b in [(id_lote+".txt", b"PID 5"), (id_lote+"-erro.txt", b""),
+                            (f"triagem/{lote}.json", b"{}"), (f"triagem/{lote}.jsonl", b"dados")]:
+                (antigo/nome).write_bytes(b)
+                registro["arquivos"][nome.replace("/", chr(92))] = digest(b)
+            (progresso/"pendente.tmp").write_bytes(b"parcial")
+            self.assertEqual(recuperar(raiz, raiz, progresso), {})
+            (progresso/(id_lote+".json")).write_text(json.dumps(registro))
+            (raiz/"triagem").mkdir()
+            self.assertEqual(recuperar(raiz, raiz, progresso), {id_lote: sessao})
+            self.assertEqual((raiz/nome).read_bytes(), b"dados")
+            (antigo/nome).write_bytes(b"adulterado")
+            for falha in ("hash", "auditoria"):
+                saida = raiz/falha
+                (saida/"triagem").mkdir(parents=True)
+                with self.assertRaisesRegex(ValueError, "integridade" if falha == "hash" else falha):
+                    recuperar(raiz, saida, progresso)
+                diario.write_text(diario.read_text().replace("5 0 0", "5 0 1"))
+
+    def test_fluxo_integral_com_retomada(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        from a3 import triagem
+        from executor import medir
+        from resumo_a3 import reunir, selecionar
+        with tempfile.TemporaryDirectory() as temp:
+            raiz = Path(temp)
+            diario = raiz/"monitor.txt"
+            diario.write_text("t retomar OK\n")
+            recuperados = {}
+            for fase in ("triagem", "normal", "carga"):
+                (raiz/fase).mkdir()
+                if fase == "triagem":
+                    lotes = triagem()
+                elif fase == "normal":
+                    lotes = selecionar(raiz)
+                    (raiz/"plano.txt").write_text("\n".join(lotes))
+                for n, lote in enumerate(lotes):
+                    indice = int(lote.split("-")[-1])
+                    log = raiz/fase/(lote+".jsonl")
+                    with log.open("w", encoding="utf8") as f:
+                        for pos, i in enumerate([indice] if indice else [1, *range(1, 11)]):
+                            item = dict(lote=lote, caso=f"p{i:02}", classe="cotidiano",
+                                        aquecimento=not indice and pos == 0, selo="s", resultado="ok",
+                                        previstos=1, recebidos=1, recursos=[], rtf=.1,
+                                        tempos=dict(transcricao=20, pausa=20, previa=None,
+                                                    carga_inicio=None, tarefas=[]),
+                                        **medir("um", "um", ""))
+                            print(json.dumps(item), file=f)
+                    if n % 2:
+                        recuperados[fase+"-"+lote] = "anterior"
+                    else:
+                        with diario.open("a") as f:
+                            print(f"t {fase}-{lote} OK", file=f)
+                (raiz/"retomados.json").write_text(json.dumps(recuperados))
+            resumo = reunir(raiz)
+            self.assertEqual(sum(x["n"] for x in resumo.values()), 1160)
+            self.assertEqual(sum(x["n"] for k, x in resumo.items() if k.startswith("triagem/")), 200)
+            (raiz/"plano.txt").write_text("plano alterado")
+            with self.assertRaisesRegex(ValueError, "plano"):
+                reunir(raiz)
 
     def test_matriz(self):
         lotes = list(plano())
