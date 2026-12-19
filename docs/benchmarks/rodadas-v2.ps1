@@ -80,6 +80,12 @@ function Executar-A2([string]$etapa, [string]$argumentos) {
     }
     $eventos = Receber-A2 "^EVENTOS $($p.Id) \d+ \d+$"
     if (!$A3) { Confirmar-OfflineA2 }
+    if ($A3 -and $p.ExitCode -eq 42 -and !$rede -and $eventos -match ' 0 0$' -and
+        $etapa -match '^(triagem|normal|carga)-' -and
+        (Get-Content -LiteralPath $log -First 1) -eq "PID $($p.Id)") {
+        Registrar-A2 "$etapa FALHA_TRANSCRICAO"
+        return $false
+    }
     if ($rede -or $p.ExitCode -ne 0 -or (Get-Content -LiteralPath $log -First 1) -ne "PID $($p.Id)") {
         if ($A3 -and $etapa -like 'prova-*') {
             Write-Host "Diagnostico privado: $erro" -ForegroundColor Yellow
@@ -93,6 +99,7 @@ function Executar-A2([string]$etapa, [string]$argumentos) {
         if ($eventos -notmatch ' 0 1$') { throw 'Controle sem bloqueio inequivoco' }
     } elseif ($eventos -notmatch ' 0 0$') { throw 'Atividade de rede detectada' }
     Registrar-A2 "$etapa OK"
+    if ($A3 -and $etapa -match '^(triagem|normal|carga)-') { return $true }
 }
 function Registrar-AmbienteA2 {
     $os = Get-CimInstance Win32_OperatingSystem
@@ -192,6 +199,7 @@ public static class FundoA3 {
                 Executar-A2 "prova-$motor" "a3.py prova $motor"
             }
             Copy-Item "$env:LOCALAPPDATA\Enuncy-A3\integridade.json" $destino
+            $incompleta = $false
             $progresso = Abrir-ProgressoA3
             foreach ($fase in 'triagem','normal','carga') {
                 New-Item -ItemType Directory -Path (Join-Path $destino $fase) | Out-Null
@@ -211,21 +219,13 @@ public static class FundoA3 {
                 $serie = Join-Path $destino $fundo
                 if ($fundo -eq 'carga') { [FundoA3]::Iniciar() }
                 try {
-                    $n = 0
-                    foreach ($lote in $lotes) {
-                        $n++
-                        if ($retomados."$fundo-$lote") { continue }
-                        Write-Host "$fundo $n/$($lotes.Count) - para parar crie PARAR.txt na pasta A3."
-                        $estado = Aguardar-RecursosA3 ($lote -notlike 'cpu-*')
-                        $dados.fundo = "$fundo, $estado, $(@(Get-Process).Count) processos"
-                        $dados.reinicio = $false
-                        $json = $dados | ConvertTo-Json
-                        [IO.File]::WriteAllText((Join-Path $serie "$lote.json"), $json, $utf)
-                        Executar-A2 "$fundo-$lote" "a3.py ""$Raiz"" ""$serie"" $lote"
-                        Salvar-LoteA3 $fundo $lote
+                    if (!(Executar-FaseA3)) {
+                        if ($fundo -eq 'triagem') { throw 'Triagem incompleta apos duas tentativas. Lotes aprovados salvos.' }
+                        $incompleta = $true
                     }
                 } finally { [FundoA3]::Parar() }
             }
+            if ($incompleta) { throw 'Validacao incompleta. Confira as falhas preservadas.' }
             Executar-A2 resumo "resumo_a3.py ""$destino"""
         } else {
             $selo = Join-Path $pasta 'v2.lock'

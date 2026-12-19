@@ -43,6 +43,7 @@ def interferencia(serie):
 def resumir(itens):
     tempos = [i["tempos"] for i in itens]
     return dict(n=len(itens),
+                intervalos_estimados=sum(len(a.get("reparos", [])) for t in tempos for a in t["tarefas"]),
                 carga_alta=sum(i["interferencia"] == "alta" for i in itens),
                 cobertura_insuficiente=sum(i["interferencia"] == "incompleta" for i in itens),
                 wer=taxa(itens, "palavra"), cer=taxa(itens, "caractere"),

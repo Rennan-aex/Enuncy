@@ -27,3 +27,31 @@ try {
 } finally { Pop-Location }
 if (!(Test-Path "$novo\triagem\$lote.jsonl")) { throw 'Ausente' }
 Write-Host 'Recibo e recuperacao OK'
+
+# Simula uma falha local recuperavel, sem executar modelos.
+$fundo = 'triagem'
+$serie = Join-Path $destino $fundo
+$lotes = @('pronto','falha','outro')
+$retomados = @{ 'triagem-pronto' = 'anterior' }
+$dados = @{}
+$ordem = [Collections.Generic.List[string]]::new()
+function Aguardar-RecursosA3 { return 'simulado' }
+function Executar-A2($etapa, $argumentos) {
+    $ordem.Add($etapa)
+    foreach ($nome in "$fundo\$lote.jsonl","$etapa.txt","$etapa-erro.txt") {
+        [IO.File]::WriteAllText((Join-Path $destino $nome),'teste',$utf)
+    }
+    return ($ordem.Count -gt 1)
+}
+if (!(Executar-FaseA3)) { throw 'Retentativa' }
+if (($ordem -join ',') -ne 'triagem-falha,triagem-outro,triagem-falha') { throw 'Ordem' }
+if (!(Test-Path "$serie\falha.jsonl.falha-1") -or !(Test-Path "$progresso\triagem-falha.json")) { throw 'Historico' }
+$lotes = @('persistente')
+function Executar-A2($etapa, $argumentos) {
+    foreach ($nome in "$fundo\$lote.jsonl","$etapa.txt","$etapa-erro.txt") {
+        [IO.File]::WriteAllText((Join-Path $destino $nome),'teste',$utf)
+    }
+    return $false
+}
+if ((Executar-FaseA3) -or (Test-Path "$progresso\triagem-persistente.json")) { throw 'Aprovacao indevida' }
+Write-Host 'Fila e falha persistente OK'

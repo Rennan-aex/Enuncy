@@ -42,6 +42,33 @@ def janelas(n, progressiva):
         yield max(0, fim - 500) if progressiva else 0, fim
 
 
+class FalhaTranscricao(Exception):
+    """Permite repetir o lote inteiro em outro processo após auditoria."""
+
+
+def temporizar(tokens, duracao):
+    """Interpola só intervalos ausentes ou invertidos. Não altera o texto."""
+    saida = list(tokens)
+    reparos = []
+    i = 0
+    while i < len(tokens):
+        if 0 <= tokens[i][0] <= tokens[i][1]:
+            i += 1
+            continue
+        primeiro = i
+        while i < len(tokens) and not 0 <= tokens[i][0] <= tokens[i][1]:
+            i += 1
+        inicio = min(duracao, tokens[primeiro-1][1]) if primeiro else 0
+        fim = min(duracao, tokens[i][0]) if i < len(tokens) else duracao
+        if fim < inicio:
+            inicio = fim = (inicio + fim) // 2
+        limites = [inicio + (fim-inicio)*k//(i-primeiro) for k in range(i-primeiro+1)]
+        for j, (a, b) in enumerate(zip(limites, limites[1:]), primeiro):
+            reparos.append((j, *tokens[j][:2], a, b))
+            saida[j] = (a, b, tokens[j][2])
+    return saida, reparos
+
+
 def unir(partes):
     # Congelar até o centro da interseção. Agrupar tokens BPE antes de cortar.
     palavras = []
@@ -102,8 +129,8 @@ class Motor:
     def inferir(self, audio):
         tokens = []
         callback = TOKEN(lambda a, b, s: tokens.append((a, b, s)))
-        exigir(self.lib.transcrever(self.ctx, audio, len(audio)//2, self.vad, callback) == 0,
-               "inferencia")
+        if self.lib.transcrever(self.ctx, audio, len(audio)//2, self.vad, callback) != 0:
+            raise FalhaTranscricao("inferencia")
         return tokens
 
     def fechar(self):
@@ -133,15 +160,19 @@ def ensaio(audio, motor, progressiva, coleta, ultimo):
     def executar(a, b, entrada, lote):
         carga.result()
         inicio = ms()
-        tokens = motor.inferir(b"".join(lote))
+        tokens, reparos = temporizar(motor.inferir(b"".join(lote)), (b-a)*20)
         partes.append((a*20, b*20, tokens))
-        texto, cortes = unir(partes)
+        try:
+            texto, cortes = unir(partes)
+            janela = b"".join(t[2] for t in tokens).decode()
+        except UnicodeDecodeError as erro:
+            raise FalhaTranscricao("texto da janela") from erro
         fim = ms()
         if texto and b < n and tempos["previa"] is None:
             tempos["previa"] = fim
         tempos["tarefas"].append(dict(de=a, ate=b, entrada=entrada, inicio=inicio,
-                                      fim=fim, texto=texto, tokens=len(tokens),
-                                      janela=b"".join(t[2] for t in tokens).decode()))
+                                      fim=fim, texto=texto, tokens=len(tokens), reparos=reparos,
+                                      janela=janela))
         return texto, cortes
 
     try:
@@ -174,7 +205,7 @@ def ensaio(audio, motor, progressiva, coleta, ultimo):
         if ultimo:
             motor.fechar()
         recursos = coleta.finalizar(zero)
-    exigir(not coleta.falha and not executor.tentativas, "monitoramento")
+        exigir(not coleta.falha and not executor.tentativas, "monitoramento")
     return dict(bruto=bruto, cortes=cortes, tempos=tempos, rtf=trabalho/(20*n),
                 previstos=n, recebidos=len(quadros), recursos=recursos)
 
@@ -241,4 +272,9 @@ if __name__ == "__main__":
             motor.arquivo = bytes(base / "ausente.bin")
             exigir(not motor.lib.abrir(motor.arquivo, 0) and not executor.tentativas, "ausente")
         else:
-            executar(base, raiz_local(sys.argv[1]), raiz_local(sys.argv[2]), sys.argv[3])
+            try:
+                executar(base, raiz_local(sys.argv[1]), raiz_local(sys.argv[2]), sys.argv[3])
+            except FalhaTranscricao:
+                import traceback
+                traceback.print_exc()
+                sys.exit(42 if not executor.tentativas else 1)
