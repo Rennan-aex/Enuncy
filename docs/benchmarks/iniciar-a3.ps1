@@ -32,13 +32,20 @@ try {
     foreach ($nome in 'g++.exe','tar.exe','curl.exe','python.exe','nvidia-smi.exe') {
         $null = Get-Command $nome -ErrorAction Stop
     }
-    $vram = nvidia-smi.exe --query-gpu=memory.free --format=csv,noheader,nounits
-    if ($LASTEXITCODE -or [int]$vram -lt 5120 -or (Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory -lt 5242880) {
-        throw 'Feche aplicativos ate ter pelo menos 5 GiB livres de RAM e VRAM'
-    }
+    do {
+        $vram = nvidia-smi.exe --query-gpu=memory.free --format=csv,noheader,nounits
+        if ($LASTEXITCODE -or $vram -notmatch '^\d+$') { throw 'Confira a GPU' }
+        $ram = [int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1024)
+        Write-Host "Livres: RAM $ram MiB, VRAM $vram MiB."
+        if ([int]$vram -ge 5120 -and $ram -ge 5120) { break }
+        Write-Host 'Preparacao requer 5120 MiB livres de RAM e VRAM. Feche aplicativos pesados.' -ForegroundColor Yellow
+        if ($Verificar) { break }
+        if (Test-Path "$base\PARAR.txt") { throw 'Parada solicitada' }
+        Start-Sleep -Seconds 10
+    } while ($true)
     if ((Get-PSDrive C).Free -lt 16GB) { throw 'Libere pelo menos 16 GiB de disco' }
     if ($Verificar) {
-        & "$PSScriptRoot\rodadas-v2.ps1" -Raiz $Raiz -Verificar
+        & "$PSScriptRoot\rodadas-v2.ps1" -Raiz $Raiz -A3 -Verificar
         if (!$?) { throw 'Pre-requisitos A2' }
         return
     }
@@ -60,7 +67,7 @@ public class EnergiaA3 {
         Completar-A3 'cpu.zip' "$gh/whisper-bin-x64.zip" 9168428
         & "$PSScriptRoot\preparar-a3.ps1"
     }
-    Write-Host 'A3 completa. Reserve pelo menos 16 horas, sem suspender ou usar o PC.'
+    Write-Host 'A3: triagem e validacao. Internet liberada para os outros programas. Evite suspender o PC.'
     & "$PSScriptRoot\rodadas-v2.ps1" -Raiz $Raiz -A3
 } catch {
     Write-Host "Preparacao interrompida. $($_.Exception.Message)" -ForegroundColor Yellow

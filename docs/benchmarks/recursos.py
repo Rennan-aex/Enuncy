@@ -98,6 +98,11 @@ class Coleta:
         dados = {k: self.valores(k) for k in CONTADORES}
         nome = next((k for k, v in dados["pid"].items() if v == os.getpid()), None)
         prefixo = f"pid_{os.getpid()}_"
+        externos = {}
+        for chave, uso in dados["gpu"].items():
+            if chave.startswith("pid_") and not chave.startswith(prefixo):
+                motor = chave.partition("_luid_")[2]
+                externos[motor] = externos.get(motor, 0) + uso
         for proc in (False, True):
             def memoria(k):
                 valores = dados[k + ("_proc" if proc else "")]
@@ -117,6 +122,7 @@ class Coleta:
                 ns=marca, fase=fase, alvo="processo" if proc else "sistema",
                 cpu=cpu / (os.cpu_count() if proc else 1) if cpu is not None else None,
                 gpu=min(100, max(motores.values())) if motores else None,
+                gpu_externa=min(100, max(externos.values())) if externos and not proc else None,
                 ram_residente=dados["residente"].get(nome) if proc else
                 (self.ram - livre if self.ram is not None and livre is not None else None),
                 ram_comprometida=dados["privada"].get(nome) if proc else dados["commit"].get("total"),
