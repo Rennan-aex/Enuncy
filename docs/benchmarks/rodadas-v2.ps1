@@ -81,6 +81,12 @@ function Executar-A2([string]$etapa, [string]$argumentos) {
     $eventos = Receber-A2 "^EVENTOS $($p.Id) \d+ \d+$"
     if (!$A3) { Confirmar-OfflineA2 }
     if ($rede -or $p.ExitCode -ne 0 -or (Get-Content -LiteralPath $log -First 1) -ne "PID $($p.Id)") {
+        if ($A3 -and $etapa -like 'prova-*') {
+            Write-Host "Diagnostico privado: $erro" -ForegroundColor Yellow
+            if (Select-String -LiteralPath $erro -SimpleMatch 'CUDA indisponivel' -Quiet) {
+                throw "Falha em $etapa. O motor nao reconheceu CUDA0. Nenhuma medicao iniciada."
+            }
+        }
         throw "Falha em $etapa. Confira o registro local."
     }
     if ($etapa -eq 'controle') {

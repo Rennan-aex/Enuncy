@@ -6,6 +6,33 @@ from a3 import ensaio, janelas, plano, unir
 
 
 class Transcricao(unittest.TestCase):
+    def test_carga_cuda_antes_da_descoberta(self):
+        from pathlib import Path
+        from unittest.mock import Mock, patch
+        from a3 import Motor
+
+        base = Path.cwd()
+        carregadas = []
+        ggml = Mock()
+
+        def abrir(caminho):
+            carregadas.append(Path(caminho))
+            return ggml if Path(caminho).name == "ggml.dll" else Mock()
+
+        def descobrir(pasta):
+            ggml.ggml_backend_dev_by_name.return_value = base/"cuda"/"ggml-cuda.dll" in carregadas
+
+        ggml.ggml_backend_load_all_from_path.side_effect = descobrir
+        with patch("a3.os.add_dll_directory", create=True), patch("a3.ct.CDLL", side_effect=abrir):
+            Motor(base, "cpu", False)
+            self.assertEqual([x.name for x in carregadas], ["ggml.dll", "a3.dll", "whisper.dll"])
+            Motor(base, "turbo8", True)
+            ggml.ggml_backend_dev_by_name.assert_called_once_with(b"CUDA0")
+            ggml.ggml_backend_load_all_from_path.side_effect = None
+            ggml.ggml_backend_dev_by_name.return_value = None
+            with self.assertRaisesRegex(ValueError, "CUDA indisponivel"):
+                Motor(base, "turbo8", True)
+
     def test_interferencia(self):
         from resumo_a3 import interferencia
         serie = [dict(ms=10, cpu=85, alvo="sistema", gpu_externa=10),
