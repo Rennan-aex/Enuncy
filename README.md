@@ -77,4 +77,4 @@ Na bandeja, manter apenas controles essenciais e atalhos. Sem captura em repouso
 
 Separar captura, inferência, edição e inserção para trocar modelos sem reescrever a interface. Validar instalação e execução sem rede com dependências e pesos disponíveis localmente. Conferir licenças antes de redistribuir componentes.
 
-**Meta a medir** — texto revisado em 2 a 3 segundos após a pausa em ditados cotidianos com modelos carregados. Medir separadamente partida a frio, ditados longos, perda da primeira sílaba, qualidade em PT-BR, uso de CPU, RAM e VRAM. Referência inicial de 16 GB de RAM e RTX 4060 de 8 GB. Ainda não há benchmarks nem requisitos mínimos confirmados.
+**Meta a medir** — texto revisado em 2 a 3 segundos após a pausa em ditados cotidianos com modelos carregados. Medir separadamente partida a frio, ditados longos, perda da primeira sílaba, qualidade em PT-BR, uso de CPU, RAM e VRAM. Referência inicial de 16 GB de RAM e RTX 4060 de 8 GB. Os [primeiros resultados pessoais de transcrição](docs/benchmarks/resultados-a3.md) ainda não confirmam a meta com revisão nem os requisitos mínimos.
