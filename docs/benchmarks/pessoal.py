@@ -17,6 +17,38 @@ TERMO = ("Confirmo que sou o único participante e usarei apenas minha voz e son
          "ferramenta e excluindo a campanha, originais e cópias. Autorizo?")
 
 
+# Rascunhos derivados exclusivamente dos roteiros públicos.
+SUGESTOES = {
+    "p01": ("Lei", "README e último commit no GitHub|Não alterar arquivos antes de explicar o problema"),
+    "p02": ("No", "Backend em Python|pytest sem cache|Só os três primeiros erros"),
+    "p03": ("A", "Dois cadernos|No sábado|Até quarenta e cinco reais"),
+    "p04": ("Se", "Build do Docker falhou, conferir variáveis de ambiente|Passou, abrir pull request em rascunho e aguardar revisão"),
+    "p05": ("O", "Mudanças no TypeScript|Comparar interfaces antiga e nova|Exemplo com React"),
+    "p06": ("A", "Feira em doze de março às oito e meia|Sair quinze minutos antes|Levar uma sacola"),
+    "p07": ("Cri", "Função em C++ para ler WAV|Duração em milissegundos|Sem carregar tudo na memória"),
+    "p11": ("In", "Duas hipóteses para lentidão da API em Rust|Não aumentar timeout nem reiniciar servidor"),
+    "p12": ("A", "Visual Studio Code|Hook de autenticação|Verificar se o token expira depois de vinte minutos"),
+    "p13": ("Lem", "Devolver bicicleta em vinte e sete de agosto às dezoito horas|Taxa de doze reais e noventa centavos"),
+    "p14": ("Se", "PostgreSQL com índice certo, manter schema|Caso contrário, propor migração reversível e estimar impacto"),
+    "p15": ("Ex", "Em JSON|Preservar ordem original das colunas"),
+    "p16": ("A", "Falta reservar salão para a festa|Verificar se cabem trinta pessoas sem a mesa do fundo"),
+    "p17": ("No", "Windows e CMake|Release com CUDA|Registrar pico de memória da GPU"),
+}
+
+
+def rascunho(i):
+    if i not in SUGESTOES:
+        return {}
+    silaba, fatos = SUGESTOES[i]
+    revisao = {
+        "p03": "Anota aí, comprar dois cadernos no sábado, por até quarenta e cinco reais.",
+        "p15": "Exporte a lista em JSON e preserve a ordem original das colunas.",
+        "p16": PLANO[i][1].replace("Hum... será", "Será"),
+    }.get(i, PLANO[i][1])
+    return dict(primeira_silaba=silaba, fatos=fatos.replace("|", "\n"), revisao=revisao,
+                retificacao={"p03": "No sábado", "p15": "Em JSON"}.get(i, ""))
+
+
 def dados(i):
     n = int(i[1:])
     return ("ajuste" if n <= 10 else "reserva",

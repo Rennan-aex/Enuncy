@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 from corpus import digest, preparar
-from pessoal import Campanha, PLANO, avaliar, consentir, dados
+from pessoal import Campanha, PLANO, avaliar, consentir, dados, rascunho
 
 
 def sinal(n, segundos=6):
@@ -19,6 +19,19 @@ class Artificial(unittest.TestCase):
         self.r = Path(tmp.name)
         for nome in ("Tecnica", "Gravacoes", "Importar"):
             (self.r/nome).mkdir()
+
+    def test_sugestoes(self):
+        for i in PLANO:
+            d = rascunho(i)
+            if dados(i)[1] != "cotidiano":
+                self.assertEqual(d, {})
+                continue
+            self.assertEqual(set(d), {"revisao", "primeira_silaba", "fatos", "retificacao"})
+            self.assertTrue(d["revisao"] and d["primeira_silaba"] and d["fatos"])
+            self.assertEqual(bool(d["retificacao"]), i in ("p03", "p15"))
+            if d["retificacao"]:
+                self.assertIn(d["retificacao"], d["fatos"].splitlines())
+                self.assertIn(d["retificacao"].lower(), d["revisao"].lower())
 
     def test_limites(self):
         a = Campanha(self.r)

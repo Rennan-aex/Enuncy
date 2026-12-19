@@ -10,7 +10,7 @@ from threading import Thread
 
 from corpus import digest, exigir, ler, pcm, raiz_local, validar_item
 from gravador import ouvir
-from pessoal import Campanha, PLANO, TERMO, consentir, dados, gravar, permissao
+from pessoal import Campanha, PLANO, TERMO, consentir, dados, gravar, permissao, rascunho
 
 BIN = shutil.which("ffmpeg")
 FF = [BIN, "-hide_banner", "-loglevel", "error"]
@@ -53,7 +53,7 @@ class Janela:
         self.texto.pack(fill="both", expand=True, padx=32)
         linha = ttk.Frame(w)
         linha.pack(pady=10)
-        self.mic = ttk.Combobox(linha, values=microfones(), state="readonly", width=38)
+        self.mic = ttk.Combobox(linha, values=microfones() if len(self.a.c)<20 else (), state="readonly", width=38)
         self.mic.pack(side="left")
         if self.mic["values"]:
             self.mic.current(0)
@@ -99,13 +99,16 @@ class Janela:
             self.modo()
         else:
             self.i = next((i for i in PLANO if a.f[i]["estado"] != "conferida"), None)
+            total = sum(f["estado"] == "conferida" for f in a.f.values())
+            self.titulo["text"] = f"Referências conferidas    ·    {total} de 20"
+            self.barra["value"] = total
             self.guia["text"] = "Coleta completa"
             texto = "Volte à conversa para validar e congelar a campanha."
             self.modo()
             if self.i:
                 texto = self.i + " · " + PLANO[self.i][1]
                 self.buf = pcm(a.r, a.c[self.i])
-                self.info["text"] = "Confira a proposta com o áudio ou volte à conversa para ajuda."
+                self.info["text"] = "Clique em Conferir para ouvir e corrigir. Se houver corte ou outra voz, pare e anote o código."
                 self.modo("Ouvir", "Conferir")
         self.texto.configure(state="normal")
         self.texto.delete("1.0", "end")
@@ -211,24 +214,71 @@ class Janela:
         a, i = self.a, self.i
         c, f = a.c[i].copy(), a.f[i].copy()
         d = tk.Toplevel(self.w)
-        d.title("Ouça antes de confirmar. Corrija as propostas.")
+        d.title(f"{i} · {c['particao']} · Confira as sugestões com o áudio")
         d.grab_set()
+        sugestoes = rascunho(i)
+        barra = ttk.Frame(d)
+        barra.pack(pady=6)
+        pos = tk.IntVar(d, 0)
+        def tocar(inteiro=False):
+            permissao(a.r)
+            inicio = pos.get()*32000
+            trecho = bytes(self.buf if inteiro else self.buf[inicio:inicio+8*32000])
+            erros = []
+            def reproduzir():
+                try:
+                    ouvir(trecho)
+                except Exception:
+                    erros.append("Não foi possível reproduzir. Confira a saída de áudio.")
+            t = Thread(target=reproduzir, daemon=True)
+            for b in [*barra.winfo_children(), aceitar]:
+                b.configure(state="disabled")
+            d.protocol("WM_DELETE_WINDOW", lambda: None)
+            t.start()
+            def aguardar():
+                if t.is_alive():
+                    d.after(100, aguardar)
+                    return
+                d.protocol("WM_DELETE_WINDOW", d.destroy)
+                for b in [*barra.winfo_children(), aceitar]:
+                    b.configure(state="normal")
+                if erros:
+                    msg.showerror("Áudio", erros[0], parent=d)
+            aguardar()
+        ttk.Button(barra, text="Ouvir tudo", command=lambda: tocar(True)).pack(side="left")
+        if c["classe"] == "longo":
+            tk.Spinbox(barra, from_=0, to=(len(self.buf)-1)//32000, width=4,
+                       textvariable=pos, state="readonly").pack(side="left")
+            ttk.Button(barra, text="Ouvir 8 s a partir desse segundo", command=tocar).pack(side="left")
         campos = {}
         if c["grupo"]:
             for k, label in [("literal", "Fala exata, incluindo hesitações"), ("revisao", "Revisão aceitável"),
-                             ("fatos", "Fatos protegidos, um por linha"), ("retificacao", "Correção final, igual a um fato, se houver"),
+                             ("fatos", "Fatos protegidos, um por linha"), ("retificacao", "Correção final, se houver (será incluída nos fatos)"),
                              ("primeira_silaba", "Primeira sílaba ouvida")]:
                 ttk.Label(d, text=label).pack()
-                x = campos[k] = tk.Text(d, height=4 if len(campos)<3 else 1, wrap="word")
-                x.insert("end", c.get(k) or "")
+                x = campos[k] = tk.Text(d, height=3 if len(campos)<3 else 1, wrap="word", undo=True)
+                x.insert("end", sugestoes.get(k, c.get(k) or ""))
                 x.pack()
+                if k == "literal" and c["classe"] == "longo":
+                    def copiar():
+                        if not campos["revisao"].get("1.0", "end").strip():
+                            campos["revisao"].insert("1.0", campos["literal"].get("1.0", "end-1c"))
+                    ttk.Button(d, text="Copiar fala para revisão vazia", command=copiar).pack()
+        else:
+            ttk.Label(d, text=PLANO[i][1] + " Confirme apenas se não houver fala.").pack()
         def confirmar():
+            permissao(a.r)
             for k, x in campos.items():
                 v = x.get("1.0", "end").strip()
                 if k == "primeira_silaba":
                     f[k] = v
                 else:
                     c[k] = v.splitlines() if k == "fatos" else v or None
+            if c["grupo"]:
+                exigir(c["literal"] and c["revisao"] and c["fatos"] and f["primeira_silaba"],
+                       "Preencha fala, revisão, fatos e primeira sílaba.")
+                if c["retificacao"] and c["retificacao"] not in c["fatos"]:
+                    c["fatos"].append(c["retificacao"])
             f.update(estado="conferida", fatos_conferidos=True, variantes_conferidas=True)
             validar_item(c, f)
             gravar(a.t/i, [[c, f]])
@@ -236,8 +286,9 @@ class Janela:
             a.relatorio()
             d.destroy()
             self.atualizar()
-        ttk.Button(d, text="Ouvi e conferi a referência, os fatos e a ausência de variantes entre sessões",
-                   command=confirmar).pack(pady=16)
+        aceitar = ttk.Button(d, text="Ouvi e conferi a referência, os fatos e a ausência de variantes entre sessões",
+                             command=confirmar)
+        aceitar.pack(pady=10)
 
     def fechar(self):
         if self.proc:
