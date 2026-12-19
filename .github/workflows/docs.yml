@@ -25,3 +25,4 @@ jobs:
       - run: python -B docs/benchmarks/test_coleta.py -v
       - run: python -B docs/benchmarks/test_pessoal.py -v
       - run: python -B docs/benchmarks/test_a3.py -v
+      - run: python -B docs/benchmarks/test_a4.py -v
