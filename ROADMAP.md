@@ -2,7 +2,7 @@
 
 [Produto e requisitos](README.md) · [Fluxo dos agentes](AGENTS.md)
 
-**A2 concluída na fase pessoal v2** — [Campanha e evidências](docs/benchmarks/pessoal.md) com 20 referências conferidas e congeladas. Duas rodadas simuladas de ajuste com isolamento externo e auditoria por processo entregaram 7.512 quadros cada, sem perdas, duplicações ou eventos de conexão dos executores. A reserva ficou fora da reprodução. A3 não iniciada.
+**A2 concluída na fase pessoal v2** — [Campanha e evidências](docs/benchmarks/pessoal.md) com 20 referências conferidas e congeladas. Duas rodadas simuladas de ajuste com isolamento externo e auditoria por processo entregaram 7.512 quadros cada, sem perdas, duplicações ou eventos de conexão dos executores. A reserva ficou fora da reprodução. A3 em preparação. O [assistente de transcrição](docs/benchmarks/a3.md) aguarda execução offline pelo titular. Ainda não há medições de modelos.
 
 Cada bloco começa por uma etapa de planejamento. Em X0, leia os requisitos, defina escolhas, riscos, dependências e testes, e desdobre apenas esse bloco em X1, X2 e quantas entregas pequenas forem necessárias. Registre o plano aqui ou vincule um documento se for extenso. Planejamento termina com critérios verificáveis para X1. Aguarde uma tarefa de implementação para começar X1.
 
@@ -33,7 +33,7 @@ Cada etapa depende da anterior. Registrar instruções reproduzíveis no reposit
 | --- | --- | --- |
 | [x] A1 | [Protocolo e manifesto v1](docs/benchmarks/README.md), [rubrica](docs/benchmarks/rubrica.md), [inventário](docs/benchmarks/licencas.md) e exemplos fictícios | Seguir o roteiro abaixo em checkout limpo, validar os exemplos positivos e negativos e recalcular a amostra à mão. Sem pesos ou gravações |
 | [x] A2 | Corpus pessoal autorizado e executor offline com relógio, coleta de recursos e reprodução em tempo real | Validar todos os itens, congelar partições e executar duas vezes com resposta simulada. Conferir ordem, quadros e métricas esperadas. Injetar atraso, erro de hash e arquivo ausente, sem busca na rede |
-| [ ] A3 | Tabela de transcrição isolada | Rodar a matriz de fala sem revisor, comparar com e sem VAD nos finalistas e repetir a opção leve na CPU. Relatar erros por classe e selecionar até dois candidatos ou justificar reprovação |
+| [ ] A3 | [Bancada e tabela de transcrição isolada](docs/benchmarks/a3.md) | Rodar a matriz de fala sem revisor, comparar com e sem VAD nos finalistas e repetir a opção leve na CPU. Relatar erros por classe e selecionar até dois candidatos ou justificar reprovação |
 | [ ] A4 | Tabela de revisão isolada | Comparar cada revisor à saída sem revisão nas mesmas entradas congeladas, pontuar às cegas e repetir o menor na CPU. Selecionar até dois ou registrar ausência de ganho seguro |
 | [ ] A5 | Ensaio combinado e ciclo de vida | Cruzar os finalistas, medir pausa realista, pressão de memória e descarregamento. Repetir o par leve em CPU. Exercitar silêncio, falha de carga, revisão atrasada e cancelamento. Registrar inviabilidade se faltar candidato |
 | [ ] A6 | Registro de decisão em `docs/decisions/` e atualização do README e roadmap | Reproduzir a escolha em nova sessão com a partição reservada, conferir cortes e licenças, publicar agregados e limitações. Se bloqueado antes do ensaio, reproduzir a causa e listar a evidência faltante |

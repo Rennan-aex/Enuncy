@@ -1,5 +1,5 @@
 # Windows PowerShell 5.1 comum. O monitor elevado nao recebe a raiz privada.
-param([Parameter(Mandatory)][string]$Raiz, [switch]$Verificar)
+param([Parameter(Mandatory)][string]$Raiz, [switch]$Verificar, [switch]$A3)
 $ErrorActionPreference = 'Stop'
 $usuario = [Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent())
 if ($usuario.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { throw 'Use terminal comum' }
@@ -51,12 +51,18 @@ function Executar-A2([string]$etapa, [string]$argumentos) {
     $inicio.CreateNoWindow = $true
     $inicio.RedirectStandardOutput = $true
     $inicio.RedirectStandardError = $true
+    $relogio = [Diagnostics.Stopwatch]::StartNew()
     $p = [Diagnostics.Process]::Start($inicio)
     $stdout = $p.StandardOutput.ReadToEndAsync()
     $stderr = $p.StandardError.ReadToEndAsync()
     Registrar-A2 "$etapa PID $($p.Id)"
     $rede = $false
     while (!$p.WaitForExit(1000)) {
+        if ($A3 -and ($relogio.Elapsed.TotalSeconds -ge 540 -or $rede -or $monitor.HasExited)) {
+            $p.Kill()
+            Registrar-A2 'Interrompido por tempo, rede ou monitor'
+            break
+        }
         foreach ($adaptador in [Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces()) {
             if ($adaptador.OperationalStatus -eq 'Up' -and $adaptador.GetIPProperties().GatewayAddresses.Count) { $rede = $true }
         }
@@ -93,6 +99,25 @@ function Registrar-AmbienteA2 {
     [IO.File]::Replace($temp, $inventario, (Join-Path $destino "anterior-$rodada.json"))
 }
 try {
+    if ($A3) {
+        Add-Type -TypeDefinition @"
+using System.Threading;
+public static class FundoA3 {
+    static volatile bool ativo;
+    static Thread t;
+    public static void Iniciar() {
+        ativo = true;
+        t = new Thread(() => { while (ativo) Thread.SpinWait(10000); });
+        t.IsBackground = true;
+        t.Start();
+    }
+    public static void Parar() {
+        ativo = false;
+        if (t != null) t.Join();
+    }
+}
+"@
+    }
     $trava = [IO.File]::Open((Join-Path $pasta 'janela.lock'),'Open','ReadWrite','None')
     if (Get-Process python -ErrorAction SilentlyContinue) { throw 'Feche outras instancias do Python' }
     $inventario = Join-Path $pasta 'ambiente.json'
@@ -104,7 +129,14 @@ try {
     $virtual = @(Get-NetIPAddress -InterfaceAlias 'vEthernet (Default Switch)' -AddressFamily IPv4 -AddressState Preferred)
     if ($virtual.Count -ne 1) { throw 'Confira a rede privada do Hyper-V' }
     $cidr = "$($virtual[0].IPAddress)/$($virtual[0].PrefixLength)"
-    if ($Verificar) { Write-Host 'Pre-requisitos locais OK'; return }
+    if ($A3) {
+        $selo = Join-Path $pasta 'v2.lock'
+        if (!(Get-Item -LiteralPath $selo).IsReadOnly) { throw 'Confira o selo da A2' }
+        & "$PSScriptRoot\preparar-a3.ps1" -Verificar
+        $lotes = @(& $python -E -s -B -S "$PSScriptRoot\a3.py" plano)
+        if ($LASTEXITCODE -or $lotes.Count -ne 700) { throw 'Matriz A3' }
+    }
+    if ($Verificar) { $ok = $true; Write-Host 'Pre-requisitos locais OK'; return }
     $destino = (New-Item -ItemType Directory -Path (Join-Path $pasta "auditoria-$canal")).FullName
     $diario = Join-Path $destino 'monitor.txt'
     Registrar-A2 'Preparacao'
@@ -137,21 +169,52 @@ try {
         Executar-A2 testes 'test_a2.py'
         Executar-A2 coleta 'test_coleta.py'
         Executar-A2 sonda 'executor.py sondar'
-        $selo = Join-Path $pasta 'v2.lock'
-        if (!(Test-Path -LiteralPath $selo)) {
-            Executar-A2 congelar "executor.py v2 congelar ""$Raiz"""
-            (Get-Item -LiteralPath $selo).IsReadOnly = $true
-            Copy-Item -LiteralPath $selo -Destination $destino
-        } else { throw 'Selo existente. Verifique a campanha antes de retomar.' }
-        foreach ($rodada in 1,2) {
-            Registrar-AmbienteA2
-            Executar-A2 "rodada-$rodada" "executor.py v2 $rodada ""$Raiz"""
+        if ($A3) {
+            Executar-A2 ausente 'a3.py ausente'
+            foreach ($motor in 'turbo8','turbo16','large','small','cpu') {
+                Executar-A2 "prova-$motor" "a3.py prova $motor"
+            }
+            Copy-Item "$env:LOCALAPPDATA\Enuncy-A3\integridade.json" $destino
+            foreach ($fundo in 'normal','carga') {
+                $serie = (New-Item -ItemType Directory -Path (Join-Path $destino $fundo)).FullName
+                if ($fundo -eq 'carga') { [FundoA3]::Iniciar() }
+                try {
+                    $n = 0
+                    foreach ($lote in $lotes) {
+                        $n++
+                        Write-Host "$fundo $n/$($lotes.Count) - para parar crie PARAR.txt na pasta A3."
+                        if (Test-Path "$env:LOCALAPPDATA\Enuncy-A3\PARAR.txt") { throw 'Parada solicitada' }
+                        $os = Get-CimInstance Win32_OperatingSystem
+                        if ($os.FreePhysicalMemory -lt 2097152) { throw 'RAM insuficiente' }
+                        $dados.fundo = "$fundo, $($os.FreePhysicalMemory) KiB livres, $(@(Get-Process).Count) processos"
+                        $dados.reinicio = $false
+                        $json = $dados | ConvertTo-Json
+                        [IO.File]::WriteAllText((Join-Path $serie "$lote.json"), $json, $utf)
+                        Executar-A2 "$fundo-$lote" "a3.py ""$Raiz"" ""$serie"" $lote"
+                    }
+                } finally { [FundoA3]::Parar() }
+            }
+            Executar-A2 resumo "resumo_a3.py ""$destino"""
+        } else {
+            $selo = Join-Path $pasta 'v2.lock'
+            if (!(Test-Path -LiteralPath $selo)) {
+                Executar-A2 congelar "executor.py v2 congelar ""$Raiz"""
+                (Get-Item -LiteralPath $selo).IsReadOnly = $true
+                Copy-Item -LiteralPath $selo -Destination $destino
+            } else { throw 'Selo existente. Verifique a campanha antes de retomar.' }
+            foreach ($rodada in 1,2) {
+                Registrar-AmbienteA2
+                Executar-A2 "rodada-$rodada" "executor.py v2 $rodada ""$Raiz"""
+            }
         }
         $ok = $true
     } finally {
         $saida.WriteLine('FIM')
         $null = Receber-A2 '^RESTAURADO$'
         $restaurado = $true
+        if ($ok -and $A3) {
+            Rename-Item -LiteralPath (Join-Path $destino 'parcial.json') -NewName 'resumo.json'
+        }
     }
 } catch {
     if ($diario) { Registrar-A2 "Falha $($_.InvocationInfo.ScriptLineNumber) $($_.Exception.Message)" }
@@ -162,9 +225,10 @@ try {
     if ($monitor) { $null = $monitor.WaitForExit(30000) }
     if ($trava) { $trava.Dispose() }
     if (!$Verificar) {
-        if ($ok -and $restaurado) { Write-Host 'Duas rodadas concluidas.' -ForegroundColor Green }
+        if ($ok -and $restaurado) { Write-Host 'Rodadas concluidas.' -ForegroundColor Green }
         if ($monitor -and !$restaurado) { Write-Host 'Confira a restauracao do firewall e da auditoria.' }
-        Read-Host 'Pode reconectar a internet. Pressione Enter para fechar' | Out-Null
+        if ($monitor -and !$restaurado) { Read-Host 'Pressione Enter para fechar' | Out-Null }
+        else { Read-Host 'Pode reconectar a internet. Pressione Enter para fechar' | Out-Null }
     }
 }
 if (!$ok) { exit 1 }
