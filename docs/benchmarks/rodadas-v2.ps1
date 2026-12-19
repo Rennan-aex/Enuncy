@@ -1,5 +1,7 @@
 # Windows PowerShell 5.1 comum. O monitor elevado nao recebe a raiz privada.
-param([Parameter(Mandatory)][string]$Raiz, [switch]$Verificar, [switch]$A3)
+param([Parameter(Mandatory)][string]$Raiz, [switch]$Verificar, [switch]$A3, [switch]$A4)
+if ($A3 -and $A4) { throw 'Uma etapa por vez' }
+$dedicado = $A3 -or $A4
 $ErrorActionPreference = 'Stop'
 $usuario = [Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent())
 if ($usuario.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { throw 'Use terminal comum' }
@@ -39,7 +41,7 @@ function Receber-A2([string]$padrao) {
 }
 function Executar-A2([string]$etapa, [string]$argumentos) {
     Write-Host "Executando $etapa..."
-    if (!$A3) { Confirmar-OfflineA2 }
+    if (!$dedicado) { Confirmar-OfflineA2 }
     if ($etapa -eq 'controle') { $saida.WriteLine('CONTROLE') }
     else { $saida.WriteLine('INICIAR') }
     $null = Receber-A2 '^PRONTO \d+$'
@@ -58,12 +60,12 @@ function Executar-A2([string]$etapa, [string]$argumentos) {
     Registrar-A2 "$etapa PID $($p.Id)"
     $rede = $false
     while (!$p.WaitForExit(1000)) {
-        if ($A3 -and ($relogio.Elapsed.TotalSeconds -ge 540 -or $rede -or $monitor.HasExited)) {
+        if ($dedicado -and ($relogio.Elapsed.TotalSeconds -ge 540 -or $rede -or $monitor.HasExited)) {
             $p.Kill()
             Registrar-A2 'Interrompido por tempo, rede ou monitor'
             break
         }
-        if ($A3) { continue }
+        if ($dedicado) { continue }
         foreach ($adaptador in [Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces()) {
             if ($adaptador.OperationalStatus -eq 'Up' -and $adaptador.GetIPProperties().GatewayAddresses.Count) { $rede = $true }
         }
@@ -79,7 +81,7 @@ function Executar-A2([string]$etapa, [string]$argumentos) {
         if ($bloqueio -ne "BLOQUEADO $ip") { throw 'Destino do controle divergente' }
     }
     $eventos = Receber-A2 "^EVENTOS $($p.Id) \d+ \d+$"
-    if (!$A3) { Confirmar-OfflineA2 }
+    if (!$dedicado) { Confirmar-OfflineA2 }
     if ($A3 -and $p.ExitCode -eq 42 -and !$rede -and $eventos -match ' 0 0$' -and
         $etapa -match '^(triagem|normal|carga)-' -and
         (Get-Content -LiteralPath $log -First 1) -eq "PID $($p.Id)") {
@@ -113,7 +115,7 @@ function Registrar-AmbienteA2 {
     [IO.File]::Replace($temp, $inventario, (Join-Path $destino "anterior-$rodada.json"))
 }
 try {
-    if ($A3) {
+    if ($dedicado) {
         Add-Type -TypeDefinition @"
 using System.Threading;
 public static class FundoA3 {
@@ -133,7 +135,7 @@ public static class FundoA3 {
 "@
     }
     $trava = [IO.File]::Open((Join-Path $pasta 'janela.lock'),'Open','ReadWrite','None')
-    if (!$A3 -and (Get-Process python -ErrorAction SilentlyContinue)) { throw 'Feche outras instancias do Python' }
+    if (!$dedicado -and (Get-Process python -ErrorAction SilentlyContinue)) { throw 'Feche outras instancias do Python' }
     $inventario = Join-Path $pasta 'ambiente.json'
     $anterior = Get-Content -LiteralPath $inventario -Raw -Encoding UTF8 | ConvertFrom-Json
     $dados = & "$PSScriptRoot\ambiente.ps1" -Consultar
@@ -143,21 +145,26 @@ public static class FundoA3 {
     $virtual = @(Get-NetIPAddress -InterfaceAlias 'vEthernet (Default Switch)' -AddressFamily IPv4 -AddressState Preferred)
     if ($virtual.Count -ne 1) { throw 'Confira a rede privada do Hyper-V' }
     $cidr = "$($virtual[0].IPAddress)/$($virtual[0].PrefixLength)"
-    if ($A3) {
+    if ($dedicado) {
         $selo = Join-Path $pasta 'v2.lock'
         if (!(Get-Item -LiteralPath $selo).IsReadOnly) { throw 'Confira o selo da A2' }
         . "$PSScriptRoot\ambiente-a3.ps1"
         $python = Novo-PythonA3 $python $canal
-        if (!$Verificar) { & "$PSScriptRoot\preparar-a3.ps1" -Verificar }
-        $lotes = @(& $python -E -s -B -S "$PSScriptRoot\a3.py" plano)
-        if ($LASTEXITCODE -or $lotes.Count -ne 20) { throw 'Matriz A3' }
+        if ($A4) {
+            . "$PSScriptRoot\ambiente-a4.ps1"
+            $build = Preparar-A4
+        } else {
+            if (!$Verificar) { & "$PSScriptRoot\preparar-a3.ps1" -Verificar }
+            $lotes = @(& $python -E -s -B -S "$PSScriptRoot\a3.py" plano)
+            if ($LASTEXITCODE -or $lotes.Count -ne 20) { throw 'Matriz A3' }
+        }
     }
     if ($Verificar) { $ok = $true; Write-Host 'Inventario e executor OK. Confira a memoria antes de iniciar.'; return }
     $destino = (New-Item -ItemType Directory -Path (Join-Path $pasta "auditoria-$canal")).FullName
     $diario = Join-Path $destino 'monitor.txt'
     Registrar-A2 'Preparacao'
-    if ($A3) {
-        Write-Host 'Mantenha a internet ligada. Aceite o UAC para bloquear apenas o motor da A3.'
+    if ($dedicado) {
+        Write-Host 'Mantenha a internet ligada. Aceite o UAC para bloquear apenas o executor dedicado.'
     } else {
         Write-Host 'Desconecte o cabo Ethernet e desligue o Wi-Fi. Mantenha as redes virtuais locais.'
         do {
@@ -189,7 +196,17 @@ public static class FundoA3 {
         Executar-A2 testes 'test_a2.py'
         Executar-A2 coleta 'test_coleta.py'
         Executar-A2 sonda 'executor.py sondar'
-        if ($A3) {
+        if ($A4) {
+            Add-Type -TypeDefinition @"
+using System.Runtime.InteropServices;
+public class EnergiaA4 {
+    [DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint estado);
+}
+"@
+            if (![EnergiaA4]::SetThreadExecutionState(2147483649)) { throw 'Energia' }
+            try { Executar-CampanhaA4 }
+            finally { $null = [EnergiaA4]::SetThreadExecutionState(2147483648) }
+        } elseif ($A3) {
             Executar-A2 ausente 'a3.py ausente'
             Write-Host 'ATENCAO: testes de GPU comecam em 20 segundos. Prefira tarefas leves ate o fim.' -ForegroundColor Yellow
             try { [Console]::Beep(700,300) } catch { Write-Host 'Aviso sonoro indisponivel' }
@@ -244,7 +261,7 @@ public static class FundoA3 {
         $saida.WriteLine('FIM')
         $null = Receber-A2 '^RESTAURADO$'
         $restaurado = $true
-        if ($ok -and $A3) {
+        if ($ok -and $dedicado) {
             Rename-Item -LiteralPath (Join-Path $destino 'parcial.json') -NewName 'resumo.json'
         }
     }
@@ -259,7 +276,8 @@ public static class FundoA3 {
     if (!$Verificar) {
         if ($ok -and $restaurado) { Write-Host 'Rodadas concluidas.' -ForegroundColor Green }
         if ($monitor -and !$restaurado) { Write-Host 'Confira a restauracao do firewall e da auditoria.' }
-        if ($A3 -or ($monitor -and !$restaurado)) { Read-Host 'Pressione Enter para fechar' | Out-Null }
+        if ($A4) { Write-Host 'Confira o diario da A4.' }
+        elseif ($A3 -or ($monitor -and !$restaurado)) { Read-Host 'Pressione Enter para fechar' | Out-Null }
         else { Read-Host 'Pode reconectar a internet. Pressione Enter para fechar' | Out-Null }
     }
 }

@@ -1,4 +1,4 @@
-"""A4 pessoal. Núcleo sem CLI de inferência até integrar a auditoria WFP."""
+"""A4 pessoal. Núcleo de revisão acionado pelo executor auditado."""
 import ctypes as ct
 import json
 import random
@@ -91,7 +91,7 @@ def gerar(lib, texto, perfil):
     exigir(n != -3, "truncamento")
     exigir(0 <= n < 512, "inferência")
     resposta = buf.value.decode().strip()
-    exigir(resposta and "<think>" not in resposta, "saída")
+    exigir(resposta and not re.search(r"</?think>", resposta), "saída")
     return resposta, n
 
 
@@ -137,7 +137,7 @@ def pares(registros, semente):
         yield (dict(indice=indice, literal=x["literal"], fatos=x["fatos"],
                     retificacao=x["retificacao"], a=textos[lado], b=textos[1-lado]),
                dict(indice=indice, bruto=lado, perfil=x["perfil"], modo=x["modo"],
-                    caso=x["caso"], fonte=x["fonte"]))
+                    caso=x["caso"], fonte=x["fonte"], variante=x.get("variante", False)))
 
 
 def comparar(bruto, revisao):
@@ -168,6 +168,8 @@ def medir_lote(ambiente, abrir, fechar, casos, registrar):
             for caso in casos:
                 item = dict(caso, inicio_ms=(time.monotonic_ns()-zero)/1e6, resultado="erro")
                 try:
+                    # Não existe fila concorrente no ensaio textual síncrono.
+                    item["fila_ms"] = 0
                     item.update(revisar(caso["bruto"], caso["modo"], motor))
                     item["resultado"] = "ok"
                 except Exception as erro:
