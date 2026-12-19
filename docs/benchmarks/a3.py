@@ -72,6 +72,10 @@ class Motor:
         pasta = base / ("cpu" if nome == "cpu" else "cuda")
         self.pasta = os.add_dll_directory(str(pasta))
         self.ggml = ct.CDLL(str(pasta / "ggml.dll"))
+        if nome != "cpu":
+            # O carregador nativo do GGML pode ignorar add_dll_directory.
+            # Resolva as dependências locais antes de registrar os backends.
+            self.cuda = ct.CDLL(str(pasta / "ggml-cuda.dll"))
         self.ggml.ggml_backend_load_all_from_path.argtypes = [ct.c_char_p]
         self.ggml.ggml_backend_load_all_from_path.restype = None
         self.ggml.ggml_backend_load_all_from_path(bytes(pasta))
