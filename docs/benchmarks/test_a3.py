@@ -191,6 +191,31 @@ class Transcricao(unittest.TestCase):
         self.assertEqual(list(janelas(612, True))[-3:], [(0, 500), (100, 600), (112, 612)])
         self.assertEqual(list(janelas(100, True)), [(0, 100)])
 
+    def test_marcas_invalidas(self):
+        from a3 import temporizar
+        tokens = [(0, 100, b" A"), (300, 200, b" B"), (-10, -10, b"C"), (500, 600, b" D")]
+        saida, reparos = temporizar(tokens, 600)
+        self.assertEqual(reparos, [(1, 300, 200, 100, 300), (2, -10, -10, 300, 500)])
+        self.assertEqual(unir([(0, 600, saida)])[0], "A BC D")
+        self.assertEqual(temporizar(saida, 600), (saida, []))
+        self.assertEqual(temporizar([(-1, -1, b"x")], 200)[0], [(0, 200, b"x")])
+        self.assertEqual(temporizar([], 200), ([], []))
+        saida, _ = temporizar([(0, 80, b"a"), (-1, 0, b"b"), (60, 90, b"c")], 100)
+        self.assertEqual(saida[1], (70, 70, b"b"))
+
+    def test_longo_progressivo(self):
+        from unittest.mock import patch
+        motor = SimpleNamespace(ctx=True, fechar=lambda: None,
+                                inferir=lambda b: [(0, 10, b" A"), (80, 20, b" B")])
+        coleta = SimpleNamespace(iniciar=lambda: None, finalizar=lambda zero: [], falha=False)
+        with patch("a3.time.sleep"):
+            r = ensaio(bytes(640*4501), motor, True, coleta, True)
+        self.assertEqual(r["recebidos"], 4501)
+        self.assertEqual(len(r["tempos"]["tarefas"]), 46)
+        for tarefa in r["tempos"]["tarefas"]:
+            self.assertEqual(tarefa["janela"], " A B")
+            self.assertEqual(tarefa["reparos"][0][:3], (1, 80, 20))
+
     def test_fronteira(self):
         partes = [(0, 10000, [(10, 1000, b" A"), (7000, 7100, b" B")]),
                   (2000, 12000, [(0, 1200, b" A"), (5000, 5100, b" B"),

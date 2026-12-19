@@ -74,3 +74,38 @@ function Obter-HashA3([string]$arquivo) {
     try { return [BitConverter]::ToString($sha.ComputeHash($fluxo)).Replace('-','') }
     finally { $fluxo.Dispose(); $sha.Dispose() }
 }
+
+function Arquivar-FalhaA3($fase, $lote, $vez) {
+    $id = "$fase-$lote"
+    foreach ($nome in "$fase\$lote.json","$fase\$lote.jsonl","$id.txt","$id-erro.txt") {
+        $arquivo = Join-Path $destino $nome
+        [IO.File]::Move($arquivo,"$arquivo.falha-$vez")
+    }
+}
+
+function Executar-FaseA3 {
+    $pendentes = @($lotes | Where-Object { !$retomados."$fundo-$_" })
+    foreach ($vez in 1,2) {
+        $fila = $pendentes
+        $pendentes = @()
+        $n = $lotes.Count - $fila.Count
+        foreach ($lote in $fila) {
+            $n++
+            Write-Host "$fundo $n/$($lotes.Count) - tentativa $vez. Para parar crie PARAR.txt na pasta A3."
+            $estado = Aguardar-RecursosA3 ($lote -notlike 'cpu-*')
+            $dados.fundo = "$fundo, $estado, $(@(Get-Process).Count) processos"
+            $dados.reinicio = $false
+            $json = $dados | ConvertTo-Json
+            [IO.File]::WriteAllText((Join-Path $serie "$lote.json"), $json, $utf)
+            $passou = Executar-A2 "$fundo-$lote" "a3.py ""$Raiz"" ""$serie"" $lote"
+            if ($passou -eq $true) {
+                Salvar-LoteA3 $fundo $lote
+            } else {
+                Arquivar-FalhaA3 $fundo $lote $vez
+                $pendentes += $lote
+                Write-Host "Falha de transcricao em $lote. Prosseguindo com os demais." -ForegroundColor Yellow
+            }
+        }
+    }
+    return ($pendentes.Count -eq 0)
+}

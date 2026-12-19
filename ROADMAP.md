@@ -2,7 +2,7 @@
 
 [Produto e requisitos](README.md) · [Fluxo dos agentes](AGENTS.md)
 
-**A2 concluída na fase pessoal v2** — [Campanha e evidências](docs/benchmarks/pessoal.md) com 20 referências conferidas e congeladas. Duas rodadas simuladas de ajuste com isolamento externo e auditoria por processo entregaram 7.512 quadros cada, sem perdas, duplicações ou eventos de conexão dos executores. A reserva ficou fora da reprodução. A3 em preparação. O [assistente de transcrição](docs/benchmarks/a3.md) aguarda execução pelo titular com saída de rede bloqueada apenas no motor dedicado. A versão pessoal A3 v3 separa triagem e validação, sinaliza carga concorrente e retoma lotes auditados. Ainda não há medições de modelos.
+**A2 concluída na fase pessoal v2** — [Campanha e evidências](docs/benchmarks/pessoal.md) com 20 referências conferidas e congeladas. Duas rodadas simuladas de ajuste com isolamento externo e auditoria por processo entregaram 7.512 quadros cada, sem perdas, duplicações ou eventos de conexão dos executores. A reserva ficou fora da reprodução. A3 em andamento. O [assistente de transcrição](docs/benchmarks/a3.md) aguarda retomada pelo titular com saída de rede bloqueada apenas no motor dedicado. A versão pessoal A3 v3 separa triagem e validação, sinaliza carga concorrente e retoma lotes auditados. Duas das 20 triagens concluídas. A terceira parou duas vezes por marca de tempo inválida. Correção pendente de confirmação na campanha.
 
 Cada bloco começa por uma etapa de planejamento. Em X0, leia os requisitos, defina escolhas, riscos, dependências e testes, e desdobre apenas esse bloco em X1, X2 e quantas entregas pequenas forem necessárias. Registre o plano aqui ou vincule um documento se for extenso. Planejamento termina com critérios verificáveis para X1. Aguarde uma tarefa de implementação para começar X1.
 
@@ -21,7 +21,7 @@ Atualize o progresso na própria entrega, distinguindo plano pronto de bloco imp
 
 ## Bloco A · Plano de viabilidade
 
-A0 conclui o planejamento. Ainda não há medições de modelos, modelos aprovados ou requisitos mínimos. A pergunta é se uma dupla local preserva o sentido em PT-BR e entrega a revisão em até 3 s após a pausa, com modelos quentes e espaço para outros aplicativos. A faixa de 2 a 3 s vem do [produto](README.md). Os percentis, margens e cortes abaixo são propostas de teste. Congelar os critérios antes da avaliação e versionar qualquer mudança.
+A0 conclui o planejamento. Ainda não há comparação completa, modelos aprovados ou requisitos mínimos. A pergunta é se uma dupla local preserva o sentido em PT-BR e entrega a revisão em até 3 s após a pausa, com modelos quentes e espaço para outros aplicativos. A faixa de 2 a 3 s vem do [produto](README.md). Os percentis, margens e cortes abaixo são propostas de teste. Congelar os critérios antes da avaliação e versionar qualquer mudança.
 
 O bloco produz material de bancada e uma decisão técnica. Aplicativo, instalação do produto, interface, atalhos reais, aprendizado e inserção externa ficam nos blocos posteriores.
 
