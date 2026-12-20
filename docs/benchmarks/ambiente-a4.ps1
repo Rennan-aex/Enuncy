@@ -11,17 +11,25 @@ function Preparar-A4 {
     } finally { $lock.Dispose() }
 }
 
-function Recursos-A4($perfil, $n) {
-    if (Test-Path "$env:LOCALAPPDATA\Enuncy-A4\PARAR.txt") { throw 'Pausa solicitada' }
-    $estado = Aguardar-RecursosA3 ($perfil -ne 'cpu')
-    if ($estado -notmatch 'VRAM livre (\d+) MiB, RAM livre (\d+) KiB') { throw 'Memoria' }
-    $vram = [int]$Matches[1]
-    $ram = [int]$Matches[2] / 1024
-    $minimo = @{pequeno=3681; medio=5006; grande=7419; preciso=6707; cpu=0}
-    if ($n -eq 24) { $minimo.grande=5821; $minimo.preciso=5346 }
-    if ($vram -lt $minimo[$perfil] -or ($n -eq 24 -and $ram -lt 5120) -or
-        ($perfil -eq 'cpu' -and $ram -lt 4700)) { throw "Margem insuficiente para $perfil" }
-    return $estado
+function Recursos-A4($perfil, $n, $esperar = $false) {
+    $relogioRecursos = [Diagnostics.Stopwatch]::StartNew()
+    do {
+        if (Test-Path "$env:LOCALAPPDATA\Enuncy-A4\PARAR.txt") { throw 'Pausa solicitada' }
+        $estado = Aguardar-RecursosA3 ($perfil -ne 'cpu')
+        if ($estado -notmatch 'VRAM livre (\d+) MiB, RAM livre (\d+) KiB') { throw 'Memoria' }
+        $vram = [int]$Matches[1]
+        $ram = [int]$Matches[2] / 1024
+        $minimo = @{pequeno=3681; medio=5006; grande=7419; preciso=6707; cpu=0}
+        if ($n -eq 24) { $minimo.grande=5821; $minimo.preciso=5346 }
+        if ($vram -lt $minimo[$perfil] -or ($n -eq 24 -and $ram -lt 5120) -or
+            ($perfil -eq 'cpu' -and $ram -lt 4700)) {
+            if (!$esperar -or $relogioRecursos.Elapsed.TotalSeconds -gt 90) {
+                throw "Margem insuficiente para $perfil"
+            }
+            Write-Host "Aguardando margem de memoria para $perfil"
+            Start-Sleep -Seconds 5
+        } else { return $estado }
+    } while ($true)
 }
 
 function Executar-CampanhaA4 {
@@ -45,7 +53,7 @@ function Executar-CampanhaA4 {
     }
     foreach ($perfil in $perfis) {
         $n = $camadas[$perfil]
-        $null = Recursos-A4 $perfil $n
+        $null = Recursos-A4 $perfil $n $true
         Executar-A2 "prova-$perfil" "campanha_a4.py prova $alvo $perfil $n"
     }
     if (!(Test-Path -LiteralPath $plano)) {
@@ -66,7 +74,7 @@ function Executar-CampanhaA4 {
                 $perfil = $Matches[2]
                 $i++
                 Write-Host "A4 $i/$($fila.lotes.Count) $lote"
-                $estado = Recursos-A4 $perfil $camadas[$perfil]
+                $estado = Recursos-A4 $perfil $camadas[$perfil] $true
                 $dados.fundo = "$fundo, $estado, $(@(Get-Process).Count) processos"
                 $dados.reinicio = $false
                 [IO.File]::WriteAllText("$serie\$lote.json", ($dados | ConvertTo-Json), $utf)

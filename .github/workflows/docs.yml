@@ -27,3 +27,4 @@ jobs:
       - run: python -B docs/benchmarks/test_a3.py -v
       - run: python -B docs/benchmarks/test_a4.py -v
       - run: python -B docs/benchmarks/test_campanha_a4.py -v
+      - run: python -B docs/benchmarks/piloto/test_piloto.py -v

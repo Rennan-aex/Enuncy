@@ -33,6 +33,18 @@ O [manifesto de downloads](baixar-a4.ps1) fixa URLs e SHA-256. O pacote Windows 
 | libomp.dll | Dependência observada de ggml-base e do backend CPU. Apache-2.0 com exceções LLVM segundo LICENSE-LLVM-OpenMP no ZIP. O preparo conserva esse arquivo fora do Git |
 | Adaptador a4.dll | Compilado localmente com g++ e vinculado às DLLs de llama e ggml. Conferir runtime estático do compilador e avisos antes de qualquer distribuição |
 | Dependências do sistema | Importações de KERNEL32, ADVAPI32, PSAPI, msvcrt, UCRT e runtimes MSVC 140. Usar instalação local e não copiar DLLs do Windows |
-| ggml-cuda e runtime CUDA | ggml-cuda importa cudart64_12, cublas64_12, cublasLt64_12 e nvcuda do driver. Conferir EULA, dependências transitivas e hashes extraídos quando o runtime estiver completo. Uso em bancada pendente de conferência |
+| ggml-cuda e runtime CUDA | ggml-cuda importa cudart64_12, cublas64_12, cublasLt64_12 e nvcuda do driver. Runtime 12.4 conferido para uso local com a EULA arquivada. As três DLLs extraídas importam componentes do Windows e cuBLASLt. Hashes registrados no inventário da build |
 
 O extrator exclui servidor, RPC e utilitários. A validação do ZIP do motor não aprova pesos, templates, arquivos CUDA nem distribuição.
+
+### A4 · Pesos e formatos de conversa
+
+Os quatro GGUF coincidiram com os SHA-256 das revisões fixadas no [script](baixar-a4.ps1). As fichas de conversão apontam para os modelos Qwen correspondentes e indicam Apache-2.0. Conferidos os textos de licença das origens, arquivados com as fichas e os tokenizadores fora do Git. Nenhum peso foi convertido pelo projeto. Uso local de bancada apenas.
+
+| Base conferida | GGUF | Forma do prompt |
+| --- | --- | --- |
+| [1.7B](https://huggingface.co/Qwen/Qwen3-1.7B/tree/70d244cc86ccca08cf5af4e1e306ecf908b1ad5e) | Unsloth Q4_K_M | enable_thinking falso |
+| [4B Instruct 2507](https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507/tree/cdbee75f17c01a7cc42f958dc650907174af0554) | Unsloth Q4_K_M e Q8_0 | Instrução direta |
+| [8B](https://huggingface.co/Qwen/Qwen3-8B/tree/b968826d9c46dd6066d109eabc6255188de91218) | Qwen Q4_K_M | enable_thinking falso |
+
+Antes de iniciar a campanha, renderizar com Jinja2 3.1.6 em ambiente isolado, trim_blocks e lstrip_blocks ativos, duas mensagens (system com a instrução congelada e user com texto artificial), add_generation_prompt verdadeiro e enable_thinking falso. Comparar o resultado de chat_template do tokenizador oficial e de tokenizer.chat_template do GGUF com a função prompt da bancada. Foram iguais nos quatro pesos para uma retificação entre frases e para um texto com números e quebra de linha. Os templates em si diferem. A comparação não cobre ferramentas, conversas de vários turnos ou outras opções.

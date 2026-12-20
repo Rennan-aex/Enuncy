@@ -27,10 +27,13 @@ def medir(linhas, recursos, carga):
         if x["aquecimento"]:
             continue
         amostras = [s for s in recursos if frio or x["inicio_ms"] <= s["ms"] <= x["fim_ms"]]
-        item = dict(fila_ms=x["fila_ms"], pausa_ms=x["pausa_ms"], total_ms=x["fim_ms"]-x["inicio_ms"],
-                    carga_ms=carga if frio else None, inferencia_ms=sum(t["ms"] for t in x["tarefas"]),
+        falha = x["resultado"] == "falha_modelo"
+        item = dict(falha=x["motivo"] if falha else None, fila_ms=x["fila_ms"],
+                    pausa_ms=x["pausa_ms"], total_ms=x["fim_ms"]-x["inicio_ms"],
+                    carga_ms=carga if frio else None,
+                    inferencia_ms=None if falha else sum(t["ms"] for t in x["tarefas"]),
                     interferencia=ruido, amostras=len(amostras)//2,
-                    falso=x["classe"] in ("silencio", "ruido") and bool(x["revisao"].strip()))
+                    falso=not falha and x["classe"] in ("silencio", "ruido") and bool(x["revisao"].strip()))
         for campo in ("ram_disponivel", "vram_livre", "ram_residente", "ram_comprometida",
                       "vram_dedicada", "vram_compartilhada", "cpu", "gpu", "paginacao"):
             sistema = campo in ("ram_disponivel", "vram_livre", "paginacao")
@@ -42,13 +45,14 @@ def medir(linhas, recursos, carga):
 
 
 def resumir(itens):
-    r = dict(n=len(itens), falhas=0, falsos=sum(i["falso"] for i in itens),
+    motivos = Counter(i["falha"] for i in itens if i["falha"])
+    r = dict(n=len(itens), falhas=sum(motivos.values()), motivos=motivos, falsos=sum(i["falso"] for i in itens),
              sem_amostra=sum(not i["amostras"] for i in itens),
              interferencia=Counter(i["interferencia"] for i in itens))
     for k in itens[0]:
         if k.endswith("_ms"):
             r[k] = estatistica(i[k] for i in itens)
-        elif k not in ("interferencia", "amostras", "falso"):
+        elif k not in ("interferencia", "amostras", "falso", "falha"):
             op = min if k in ("ram_disponivel", "vram_livre") else max
             r[k] = op((i[k] for i in itens if i[k] is not None), default=None)
     return r
@@ -58,6 +62,8 @@ def agregar(lotes, semente):
     grupos = defaultdict(list)
     primeiros, variantes = {}, defaultdict(set)
     cargas = defaultdict(list)
+    falhas = Counter()
+    aquecimentos = Counter()
     picos = defaultdict(dict)
     falsos = defaultdict(set)
     for linhas, recursos, carga in lotes:
@@ -69,7 +75,10 @@ def agregar(lotes, semente):
             if medida["falso"]:
                 falsos[grupo].add(x["caso"])
             chave = (*perfil, x["caso"])
-            variantes[chave].add(x["revisao"])
+            if medida["falha"]:
+                falhas["/".join(perfil)] += 1
+            else:
+                variantes[chave].add(x["revisao"])
             if x["rodada"] == 3 and x["fundo"] == "normal":
                 exigir(chave not in primeiros, "par repetido")
                 primeiros[chave] = x
@@ -83,11 +92,14 @@ def agregar(lotes, semente):
             for k in campos:
                 if s.get(k) is not None:
                     picos[nome][k] = (min if sistema else max)(picos[nome].get(k, s[k]), s[k])
+        if lote["aquecimento"] and lote["resultado"] != "ok":
+            aquecimentos["/".join((lote["perfil"], lote["modo"], lote["fonte"]))] += 1
         if linhas[0]["aquecimento"]:
             cargas["/".join((linhas[0]["perfil"], linhas[0]["fundo"]))].append(carga)
     exigir(len(primeiros) == 300 and sum(map(len, grupos.values())) == 4800, "matriz")
     formularios, chaves = [], []
-    candidatos = list(primeiros.values())
+    candidatos = [x for x in primeiros.values() if x["resultado"] == "ok"]
+    principais = len(candidatos)
     for k, x in primeiros.items():
         for texto in sorted(variantes[k] - {x["revisao"]}):
             candidatos.append(dict(x, revisao=texto, variante=True))
@@ -99,7 +111,8 @@ def agregar(lotes, semente):
     return dict(tabela={k: dict(resumir(v), casos_falsos=len(falsos[k])) for k, v in grupos.items()},
                 extremos_por_serie=picos,
                 carga_quente_descartada_ms={k: estatistica(v) for k, v in cargas.items()},
-                pares=len(primeiros), variantes=len(chaves)-len(primeiros)), formularios, chaves
+                falhas_por_perfil=falhas, falhas_aquecimento=aquecimentos,
+                pares=principais, sem_par=300-principais, variantes=len(chaves)-principais), formularios, chaves
 
 
 def concluir(pasta, semente):
@@ -131,7 +144,8 @@ def relatorio(resumo, grupos):
     linhas = [
         "# A4 pessoal · Conferência local",
         "",
-        "Somente lotes completos. Conferir falhas históricas, auditoria e margens antes da seleção.",
+        "Somente lotes auditados. Conferir falhas históricas, auditoria e margens antes da seleção.",
+        f"Pares principais ausentes por falha — {resumo['sem_par']}.",
         "V/E/D contam o primeiro par quente. Críticos novos incluem variantes distintas.",
         "",
         "| Perfil / modo / fonte | V | E | D | Novos | Persistentes | Reparados |",
@@ -144,13 +158,13 @@ def relatorio(resumo, grupos):
         linhas.append("| " + " | ".join(map(str, colunas)) + " |")
     linhas.extend(["", "Tempos de revisão após pausa textual em ms. Memória livre mínima em MiB.",
                    "Traço indica ausência de medição. O total da tarefa exclui a carga.",
-                   "", "| Série / fundo / regime / classe | n | FP | Mediana | p95 | Máx. | "
+                   "", "| Série / fundo / regime / classe | n | Falhas | FP | Mediana | p95 | Máx. | "
                    "Carga p95 | Inferência p95 | Total p95 | RAM | VRAM | Sem amostra |",
-                   "| --- |" + " ---: |"*11])
+                   "| --- |" + " ---: |"*12])
     for grupo, r in sorted(resumo["tabela"].items()):
         valores = [tempo(r, "pausa_ms", k) for k in ("mediana", "p95", "maximo")]
         valores.extend(tempo(r, k, "p95") for k in ("carga_ms", "inferencia_ms", "total_ms"))
-        colunas = [grupo, r["n"], r["falsos"], *valores, mib(r, "ram_disponivel"),
+        colunas = [grupo, r["n"], r["falhas"], r["falsos"], *valores, mib(r, "ram_disponivel"),
                    mib(r, "vram_livre"), r["sem_amostra"]]
         linhas.append("| " + " | ".join(map(str, colunas)) + " |")
     return "\n".join(linhas) + "\n"

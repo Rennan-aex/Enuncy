@@ -85,13 +85,25 @@ def prompt(texto, perfil):
     return inicio if perfil in ("medio", "preciso") else inicio + "<think>\n\n</think>\n\n"
 
 
+class FalhaSaida(ValueError):
+    """Resposta inválida do modelo. A próxima inferência limpa o contexto."""
+
+
+FALHAS = ("truncamento", "saída inválida")
+
+
 def gerar(lib, texto, perfil):
     buf = ct.create_string_buffer(131072)
     n = lib.gerar(prompt(texto, perfil).encode(), buf, len(buf))
-    exigir(n != -3, "truncamento")
+    if n == -3:
+        raise FalhaSaida("truncamento")
     exigir(0 <= n < 512, "inferência")
-    resposta = buf.value.decode().strip()
-    exigir(resposta and not re.search(r"</?think>", resposta), "saída")
+    try:
+        resposta = buf.value.decode().strip()
+    except UnicodeDecodeError as erro:
+        raise FalhaSaida("saída inválida") from erro
+    if not resposta or re.search(r"</?think>", resposta):
+        raise FalhaSaida("saída inválida")
     return resposta, n
 
 
@@ -172,6 +184,10 @@ def medir_lote(ambiente, abrir, fechar, casos, registrar):
                     item["fila_ms"] = 0
                     item.update(revisar(caso["bruto"], caso["modo"], motor))
                     item["resultado"] = "ok"
+                except FalhaSaida as erro:
+                    exigir(str(erro) in FALHAS, "falha desconhecida")
+                    item.update(resultado="falha_modelo", motivo=str(erro), revisao=None,
+                                pausa_ms=None, tarefas=None)
                 except Exception as erro:
                     item["motivo"] = str(erro)
                     raise
