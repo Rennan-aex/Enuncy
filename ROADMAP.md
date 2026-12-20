@@ -4,7 +4,7 @@
 
 **A2 concluída na fase pessoal v2** — [Campanha e evidências](docs/benchmarks/pessoal.md) com 20 referências conferidas e congeladas. Duas rodadas simuladas de ajuste com isolamento externo e auditoria por processo entregaram 7.512 quadros cada, sem perdas, duplicações ou eventos de conexão dos executores. A reserva ficou fora da reprodução. **A3 concluída na fase pessoal com avaliação mista aceita pelo titular.** [Pareceres por modelo](docs/benchmarks/pareceres-a3.md) e [resultados v3](docs/benchmarks/resultados-a3.md). Quinze avaliações do titular e 50 assistidas. Finalistas integrais com VAD, Large v3 Q8_0 e Turbo FP16. Sem necessidade atual de ensaio adicional do Turbo Q8_0. Reserva fechada.
 
-**A4 em andamento.** [Campanha de revisão](docs/benchmarks/a4.md) pausada com 1.620 de 2.100 lotes. O [piloto isolado](docs/benchmarks/piloto/README.md) investiga fidelidade e memória em ajuste. Avaliação assistida preliminar, com críticos e dúvidas pendentes de conferência. Sem seleção de revisor.
+**A4 pessoal encerrada sem ganho seguro.** [Resultados de ajuste](docs/benchmarks/a4.md) e [piloto isolado](docs/benchmarks/piloto/README.md). O refinamento não produziu vitórias sobre o bruto e houve bloqueios em todas as configurações. Nenhum finalista para a validação longa. Preferências assistidas ainda provisórias nos críticos e dúvidas. A campanha histórica permanece pausada com 1.620 lotes. A5 não iniciada.
 
 Cada bloco começa por uma etapa de planejamento. Em X0, leia os requisitos, defina escolhas, riscos, dependências e testes, e desdobre apenas esse bloco em X1, X2 e quantas entregas pequenas forem necessárias. Registre o plano aqui ou vincule um documento se for extenso. Planejamento termina com critérios verificáveis para X1. Aguarde uma tarefa de implementação para começar X1.
 
@@ -36,7 +36,7 @@ Cada etapa depende da anterior. Registrar instruções reproduzíveis no reposit
 | [x] A1 | [Protocolo e manifesto v1](docs/benchmarks/README.md), [rubrica](docs/benchmarks/rubrica.md), [inventário](docs/benchmarks/licencas.md) e exemplos fictícios | Seguir o roteiro abaixo em checkout limpo, validar os exemplos positivos e negativos e recalcular a amostra à mão. Sem pesos ou gravações |
 | [x] A2 | Corpus pessoal autorizado e executor offline com relógio, coleta de recursos e reprodução em tempo real | Validar todos os itens, congelar partições e executar duas vezes com resposta simulada. Conferir ordem, quadros e métricas esperadas. Injetar atraso, erro de hash e arquivo ausente, sem busca na rede |
 | [x] A3 | [Bancada e tabela de transcrição isolada](docs/benchmarks/a3.md) | Triar a matriz de fala sem revisor e validar os selecionados com e sem VAD, incluindo Small em CPU. Relatar erros por classe e selecionar até dois candidatos ou justificar reprovação |
-| [ ] A4 | [Tabela de revisão isolada](docs/benchmarks/a4.md) | Comparar cada revisor à saída sem revisão nas mesmas entradas congeladas, pontuar às cegas e repetir o menor na CPU. Selecionar até dois ou registrar ausência de ganho seguro |
+| [x] A4 | [Tabela de revisão isolada](docs/benchmarks/a4.md) | Aplicada a regra de parada após o refinamento. Ausência de ganho seguro registrada, sem revisor aprovado |
 | [ ] A5 | Ensaio combinado e ciclo de vida | Cruzar os finalistas, medir pausa realista, pressão de memória e descarregamento. Repetir o par leve em CPU. Exercitar silêncio, falha de carga, revisão atrasada e cancelamento. Registrar inviabilidade se faltar candidato |
 | [ ] A6 | Registro de decisão em `docs/decisions/` e atualização do README e roadmap | Reproduzir a escolha em nova sessão com a partição reservada, conferir cortes e licenças, publicar agregados e limitações. Se bloqueado antes do ensaio, reproduzir a causa e listar a evidência faltante |
 
@@ -68,6 +68,16 @@ Começar em CUDA. Validar compatibilidade de cada conversão antes de medir. Par
 
 - **Fala** — fixar idioma português, transcrição sem tradução, decodificação gulosa, temperatura zero e sem dicionário. Comparar áudio integral com janelas progressivas de 10 s, avanço de 2 s e reconciliação do trecho sobreposto. Medir duplicações e perdas nas fronteiras. Fixar versão e limiar do Silero VAD e preservar áudio anterior ao início detectado.
 - **Revisão** — usar referências literais e saídas reais congeladas de A3 separadamente. Fixar instrução de correção fiel, modelo de conversa oficial de cada variante, sem raciocínio explícito, geração gulosa, contexto inicial de 4 096 tokens e até 512 de saída por trecho. Contar truncamentos como falhas. Comparar revisão ao pausar com revisão incremental de frases estáveis, mantendo a última frase provisória. Incluir retificação que invalida uma frase anterior.
+
+### A4 pessoal v2 · Coletas separadas
+
+Matriz anterior encerrada como evidência parcial, sem executar os 480 lotes restantes. Preservar a pausa e os recibos. O 1.7B em CPU e CUDA e o 4B Q8 já têm resultados de ajuste desfavoráveis. Reaproveitar apenas medidas com as mesmas entradas, versões, parâmetros e regime. Mudança de prompt ou de proteção exige série própria. Manter o piloto v1 como controle histórico.
+
+1. **Triagem rápida.** Dois lotes em CUDA Q4, 8B com 37 camadas e 4B integral. Uma passagem quente normal em pausa por modelo, seis cotidianos e dois controles sem fala após aquecimento. Usar entradas A3 congeladas de ajuste e confrontar com o bruto e o piloto v1. Registrar candidatas, rejeições, tempo e memória. Eliminar cedo por truncamento, resposta explícita ou expansão excessiva. Conferir manualmente outros erros críticos antes de avançar.
+2. **Refinamento.** Só após análise da triagem. Até duas configurações promissoras nos dez casos de ajuste, com referências e as duas transcrições em grupos separados. Testar incremental apenas em frases múltiplas e retificações relevantes. Uma passagem quente por combinação nova. Comparar fidelidade, PT-BR e preferência cega. Investigar RAM residente e comprometida com as camadas na GPU, mantendo os limites livres.
+3. **Validação.** Só após nova análise. Fixar preferencialmente um finalista e o melhor modo, no máximo dois finalistas justificados. Executar apenas combinações sobreviventes, com três repetições frias e cinco quentes em fundo normal e sob carga. Manter os critérios abaixo, incluindo falhas, margens e zero críticos novos. Sem ganho seguro, documentar e parar.
+
+Cada fase terá painel separado com estimativa, pausa e retomada entre lotes. Não encadear fases. Os cortes exploratórios não certificam latência ou qualidade. Não contar saídas bloqueadas como vitórias. A reserva permanece fechada.
 
 ### Medição e decisão
 

@@ -1,5 +1,5 @@
 # Windows PowerShell 5.1. Nenhum arquivo da serie pausada e alterado.
-param([Parameter(Mandatory)][string]$Raiz, [switch]$Verificar)
+param([Parameter(Mandatory)][string]$Raiz, [switch]$Verificar, [switch]$Triagem, [switch]$Refinar)
 $ErrorActionPreference = 'Stop'
 $origem = Split-Path $PSScriptRoot
 $dir = (New-Item -ItemType Directory -Path "$env:LOCALAPPDATA\Enuncy-Piloto-$([guid]::NewGuid())\docs\benchmarks").FullName
@@ -12,8 +12,18 @@ function Trocar-Unico($arquivo, $antes, $depois) {
     if ([regex]::Matches($s,[regex]::Escape($antes)).Count -ne 1) { throw "Versao divergente: $arquivo" }
     [IO.File]::WriteAllText($p,$s.Replace($antes,$depois),[Text.UTF8Encoding]::new($false))
 }
-Trocar-Unico rodadas-v2.ps1 'try { Executar-CampanhaA4 }' 'try { . "$PSScriptRoot\lotes.ps1"; Executar-Piloto }'
-Trocar-Unico rodadas-v2.ps1 '"auditoria-$canal"' '"piloto-$canal"'
+if ($Triagem -or $Refinar) {
+    Copy-Item -LiteralPath "$origem\triagem\triagem.py","$origem\triagem\rapida.ps1" -Destination $dir
+    Trocar-Unico rodadas-v2.ps1 'try { Executar-CampanhaA4 }' 'try { . "$PSScriptRoot\rapida.ps1"; Executar-Triagem }'
+    if ($Refinar) {
+        Trocar-Unico rodadas-v2.ps1 '"auditoria-$canal"' '"refinamento-$canal"'
+    } else {
+        Trocar-Unico rodadas-v2.ps1 '"auditoria-$canal"' '"triagem-$canal"'
+    }
+} else {
+    Trocar-Unico rodadas-v2.ps1 'try { Executar-CampanhaA4 }' 'try { . "$PSScriptRoot\lotes.ps1"; Executar-Piloto }'
+    Trocar-Unico rodadas-v2.ps1 '"auditoria-$canal"' '"piloto-$canal"'
+}
 Trocar-Unico a4.cpp 'for (int i = 0; i < 512; ++i)' 'for (int i = 0; i < limite; ++i)'
 Trocar-Unico a4.cpp 'static llama_context *ctx;' @'
 static llama_context *ctx;

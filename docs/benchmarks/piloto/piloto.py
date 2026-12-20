@@ -47,8 +47,8 @@ def proteger(bruto, saida):
     return None
 
 
-def gerar(lib, texto, perfil, detalhe):
-    entrada = prompt(texto, perfil).encode()
+def gerar(lib, texto, perfil, detalhe, formatar=prompt, filtro=proteger):
+    entrada = formatar(texto, perfil).encode()
     buf = ct.create_string_buffer(131072)
     limite = lib.limitar(texto.encode())
     exigir(0 < limite <= 512, "limite")
@@ -61,16 +61,16 @@ def gerar(lib, texto, perfil, detalhe):
         resposta = buf.value.decode().strip()
     except UnicodeDecodeError as erro:
         raise a4.FalhaSaida("saída inválida") from erro
-    motivo = proteger(texto, resposta)
+    motivo = filtro(texto, resposta)
     detalhe.update(candidata=resposta, tokens=n, bloqueio=motivo)
     if motivo:
         raise a4.FalhaSaida("saída inválida")
     return resposta, n
 
 
-def plano(pasta, build):
+def plano(pasta, build, instrucao=INSTRUCAO, configs=CONFIGS):
     selo, casos = c.origem(pasta.parent)
-    dados = dict(casos=casos, selo=selo, prompt=INSTRUCAO, configs=CONFIGS,
+    dados = dict(casos=casos, selo=selo, prompt=instrucao, configs=configs,
                  fontes={p.name: c.sha(p) for p in c.DIR.iterdir()
                          if p.suffix in (".py", ".ps1", ".cpp")},
                  inventario=c.sha(build/"build.json"), python=c.sha(Path(sys.executable)),
@@ -79,18 +79,19 @@ def plano(pasta, build):
     c.salvar(pasta/"plano.json", dados)
 
 
-def executar(pasta, build, nome, dados):
+def executar(pasta, build, nome, dados, casos=None, gerador=gerar):
     config, fonte = nome.rsplit("-", 1)
-    exigir(config in CONFIGS and fonte in a4.FONTES, "configuração")
+    exigir(config in CONFIGS and (fonte in a4.FONTES if casos is None else fonte == "misto"), "configuração")
     perfil, n = config.split("-")
-    itens = c.matriz()[f"normal-{perfil}-pausa-{fonte}-3"]
+    if casos is None:
+        casos = c.tentativas(c.matriz()[f"normal-{perfil}-pausa-{fonte}-3"], dados)
     motor = c.Motor(build, perfil, int(n))
     detalhe = {}
 
     def abrir():
         motor.abrir()
         motor.lib.limitar.argtypes = [ct.c_char_p]
-        return lambda s: gerar(motor.lib, s, perfil, detalhe)
+        return lambda s: gerador(motor.lib, s, perfil, detalhe)
 
     ambiente = json.loads(ler(pasta, "medidas/"+nome+".json").decode("utf-8-sig"))
     with (pasta/"medidas"/(nome+".jsonl")).open("x", encoding="utf8") as f:
@@ -100,7 +101,7 @@ def executar(pasta, build, nome, dados):
                 detalhe.clear()
                 obj["entregue"] = obj["revisao"] if obj["resultado"] == "ok" else obj["bruto"]
             print(json.dumps(obj, allow_nan=False), file=f, flush=True)
-        carga = a4.medir_lote(ambiente, abrir, motor.fechar, c.tentativas(itens, dados), gravar)
+        carga = a4.medir_lote(ambiente, abrir, motor.fechar, casos, gravar)
         gravar(dict(carga_ms=carga, template=motor.template))
 
 
