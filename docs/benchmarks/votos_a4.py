@@ -37,7 +37,8 @@ def abrir(pasta):
     exigir(ler(pasta, "monitor.txt").decode().splitlines()[-1].endswith(" RESTAURADO"), "WFP")
     resumo = json.loads(ler(pasta, "resumo.json"))
     pares = json.loads(ler(pasta, "pares.json"))
-    exigir(assinatura(pares) == resumo["pares_hash"] and len(pares) == 300 + resumo["variantes"], "pares")
+    exigir(assinatura(pares) == resumo["pares_hash"] and len(pares) == resumo["pares"] + resumo["variantes"]
+           and resumo["pares"] + resumo["sem_par"] == 300, "pares")
     return resumo, pares
 
 
@@ -62,7 +63,7 @@ def banco(pasta, pares):
     return db, votos
 
 
-def consolidar(chaves, votos):
+def consolidar(chaves, votos, resumo=None):
     grupos = defaultdict(Counter)
     for item in chaves:
         nome = "/".join(item[k] for k in ("perfil", "modo", "fonte"))
@@ -88,9 +89,13 @@ def consolidar(chaves, votos):
         for eixo, a, b in zip(EIXOS, bruto["eixos"], rev["eixos"]):
             grupo[eixo + "/bruto"] += a
             grupo[eixo + "/revisão"] += b
+    if resumo:
+        for k in ("falhas_por_perfil", "falhas_aquecimento"):
+            for nome, quantidade in resumo[k].items():
+                grupos[nome]["falhas"] += quantidade
     for grupo in grupos.values():
         grupo["ganho sem crítico novo"] = bool(
-            grupo["vitórias"] > grupo["derrotas"] and not grupo["pendentes"]
+            grupo["vitórias"] > grupo["derrotas"] and not grupo["pendentes"] and not grupo["falhas"]
             and not any(k.startswith("novos") for k in grupo))
     return grupos
 
@@ -216,7 +221,7 @@ if __name__ == "__main__":
             chaves = json.loads(ler(pasta, "chave.json"))["itens"]
             exigir(assinatura(chaves) == resumo["chave_hash"], "chaves")
             from resumo_a4 import relatorio
-            resultado = consolidar(chaves, votos)
+            resultado = consolidar(chaves, votos, resumo)
             nome = "parecer-" + assinatura(votos)
             salvar(pasta/(nome + ".json"), resultado)
             with (pasta/(nome + ".md")).open("x", encoding="utf8") as f:

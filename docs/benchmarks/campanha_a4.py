@@ -64,6 +64,24 @@ def assinatura(dados):
     return digest(json.dumps(dados, sort_keys=True).encode())
 
 
+# Só para importar recibos de sucesso da primeira execução em 0c96a2e.
+# O selo, os dados, a build, o ambiente e os demais scripts devem coincidir.
+FONTES_ANTERIORES = {
+    "a4.py": "f2de86994b58c4998196c8df80a7074f2b5530ca22cef7066dd7197b4d927641",
+    "campanha_a4.py": "d8b8cb6ca665ad0865b76d7481dcf6984ae7e90686eb3b4a8437b792377eb2f8",
+    "resumo_a4.py": "9b7b0e62f0a0e5abc8239ef18eede508d9335b1f10b17f2465fddaa29df719ce",
+    "votos_a4.py": "4cf0a0a38fc6728ca0e74f9058573e7ab8805bab1f6fb2154b859ef2ea527547",
+    "ambiente-a4.ps1": "f373381b2577629b591adcd059cd7a0bef02c251b795757715f2de1558134432",
+    "test_campanha_a4.py": "57fd8abc6c5a5012ff7478dcbaf65d4491dca5d520b99d06d797ec619f25bf6d",
+}
+
+
+def serie_anterior(dados):
+    base = dict(dados, fontes=dados["fontes"] | FONTES_ANTERIORES)
+    base.pop("serie")
+    return assinatura(base)
+
+
 def preparar(pasta, build, camadas):
     selo, casos = origem(pasta.parent)
     fontes = {p.name: sha(p) for p in DIR.iterdir() if p.suffix in (".py", ".cpp", ".ps1")}
@@ -77,9 +95,20 @@ def preparar(pasta, build, camadas):
     sem_link(progresso)
     pendentes = []
     diarios = {}
+    anterior = serie_anterior(dados)
+    origem_recibos = pasta.parent/("progresso-a4-" + anterior)
+    if origem_recibos.exists():
+        sem_link(origem_recibos)
     for nome, itens in matriz().items():
-        if (progresso/("medidas-"+nome+".json")).exists():
+        arquivo = "medidas-"+nome+".json"
+        if (progresso/arquivo).exists():
             recuperar(progresso, pasta, nome, itens, dados, diarios)
+        elif (origem_recibos/arquivo).is_file():
+            recuperar(origem_recibos, pasta, nome, itens, dict(dados, serie=anterior), diarios)
+            recibo = json.loads(ler(origem_recibos, arquivo))
+            temp = progresso/(arquivo + "." + secrets.token_hex(8) + ".tmp")
+            salvar(temp, dict(recibo, serie_origem=anterior))
+            temp.rename(progresso/arquivo)
         else:
             pendentes.append(nome)
     salvar(pasta/"fila.json", dict(serie=dados["serie"], lotes=pendentes))
@@ -97,7 +126,9 @@ def recuperar(progresso, atual, nome, itens, dados, diarios=None):
         linhas = [s.partition(" ")[2] for s in ler(pasta, "monitor.txt").decode().splitlines()]
         diarios[pasta] = linhas, {s: i for i, s in enumerate(linhas) if " PID " in s}
     diario, posicoes = diarios[pasta]
-    exigir((pasta == atual or diario[-1] == "RESTAURADO") and "controle OK" in diario,
+    restaurado = diario[-1] == "RESTAURADO" or (
+        len(diario) >= 2 and diario[-2] == "RESTAURADO" and diario[-1].startswith("Falha "))
+    exigir((pasta == atual or restaurado) and "controle OK" in diario,
            "restauração ou controle")
     arquivos = {}
     for chave in (etapa+".txt", etapa+"-erro.txt", "medidas/"+nome+".json",
@@ -112,9 +143,17 @@ def recuperar(progresso, atual, nome, itens, dados, diarios=None):
     linhas = [json.loads(s) for s in arquivos["medidas/"+nome+".jsonl"].splitlines()]
     final, recursos = linhas.pop(), linhas.pop()
     exigir(not recursos["falha"] and recursos["recursos"] and final["carga_ms"] >= 0, "recursos")
+    if "serie_origem" in recibo:
+        exigir(recibo["serie_origem"] == serie_anterior(dados), "série de origem")
+        dados = dict(dados, serie=recibo["serie_origem"])
     for x, esperado in zip(linhas, tentativas(itens, dados), strict=True):
-        exigir(all(x[k] == v for k, v in esperado.items()) and x["resultado"] == "ok"
-               and x["fim_ms"] >= x["inicio_ms"] >= 0 and x["pausa_ms"] >= 0, "tentativa")
+        exigir(all(x[k] == v for k, v in esperado.items())
+               and x["fim_ms"] >= x["inicio_ms"] >= 0, "tentativa")
+        if x["resultado"] == "falha_modelo":
+            exigir(x["motivo"] in a4.FALHAS and x["revisao"] is None and
+                   x["pausa_ms"] is None and x["tarefas"] is None, "falha")
+        else:
+            exigir(x["resultado"] == "ok" and x["pausa_ms"] >= 0, "resultado")
     return linhas, recursos["recursos"], final["carga_ms"]
 
 

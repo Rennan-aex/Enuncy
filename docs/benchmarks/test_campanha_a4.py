@@ -76,6 +76,45 @@ class TestCampanha(unittest.TestCase):
         self.assertEqual(sum(v["empates"] for v in notas.values()), 300)
         self.assertEqual(sum(v["variantes conferidas"] for v in notas.values()), 1)
 
+    @patch("a4.Coleta")
+    def test_truncamento_continua(self, coleta):
+        registros = []
+        coleta.return_value.falha = False
+        respostas = iter([a4.FalhaSaida("truncamento"), ("Tudo bem.", 3)])
+
+        def motor(s):
+            valor = next(respostas)
+            if isinstance(valor, Exception):
+                raise valor
+            return valor
+
+        a4.medir_lote(dict(ram_bytes=1, vram_bytes=1), lambda: motor, lambda: None,
+                      [dict(bruto="oi", modo="pausa")]*2, registros.append)
+        self.assertEqual(registros[0]["resultado"], "falha_modelo")
+        self.assertIsNone(registros[0]["revisao"])
+        self.assertEqual(registros[1]["revisao"], "Tudo bem.")
+
+    def test_falha_sem_par(self):
+        base = dados()
+
+        def gerar():
+            for itens in campanha.matriz().values():
+                linhas, serie, carga = simular(itens, base)
+                for x in linhas:
+                    if (x["perfil"], x["modo"], x["fonte"], x["rodada"], x["fundo"]) == (
+                            "medio", "incremental", "large", 3, "normal"):
+                        x.update(resultado="falha_modelo", motivo="truncamento", revisao=None,
+                                 tarefas=None, pausa_ms=None)
+                yield linhas, serie, carga
+
+        r, pares, chaves = resumo_a4.agregar(gerar(), 7)
+        self.assertEqual((r["pares"], r["sem_par"], r["variantes"]), (290, 10, 10))
+        self.assertEqual(sum(i["falhas"] for i in r["tabela"].values()), 10)
+        self.assertEqual(sum(r["falhas_aquecimento"].values()), 1)
+        self.assertTrue(all(p["a"] is not None and p["b"] is not None for p in pares))
+        notas = votos_a4.consolidar(chaves, {i: voto() for i in range(len(pares))}, r)
+        self.assertFalse(notas["medio/incremental/large"]["ganho sem crítico novo"])
+
     def test_incompleta(self):
         with self.assertRaisesRegex(ValueError, "matriz"):
             resumo_a4.agregar([], 7)
@@ -136,6 +175,8 @@ class TestCampanha(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     retomar()
             monitor.write_text(log)
+            self.assertEqual(retomar()[2], 20)
+            monitor.write_text(log+"\nt Falha 98 Falha em outro lote")
             self.assertEqual(retomar()[2], 20)
             (p/(etapa+".txt")).write_text("PID 20")
             with self.assertRaisesRegex(ValueError, "hash"):
