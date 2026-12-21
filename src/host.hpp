@@ -9,6 +9,7 @@ struct Shell {
     const wchar_t* instance = L"Local\\Enuncy.Host";
     decltype(&RegisterWindowMessageW) register_message = RegisterWindowMessageW;
     decltype(&Shell_NotifyIconW) notify = Shell_NotifyIconW;
+    bool test_profile = false;
 };
 
 class Preferences;

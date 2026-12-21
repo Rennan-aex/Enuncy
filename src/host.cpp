@@ -1,6 +1,7 @@
 #include "host.hpp"
 #include "core.hpp"
 #include "settings.hpp"
+#include "shortcuts.hpp"
 #include <future>
 #include <windowsx.h>
 
@@ -8,6 +9,7 @@ namespace enuncy {
 namespace {
 constexpr wchar_t window_class[] = L"Enuncy.Host";
 constexpr UINT callback = WM_APP + 1;
+constexpr UINT shortcut = WM_APP + 2;
 constexpr UINT toggle = 1, quit = 2, startup = 3, pause = 4;
 
 struct Host {
@@ -21,6 +23,22 @@ struct Host {
     bool closing = false;
     bool menu_open = false;
     int result = 0;
+    Shortcuts input{};
+    Buttons buttons{};
+    HWND indicator{};
+
+    void display() const {
+        if (!indicator) return;
+        wchar_t text[128]{};
+        swprintf_s(text, L"Enuncy TESTE | %s | Confirmações: %u", input.status(), input.confirmations());
+        SetWindowTextW(indicator, text);
+    }
+
+    void configure(const Settings& next) {
+        settings = next;
+        input.enable(icon.hWnd, settings);
+        display();
+    }
 
     bool install() {
         // A simulated TaskbarCreated can arrive while the icon still exists.
@@ -32,6 +50,7 @@ struct Host {
 
     void close(int code) {
         closing = true;
+        input.disable();
         result = code;
         if (menu_open) EndMenu();
         PostQuitMessage(code);
@@ -41,7 +60,8 @@ struct Host {
         if (menu_open) return;
         if (pending.valid() && pending.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
             failed = !pending.get();
-            settings = preferences->current();
+            settings.startup = preferences->current().startup;
+            if (!preferences->writable()) input.disable();
         }
         const bool busy = pending.valid();
         const bool blocked = !busy && preferences && !preferences->writable();
@@ -49,9 +69,8 @@ struct Host {
         const bool suspended = settings.suspended;
         const auto popup = CreatePopupMenu();
         if (!popup ||
-            !AppendMenuW(popup, MF_GRAYED, 0, suspended ?
-                L"Enuncy — atalhos suspensos" : L"Enuncy — em repouso") ||
-            !AppendMenuW(popup, MF_GRAYED, 0, L"Ditado e atalhos globais indisponíveis") ||
+            !AppendMenuW(popup, MF_GRAYED, 0, L"Enuncy — teste sem áudio ou envio") ||
+            !AppendMenuW(popup, MF_GRAYED, 0, input.status()) ||
             !AppendMenuW(popup, MF_SEPARATOR, 0, nullptr) ||
             (busy && !AppendMenuW(popup, MF_GRAYED, 0, L"Salvando preferências…")) ||
             (blocked && !AppendMenuW(popup, MF_GRAYED, 0, L"Configuração indisponível ou incompatível")) ||
@@ -60,7 +79,7 @@ struct Host {
                 L"&Retomar atalhos" : L"&Suspender atalhos") ||
             !AppendMenuW(popup, flags | (settings.require_pause ? MF_CHECKED : 0),
                          pause, L"Exigir &pausa para confirmar") ||
-            !AppendMenuW(popup, flags | (settings.startup ? MF_CHECKED : 0),
+            !AppendMenuW(popup, flags | (shell.test_profile ? MF_GRAYED : 0) | (settings.startup ? MF_CHECKED : 0),
                          startup, L"&Iniciar com Windows") ||
             !AppendMenuW(popup, MF_STRING, quit, L"S&air")) {
             if (popup) DestroyMenu(popup);
@@ -88,11 +107,14 @@ struct Host {
             close(0);
             return;
         }
-        if (!busy && !blocked && preferences && (choice == toggle || choice == startup || choice == pause)) {
+        if (!busy && !blocked && (preferences || shell.test_profile) &&
+            (choice == toggle || choice == startup || choice == pause)) {
             auto next = settings;
             if (choice == toggle) next.suspended = !suspended;
             if (choice == startup) next.startup = !settings.startup;
             if (choice == pause) next.require_pause = !settings.require_pause;
+            if (choice != startup) configure(next);
+            if (!preferences) return;
             try {
                 pending = std::async(std::launch::async, &Preferences::save, preferences, next);
                 failed = false;
@@ -104,6 +126,29 @@ struct Host {
     }
 };
 
+// WH_MOUSE_LL é chamado na thread que instalou o hook.
+thread_local Host* receiver = nullptr;
+
+LRESULT CALLBACK mouse_event_proc(int code, WPARAM w, LPARAM l) {
+    if (code == HC_ACTION && receiver && !receiver->closing &&
+        (w == WM_XBUTTONDOWN || w == WM_XBUTTONUP)) {
+        const auto button = HIWORD(reinterpret_cast<MSLLHOOKSTRUCT*>(l)->mouseData);
+        auto& host = *receiver;
+        if ((button == XBUTTON1 || button == XBUTTON2) &&
+            host.buttons.event(button, w == WM_XBUTTONDOWN, [&] {
+                if (host.menu_open) return false;
+                auto held = [](int key) { return GetAsyncKeyState(key) < 0; };
+                auto action = host.input.mouse(button, held(VK_CONTROL),
+                    held(VK_MENU) || held(VK_SHIFT) || held(VK_LWIN) || held(VK_RWIN));
+                if (!action) return false;
+                const auto token = static_cast<WPARAM>(host.input.generation()) << 8;
+                return PostMessageW(host.icon.hWnd, shortcut, token | static_cast<unsigned>(*action),
+                                    reinterpret_cast<LPARAM>(GetForegroundWindow())) != FALSE;
+            })) return 1;
+    }
+    return CallNextHookEx(nullptr, code, w, l);
+}
+
 LRESULT CALLBACK dispatch(HWND window, UINT message, WPARAM w, LPARAM l) {
     if (message == WM_NCCREATE) {
         const auto params = reinterpret_cast<CREATESTRUCTW*>(l);
@@ -111,6 +156,19 @@ LRESULT CALLBACK dispatch(HWND window, UINT message, WPARAM w, LPARAM l) {
     }
     auto host = reinterpret_cast<Host*>(GetWindowLongPtrW(window, GWLP_USERDATA));
     if (host && !host->closing) {
+        if (message == shortcut || message == WM_HOTKEY) {
+            if (host->menu_open) return 0;
+            const auto focus = GetForegroundWindow();
+            auto action = message == WM_HOTKEY ? host->input.keyboard(w, l) :
+                std::optional<Action>{static_cast<Action>(w & 255)};
+            if (message == shortcut && ((w >> 8) != host->input.generation() ||
+                reinterpret_cast<HWND>(l) != focus)) return 0;
+            if (action) {
+                host->input.execute(*action, reinterpret_cast<Id>(focus), GetTickCount64());
+                host->display();
+            }
+            return 0;
+        }
         if (message == WM_CLOSE) {
             host->close(0);
             return 0;
@@ -146,7 +204,20 @@ int serve(Host& host, HINSTANCE module) {
     icon.uCallbackMessage = callback;
     icon.hIcon = LoadIconW(nullptr, IDI_APPLICATION);
     wcscpy_s(icon.szTip, L"Enuncy");
+    HHOOK hook{};
     if (icon.hIcon && host.install()) {
+        if (host.shell.test_profile) {
+            host.indicator = CreateWindowExW(WS_EX_TOPMOST | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW,
+                L"STATIC", L"", WS_POPUP | WS_VISIBLE | WS_BORDER | SS_CENTER | SS_CENTERIMAGE,
+                20, 20, 500, 44, nullptr, nullptr, module, nullptr);
+            if (!host.indicator) host.close(1);
+        }
+        if (!host.closing && (host.shell.test_profile || (host.preferences && host.preferences->writable()))) {
+            receiver = &host;
+            hook = SetWindowsHookExW(WH_MOUSE_LL, mouse_event_proc, module, 0);
+            if (!hook) host.close(1);
+            else host.configure(host.settings);
+        }
         MSG msg{};
         while (!host.closing) {
             const auto status = GetMessageW(&msg, nullptr, 0, 0);
@@ -162,6 +233,10 @@ int serve(Host& host, HINSTANCE module) {
         host.result = 1;
     }
     host.closing = true;
+    receiver = nullptr;
+    if (hook) UnhookWindowsHookEx(hook);
+    host.input.disable();
+    if (host.indicator) DestroyWindow(host.indicator);
     host.shell.notify(NIM_DELETE, &icon);
     DestroyWindow(window);
     return host.result;

@@ -9,7 +9,13 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     auto argv = CommandLineToArgvW(GetCommandLineW(), &argc);
     if (!argv) return 1;
     const bool test = argc == 2 && std::wstring_view{argv[1]} == L"--self-test";
+    const bool shortcuts = argc == 2 && std::wstring_view{argv[1]} == L"--shortcut-test";
     LocalFree(argv);
+    if (shortcuts) {
+        enuncy::Shell shell;
+        shell.test_profile = true;
+        return enuncy::run_host(shell);
+    }
     if (argc == 1) {
         enuncy::Preferences preferences(enuncy::user_profile());
         return enuncy::run_host({}, &preferences);
