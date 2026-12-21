@@ -1,0 +1,52 @@
+name: Native Windows
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  native:
+    name: Windows x64 / ${{ matrix.preset }} ${{ matrix.control }}
+    runs-on: windows-2025
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        preset: [win-x64-debug, win-x64-release]
+        control: [baseline, compile, failing-test, empty]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Temporary B2 controls
+        run: |
+          switch ('${{ matrix.control }}') {
+            'compile' { Add-Content src/main.cpp "`n#error B2_compile" }
+            'failing-test' { Add-Content CMakeLists.txt "`nadd_test(NAME B2_failure COMMAND cmake -E false)" }
+            'empty' { (Get-Content CMakeLists.txt -Raw).Substring(0, (Get-Content CMakeLists.txt -Raw).IndexOf('enable_testing()')) | Set-Content CMakeLists.txt }
+          }
+      - name: Locate Visual Studio
+        run: |
+          $finder = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vs = & $finder -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (!$vs) { throw 'MSVC x64 unavailable' }
+          "VCVARS=$vs\VC\Auxiliary\Build\vcvars64.bat" >> $env:GITHUB_ENV
+      - name: Configure, build and test
+        shell: cmd
+        env:
+          PRESET: ${{ matrix.preset }}
+        run: |
+          call "%VCVARS%" || exit /b 1
+          echo Image %ImageOS% %ImageVersion%
+          echo Visual Studio %VisualStudioVersion% MSVC %VCToolsVersion% SDK %WindowsSDKVersion%
+          cl || exit /b 1
+          cmake --version || exit /b 1
+          ctest --version || exit /b 1
+          ninja --version || exit /b 1
+          cmake --preset %PRESET% || exit /b 1
+          cmake --build --preset %PRESET% || exit /b 1
+          ctest --preset %PRESET% || exit /b 1
