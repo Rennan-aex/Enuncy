@@ -2,11 +2,43 @@
 
 A fully offline, native Windows voice dictation app with real-time transcription, AI-powered text correction, and an adaptive personal dictionary.
 
-**Em planejamento · Windows x64 · Português brasileiro**
+**Em desenvolvimento · Windows x64 · Português brasileiro**
 
 O Enuncy vai transformar fala em texto editável no aplicativo que você já usa. A prioridade é escrever prompts e notas com naturalidade, sem conta, internet, telemetria ou serviços externos. Ainda não há aplicativo para instalar. Este documento descreve a experiência planejada.
 
 [Roadmap](ROADMAP.md) · [Guia dos agentes](AGENTS.md)
+
+## Compilar e testar a base B1
+
+O executável atual só testa a inicialização e o desligamento do núcleo em memória. A experiência de ditado abaixo ainda está planejada.
+
+Ambiente testado com Visual Studio 2022 Build Tools 17.14.47, MSVC 14.44.35207 (cl 19.44.35230), Windows SDK 10.0.26100.0, CMake e CTest 4.3.1 e Ninja 1.13.2. Provisione antes o desenvolvimento desktop em C++, o SDK, CMake (mínimo 3.25) e Ninja. Deixe CMake, CTest e Ninja no PATH. A configuração não baixa dependências.
+
+Na raiz do checkout, em um novo **cmd.exe**, selecione o compilador e o SDK. Ajuste o caminho se a edição instalada for outra.
+
+~~~bat
+call "%ProgramFiles(x86)%\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvarsall.bat" x64 10.0.26100.0 -vcvars_ver=14.44
+cl
+echo %WindowsSDKVersion%
+~~~
+
+Confira x64 e a versão do SDK. Nesse terminal, execute a sequência abaixo com a rede bloqueada. Pare na primeira falha.
+
+~~~bat
+cmake --preset win-x64-debug
+cmake --build --preset win-x64-debug
+ctest --preset win-x64-debug
+out\build\win-x64-debug\enuncy.exe --self-test
+cmake --preset win-x64-release
+cmake --build --preset win-x64-release
+ctest --preset win-x64-release
+out\build\win-x64-release\enuncy.exe --self-test
+git status --short
+~~~
+
+Cada preset gera `enuncy_core.lib`, `enuncy.exe` e `enuncy_tests.exe`. Espere três testes aprovados com rótulo B1, incluindo dois ciclos do núcleo, saída silenciosa com código 0 para `--self-test` e código 2 para `--opcao-invalida`. Os presets falham se não houver testes. Repita em outro checkout limpo com espaço no caminho. Compare alvos, resultados e estado limpo do Git, sem exigir binários idênticos.
+
+Para testar a rejeição de x86, abra outro cmd.exe e repita a chamada de `vcvarsall.bat` trocando x64 por x86. Execute `cmake --preset win-x64-debug -B out/build/negative-x86`. Espere erro de configuração com a mensagem “Enuncy requer MSVC x64”.
 
 ## Um ditado do começo ao fim
 
