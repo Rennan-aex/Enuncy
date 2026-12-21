@@ -46,7 +46,7 @@ Abra `out\build\win-x64-release\enuncy.exe` sem argumentos. Outra abertura na me
 
 Use **Win+B** e as setas para localizar **Enuncy**. Expanda os ícones ocultos se necessário. Pressione **Enter** ou **Shift+F10** para abrir o menu. Confira o estado, use **S** para suspender, **R** para retomar e selecione **Sair** com as setas e **Enter**. **Esc** fecha o menu. A suspensão persiste entre sessões desde B4. Atalhos globais e ditado estão indisponíveis. O host não captura áudio.
 
-O alvo adicional `host_tests.exe` simula a bandeja e usa a janela e a fila reais. Execute `ctest --preset win-x64-debug -L "^B3$" --no-tests=error --output-on-failure` e repita com `win-x64-release`. Espere cinco testes B3 e treze na suíte completa. Veja o [roteiro de desktop](docs/plans/b0.md).
+O alvo adicional `host_tests.exe` simula a bandeja e usa a janela e a fila reais. Execute `ctest --preset win-x64-debug -L "^B3$" --no-tests=error --output-on-failure` e repita com `win-x64-release`. Espere cinco testes B3 e vinte na suíte completa. Veja o [roteiro de desktop](docs/plans/b0.md).
 
 ### Configurações locais (B4)
 
@@ -61,6 +61,12 @@ A primeira alteração grava `%LOCALAPPDATA%\Enuncy\settings.json`. Estes são o
 Com o aplicativo fechado, é possível ajustar os quatro atalhos sem repetir valores. Use Mouse4, Mouse5, Ctrl+Mouse4, Ctrl+Mouse5, Esc ou F8 a F12. Para inatividade, use 0 para liberar imediatamente, 1 a 86400 segundos para temporizar ou -1 para manter carregado. B4 apenas guarda o mapa, a regra de confirmação e a política de inatividade.
 
 Se o menu indicar configuração incompatível, feche o programa e guarde uma cópia do arquivo antes de corrigir ou renomear. Veja o [formato e os testes](docs/plans/b0.md#b4--configurações-locais).
+
+### Sessão simulada (B5)
+
+O núcleo guarda os rascunhos em memória. Somente os [testes de sessão](tests/session.cpp) exercitam o ditado fictício. Cada confirmação válida produz uma intenção em memória, sem inserir texto em outro aplicativo. A bandeja continua sem atalhos globais.
+
+Após compilar, execute `ctest --preset win-x64-debug -L "^B5$" --no-tests=error --output-on-failure` e repita em Release. Espere sete cenários B5 e vinte testes por configuração na suíte completa.
 
 ### CI nativo no Windows
 
