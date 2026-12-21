@@ -113,11 +113,31 @@ def medir(pasta, build, config, dados):
     p.executar(pasta, build, config+"-misto", dados, entradas, gerar)
 
 
+def perfis(pasta):
+    return ("medio-99",) if pasta.name.startswith(("destaques-", "diagnostico-")) else CONFIGS
+
+
+def motor_local(pasta):
+    if pasta.name.startswith("diagnostico-"):
+        import motor_v51
+        return motor_v51
+    if pasta.name.startswith("destaques-"):
+        import motor_v5
+        return motor_v5
+    if pasta.name.startswith("hibrida-"):
+        import motor_v4
+        return motor_v4
+    if pasta.name.startswith("seletiva-"):
+        import motor_v3
+        return motor_v3
+
+
 def resumo(pasta, dados, *, verificar=None):
+    motor = motor_local(pasta)
     lotes, registros = {}, []
     diario = [s.partition(" ")[2] for s in ler(pasta, "monitor.txt").decode().splitlines()]
     exigir("controle OK" in diario, "controle")
-    for config in CONFIGS:
+    for config in perfis(pasta):
         nome = config+"-misto"
         etapa = "medidas-"+nome
         caminho = "recibos/"+etapa+".json"
@@ -136,15 +156,36 @@ def resumo(pasta, dados, *, verificar=None):
         carga, coleta = xs.pop(), xs.pop()
         exigir(carga["carga_ms"] >= 0 and coleta["recursos"] and not coleta["falha"], "coleta")
         estado = {}
-        entradas = casos(config.split("-")[0], dados, estado, prefixo == "refinamento")
+        if motor:
+            entradas = motor.casos(config.split("-")[0], dados, estado)
+        else:
+            entradas = casos(config.split("-")[0], dados, estado, prefixo == "refinamento")
         for x, esperado in zip(xs, entradas, strict=True):
             exigir(all(x[k] == v for k, v in esperado.items()) and x["config"] == config, "origem")
             estado["corte"] = x.get("eliminado", False)
+            if motor:
+                motor.conferir(x)
+                if prefixo in ("hibrida", "destaques", "diagnostico"):
+                    estado["falhas"] = estado.get("falhas", 0) + (x["resultado"] == "falha_modelo")
+                    exigir(estado["corte"] == (estado["falhas"] >= 2), "corte")
             if x["resultado"] == "ok":
                 registros.append(dict(x, perfil=config))
             else:
                 exigir(x["resultado"] == "falha_modelo" and x["entregue"] == x["bruto"], "falha")
         lotes[config] = dict(hash=p.c.digest(ler(pasta, caminho)), n=len(xs)-1, corte=estado["corte"])
+        if prefixo == "diagnostico":
+            lotes[config]["falhas"] = estado["falhas"]
+            exigir(estado["corte"] or len(xs) == 23, "diagnóstico incompleto")
+    if motor and registros:
+        import seletiva
+        # Um único controle por caso/fonte, mesmo com dois modelos.
+        vistos = set()
+        for x in list(registros):
+            k = x["caso"], x["fonte"]
+            if x["aquecimento"] or k in vistos:
+                continue
+            vistos.add(k)
+            registros.append(dict(x, perfil="regras", revisao=seletiva.controle(x["bruto"])))
     seed = secrets.randbits(128) if verificar is None else verificar
     pares, chaves = [], []
     for par, chave in p.a4.pares(registros, seed):
@@ -197,11 +238,12 @@ def conferir_triagem(pasta, plano):
 
 def main(acao, destino, compilacao):
     pasta, build = map(raiz_local, (destino, compilacao))
-    exigir(pasta.parent.name == "Tecnica" and pasta.name.startswith(("triagem-", "refinamento-"))
+    exigir(pasta.parent.name == "Tecnica" and pasta.name.startswith(("triagem-", "refinamento-", "seletiva-", "hibrida-", "destaques-", "diagnostico-"))
            and build.parent == raiz_local(p.c.BASE), "local")
     p.c.permissao(pasta.parent.parent)
+    motor = motor_local(pasta)
     if acao == "plano":
-        p.plano(pasta, build, INSTRUCAO, CONFIGS)
+        p.plano(pasta, build, motor.INSTRUCAO if motor else INSTRUCAO, perfis(pasta))
         if pasta.name.startswith("refinamento-"):
             conferir_triagem(pasta, json.loads(ler(pasta, "plano.json")))
         return
@@ -213,8 +255,11 @@ def main(acao, destino, compilacao):
     dados["serie"] = serie
     if acao == "resumo":
         return resumo(pasta, dados)
-    exigir(acao in CONFIGS, "perfil")
-    medir(pasta, build, acao, dados)
+    exigir(acao in perfis(pasta), "perfil")
+    if motor:
+        motor.medir(pasta, build, acao, dados)
+    else:
+        medir(pasta, build, acao, dados)
 
 
 if __name__ == "__main__":

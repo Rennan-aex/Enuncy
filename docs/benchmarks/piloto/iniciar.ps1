@@ -1,5 +1,6 @@
 # Windows PowerShell 5.1. Nenhum arquivo da serie pausada e alterado.
-param([Parameter(Mandatory)][string]$Raiz, [switch]$Verificar, [switch]$Triagem, [switch]$Refinar)
+param([Parameter(Mandatory)][string]$Raiz, [switch]$Verificar, [switch]$Triagem, [switch]$Refinar, [switch]$Seletiva, [switch]$Hibrida, [switch]$Destaques, [switch]$Diagnostico)
+if ($Diagnostico) { $Destaques = $true }
 $ErrorActionPreference = 'Stop'
 $origem = Split-Path $PSScriptRoot
 $dir = (New-Item -ItemType Directory -Path "$env:LOCALAPPDATA\Enuncy-Piloto-$([guid]::NewGuid())\docs\benchmarks").FullName
@@ -12,10 +13,27 @@ function Trocar-Unico($arquivo, $antes, $depois) {
     if ([regex]::Matches($s,[regex]::Escape($antes)).Count -ne 1) { throw "Versao divergente: $arquivo" }
     [IO.File]::WriteAllText($p,$s.Replace($antes,$depois),[Text.UTF8Encoding]::new($false))
 }
-if ($Triagem -or $Refinar) {
+if ($Triagem -or $Refinar -or $Seletiva -or $Hibrida -or $Destaques) {
     Copy-Item -LiteralPath "$origem\triagem\triagem.py","$origem\triagem\rapida.ps1" -Destination $dir
     Trocar-Unico rodadas-v2.ps1 'try { Executar-CampanhaA4 }' 'try { . "$PSScriptRoot\rapida.ps1"; Executar-Triagem }'
-    if ($Refinar) {
+    if ($Hibrida -or $Destaques) {
+        Copy-Item -LiteralPath "$origem\triagem\seletiva.py","$origem\triagem\motor_v3.py","$origem\triagem\motor_v4.py","$origem\triagem\filtro_v4.py" -Destination $dir
+        if ($Destaques) {
+            Copy-Item -LiteralPath "$origem\triagem\destaques.py","$origem\triagem\motor_v5.py" -Destination $dir
+            if ($Diagnostico) {
+                Copy-Item -LiteralPath "$origem\triagem\motor_v51.py" -Destination $dir
+                Trocar-Unico rodadas-v2.ps1 '"auditoria-$canal"' '"diagnostico-$canal"'
+            } else {
+                Trocar-Unico rodadas-v2.ps1 '"auditoria-$canal"' '"destaques-$canal"'
+            }
+            Trocar-Unico rapida.ps1 "in 'grande-37','medio-99'" "in 'medio-99'"
+        } else {
+            Trocar-Unico rodadas-v2.ps1 '"auditoria-$canal"' '"hibrida-$canal"'
+        }
+    } elseif ($Seletiva) {
+        Copy-Item -LiteralPath "$origem\triagem\seletiva.py","$origem\triagem\motor_v3.py" -Destination $dir
+        Trocar-Unico rodadas-v2.ps1 '"auditoria-$canal"' '"seletiva-$canal"'
+    } elseif ($Refinar) {
         Trocar-Unico rodadas-v2.ps1 '"auditoria-$canal"' '"refinamento-$canal"'
     } else {
         Trocar-Unico rodadas-v2.ps1 '"auditoria-$canal"' '"triagem-$canal"'
