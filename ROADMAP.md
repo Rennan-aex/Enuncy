@@ -4,7 +4,7 @@
 
 **A2 concluída na fase pessoal v2** — [Campanha e evidências](docs/benchmarks/pessoal.md) com 20 referências conferidas e congeladas. Duas rodadas simuladas de ajuste com isolamento externo e auditoria por processo entregaram 7.512 quadros cada, sem perdas, duplicações ou eventos de conexão dos executores. A reserva ficou fora da reprodução. **A3 concluída na fase pessoal com avaliação mista aceita pelo titular.** [Pareceres por modelo](docs/benchmarks/pareceres-a3.md) e [resultados v3](docs/benchmarks/resultados-a3.md). Quinze avaliações do titular e 50 assistidas. Finalistas integrais com VAD, Large v3 Q8_0 e Turbo FP16. Sem necessidade atual de ensaio adicional do Turbo Q8_0. Reserva fechada.
 
-**A4 pessoal concluída com resultado misto.** O titular aceitou a [avaliação assistida e seus limites](docs/benchmarks/a4.md). Manter o texto direto, as regras locais e o Qwen3-4B-Instruct-2507 Q4_K_M integral em CUDA como opção experimental. O 8B sai da seleção. O ganho de qualidade segue inconclusivo. A campanha histórica permanece pausada com 1.620 lotes e a reserva fechada. A5 encerrada na fase pessoal com [resultado técnico misto](docs/benchmarks/a5/README.md). Os dez lotes de ajuste passaram na auditoria. O p95 quente cotidiano ficou abaixo de 3 s, mas o processo de fala reteve mais RAM que o limite após a descarga. Sem aprovação para revisão automática. A6 não iniciada.
+**A4 pessoal concluída com resultado misto.** O titular aceitou a [avaliação assistida e seus limites](docs/benchmarks/a4.md). Manter o texto direto, as regras locais e o Qwen3-4B-Instruct-2507 Q4_K_M integral em CUDA como opção experimental. O 8B sai da seleção. O ganho de qualidade segue inconclusivo. A campanha histórica permanece pausada com 1.620 lotes e a reserva fechada. A5 encerrada na fase pessoal com [resultado técnico misto](docs/benchmarks/a5/README.md). Os dez lotes de ajuste passaram na auditoria. O p95 quente cotidiano ficou abaixo de 3 s, mas o processo de fala reteve mais RAM que o limite após a descarga. Sem aprovação para revisão automática. **[A6 pessoal concluída com bloqueio antes do ensaio](docs/decisions/a6.md).** Nenhuma dupla avançou à reserva. B0 não iniciado.
 
 Cada bloco começa por uma etapa de planejamento. Em X0, leia os requisitos, defina escolhas, riscos, dependências e testes, e desdobre apenas esse bloco em X1, X2 e quantas entregas pequenas forem necessárias. Registre o plano aqui ou vincule um documento se for extenso. Planejamento termina com critérios verificáveis para X1. Aguarde uma tarefa de implementação para começar X1.
 
@@ -23,7 +23,7 @@ Atualize o progresso na própria entrega, distinguindo plano pronto de bloco imp
 
 ## Bloco A · Plano de viabilidade
 
-A0 conclui o planejamento. Ainda não há comparação completa, modelos aprovados ou requisitos mínimos. A pergunta é se uma dupla local preserva o sentido em PT-BR e entrega a revisão em até 3 s após a pausa, com modelos quentes e espaço para outros aplicativos. A faixa de 2 a 3 s vem do [produto](README.md). Os percentis, margens e cortes abaixo são propostas de teste. Congelar os critérios antes da avaliação e versionar qualquer mudança.
+A0 concluiu o planejamento. A6 encerrou a decisão técnica sem modelos aprovados ou requisitos mínimos. A pergunta é se uma dupla local preserva o sentido em PT-BR e entrega a revisão em até 3 s após a pausa, com modelos quentes e espaço para outros aplicativos. A faixa de 2 a 3 s vem do [produto](README.md). Os percentis, margens e cortes abaixo são propostas de teste. Congelar os critérios antes da avaliação e versionar qualquer mudança.
 
 O bloco produz material de bancada e uma decisão técnica. Aplicativo, instalação do produto, interface, atalhos reais, aprendizado e inserção externa ficam nos blocos posteriores.
 
@@ -38,7 +38,7 @@ Cada etapa depende da anterior. Registrar instruções reproduzíveis no reposit
 | [x] A3 | [Bancada e tabela de transcrição isolada](docs/benchmarks/a3.md) | Triar a matriz de fala sem revisor e validar os selecionados com e sem VAD, incluindo Small em CPU. Relatar erros por classe e selecionar até dois candidatos ou justificar reprovação |
 | [x] A4 | [Revisão isolada](docs/benchmarks/a4.md) | Comparação v2 a v5.1 encerrada. Destaques reversíveis testados em bancada. Revisor 4B opcional, sem aprovação para revisão automática |
 | [x] A5 | [Ensaio combinado e ciclo de vida](docs/benchmarks/a5/README.md) | Cruzar os finalistas, medir pausa realista, pressão de memória e descarregamento. Repetir o par leve em CPU. Exercitar silêncio, falha de carga, revisão atrasada e cancelamento. Registrar inviabilidade se faltar candidato |
-| [ ] A6 | Registro de decisão em `docs/decisions/` e atualização do README e roadmap | Reproduzir a escolha em nova sessão com a partição reservada, conferir cortes e licenças, publicar agregados e limitações. Se bloqueado antes do ensaio, reproduzir a causa e listar a evidência faltante |
+| [x] A6 | [Decisão de não abrir a reserva](docs/decisions/a6.md) e atualização do README e roadmap | Reproduzir a escolha em nova sessão com a partição reservada, conferir cortes e licenças, publicar agregados e limitações. Se bloqueado antes do ensaio, reproduzir a causa e listar a evidência faltante |
 
 #### Roteiro de A1
 
