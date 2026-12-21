@@ -161,12 +161,12 @@ class Motor:
     def __init__(self, build, perfil, camadas):
         self.build, self.perfil, self.camadas = build, perfil, camadas
 
-    def abrir(self, arquivo=None):
+    def abrir(self, arquivo=None, *, adaptador=None):
         d = self.build/("cpu" if self.perfil == "cpu" else "cuda")
         self.busca = os.add_dll_directory(str(d))
         if self.camadas:
             self.cuda = ct.CDLL(str(d/"ggml-cuda.dll"))
-        self.lib = lib = ct.CDLL(str(d/"a4.dll"))
+        self.lib = lib = ct.CDLL(str(adaptador or d/"a4.dll"))
         lib.abrir.argtypes = [ct.c_char_p, ct.c_int, ct.c_char_p]
         lib.gerar.argtypes = [ct.c_char_p, ct.c_char_p, ct.c_int]
         lib.fechar.argtypes = []

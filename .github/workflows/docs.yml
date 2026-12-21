@@ -38,3 +38,4 @@ jobs:
       - run: python -B docs/benchmarks/a6/test_recarga.py -v
       - run: python -B docs/benchmarks/a6/test_prioridade.py -v
       - run: python -B docs/benchmarks/a6/test_retomada.py -v
+      - run: python -B docs/benchmarks/a6/test_revisao_longa.py -v
