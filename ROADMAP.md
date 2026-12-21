@@ -10,6 +10,8 @@
 
 **[Prioridade da fala sob carga](docs/benchmarks/a6/prioridade.md)** — com saída imediata do auxiliar e revisão opcional adiada, a mediana da pausa ao bruto caiu de 857 para 564 ms em seis ciclos sintéticos. A fila de outro rascunho terminou mais tarde. Decisão restrita à bancada da A6.
 
+**[Retomada rápida na A6](docs/benchmarks/a6/retomada.md)** — seis pares sintéticos com saída imediata do auxiliar. A segunda fala teve mediana de 273 ms após a pausa. Três revisões em andamento terminaram durante a captura e as respostas obsoletas não alteraram o rascunho.
+
 Cada bloco começa por uma etapa de planejamento. Em X0, leia os requisitos, defina escolhas, riscos, dependências e testes, e desdobre apenas esse bloco em X1, X2 e quantas entregas pequenas forem necessárias. Registre o plano aqui ou vincule um documento se for extenso. Planejamento termina com critérios verificáveis para X1. Aguarde uma tarefa de implementação para começar X1.
 
 | Etapa | Planejar o bloco | Resultado esperado ao concluir o bloco |

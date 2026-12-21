@@ -32,7 +32,7 @@ Milissegundos arredondados. Carga inclui criação do processo até o motor pron
 
 **Memória.** RTX 4060 de 8188 MiB e 16 GB de RAM. O PDH observou 97–102 amostras por ciclo, da ativação até a conclusão de ambas as tarefas. Mínimo de 5805 MiB de RAM livre (arredondado para baixo) e pico de 6384,70 MiB de VRAM dedicada do sistema, deixando cerca de 1803 MiB. Os pisos de 2048 e 1024 MiB passaram na amostra. Picos dedicados de 1914,81 MiB para fala, 3130,84 para Qwen e 40,46 para o grupo Chrome. Até 76 MiB compartilhados pela fala. O Chrome concluiu 546.540 iterações em 100 s.
 
-O conjunto residente do host cresceu no máximo 0,68 MiB por ciclo. Sua VRAM ficou indisponível. Os processos de fala já haviam terminado aos 30 s e não receberam leituras fictícias de zero. A bancada não testou o temporizador de cinco minutos. A saída imediata vale para este ensaio. Continuam em aberto a política padrão do produto, a validação completa da descarga e o custo de ditados consecutivos.
+O conjunto residente do host cresceu no máximo 0,68 MiB por ciclo. Sua VRAM ficou indisponível. Os processos de fala já haviam terminado aos 30 s e não receberam leituras fictícias de zero. A bancada não testou o temporizador de cinco minutos. A saída imediata vale para este ensaio. O [ensaio de retomada](retomada.md) mediu ditados consecutivos. Continuam em aberto a política padrão do produto e a validação completa da descarga.
 
 ## Reprodução
 
