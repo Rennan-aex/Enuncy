@@ -41,7 +41,8 @@ def mib(valores, func=max):
 
 
 def resumir(t, serie):
-    carga = [s for s in serie if t["zero"] <= s["instante"] <= t["livre"]]
+    fim = t["final"] if "pausa" in t else t["livre"]
+    carga = [s for s in serie if t["zero"] <= s["instante"] <= fim]
     repouso = [s for s in serie if t["livre"]+30 <= s["instante"] <= t["final"]]
     d.exigir(carga, "sem amostras")
 
@@ -127,7 +128,8 @@ def observar(perfil):
                 for t in json.loads(linhas[1]):
                     print(t["nome"], json.dumps(resumir(t, serie)), flush=True)
                     if t["nome"].startswith(("chrome", "dupla", "frio")):
-                        d.exigir(abriu+3 <= t["zero"] < t["livre"] <= abriu+100, "janela Chrome")
+                        fim = t["final"] if "pausa" in t else t["livre"]
+                        d.exigir(abriu+3 <= t["zero"] < fim <= abriu+100, "janela Chrome")
                 return
             sleep(max(0, .1-(agora()-zero)))
         raise TimeoutError("série incompleta")

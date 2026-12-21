@@ -1,6 +1,6 @@
 # A6 · Recarga do Turbo sob carga concorrente
 
-**Resultado de 21/12/2026.** O Turbo FP16 com VAD entregou o mesmo texto nas três repetições de cada cenário. Com Chrome e Qwen 4B gerando continuamente na GPU, o tempo mediano desde a criação do auxiliar até o texto bruto chegou a **3,54 s**, cerca de 1,08 s acima da base. A geração contínua concorreu com a inferência do Turbo. Para a bancada, priorizar a fala e adiar a revisão opcional quando outra IA estiver ativa. Falta medir essa política.
+**Resultado de 21/12/2026.** O Turbo FP16 com VAD entregou o mesmo texto nas três repetições de cada cenário. Com Chrome e Qwen 4B gerando continuamente na GPU, o tempo mediano desde a criação do auxiliar até o texto bruto chegou a **3,54 s**, cerca de 1,08 s acima da base. A geração contínua concorreu com a inferência do Turbo. O [ensaio de prioridade](prioridade.md) mediu o adiamento de uma fila de revisões sob controle da bancada.
 
 ## Tempo de partida
 
