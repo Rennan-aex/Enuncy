@@ -8,6 +8,8 @@
 
 **[Complemento sintético da A6](docs/benchmarks/a6/README.md)** — o Turbo sem revisor reteve 448–449 MiB após 30 s nos três controles. Priorizar a saída do auxiliar com o rascunho no host. A [recarga sob carga](docs/benchmarks/a6/recarga.md) mediu 1915 MiB de pico dedicado para fala e 3131 MiB para o Qwen. As margens passaram na amostra. A validação da descarga por processo permanece incompleta. Reserva fechada.
 
+**[Prioridade da fala sob carga](docs/benchmarks/a6/prioridade.md)** — com saída imediata do auxiliar e revisão opcional adiada, a mediana da pausa ao bruto caiu de 857 para 564 ms em seis ciclos sintéticos. A fila de outro rascunho terminou mais tarde. Decisão restrita à bancada da A6.
+
 Cada bloco começa por uma etapa de planejamento. Em X0, leia os requisitos, defina escolhas, riscos, dependências e testes, e desdobre apenas esse bloco em X1, X2 e quantas entregas pequenas forem necessárias. Registre o plano aqui ou vincule um documento se for extenso. Planejamento termina com critérios verificáveis para X1. Aguarde uma tarefa de implementação para começar X1.
 
 | Etapa | Planejar o bloco | Resultado esperado ao concluir o bloco |
