@@ -6,14 +6,16 @@
 
 **A4 pessoal concluída com resultado misto.** O titular aceitou a [avaliação assistida e seus limites](docs/benchmarks/a4.md). Manter o texto direto, as regras locais e o Qwen3-4B-Instruct-2507 Q4_K_M integral em CUDA como opção experimental. O 8B sai da seleção. O ganho de qualidade segue inconclusivo. A campanha histórica permanece pausada com 1.620 lotes e a reserva fechada. A5 encerrada na fase pessoal com [resultado técnico misto](docs/benchmarks/a5/README.md). Os dez lotes de ajuste passaram na auditoria. O p95 quente cotidiano ficou abaixo de 3 s, mas o processo de fala reteve mais RAM que o limite após a descarga. Sem aprovação para revisão automática.
 
-**Bloco A encerrado com resultado misto.** A [decisão da A6](docs/decisions/a6.md) consolida os cinco ensaios complementares e recomenda transcrição direta com conferência humana. O host guarda o rascunho, prioriza a fala e encerra o auxiliar após receber o texto. O revisor opcional fica isolado e pode interromper gerações obsoletas. A fidelidade e o ciclo de vida impedem aprovar a dupla automática. Reserva fechada. B0 não iniciado.
+**Bloco A encerrado com resultado misto.** A [decisão da A6](docs/decisions/a6.md) consolida os cinco ensaios complementares e recomenda transcrição direta com conferência humana. O host guarda o rascunho, prioriza a fala e encerra o auxiliar após receber o texto. O revisor opcional fica isolado e pode interromper gerações obsoletas. A fidelidade e o ciclo de vida impedem aprovar a dupla automática. Reserva fechada.
+
+**B0 concluído somente como planejamento.** O [plano da base nativa](docs/plans/b0.md) define B1 a B10. Nenhuma etapa de implementação começou.
 
 Cada bloco começa por uma etapa de planejamento. Em X0, leia os requisitos, defina escolhas, riscos, dependências e testes, e desdobre apenas esse bloco em X1, X2 e quantas entregas pequenas forem necessárias. Registre o plano aqui ou vincule um documento se for extenso. Planejamento termina com critérios verificáveis para X1. Aguarde uma tarefa de implementação para começar X1.
 
 | Etapa | Planejar o bloco | Resultado esperado ao concluir o bloco |
 | --- | --- | --- |
 | [x] A0 | Viabilidade local e arquitetura | Comparação reproduzível de transcrição e revisão em PT-BR, latência fria e quente, memória, licenças e decisão de stack |
-| [ ] B0 | Base nativa do Windows | Compilação reproduzível, CI de código, bandeja, configurações, atalhos e ciclo de vida |
+| [x] B0 | [Base nativa do Windows](docs/plans/b0.md) | Compilação reproduzível, CI de código, bandeja, configurações, atalhos e ciclo de vida |
 | [ ] C0 | Captura e ditado local | Áudio desde o primeiro instante, detecção de fala, transcrição progressiva, pausa, retomada e descarregamento |
 | [ ] D0 | Revisão e editor flutuante | Revisão fiel, edição protegida, seleção, rascunhos, posição persistente, confirmação direta e [destaques reversíveis](README.md#conferir-e-restaurar-uma-correção) por mouse e teclado |
 | [ ] E0 | Destinos e perfis | Inserção verificada, envio por perfil, recuperação, proteção da área de transferência e comandos de voz |
@@ -22,6 +24,21 @@ Cada bloco começa por uma etapa de planejamento. Em X0, leia os requisitos, def
 | [ ] H0 | Estabilização e distribuição | Testes de acessibilidade, desempenho, privacidade, instalação offline, atualização e documentação de compilação |
 
 Atualize o progresso na própria entrega, distinguindo plano pronto de bloco implementado. Na retomada, confirme o merge no GitHub antes de assumir que uma etapa entrou na main.
+
+## Bloco B · Base nativa do Windows
+
+O [plano de execução e aceite](docs/plans/b0.md) é a referência para cada entrega. B termina com o host nativo operando offline com auxiliares simulados. A próxima tarefa, quando solicitada, é somente B1.
+
+- [ ] B1 — Compilação x64 reproduzível e teste mínimo
+- [ ] B2 — CI nativo no Windows
+- [ ] B3 — Host Win32, instância única e bandeja
+- [ ] B4 — Configurações locais versionadas
+- [ ] B5 — Sessão, versões e confirmação simulada
+- [ ] B6 — Atalhos contextuais e suspensão
+- [ ] B7 — Processos auxiliares simulados e comunicação local
+- [ ] B8 — Prioridade da fala e interrupção de trabalho obsoleto
+- [ ] B9 — Recursos, inatividade e recuperação
+- [ ] B10 — Aceite integrado offline e decisão de encerramento
 
 ## Bloco A · Plano de viabilidade
 
