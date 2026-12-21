@@ -40,6 +40,12 @@ Cada preset gera `enuncy_core.lib`, `enuncy.exe` e `enuncy_tests.exe`. Espere tr
 
 Para testar a rejeição de x86, abra outro cmd.exe e repita a chamada de `vcvarsall.bat` trocando x64 por x86. Execute `cmake --preset win-x64-debug -B out/build/negative-x86`. Espere erro de configuração com a mensagem “Enuncy requer MSVC x64”.
 
+### CI nativo no Windows
+
+Em PRs destinadas à `main` e pushes na `main`, o [workflow nativo](.github/workflows/native.yml) executa configuração, compilação e CTest com os mesmos presets em dois jobs independentes. Cada job registra a imagem e as versões das ferramentas instaladas no runner.
+
+Na [validação de B2](https://github.com/Rennan-aex/Enuncy/actions/runs/50892672100), os dois presets aprovaram os três testes e reprovaram separadamente erro de compilação, teste com falha e suíte vazia. Na entrega, apenas `Docs and skills` era obrigatório na proteção da `main`.
+
 ## Um ditado do começo ao fim
 
 1. Posicione o cursor no destino e pressione **Ctrl + Mouse 4**. O Enuncy memoriza a janela e o campo, abre o editor e começa a capturar imediatamente, inclusive enquanto carrega os modelos.

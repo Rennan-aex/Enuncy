@@ -8,7 +8,7 @@
 
 **Bloco A encerrado com resultado misto.** A [decisão da A6](docs/decisions/a6.md) consolida os cinco ensaios complementares e recomenda transcrição direta com conferência humana. O host guarda o rascunho, prioriza a fala e encerra o auxiliar após receber o texto. O revisor opcional fica isolado e pode interromper gerações obsoletas. A fidelidade e o ciclo de vida impedem aprovar a dupla automática. Reserva fechada.
 
-**B1 concluída.** O [plano da base nativa](docs/plans/b0.md) define B1 a B10. O executável mínimo testa o ciclo de vida do núcleo em memória.
+**B1 e B2 concluídas.** O [plano da base nativa](docs/plans/b0.md) define B1 a B10. O CI do Windows x64 compila e testa o executável mínimo e o núcleo em Debug e Release.
 
 Cada bloco começa por uma etapa de planejamento. Em X0, leia os requisitos, defina escolhas, riscos, dependências e testes, e desdobre apenas esse bloco em X1, X2 e quantas entregas pequenas forem necessárias. Registre o plano aqui ou vincule um documento se for extenso. Planejamento termina com critérios verificáveis para X1. Aguarde uma tarefa de implementação para começar X1.
 
@@ -27,10 +27,10 @@ Atualize o progresso na própria entrega, distinguindo plano pronto de bloco imp
 
 ## Bloco B · Base nativa do Windows
 
-O [plano de execução e aceite](docs/plans/b0.md) é a referência para cada entrega. B termina com o host nativo operando offline com auxiliares simulados. A próxima tarefa, quando solicitada, é somente B2.
+O [plano de execução e aceite](docs/plans/b0.md) é a referência para cada entrega. B termina com o host nativo operando offline com auxiliares simulados. A próxima tarefa, quando solicitada, é somente B3.
 
 - [x] B1 — [Compilação x64 reproduzível e teste mínimo](README.md#compilar-e-testar-a-base-b1)
-- [ ] B2 — CI nativo no Windows
+- [x] B2 — [CI nativo no Windows](.github/workflows/native.yml)
 - [ ] B3 — Host Win32, instância única e bandeja
 - [ ] B4 — Configurações locais versionadas
 - [ ] B5 — Sessão, versões e confirmação simulada
