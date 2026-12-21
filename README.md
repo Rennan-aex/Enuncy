@@ -20,13 +20,23 @@ Com o editor fechado, os botões laterais mantêm a navegação normal. Somente 
 
 ### O que a revisão pode mudar
 
+A [avaliação pessoal da A4](docs/benchmarks/a4.md) terminou com resultado misto. O plano mantém a transcrição direta disponível e o Qwen3-4B-Instruct-2507 Q4_K_M integral em CUDA como revisor opcional experimental. As regras locais continuam como alternativa e complemento. O piloto corrigiu alguns trechos, mas não demonstrou ganho consistente de qualidade nem reparou os erros críticos herdados da transcrição.
+
 > **Falado** — Eu tava pensando, é... marca uma reunião pra terça às três, não, pera, quarta às quatro da tarde.
 >
 > **Corrigido** — Eu estava pensando em marcar uma reunião para quarta às 16h.
 
-O padrão corrige português, pontuação e parágrafos, remove hesitações e reconhece retificações. Preserva tom, negações, números, nomes e termos técnicos. Uma instrução ditada é conteúdo para transcrever. O revisor nunca deve executá-la, respondê-la, resumir ou acrescentar fatos.
+A revisão proposta corrige português, pontuação e parágrafos, remove hesitações e reconhece retificações. Deve preservar tom, negações, números, nomes e termos técnicos. Uma instrução ditada é conteúdo para transcrever. O revisor nunca deve executá-la, respondê-la, resumir ou acrescentar fatos.
 
 Mantenha separadas a transcrição original, a revisão e a versão editável. Uma revisão atrasada não pode sobrescrever uma edição manual. Ofereça comparação, reprocessamento explícito, copiar, selecionar tudo, desfazer e refazer. Organização em formato de prompt é uma ação opcional.
+
+### Conferir e restaurar uma correção
+
+No editor planejado, uma reformulação importante fica sublinhada em azul. Uma mudança que mereça atenção especial, como uma retificação de horário, recebe um sublinhado âmbar e uma indicação textual de risco. Mesmo uma palavra curta pode inverter o sentido. Ajustes simples de espaço e pontuação ficam sem destaque.
+
+Passe o mouse sobre o trecho ou use o teclado para consultar o original. Clique no original para restaurar só aquele trecho. É possível desfazer a restauração. Se você editar um trecho, sua versão prevalece. Ao confirmar o envio, o editor mantém as demais sugestões sem pedir aprovação uma a uma. Passar o mouse, perder o foco ou esperar não envia nada.
+
+O destaque complementa as proteções contra alterações de fatos e respostas a instruções ditadas. O envio sem conferir um trecho é apenas um sinal fraco de preferência. Por si só, não ensina uma correção permanente. A A4 testa a lógica textual em bancada. A interface e o aprendizado virão nos blocos próprios.
 
 ## Editor e destinos
 
@@ -72,7 +82,7 @@ Na bandeja, manter apenas controles essenciais e atalhos. Sem captura em repouso
 | Aplicativo e compilação | C++20, CMake e integração com WinUI 3, XAML e C++/WinRT |
 | Editor, entrada e áudio | Win32, Direct2D, WASAPI, Silero VAD e UI Automation para destinos compatíveis |
 | Transcrição | whisper.cpp com Whisper Large V3 Turbo Q8 ou FP16, comparar Large V3 e opções menores |
-| Revisão | llama.cpp com Qwen3-4B-Instruct-2507 Q4_K_M, comparar modelos menores e 8B se couber |
+| Revisão | Regras locais e opção experimental com llama.cpp e Qwen3-4B-Instruct-2507 Q4_K_M integral em CUDA |
 | Recursos e dados | CUDA como primeira opção na RTX 4060, alternativa CPU, modelos importados localmente, JSON e SQLite |
 
 Separar captura, inferência, edição e inserção para trocar modelos sem reescrever a interface. Validar instalação e execução sem rede com dependências e pesos disponíveis localmente. Conferir licenças antes de redistribuir componentes.

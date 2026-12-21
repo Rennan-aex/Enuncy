@@ -29,3 +29,8 @@ jobs:
       - run: python -B docs/benchmarks/test_campanha_a4.py -v
       - run: python -B docs/benchmarks/piloto/test_piloto.py -v
       - run: python -B docs/benchmarks/triagem/test_triagem.py -v
+      - run: python -B docs/benchmarks/triagem/test_seletiva.py -v
+      - run: python -B docs/benchmarks/triagem/test_hibrida.py -v
+      - run: python -B docs/benchmarks/triagem/test_v4.py -v
+      - run: python -B docs/benchmarks/triagem/test_v5.py -v
+      - run: python -B docs/benchmarks/triagem/test_v51.py -v

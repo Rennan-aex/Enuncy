@@ -4,7 +4,7 @@
 
 **A2 concluída na fase pessoal v2** — [Campanha e evidências](docs/benchmarks/pessoal.md) com 20 referências conferidas e congeladas. Duas rodadas simuladas de ajuste com isolamento externo e auditoria por processo entregaram 7.512 quadros cada, sem perdas, duplicações ou eventos de conexão dos executores. A reserva ficou fora da reprodução. **A3 concluída na fase pessoal com avaliação mista aceita pelo titular.** [Pareceres por modelo](docs/benchmarks/pareceres-a3.md) e [resultados v3](docs/benchmarks/resultados-a3.md). Quinze avaliações do titular e 50 assistidas. Finalistas integrais com VAD, Large v3 Q8_0 e Turbo FP16. Sem necessidade atual de ensaio adicional do Turbo Q8_0. Reserva fechada.
 
-**A4 pessoal encerrada sem ganho seguro.** [Resultados de ajuste](docs/benchmarks/a4.md) e [piloto isolado](docs/benchmarks/piloto/README.md). O refinamento não produziu vitórias sobre o bruto e houve bloqueios em todas as configurações. Nenhum finalista para a validação longa. Preferências assistidas ainda provisórias nos críticos e dúvidas. A campanha histórica permanece pausada com 1.620 lotes. A5 não iniciada.
+**A4 pessoal concluída com resultado misto.** O titular aceitou a [avaliação assistida e seus limites](docs/benchmarks/a4.md). Manter o texto direto, as regras locais e o Qwen3-4B-Instruct-2507 Q4_K_M integral em CUDA como opção experimental. O 8B sai da seleção. O ganho de qualidade segue inconclusivo. A campanha histórica permanece pausada com 1.620 lotes e a reserva fechada. A5 não iniciada.
 
 Cada bloco começa por uma etapa de planejamento. Em X0, leia os requisitos, defina escolhas, riscos, dependências e testes, e desdobre apenas esse bloco em X1, X2 e quantas entregas pequenas forem necessárias. Registre o plano aqui ou vincule um documento se for extenso. Planejamento termina com critérios verificáveis para X1. Aguarde uma tarefa de implementação para começar X1.
 
@@ -13,7 +13,7 @@ Cada bloco começa por uma etapa de planejamento. Em X0, leia os requisitos, def
 | [x] A0 | Viabilidade local e arquitetura | Comparação reproduzível de transcrição e revisão em PT-BR, latência fria e quente, memória, licenças e decisão de stack |
 | [ ] B0 | Base nativa do Windows | Compilação reproduzível, CI de código, bandeja, configurações, atalhos e ciclo de vida |
 | [ ] C0 | Captura e ditado local | Áudio desde o primeiro instante, detecção de fala, transcrição progressiva, pausa, retomada e descarregamento |
-| [ ] D0 | Revisão e editor flutuante | Revisão fiel, edição protegida, seleção, rascunhos, posição persistente e confirmação direta |
+| [ ] D0 | Revisão e editor flutuante | Revisão fiel, edição protegida, seleção, rascunhos, posição persistente, confirmação direta e [destaques reversíveis](README.md#conferir-e-restaurar-uma-correção) por mouse e teclado |
 | [ ] E0 | Destinos e perfis | Inserção verificada, envio por perfil, recuperação, proteção da área de transferência e comandos de voz |
 | [ ] F0 | Personalização e aprendizado | Painéis completos, dicionário adaptativo, controles de privacidade, importação e exportação |
 | [ ] G0 | Estatísticas e conquistas | Contadores sem duplicação, marcos, teste de digitação e estimativas locais |
@@ -36,7 +36,7 @@ Cada etapa depende da anterior. Registrar instruções reproduzíveis no reposit
 | [x] A1 | [Protocolo e manifesto v1](docs/benchmarks/README.md), [rubrica](docs/benchmarks/rubrica.md), [inventário](docs/benchmarks/licencas.md) e exemplos fictícios | Seguir o roteiro abaixo em checkout limpo, validar os exemplos positivos e negativos e recalcular a amostra à mão. Sem pesos ou gravações |
 | [x] A2 | Corpus pessoal autorizado e executor offline com relógio, coleta de recursos e reprodução em tempo real | Validar todos os itens, congelar partições e executar duas vezes com resposta simulada. Conferir ordem, quadros e métricas esperadas. Injetar atraso, erro de hash e arquivo ausente, sem busca na rede |
 | [x] A3 | [Bancada e tabela de transcrição isolada](docs/benchmarks/a3.md) | Triar a matriz de fala sem revisor e validar os selecionados com e sem VAD, incluindo Small em CPU. Relatar erros por classe e selecionar até dois candidatos ou justificar reprovação |
-| [x] A4 | [Tabela de revisão isolada](docs/benchmarks/a4.md) | Aplicada a regra de parada após o refinamento. Ausência de ganho seguro registrada, sem revisor aprovado |
+| [x] A4 | [Revisão isolada](docs/benchmarks/a4.md) | Comparação v2 a v5.1 encerrada. Destaques reversíveis testados em bancada. Revisor 4B opcional, sem aprovação para revisão automática |
 | [ ] A5 | Ensaio combinado e ciclo de vida | Cruzar os finalistas, medir pausa realista, pressão de memória e descarregamento. Repetir o par leve em CPU. Exercitar silêncio, falha de carga, revisão atrasada e cancelamento. Registrar inviabilidade se faltar candidato |
 | [ ] A6 | Registro de decisão em `docs/decisions/` e atualização do README e roadmap | Reproduzir a escolha em nova sessão com a partição reservada, conferir cortes e licenças, publicar agregados e limitações. Se bloqueado antes do ensaio, reproduzir a causa e listar a evidência faltante |
 
@@ -69,7 +69,33 @@ Começar em CUDA. Validar compatibilidade de cada conversão antes de medir. Par
 - **Fala** — fixar idioma português, transcrição sem tradução, decodificação gulosa, temperatura zero e sem dicionário. Comparar áudio integral com janelas progressivas de 10 s, avanço de 2 s e reconciliação do trecho sobreposto. Medir duplicações e perdas nas fronteiras. Fixar versão e limiar do Silero VAD e preservar áudio anterior ao início detectado.
 - **Revisão** — usar referências literais e saídas reais congeladas de A3 separadamente. Fixar instrução de correção fiel, modelo de conversa oficial de cada variante, sem raciocínio explícito, geração gulosa, contexto inicial de 4 096 tokens e até 512 de saída por trecho. Contar truncamentos como falhas. Comparar revisão ao pausar com revisão incremental de frases estáveis, mantendo a última frase provisória. Incluir retificação que invalida uma frase anterior.
 
-### A4 pessoal v2 · Coletas separadas
+### A4 pessoal · Critérios e histórico dos pilotos
+
+Os roteiros abaixo registram os ensaios encerrados. A [investigação](docs/benchmarks/triagem/investigacao.md) documenta os controles e o procedimento. A decisão preserva os limites originais de aprovação. Não houve validação longa nem medição conjunta com o transcritor.
+
+#### V5.1 · Diagnóstico curto
+
+A v5 parou com 7/30 entradas. Manter o recibo parcial e verificar a distinção entre lote fechado e amostra completa. Preservar os limites de geração. Reaplicar a lógica às candidatas disponíveis e testar a área restaurável. Rodar uma passagem com o 4B integral em pausa, com um aquecimento descartado, as duas literais que truncaram e as dez entradas de ajuste de cada Whisper. São 22 medições, incluindo quatro controles. Não repetir as outras literais. Em duas falhas, cortar e conservar a evidência. Comparar cada fonte separadamente e exigir auditoria, restauração e zero falhas para avançar. Parar para análise.
+
+#### V5 · Revisão com destaques reversíveis
+
+Somente Qwen 4B Q4 integral. Antes da inferência, reutilizar candidatas preservadas, testar destaque por risco e extensão, envio simulado sem interação, restauração individual, desfazer e precedência da edição manual. Exigir restauração exata, silêncio intacto, zero novos críticos nos controles e saldo favorável de edição antes de um único lote curto em pausa. Separar azul, âmbar, alterações discretas e bloqueios. Não descontar erros supondo que o usuário os perceberá.
+
+Na avaliação, comparar a versão aceita por padrão com o bruto, regras, v3 e v4. Relatar melhorias úteis, regressões, erros sem aviso, volume de destaques, restaurações necessárias, custo de edição e recursos. A restauração simulada não comprova usabilidade. Manter o critério de preferência e zero críticos novos. Parar para análise após o piloto.
+
+Em D0, planejar a prévia do original, restauração por clique ou teclado e invalidação de trechos obsoletos. Em E0, a confirmação mantém as sugestões pendentes sem cliques individuais. Preservar a proteção de foco e envio único. Em F0, separar aceitação implícita de rejeição ou correção explícita, sem aprendizado permanente por simples envio.
+
+#### V4 · Revisão híbrida
+
+Testar a recuperação das seis omissões da v3 com candidatas artificiais, alterações indevidas e termos fictícios confirmados. Exigir mais de sete acertos em 13 com a candidata ideal, os 19 controles intactos e nenhuma alteração indevida nos desafios. Só então medir uma passagem quente em pausa por Qwen Q4 (8B com 37 camadas, 4B integral), em sessões próprias, com os mesmos casos da v3. Não treinar, aprender ou inserir o léxico sintético nos dados pessoais.
+
+Separar proposta integral, edição aplicada, recuo e falha. Comparar contra o bruto e os controles por fonte. Relatar correções úteis, erros leves, críticos e diferença de caracteres a editar contra a revisão admissível. A distância é auxiliar e pode penalizar variantes válidas. Exigir mais vitórias que derrotas, zero críticos novos, silêncio preservado e conferência dos casos pendentes antes de recomendar validação. Parar depois do piloto.
+
+#### V3 · Investigação
+
+Primeiro reproduzir as falhas sem inferência, comparar critérios de seleção e identificar o que exige contexto. Antes de uma nova coleta, congelar controles independentes de PT-BR, versões, comparadores e critérios de parada. Avaliar separadamente omissões do seletor, alterações indevidas, recuos ao bruto e ganhos de preferência. Manter zero críticos novos e mais vitórias que derrotas. Não alterar notas históricas. A abertura desta investigação não reinicia as fases anteriores.
+
+#### V2 · Coletas separadas
 
 Matriz anterior encerrada como evidência parcial, sem executar os 480 lotes restantes. Preservar a pausa e os recibos. O 1.7B em CPU e CUDA e o 4B Q8 já têm resultados de ajuste desfavoráveis. Reaproveitar apenas medidas com as mesmas entradas, versões, parâmetros e regime. Mudança de prompt ou de proteção exige série própria. Manter o piloto v1 como controle histórico.
 
