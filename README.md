@@ -75,13 +75,15 @@ O teste opcional de digitação estima o tempo poupado pela diferença entre o t
 
 ## Desempenho e arquitetura proposta
 
-Na bandeja, manter apenas controles essenciais e atalhos. Sem captura em repouso. Após **5 minutos de inatividade** por padrão, descarregar modelos, interromper inferência e liberar os recursos de RAM e VRAM associados, preservando rascunhos. Não interromper gravações nem tarefas pendentes. Permitir liberação imediata, tempo personalizado ou manter carregado.
+A [decisão da A6](docs/decisions/a6.md) encerrou os ensaios complementares. A recomendação inicial é entregar a transcrição direta para conferência humana. O aplicativo principal guarda o rascunho e prioriza a fala. Assim que recebe e confere o texto, encerra o processo de transcrição. A revisão opcional roda em outro processo. Se uma revisão já invalidada ainda estiver em andamento na próxima pausa, interromper a geração entre tokens e descartar o texto parcial.
+
+Na bandeja, manter apenas controles essenciais e atalhos. Sem captura em repouso. Para modelos que continuarem carregados, liberar RAM e VRAM após **5 minutos de inatividade** por padrão, preservando rascunhos. Não interromper gravações nem tarefas válidas pendentes. Permitir liberação imediata, tempo personalizado ou manter carregado.
 
 | Camada | Candidatos a validar |
 | --- | --- |
 | Aplicativo e compilação | C++20, CMake e integração com WinUI 3, XAML e C++/WinRT |
 | Editor, entrada e áudio | Win32, Direct2D, WASAPI, Silero VAD e UI Automation para destinos compatíveis |
-| Transcrição | whisper.cpp com Whisper Large V3 Turbo FP16 ou Large V3 Q8_0, ambos integrais com Silero VAD |
+| Transcrição | whisper.cpp com Whisper Large V3 Turbo FP16 como primeira opção e Large V3 Q8_0 como alternativa, ambos integrais com Silero VAD |
 | Revisão | Regras locais e opção experimental com llama.cpp e Qwen3-4B-Instruct-2507 Q4_K_M integral em CUDA |
 | Recursos e dados | CUDA como primeira opção na RTX 4060, alternativa CPU, modelos importados localmente, JSON e SQLite |
 
@@ -89,4 +91,4 @@ Separar captura, inferência, edição e inserção para trocar modelos sem rees
 
 **Meta a medir** — texto revisado em 2 a 3 segundos após a pausa em ditados cotidianos com modelos carregados. Medir separadamente partida a frio, ditados longos, perda da primeira sílaba, qualidade em PT-BR, uso de CPU, RAM e VRAM. Referência inicial de 16 GB de RAM e RTX 4060 de 8 GB. Na [triagem pessoal da A5](docs/benchmarks/a5/README.md), o p95 quente até a revisão variou de 1,18 a 2,09 s nos sete ditados cotidianos. A partida sob carga chegou a 30,54 s de espera após a pausa. O processo de fala excedeu a meta de RAM após a descarga. A revisão continua experimental e os requisitos mínimos permanecem em avaliação.
 
-A [decisão pessoal da A6](docs/decisions/a6.md) manteve a reserva fechada. O Turbo reteve cerca de 454 MiB de RAM acima da base após 30 s nos três ciclos, com limite de 256 MiB. O Large não teve teste equivalente. Ambos apresentaram erros de sentido no ajuste. Para novos estudos, priorizar o Turbo direto com conferência humana e manter o Large como alternativa para ditados cotidianos. Na [recarga sintética](docs/benchmarks/a6/recarga.md), com Chrome e Qwen 4B gerando texto continuamente, a mediana desde a criação do processo até o texto direto foi de 3,54 s. O teste usou uma página local e uma frase sintética.
+**Limites da bancada.** O Turbo mantido em repouso reteve cerca de 454 MiB de RAM acima da base após 30 s, com limite de 256 MiB. O Large não teve teste equivalente. Ambos apresentaram erros de sentido no ajuste. A reserva continua fechada. Os controles sintéticos apoiam a arquitetura recomendada, mas ainda faltam validar a captura física, a prévia progressiva e a fidelidade da revisão automática.

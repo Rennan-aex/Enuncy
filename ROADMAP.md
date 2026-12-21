@@ -4,15 +4,9 @@
 
 **A2 concluída na fase pessoal v2** — [Campanha e evidências](docs/benchmarks/pessoal.md) com 20 referências conferidas e congeladas. Duas rodadas simuladas de ajuste com isolamento externo e auditoria por processo entregaram 7.512 quadros cada, sem perdas, duplicações ou eventos de conexão dos executores. A reserva ficou fora da reprodução. **A3 concluída na fase pessoal com avaliação mista aceita pelo titular.** [Pareceres por modelo](docs/benchmarks/pareceres-a3.md) e [resultados v3](docs/benchmarks/resultados-a3.md). Quinze avaliações do titular e 50 assistidas. Finalistas integrais com VAD, Large v3 Q8_0 e Turbo FP16. Sem necessidade atual de ensaio adicional do Turbo Q8_0. Reserva fechada.
 
-**A4 pessoal concluída com resultado misto.** O titular aceitou a [avaliação assistida e seus limites](docs/benchmarks/a4.md). Manter o texto direto, as regras locais e o Qwen3-4B-Instruct-2507 Q4_K_M integral em CUDA como opção experimental. O 8B sai da seleção. O ganho de qualidade segue inconclusivo. A campanha histórica permanece pausada com 1.620 lotes e a reserva fechada. A5 encerrada na fase pessoal com [resultado técnico misto](docs/benchmarks/a5/README.md). Os dez lotes de ajuste passaram na auditoria. O p95 quente cotidiano ficou abaixo de 3 s, mas o processo de fala reteve mais RAM que o limite após a descarga. Sem aprovação para revisão automática. **[A6 pessoal concluída com bloqueio antes do ensaio](docs/decisions/a6.md).** Nenhuma dupla avançou à reserva. B0 não iniciado.
+**A4 pessoal concluída com resultado misto.** O titular aceitou a [avaliação assistida e seus limites](docs/benchmarks/a4.md). Manter o texto direto, as regras locais e o Qwen3-4B-Instruct-2507 Q4_K_M integral em CUDA como opção experimental. O 8B sai da seleção. O ganho de qualidade segue inconclusivo. A campanha histórica permanece pausada com 1.620 lotes e a reserva fechada. A5 encerrada na fase pessoal com [resultado técnico misto](docs/benchmarks/a5/README.md). Os dez lotes de ajuste passaram na auditoria. O p95 quente cotidiano ficou abaixo de 3 s, mas o processo de fala reteve mais RAM que o limite após a descarga. Sem aprovação para revisão automática.
 
-**[Complemento sintético da A6](docs/benchmarks/a6/README.md)** — o Turbo sem revisor reteve 448–449 MiB após 30 s nos três controles. Priorizar a saída do auxiliar com o rascunho no host. A [recarga sob carga](docs/benchmarks/a6/recarga.md) mediu 1915 MiB de pico dedicado para fala e 3131 MiB para o Qwen. As margens passaram na amostra. A validação da descarga por processo permanece incompleta. Reserva fechada.
-
-**[Prioridade da fala sob carga](docs/benchmarks/a6/prioridade.md)** — com saída imediata do auxiliar e revisão opcional adiada, a mediana da pausa ao bruto caiu de 857 para 564 ms em seis ciclos sintéticos. A fila de outro rascunho terminou mais tarde. Decisão restrita à bancada da A6.
-
-**[Retomada rápida na A6](docs/benchmarks/a6/retomada.md)** — seis pares sintéticos com saída imediata do auxiliar. A segunda fala teve mediana de 273 ms após a pausa. Três revisões em andamento terminaram durante a captura e as respostas obsoletas não alteraram o rascunho.
-
-**[Revisão longa na segunda pausa](docs/benchmarks/a6/revisao-longa.md)** — nove retomadas sintéticas. Interromper a revisão obsoleta entre tokens levou a uma mediana de 281 ms até o bruto, contra 518 ms em paralelo e 1910 ms aguardando. Mantida a saída imediata do auxiliar de fala. Reserva fechada.
+**Bloco A encerrado com resultado misto.** A [decisão da A6](docs/decisions/a6.md) consolida os cinco ensaios complementares e recomenda transcrição direta com conferência humana. O host guarda o rascunho, prioriza a fala e encerra o auxiliar após receber o texto. O revisor opcional fica isolado e pode interromper gerações obsoletas. A fidelidade e o ciclo de vida impedem aprovar a dupla automática. Reserva fechada. B0 não iniciado.
 
 Cada bloco começa por uma etapa de planejamento. Em X0, leia os requisitos, defina escolhas, riscos, dependências e testes, e desdobre apenas esse bloco em X1, X2 e quantas entregas pequenas forem necessárias. Registre o plano aqui ou vincule um documento se for extenso. Planejamento termina com critérios verificáveis para X1. Aguarde uma tarefa de implementação para começar X1.
 
@@ -46,7 +40,7 @@ Cada etapa depende da anterior. Registrar instruções reproduzíveis no reposit
 | [x] A3 | [Bancada e tabela de transcrição isolada](docs/benchmarks/a3.md) | Triar a matriz de fala sem revisor e validar os selecionados com e sem VAD, incluindo Small em CPU. Relatar erros por classe e selecionar até dois candidatos ou justificar reprovação |
 | [x] A4 | [Revisão isolada](docs/benchmarks/a4.md) | Comparação v2 a v5.1 encerrada. Destaques reversíveis testados em bancada. Revisor 4B opcional, sem aprovação para revisão automática |
 | [x] A5 | [Ensaio combinado e ciclo de vida](docs/benchmarks/a5/README.md) | Cruzar os finalistas, medir pausa realista, pressão de memória e descarregamento. Repetir o par leve em CPU. Exercitar silêncio, falha de carga, revisão atrasada e cancelamento. Registrar inviabilidade se faltar candidato |
-| [x] A6 | [Decisão de não abrir a reserva](docs/decisions/a6.md) e atualização do README e roadmap | Reproduzir a escolha em nova sessão com a partição reservada, conferir cortes e licenças, publicar agregados e limitações. Se bloqueado antes do ensaio, reproduzir a causa e listar a evidência faltante |
+| [x] A6 | [Arquitetura recomendada e decisão de manter a reserva fechada](docs/decisions/a6.md) e atualização do README e roadmap | Reproduzir a escolha em nova sessão com a partição reservada, conferir cortes e licenças, publicar agregados e limitações. Se bloqueado antes do ensaio, reproduzir a causa e listar a evidência faltante |
 
 #### Roteiro de A1
 
@@ -124,7 +118,7 @@ Cada fase terá painel separado com estimativa, pausa e retomada entre lotes. N�
 
 Se nenhuma dupla passar, documentar o gargalo e recomendar novo ensaio ou modo direto com suas limitações. Distinguir viabilidade técnica de permissão para distribuir. A6 pode concluir com resultado negativo ou inconclusivo, sem iniciar B0.
 
-### Arquitetura proposta para o ensaio
+### Arquitetura proposta para o ensaio original
 
 - **Host nativo** em C++20 e CMake. Avaliar WinUI 3, XAML e C++/WinRT para painéis e Win32/Direct2D para editor nos blocos próprios. Isolar dependências dos motores com adaptadores, comparando bibliotecas no processo com processo auxiliar se houver conflito de versões ou memória residual.
 - **Captura** via WASAPI no produto, substituída por reprodução controlada na bancada. Iniciar fila circular em RAM antes da carga assíncrona, numerar quadros e medir atraso. Dimensionar pela pior carga fria mais margem. Em saturação, sinalizar falha sem descarte silencioso. A bancada não comprova latência física do microfone.
