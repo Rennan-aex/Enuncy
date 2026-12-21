@@ -49,11 +49,17 @@ def resumir(t, serie):
     def uso(linhas, alvo, chave="gpu"):
         return mib(dedicada(s[chave], t[alvo]) for s in linhas) if t[alvo] else None
 
-    return dict(n=len(carga), ram=mib((s["ram"] for s in carga), min),
+    dados = dict(n=len(carga), ram=mib((s["ram"] for s in carga), min),
                 total=mib(s["total"] for s in carga), fala=uso(carga,"fala"),
                 compartilhada=uso(carga,"fala","comp"), host=uso(carga,"host"),
                 qwen=uso(carga,"ia"), chrome=mib(s["chrome"] for s in carga),
                 n30=len(repouso), fala30=uso(repouso,"fala"), qwen30=uso(repouso,"ia"))
+    if t.get("entre_pares"):
+        intervalo = [s for s in serie if .2 <= s["instante"]-fim < .6]
+        d.exigir(intervalo, "intervalo ausente")
+        dados.update(intervalo=mib(s["total"] for s in intervalo),
+                     qwen_intervalo=uso(intervalo, "ia"))
+    return dados
 
 
 def descendentes(raiz, pais):

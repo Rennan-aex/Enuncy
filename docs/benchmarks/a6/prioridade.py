@@ -15,14 +15,14 @@ QUADROS = 413
 TAREFAS = 4
 
 
-def falar():
+def falar(quadros=QUADROS):
     inicio = agora()
     motor = a3.Motor(r.LOCAL/"Enuncy-A3", "turbo16", True)
     motor.carregar()
     pronto = agora()
     try:
-        pcm = sys.stdin.buffer.read(QUADROS*640)
-        exigir(len(pcm) == QUADROS*640, "PCM incompleto")
+        pcm = sys.stdin.buffer.read(quadros*640)
+        exigir(len(pcm) == quadros*640, "PCM incompleto")
         inferencia = agora()
         texto = b"".join(t[2] for t in motor.inferir(pcm)).decode().strip()
         r.emitir(texto=texto, hash=sha256(pcm).hexdigest(), inicio=inicio,
@@ -50,8 +50,8 @@ def revisar():
 
 
 @contextmanager
-def auxiliar(tipo):
-    with subprocess.Popen([sys.executable, "-E", "-s", "-B", "-S", __file__, tipo],
+def auxiliar(tipo, script=__file__):
+    with subprocess.Popen([sys.executable, "-E", "-s", "-B", "-S", script, tipo],
                           stdin=subprocess.PIPE, stdout=subprocess.PIPE) as p:
         try:
             yield p
@@ -78,15 +78,15 @@ def conferir(modo, t):
                t["qfim"] > t["inferencia"], "sem concorrência")
 
 
-def reproduzir(pcm, zero):
+def reproduzir(pcm, zero, quadros=QUADROS):
     blocos = []
     atraso = 0
-    for i in range(QUADROS):
+    for i in range(quadros):
         alvo = zero+i*.02
         sleep(max(0, alvo-agora()))
         atraso = max(atraso, agora()-alvo)
         blocos.append(pcm[640*i:640*(i+1)])
-    sleep(max(0, zero+QUADROS*.02-agora()))
+    sleep(max(0, zero+quadros*.02-agora()))
     return b"".join(blocos), agora(), atraso
 
 
