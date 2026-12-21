@@ -1,0 +1,162 @@
+#include "host.hpp"
+#include "core.hpp"
+#include <windowsx.h>
+
+namespace enuncy {
+namespace {
+constexpr wchar_t window_class[] = L"Enuncy.Host";
+constexpr UINT callback = WM_APP + 1;
+constexpr UINT toggle = 1, quit = 2;
+
+struct Host {
+    Shell shell;
+    UINT taskbar;
+    NOTIFYICONDATAW icon{};
+    bool suspended = false;
+    bool closing = false;
+    bool menu_open = false;
+    int result = 0;
+
+    bool install() {
+        // A simulated TaskbarCreated can arrive while the icon still exists.
+        shell.notify(NIM_DELETE, &icon);
+        if (closing || !shell.notify(NIM_ADD, &icon)) return false;
+        icon.uVersion = NOTIFYICON_VERSION_4;
+        return !closing && shell.notify(NIM_SETVERSION, &icon);
+    }
+
+    void close(int code) {
+        closing = true;
+        result = code;
+        if (menu_open) EndMenu();
+        PostQuitMessage(code);
+    }
+
+    void menu(POINT point) {
+        if (menu_open) return;
+        const auto popup = CreatePopupMenu();
+        if (!popup ||
+            !AppendMenuW(popup, MF_GRAYED, 0, suspended ?
+                L"Enuncy — atalhos suspensos" : L"Enuncy — em repouso") ||
+            !AppendMenuW(popup, MF_GRAYED, 0, L"Ditado e atalhos globais indisponíveis") ||
+            !AppendMenuW(popup, MF_SEPARATOR, 0, nullptr) ||
+            !AppendMenuW(popup, MF_STRING, toggle, suspended ?
+                L"&Retomar atalhos" : L"&Suspender atalhos") ||
+            !AppendMenuW(popup, MF_STRING, quit, L"S&air")) {
+            if (popup) DestroyMenu(popup);
+            close(1);
+            return;
+        }
+        menu_open = true;
+        if (point.x == -1 && point.y == -1) {
+            NOTIFYICONIDENTIFIER id{sizeof(id), icon.hWnd, icon.uID, {}};
+            RECT rect{};
+            if (SUCCEEDED(Shell_NotifyIconGetRect(&id, &rect))) {
+                point = {rect.left, rect.top};
+            } else {
+                GetCursorPos(&point);
+            }
+        }
+        SetForegroundWindow(icon.hWnd);
+        const auto choice = TrackPopupMenu(popup, TPM_RETURNCMD | TPM_RIGHTBUTTON,
+                                           point.x, point.y, 0, icon.hWnd, nullptr);
+        DestroyMenu(popup);
+        menu_open = false;
+        if (closing) return;
+        PostMessageW(icon.hWnd, WM_NULL, 0, 0);
+        if (choice == quit) {
+            close(0);
+            return;
+        }
+        if (choice == toggle) suspended = !suspended;
+        shell.notify(NIM_SETFOCUS, &icon);
+    }
+};
+
+LRESULT CALLBACK dispatch(HWND window, UINT message, WPARAM w, LPARAM l) {
+    if (message == WM_NCCREATE) {
+        const auto params = reinterpret_cast<CREATESTRUCTW*>(l);
+        SetWindowLongPtrW(window, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(params->lpCreateParams));
+    }
+    auto host = reinterpret_cast<Host*>(GetWindowLongPtrW(window, GWLP_USERDATA));
+    if (host && !host->closing) {
+        if (message == WM_CLOSE) {
+            host->close(0);
+            return 0;
+        }
+        if (message == host->taskbar && host->icon.hWnd) {
+            if (!host->install() && !host->closing) host->close(1);
+            return 0;
+        }
+        if (message == callback && HIWORD(l) == host->icon.uID) {
+            switch (LOWORD(l)) {
+            case WM_CONTEXTMENU:
+            case NIN_SELECT:
+            case NIN_KEYSELECT:
+                host->menu({GET_X_LPARAM(w), GET_Y_LPARAM(w)});
+                break;
+            }
+            return 0;
+        }
+    }
+    return DefWindowProcW(window, message, w, l);
+}
+
+int serve(Host& host, HINSTANCE module) {
+    // A hidden top-level window receives Explorer broadcasts, unlike HWND_MESSAGE.
+    HWND window = CreateWindowExW(0, window_class, L"Enuncy", WS_POPUP,
+                                 0, 0, 0, 0, nullptr, nullptr, module, &host);
+    if (!window) return 1;
+    auto& icon = host.icon;
+    icon.cbSize = sizeof(icon);
+    icon.hWnd = window;
+    icon.uID = 1;
+    icon.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP | NIF_SHOWTIP;
+    icon.uCallbackMessage = callback;
+    icon.hIcon = LoadIconW(nullptr, IDI_APPLICATION);
+    wcscpy_s(icon.szTip, L"Enuncy");
+    if (icon.hIcon && host.install()) {
+        MSG msg{};
+        while (!host.closing) {
+            const auto status = GetMessageW(&msg, nullptr, 0, 0);
+            if (status == -1) {
+                host.result = 1;
+                break;
+            }
+            if (!status) break;
+            TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
+    } else if (!host.closing) {
+        host.result = 1;
+    }
+    host.closing = true;
+    host.shell.notify(NIM_DELETE, &icon);
+    DestroyWindow(window);
+    return host.result;
+}
+} // namespace
+
+int run_host(Shell shell) {
+    HANDLE lock = CreateMutexW(nullptr, FALSE, shell.instance);
+    if (!lock) return 1;
+    int result = 0;
+    if (GetLastError() != ERROR_ALREADY_EXISTS) {
+        Host host{shell, shell.register_message(L"TaskbarCreated")};
+        WNDCLASSW wc{};
+        wc.lpfnWndProc = dispatch;
+        wc.hInstance = GetModuleHandleW(nullptr);
+        wc.lpszClassName = window_class;
+        result = 1;
+        if (host.taskbar && RegisterClassW(&wc)) {
+            Core core;
+            core.start();
+            result = serve(host, wc.hInstance);
+            core.stop();
+            UnregisterClassW(window_class, wc.hInstance);
+        }
+    }
+    CloseHandle(lock);
+    return result;
+}
+} // namespace enuncy

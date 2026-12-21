@@ -1,9 +1,16 @@
 #include "core.hpp"
+#include "host.hpp"
 
 #include <string_view>
 
-int wmain(int argc, wchar_t* argv[]) {
-    if (argc != 2 || std::wstring_view{argv[1]} != L"--self-test") {
+int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
+    int argc = 0;
+    auto argv = CommandLineToArgvW(GetCommandLineW(), &argc);
+    if (!argv) return 1;
+    const bool test = argc == 2 && std::wstring_view{argv[1]} == L"--self-test";
+    LocalFree(argv);
+    if (argc == 1) return enuncy::run_host();
+    if (!test) {
         return 2;
     }
 
