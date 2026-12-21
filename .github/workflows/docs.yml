@@ -34,3 +34,4 @@ jobs:
       - run: python -B docs/benchmarks/triagem/test_v4.py -v
       - run: python -B docs/benchmarks/triagem/test_v5.py -v
       - run: python -B docs/benchmarks/triagem/test_v51.py -v
+      - run: python -B docs/benchmarks/a6/test_descarga.py -v
