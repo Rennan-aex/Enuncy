@@ -10,7 +10,7 @@ O Enuncy vai transformar fala em texto editável no aplicativo que você já usa
 
 ## Compilar e testar a base B1
 
-O executável atual só testa a inicialização e o desligamento do núcleo em memória. A experiência de ditado abaixo ainda está planejada.
+O executável abre na bandeja. A experiência de ditado abaixo ainda está planejada.
 
 Ambiente testado com Visual Studio 2022 Build Tools 17.14.47, MSVC 14.44.35207 (cl 19.44.35230), Windows SDK 10.0.26100.0, CMake e CTest 4.3.1 e Ninja 1.13.2. Provisione antes o desenvolvimento desktop em C++, o SDK, CMake (mínimo 3.25) e Ninja. Deixe CMake, CTest e Ninja no PATH. A configuração não baixa dependências.
 
@@ -39,6 +39,14 @@ git status --short
 Cada preset gera `enuncy_core.lib`, `enuncy.exe` e `enuncy_tests.exe`. Espere três testes aprovados com rótulo B1, incluindo dois ciclos do núcleo, saída silenciosa com código 0 para `--self-test` e código 2 para `--opcao-invalida`. Os presets falham se não houver testes. Repita em outro checkout limpo com espaço no caminho. Compare alvos, resultados e estado limpo do Git, sem exigir binários idênticos.
 
 Para testar a rejeição de x86, abra outro cmd.exe e repita a chamada de `vcvarsall.bat` trocando x64 por x86. Execute `cmake --preset win-x64-debug -B out/build/negative-x86`. Espere erro de configuração com a mensagem “Enuncy requer MSVC x64”.
+
+### Bandeja do Windows (B3)
+
+Abra `out\build\win-x64-release\enuncy.exe` sem argumentos. Outra abertura na mesma sessão termina com código 0 e mantém o primeiro processo. Se o registro da janela ou a instalação do ícone falhar, o host termina com código 1 para evitar um processo invisível.
+
+Use **Win+B** e as setas para localizar **Enuncy**. Expanda os ícones ocultos se necessário. Pressione **Enter** ou **Shift+F10** para abrir o menu. Confira o estado, use **S** para suspender, **R** para retomar e **A** para sair. **Esc** fecha o menu. A suspensão dura só até sair. Atalhos globais e ditado estão indisponíveis. O host não captura áudio nem configura início com Windows.
+
+O alvo adicional `host_tests.exe` simula a bandeja e usa a janela e a fila reais. Execute `ctest --preset win-x64-debug -L "^B3$" --no-tests=error --output-on-failure` e repita com `win-x64-release`. Espere cinco testes B3 e oito na suíte completa. Veja o [roteiro de desktop](docs/plans/b0.md).
 
 ### CI nativo no Windows
 
