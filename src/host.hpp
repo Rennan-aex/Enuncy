@@ -11,5 +11,6 @@ struct Shell {
     decltype(&Shell_NotifyIconW) notify = Shell_NotifyIconW;
 };
 
-int run_host(Shell shell = {});
+class Preferences;
+int run_host(Shell shell = {}, Preferences* preferences = nullptr);
 } // namespace enuncy

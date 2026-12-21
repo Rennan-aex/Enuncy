@@ -44,9 +44,23 @@ Para testar a rejeição de x86, abra outro cmd.exe e repita a chamada de `vcvar
 
 Abra `out\build\win-x64-release\enuncy.exe` sem argumentos. Outra abertura na mesma sessão termina com código 0 e mantém o primeiro processo. Se o registro da janela ou a instalação do ícone falhar, o host termina com código 1 para evitar um processo invisível.
 
-Use **Win+B** e as setas para localizar **Enuncy**. Expanda os ícones ocultos se necessário. Pressione **Enter** ou **Shift+F10** para abrir o menu. Confira o estado, use **S** para suspender, **R** para retomar e **A** para sair. **Esc** fecha o menu. A suspensão dura só até sair. Atalhos globais e ditado estão indisponíveis. O host não captura áudio nem configura início com Windows.
+Use **Win+B** e as setas para localizar **Enuncy**. Expanda os ícones ocultos se necessário. Pressione **Enter** ou **Shift+F10** para abrir o menu. Confira o estado, use **S** para suspender, **R** para retomar e selecione **Sair** com as setas e **Enter**. **Esc** fecha o menu. A suspensão persiste entre sessões desde B4. Atalhos globais e ditado estão indisponíveis. O host não captura áudio.
 
-O alvo adicional `host_tests.exe` simula a bandeja e usa a janela e a fila reais. Execute `ctest --preset win-x64-debug -L "^B3$" --no-tests=error --output-on-failure` e repita com `win-x64-release`. Espere cinco testes B3 e oito na suíte completa. Veja o [roteiro de desktop](docs/plans/b0.md).
+O alvo adicional `host_tests.exe` simula a bandeja e usa a janela e a fila reais. Execute `ctest --preset win-x64-debug -L "^B3$" --no-tests=error --output-on-failure` e repita com `win-x64-release`. Espere cinco testes B3 e treze na suíte completa. Veja o [roteiro de desktop](docs/plans/b0.md).
+
+### Configurações locais (B4)
+
+O menu da bandeja permite suspender ou retomar atalhos, exigir pausa para confirmar e iniciar com Windows. Reabra o menu para conferir o resultado da gravação. O início automático vem desligado. Só alternar essa opção pelo menu altera o valor `Enuncy` em `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, com o caminho do executável entre aspas. Desative antes de mover o programa. A marca no menu indica a preferência salva, sem verificar bloqueios do Windows.
+
+A primeira alteração grava `%LOCALAPPDATA%\Enuncy\settings.json`. Estes são os padrões em memória.
+
+~~~json
+{"version":2,"start":"Ctrl+Mouse4","pause":"Mouse4","confirm":"Mouse5","cancel":"Esc","suspended":false,"requirePause":false,"idleSeconds":300,"startup":false}
+~~~
+
+Com o aplicativo fechado, é possível ajustar os quatro atalhos sem repetir valores. Use Mouse4, Mouse5, Ctrl+Mouse4, Ctrl+Mouse5, Esc ou F8 a F12. Para inatividade, use 0 para liberar imediatamente, 1 a 86400 segundos para temporizar ou -1 para manter carregado. B4 apenas guarda o mapa, a regra de confirmação e a política de inatividade.
+
+Se o menu indicar configuração incompatível, feche o programa e guarde uma cópia do arquivo antes de corrigir ou renomear. Veja o [formato e os testes](docs/plans/b0.md#b4--configurações-locais).
 
 ### CI nativo no Windows
 
