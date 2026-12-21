@@ -6,6 +6,8 @@
 
 **A4 pessoal concluída com resultado misto.** O titular aceitou a [avaliação assistida e seus limites](docs/benchmarks/a4.md). Manter o texto direto, as regras locais e o Qwen3-4B-Instruct-2507 Q4_K_M integral em CUDA como opção experimental. O 8B sai da seleção. O ganho de qualidade segue inconclusivo. A campanha histórica permanece pausada com 1.620 lotes e a reserva fechada. A5 encerrada na fase pessoal com [resultado técnico misto](docs/benchmarks/a5/README.md). Os dez lotes de ajuste passaram na auditoria. O p95 quente cotidiano ficou abaixo de 3 s, mas o processo de fala reteve mais RAM que o limite após a descarga. Sem aprovação para revisão automática. **[A6 pessoal concluída com bloqueio antes do ensaio](docs/decisions/a6.md).** Nenhuma dupla avançou à reserva. B0 não iniciado.
 
+**[Complemento sintético da A6](docs/benchmarks/a6/README.md)** — o Turbo sem revisor reteve 448–449 MiB após 30 s nos três controles. Priorizar a saída do auxiliar com o rascunho no host. Permanecem pendentes a VRAM por processo e a recarga sob carga. Reserva fechada.
+
 Cada bloco começa por uma etapa de planejamento. Em X0, leia os requisitos, defina escolhas, riscos, dependências e testes, e desdobre apenas esse bloco em X1, X2 e quantas entregas pequenas forem necessárias. Registre o plano aqui ou vincule um documento se for extenso. Planejamento termina com critérios verificáveis para X1. Aguarde uma tarefa de implementação para começar X1.
 
 | Etapa | Planejar o bloco | Resultado esperado ao concluir o bloco |
