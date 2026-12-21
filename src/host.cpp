@@ -1,18 +1,23 @@
 #include "host.hpp"
 #include "core.hpp"
+#include "settings.hpp"
+#include <future>
 #include <windowsx.h>
 
 namespace enuncy {
 namespace {
 constexpr wchar_t window_class[] = L"Enuncy.Host";
 constexpr UINT callback = WM_APP + 1;
-constexpr UINT toggle = 1, quit = 2;
+constexpr UINT toggle = 1, quit = 2, startup = 3, pause = 4;
 
 struct Host {
     Shell shell;
     UINT taskbar;
     NOTIFYICONDATAW icon{};
-    bool suspended = false;
+    Preferences* preferences = nullptr;
+    Settings settings{};
+    std::future<bool> pending{};
+    bool failed = false;
     bool closing = false;
     bool menu_open = false;
     int result = 0;
@@ -34,14 +39,29 @@ struct Host {
 
     void menu(POINT point) {
         if (menu_open) return;
+        if (pending.valid() && pending.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
+            failed = !pending.get();
+            settings = preferences->current();
+        }
+        const bool busy = pending.valid();
+        const bool blocked = !busy && preferences && !preferences->writable();
+        const UINT flags = busy || blocked ? MF_GRAYED : MF_STRING;
+        const bool suspended = settings.suspended;
         const auto popup = CreatePopupMenu();
         if (!popup ||
             !AppendMenuW(popup, MF_GRAYED, 0, suspended ?
                 L"Enuncy — atalhos suspensos" : L"Enuncy — em repouso") ||
             !AppendMenuW(popup, MF_GRAYED, 0, L"Ditado e atalhos globais indisponíveis") ||
             !AppendMenuW(popup, MF_SEPARATOR, 0, nullptr) ||
-            !AppendMenuW(popup, MF_STRING, toggle, suspended ?
+            (busy && !AppendMenuW(popup, MF_GRAYED, 0, L"Salvando preferências…")) ||
+            (blocked && !AppendMenuW(popup, MF_GRAYED, 0, L"Configuração indisponível ou incompatível")) ||
+            (failed && !AppendMenuW(popup, MF_GRAYED, 0, L"Falha ao salvar preferências")) ||
+            !AppendMenuW(popup, flags, toggle, suspended ?
                 L"&Retomar atalhos" : L"&Suspender atalhos") ||
+            !AppendMenuW(popup, flags | (settings.require_pause ? MF_CHECKED : 0),
+                         pause, L"Exigir &pausa para confirmar") ||
+            !AppendMenuW(popup, flags | (settings.startup ? MF_CHECKED : 0),
+                         startup, L"&Iniciar com Windows") ||
             !AppendMenuW(popup, MF_STRING, quit, L"S&air")) {
             if (popup) DestroyMenu(popup);
             close(1);
@@ -68,7 +88,18 @@ struct Host {
             close(0);
             return;
         }
-        if (choice == toggle) suspended = !suspended;
+        if (!busy && !blocked && preferences && (choice == toggle || choice == startup || choice == pause)) {
+            auto next = settings;
+            if (choice == toggle) next.suspended = !suspended;
+            if (choice == startup) next.startup = !settings.startup;
+            if (choice == pause) next.require_pause = !settings.require_pause;
+            try {
+                pending = std::async(std::launch::async, &Preferences::save, preferences, next);
+                failed = false;
+            } catch (const std::system_error&) {
+                failed = true;
+            }
+        }
         shell.notify(NIM_SETFOCUS, &icon);
     }
 };
@@ -137,12 +168,14 @@ int serve(Host& host, HINSTANCE module) {
 }
 } // namespace
 
-int run_host(Shell shell) {
+int run_host(Shell shell, Preferences* preferences) {
     HANDLE lock = CreateMutexW(nullptr, FALSE, shell.instance);
     if (!lock) return 1;
     int result = 0;
     if (GetLastError() != ERROR_ALREADY_EXISTS) {
         Host host{shell, shell.register_message(L"TaskbarCreated")};
+        host.preferences = preferences;
+        if (preferences) host.settings = preferences->current();
         WNDCLASSW wc{};
         wc.lpfnWndProc = dispatch;
         wc.hInstance = GetModuleHandleW(nullptr);
@@ -152,6 +185,7 @@ int run_host(Shell shell) {
             Core core;
             core.start();
             result = serve(host, wc.hInstance);
+            if (host.pending.valid() && !host.pending.get()) result = 1;
             core.stop();
             UnregisterClassW(window_class, wc.hInstance);
         }
