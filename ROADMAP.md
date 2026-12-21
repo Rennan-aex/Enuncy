@@ -12,6 +12,8 @@
 
 **[Retomada rápida na A6](docs/benchmarks/a6/retomada.md)** — seis pares sintéticos com saída imediata do auxiliar. A segunda fala teve mediana de 273 ms após a pausa. Três revisões em andamento terminaram durante a captura e as respostas obsoletas não alteraram o rascunho.
 
+**[Revisão longa na segunda pausa](docs/benchmarks/a6/revisao-longa.md)** — nove retomadas sintéticas. Interromper a revisão obsoleta entre tokens levou a uma mediana de 281 ms até o bruto, contra 518 ms em paralelo e 1910 ms aguardando. Mantida a saída imediata do auxiliar de fala. Reserva fechada.
+
 Cada bloco começa por uma etapa de planejamento. Em X0, leia os requisitos, defina escolhas, riscos, dependências e testes, e desdobre apenas esse bloco em X1, X2 e quantas entregas pequenas forem necessárias. Registre o plano aqui ou vincule um documento se for extenso. Planejamento termina com critérios verificáveis para X1. Aguarde uma tarefa de implementação para começar X1.
 
 | Etapa | Planejar o bloco | Resultado esperado ao concluir o bloco |
