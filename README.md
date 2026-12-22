@@ -98,7 +98,7 @@ Execute `ctest --preset win-x64-debug -L "^B9$" --no-tests=error --output-on-fai
 
 ### Aceite integrado (B10)
 
-O [ensaio offline de B10](docs/plans/b0.md#retomada-com-auditoria-por-processo) passou com saída bloqueada no desktop Windows. A auditoria não encontrou eventos de conexão nos oito processos do Enuncy. O perfil de teste usa texto fictício e conta confirmações em memória. A edição é exercitada nos testes do núcleo. O registro de uso do microfone e a medição de VRAM têm limites descritos no plano.
+O [ensaio final de B10](docs/plans/b0.md#sessões-de-entrada-e-processos-do-job) encerrou a base nativa com ressalvas. No desktop Windows com saída bloqueada, a auditoria não detectou conexões dos oito processos do Enuncy nem novas sessões de áudio desses processos nos dois dispositivos de entrada monitorados. O perfil de teste usa texto fictício e conta confirmações em memória. A edição é exercitada nos testes do núcleo. A VRAM por processo continua inconclusiva.
 
 ### CI nativo no Windows
 
