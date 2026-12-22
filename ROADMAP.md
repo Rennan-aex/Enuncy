@@ -27,9 +27,9 @@ Atualize o progresso na própria entrega, distinguindo plano pronto de bloco imp
 
 ## Bloco C · Captura e ditado local
 
-Somente o [planejamento de C0](docs/plans/c0.md) foi concluído. A próxima entrega usa dados sintéticos em memória. O aceite físico e a medição de recursos permanecem pendentes.
+Após o [planejamento de C0](docs/plans/c0.md), C1 validou a fila com dados sintéticos. A próxima etapa é C2. O aceite físico e a medição de recursos permanecem pendentes.
 
-- [ ] C1 — Fila de áudio em memória
+- [x] C1 — Fila de áudio em memória
 - [ ] C2 — Conversão e continuidade
 - [ ] C3 — Fonte WASAPI e privacidade
 - [ ] C4 — Transporte e recuperação
