@@ -28,8 +28,10 @@ struct MemoryProfile {
 };
 // Auxiliares fictícios em CPU. Não serve para modelos reais.
 constexpr MemoryProfile simulated_profile{{16, 0}, {0, 0}, {16, 0}};
-// whisper.cpp com CUDA. Sem picos medidos, toda carga é recusada.
-constexpr MemoryProfile whisper_profile{};
+// whisper.cpp b5907 com CUDA, Turbo FP16 e Large v3 Q8_0. Picos medidos em C9 até o limite de dez minutos,
+// arredondados para cima em múltiplos de 64. Sem revisor medido, a revisão é dispensada.
+constexpr MemoryProfile turbo_profile{{704, 1920}, {64, 0}, {}};
+constexpr MemoryProfile large_profile{{704, 2240}, {64, 0}, {}};
 
 class Idle {
     std::optional<Id> since_;

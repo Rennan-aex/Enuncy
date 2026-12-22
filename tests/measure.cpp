@@ -812,6 +812,122 @@ int quality() {
     CHECK(!failures);
     return 0;
 }
+
+std::vector<std::int16_t> load_pcm(const std::filesystem::path& path) {
+    const auto bytes = load_file(path);
+    std::vector<std::int16_t> audio(bytes.size() / 2);
+    std::memcpy(audio.data(), bytes.data(), audio.size() * 2);
+    return audio;
+}
+
+// Picos conforme a duração, até o limite do trecho. A fala longa se repete até completar.
+int limits(const std::filesystem::path& folder) {
+    fixture = L"timed";
+    const auto speech = load_pcm(folder / "longo.pcm");
+    CHECK(!speech.empty());
+    Sampler sampling;
+    sampler = &sampling;
+    for (const std::size_t size : {speech.size(), segment_limit / 2, segment_limit})
+        for (const bool whole : {false, true}) {
+            SetEnvironmentVariableW(L"ENUNCY_VAD", whole ? L"whole" : L"");
+            std::vector<std::int16_t> audio(size);
+            for (std::size_t i = 0; i < size; ++i) audio[i] = speech[i % speech.size()];
+            const auto begin = Clock::now();
+            const auto result = run_worker({1, 1, 1, 10, 20, Engine::speech}, "", {}, speech_timeout(size),
+                                           std::make_shared<const std::vector<std::int16_t>>(std::move(audio)));
+            const auto took = std::chrono::duration<double>(Clock::now() - begin).count();
+            Peaks most;
+            for (const auto& sample : sampling.samples())
+                if (const auto it = sample.processes.find(pids.back()); it != sample.processes.end()) {
+                    most.resident = (std::max)({most.resident, it->second.resident.value_or(0), it->second.resident_peak.value_or(0)});
+                    most.committed = (std::max)(most.committed, it->second.committed_peak.value_or(0));
+                    most.dedicated = (std::max)(most.dedicated, it->second.dedicated.value_or(0));
+                }
+            std::printf("%.0f s, %s: falha %d, %zu palavras, %.1f s de %.0f s do prazo, residente %s, comprometida %s, VRAM %s MiB\n",
+                double(size) / 16000, whole ? "inteiro" : "corte", int(result.failure), split(result.text).size(), took,
+                speech_timeout(size) / 1000., in_mib(most.resident).c_str(), in_mib(most.committed).c_str(), in_mib(most.dedicated).c_str());
+            std::fflush(stdout);
+            CHECK(result.failure == Failure::none);
+        }
+    sampler = nullptr;
+    return 0;
+}
+
+std::atomic<Id> ram_left, vram_left;
+Memory simulated_free() { return {ram_left.load(), vram_left.load()}; }
+
+// Recusa, dispensa e recuperação com motor e perfil reais. Só a folga consultada é simulada.
+int budget(const std::filesystem::path& folder, bool large) {
+    fixture = L"timed";
+    const auto& profile = large ? large_profile : turbo_profile;
+    CHECK(profile.speech.ram && profile.speech.vram && !profile.review.ram);
+    const auto audio = load_pcm(folder / "cotidiano.pcm");
+    const auto sound = upsample(audio);
+    const auto expected = load_file(folder / "cotidiano.a3");
+    CHECK(!audio.empty() && !expected.empty());
+    Sampler sampling;
+    sampler = &sampling;
+    // Sem a falta de 1 MiB, a mesma folga aceita.
+    for (const auto& [ram, vram] : {std::pair<Id, Id>{1, 0}, {0, 1}}) {
+        const auto made = pids.size();
+        ram_left = ram_floor + *profile.speech.ram - ram;
+        vram_left = vram_floor + *profile.speech.vram - vram;
+        std::atomic<bool> played = false;
+        int opened = 0;
+        Shortcuts input{{bind_key, release_key}, simulated_free, profile};
+        input.use_source([&] { ++opened; return std::make_unique<Player>(sound, played); });
+        input.use_workers(true, true);
+        input.use_preview(true);
+        input.enable(nullptr, {});
+        input.execute(Action::start, 42, GetTickCount64());
+        CHECK(until([&] { input.poll(42); return played && input.capture()->view().samples + 640 >= audio.size(); }));
+        input.execute(Action::pause, 42, GetTickCount64());
+        const auto idle = [&] { return until([&] { input.poll(42); return !input.busy(); }, 60000); };
+        CHECK(idle() && input.retained() && pids.size() == made && input.draft().original.empty());
+        CHECK(std::wstring_view(input.status()) == L"Sem margem de memória — repita ou descarte o trecho");
+        ram_left = ram_left + ram;
+        vram_left = vram_left + vram;
+        input.execute(Action::pause, 42, GetTickCount64());
+        // A revisão não tem pico medido, então é dispensada sem impedir a confirmação.
+        CHECK(idle() && !input.retained() && pids.size() == made + 1 && opened == 1);
+        CHECK(std::wstring_view(input.status()) == L"Pausa — sem memória para a revisão");
+        auto got = input.draft().original;
+        while (!got.empty() && got.back() == ' ') got.pop_back();
+        std::printf("falta de %s: recusada sem processo, depois recuperada. Texto %s\n", ram ? "RAM" : "VRAM",
+                    got == expected ? "igual" : "diferente");
+        CHECK(got == expected);
+        input.execute(Action::confirm, 42, GetTickCount64());
+        CHECK(idle() && input.confirmations() == 1);
+        CHECK(until([&] { return sampling.exited(pids.back()).has_value(); }));
+    }
+    // Só cabe a fala, depois a folga verdadeira da máquina. A prévia é dispensada na primeira.
+    ram_left = ram_floor + *profile.speech.ram;
+    vram_left = vram_floor + *profile.speech.vram;
+    for (const bool roomy : {false, true}) {
+        const auto made = pids.size();
+        std::atomic<bool> played = false;
+        bool shown = false;
+        Shortcuts input{{bind_key, release_key}, roomy ? available_memory : simulated_free, profile};
+        input.use_source([&] { return std::make_unique<Player>(sound, played); });
+        input.use_workers(false, true);
+        input.use_preview(true);
+        input.enable(nullptr, {});
+        input.execute(Action::start, 42, GetTickCount64());
+        CHECK(until([&] {
+            input.poll(42);
+            shown |= !input.preview().text().empty();
+            return played && input.capture()->view().samples + 640 >= audio.size();
+        }));
+        input.execute(Action::confirm, 42, GetTickCount64());
+        CHECK(until([&] { input.poll(42); return !input.busy(); }, 60000));
+        std::printf("%s: prévia %s, confirmações %u\n", roomy ? "folga real" : "só cabe a fala",
+                    shown ? "exibida" : "dispensada", input.confirmations());
+        CHECK(shown == roomy && input.confirmations() == 1 && pids.size() == made + 1);
+        CHECK(until([&] { return sampling.exited(pids.back()).has_value(); }));
+    }
+    sampler = nullptr;
+    return 0;
+}
 } // namespace
 
 int wmain(int argc, wchar_t** argv) {
@@ -822,6 +938,8 @@ int wmain(int argc, wchar_t** argv) {
     if (mode == L"--busy") return spin();
     // Pasta com os PCM e o modo: full, first ou quick.
     if (mode == L"real" && argc == 4) return real(argv[2], argv[3]);
+    if (mode == L"limits" && argc == 3) return limits(argv[2]);
+    if (mode == L"budget" && argc == 4) return budget(argv[2], std::wstring_view(argv[3]) == L"large");
     if (mode == L"quality") return quality();
     if (mode == L"summary") return summary();
     if (mode == L"process") return process();
