@@ -1,6 +1,7 @@
 #pragma once
 #include "worker.hpp"
 #include <future>
+#include <mutex>
 
 namespace enuncy {
 struct Memory {
@@ -39,11 +40,19 @@ public:
     explicit Resources(Memory (*probe)() = available_memory) : probe_(probe) {}
     Response run(Task task, const std::string& text, std::stop_token stop, unsigned timeout,
                  const Audio& audio = {});
+    // Cria o auxiliar de fala e inicia a carga em outra thread. Não espera.
+    void prepare();
+    // Encerra o auxiliar preparado que ainda não recebeu um trecho. Não espera.
+    void discard();
     void request() { idle_.request(); }
     // Enquanto há trabalho só a fila de revisão pode acessar reviewer_.
     bool maintain(Id now, int seconds, bool busy);
 private:
     Memory (*probe_)();
+    // prepare e discard usam a thread do host. run retira o auxiliar na fila de fala.
+    std::mutex mutex_;
+    std::future<Transcriber> prepared_;
+    std::future<void> closing_;
     Reviewer reviewer_;
     Idle idle_;
     std::future<bool> releasing_;

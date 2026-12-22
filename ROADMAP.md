@@ -27,14 +27,14 @@ Atualize o progresso na própria entrega, distinguindo plano pronto de bloco imp
 
 ## Bloco C · Captura e ditado local
 
-Após o [planejamento de C0](docs/plans/c0.md), C1 validou a fila e C2 a conversão contínua, ambas com dados sintéticos. C3 ligou a fonte WASAPI ao host em modo local explícito e foi validada com fonte falsa. Um [ensaio curto com microfone real](docs/plans/c0.md#ensaio-com-microfone-real) passou em um dispositivo, com cenários físicos ainda pendentes. C4 levou o áudio ao auxiliar fictício com nova tentativa após falha e foi validada com dados sintéticos. C5 separou a detecção de fala no auxiliar e foi validada só com detector falso. O [ensaio com Silero real](docs/plans/c0.md#resultado-de-c5) está pendente. A próxima etapa é C6. O aceite físico e a medição de recursos permanecem pendentes.
+Após o [planejamento de C0](docs/plans/c0.md), C1 validou a fila e C2 a conversão contínua, ambas com dados sintéticos. C3 ligou a fonte WASAPI ao host em modo local explícito e foi validada com fonte falsa. Um [ensaio curto com microfone real](docs/plans/c0.md#ensaio-com-microfone-real) passou em um dispositivo, com cenários físicos ainda pendentes. C4 levou o áudio ao auxiliar fictício com nova tentativa após falha e foi validada com dados sintéticos. C5 separou a detecção de fala no auxiliar e foi validada só com detector falso. O [ensaio com Silero real](docs/plans/c0.md#resultado-de-c5) está pendente. C6 carrega o motor durante a fala e transcreve o trecho inteiro na pausa, validada só com motor falso. O [ensaio com motor e modelos reais](docs/plans/c0.md#resultado-de-c6) está pendente. A próxima etapa é C7. O aceite físico e a medição de recursos permanecem pendentes.
 
 - [x] C1 — Fila de áudio em memória
 - [x] C2 — Conversão e continuidade
 - [x] C3 — Fonte WASAPI e privacidade, com cenários físicos pendentes
 - [x] C4 — Transporte e recuperação
 - [x] C5 — Detecção de fala, com ensaio do Silero real pendente
-- [ ] C6 — Transcrição integral direta
+- [x] C6 — Transcrição integral direta, com ensaio do motor real pendente
 - [ ] C7 — Prévia progressiva
 - [ ] C8 — Pausa, retomada e confirmação
 - [ ] C9 — Recursos e desempenho

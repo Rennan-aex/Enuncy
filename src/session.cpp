@@ -67,11 +67,11 @@ void Session::resume(Id now_ms) {
     voiced_ = false;
 }
 
-bool Session::retry(Id begin_ms, Id end_ms) {
+bool Session::retry(Id begin_ms, Id end_ms, bool whole) {
     if ((current().phase != Phase::editing && current().phase != Phase::paused) || current().task ||
         end_ms < begin_ms) return false;
     invalidate(Phase::paused);
-    active().task = Task{next_task_++, active_, current().version, begin_ms, end_ms, Engine::speech};
+    active().task = Task{next_task_++, active_, current().version, begin_ms, end_ms, Engine::speech, whole};
     return true;
 }
 

@@ -14,6 +14,9 @@ void before_payload();
 namespace {
 using namespace ipc;
 
+// Prazo do recibo e da saída, contado depois de o host guardar o resultado.
+constexpr Id release_ms = 3000;
+
 struct Handle {
     HANDLE value{};
     Handle() = default;
@@ -59,6 +62,7 @@ struct Child {
         if (fixture == L"missing") exe = dir / L"missing-directory" / L"absent.exe";
         else if (fixture == L"partial") exe = dir / L"review_barrier.exe";
         else if (fixture == L"detect") exe = dir / L"speech_detect.exe";
+        else if (fixture == L"engine") exe = dir / L"speech_engine.exe";
         else if (fixture == L"exact") exe = dir / L"speech_exact.exe";
         else if (!fixture.empty() && (fixture != L"ignore" || engine == Engine::review)) {
             exe = path;
@@ -240,11 +244,17 @@ Failure transcribe(Link& link, std::string_view pcm, Totals& expected, Response&
         if (failure != Failure::none) return failure;
         sent.add(data);
     }
-    failure = link.send(Kind::task, bytes_of(sent));
+    failure = link.send(link.task.whole ? Kind::whole : Kind::task, bytes_of(sent));
     if (failure != Failure::none) return failure;
     for (;;) {
-        failure = link.receive({Kind::result, Kind::partial, Kind::silence, Kind::undetected});
+        failure = link.receive({Kind::result, Kind::partial, Kind::silence, Kind::undetected, Kind::refused});
         if (failure != Failure::none) return failure;
+        if (link.h.kind == Kind::refused) {
+            const auto reason = read_refusal(link.body);
+            if (!reason) return Failure::protocol;
+            return *reason == EngineStatus::missing ? Failure::missing :
+                *reason == EngineStatus::memory ? Failure::memory : Failure::device;
+        }
         if (link.h.kind == Kind::undetected)
             return link.body.empty() ? Failure::detector : Failure::protocol;
         if (link.h.kind == Kind::silence) {
@@ -328,6 +338,8 @@ static Response execute(Child& child, Task task, const std::string& input, std::
     }
     if (retain) return response;
     // O bruto ou a ausência de voz já está no host. Preservar mesmo se o recibo ou o encerramento falhar.
+    // Um motor que demora a sair não atrasa o texto já validado.
+    link.deadline = GetTickCount64() + release_ms;
     failure = speech ? link.control(Kind::receipt, Kind::shutdown, bytes_of(expected))
                      : link.control(Kind::release, Kind::shutdown);
     DWORD code{};
@@ -343,6 +355,20 @@ Response run_worker(Task task, const std::string& input, std::stop_token stop, u
                     const Audio& audio) {
     Child child;
     return execute(child, task, input, stop, timeout_ms, false, audio);
+}
+
+struct Transcriber::State : Child {};
+
+bool Transcriber::launch() {
+    auto state = std::make_shared<State>();
+    if (state->launch(Engine::speech)) state_ = std::move(state);
+    return state_ != nullptr;
+}
+
+Response Transcriber::run(Task task, std::stop_token stop, unsigned timeout_ms, const Audio& audio) {
+    const auto state = std::move(state_);
+    if (!state || task.engine != Engine::speech) return {Failure::protocol};
+    return execute(*state, task, {}, stop, timeout_ms, false, audio);
 }
 
 Response Reviewer::run(Task task, const std::string& input, std::stop_token stop, unsigned timeout_ms) {

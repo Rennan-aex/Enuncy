@@ -73,15 +73,58 @@ Margin margin(Memory available, Id ram_mib, Id vram_mib) {
     return Margin::sufficient;
 }
 
+// Simulador CPU. A falta de contador de GPU não impede o teste sem pesos.
+static bool fits(Memory free) {
+    constexpr Id ram = 16;
+    return free.ram && *free.ram >= 2048 + ram && margin(free, ram, 0) != Margin::insufficient;
+}
+
+void Resources::prepare() {
+    discard();
+    std::lock_guard lock(mutex_);
+    try {
+        prepared_ = std::async(std::launch::async, [probe = probe_, before = std::move(closing_)] {
+            // O anterior libera a memória antes da consulta.
+            if (before.valid()) before.wait();
+            Transcriber speech;
+            // Sem margem ou sem processo, a pausa tenta de novo e informa o motivo.
+            if (fits(probe())) speech.launch();
+            return speech;
+        });
+    } catch (const std::system_error&) {
+        // Sem thread disponível, o auxiliar parte na pausa.
+    }
+}
+
+void Resources::discard() {
+    std::lock_guard lock(mutex_);
+    if (!prepared_.valid()) return;
+    try {
+        closing_ = std::async(std::launch::async,
+            [prepared = std::move(prepared_), before = std::move(closing_)]() mutable {
+                if (before.valid()) before.wait();
+                prepared.get();
+            });
+    } catch (const std::system_error&) {
+        // Sem thread disponível, o encerramento ocorre aqui.
+    }
+}
+
 Response Resources::run(Task task, const std::string& text, std::stop_token stop, unsigned timeout,
                         const Audio& audio) {
     if (stop.stop_requested()) return {Failure::cancelled};
+    if (task.engine == Engine::speech) {
+        std::future<Transcriber> prepared;
+        {
+            std::lock_guard lock(mutex_);
+            prepared = std::move(prepared_);
+        }
+        // O auxiliar preparado já ocupa a memória que a consulta mediria.
+        if (prepared.valid())
+            if (auto speech = prepared.get()) return speech.run(task, stop, timeout, audio);
+    }
     if (task.engine == Engine::speech || !reviewer_.pid()) {
-        const auto free = probe_();
-        // Simulador CPU. A falta de contador de GPU não impede o teste sem pesos.
-        constexpr Id ram = 16;
-        if (!free.ram || *free.ram < 2048 + ram || margin(free, ram, 0) == Margin::insufficient)
-            return {Failure::resources};
+        if (!fits(probe_())) return {Failure::resources};
     }
     if (task.engine == Engine::speech) return run_worker(task, text, stop, timeout, audio);
     return reviewer_.run(task, text, stop, timeout);

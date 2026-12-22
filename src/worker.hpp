@@ -8,7 +8,9 @@
 namespace enuncy {
 // PCM mono de 16 bits a 16 kHz. O host e o envio em curso compartilham a mesma cópia.
 using Audio = std::shared_ptr<const std::vector<std::int16_t>>;
-enum class Failure { none, launch, protocol, disconnected, timeout, cancelled, engine, shutdown, resources, detector };
+enum class Failure { none, launch, protocol, disconnected, timeout, cancelled, engine, shutdown, resources, detector,
+    // O motor não existe, ficou sem memória ou carregou fora do dispositivo pedido.
+    missing, memory, device };
 struct Response {
     Failure failure;
     std::string text{};
@@ -28,6 +30,17 @@ public:
     unsigned long pid() const;
     Response run(Task task, const std::string& input, std::stop_token stop, unsigned timeout_ms);
     bool release();
+};
+
+// Auxiliar de fala criado durante a captura. O motor carrega antes de haver tarefa.
+// Vale para um trecho. Destruir encerra o processo. Usar fora da thread de mensagens.
+class Transcriber {
+    struct State;
+    std::shared_ptr<State> state_;
+public:
+    bool launch();
+    explicit operator bool() const { return state_ != nullptr; }
+    Response run(Task task, std::stop_token stop, unsigned timeout_ms, const Audio& audio);
 };
 
 // Executar fora da thread de mensagens. A cópia recebida pertence ao host.
