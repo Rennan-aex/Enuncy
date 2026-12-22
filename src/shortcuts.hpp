@@ -1,6 +1,5 @@
 #pragma once
-#include "worker.hpp"
-#include <future>
+#include "scheduler.hpp"
 #include "settings.hpp"
 #include "host.hpp"
 
@@ -16,7 +15,7 @@ class Shortcuts {
 public:
     explicit Shortcuts(Keys keys = {}) : keys_(keys) {}
     void use_workers(bool review) { external_ = true; review_ = review; }
-    bool busy() const { return pending_.valid(); }
+    bool busy() const { return scheduler_.busy(); }
     void poll(Id focus);
     void enable(HWND window, const Settings& settings);
     void disable();
@@ -30,12 +29,8 @@ public:
 private:
     void context(bool active);
     void release();
-    void submit();
     void confirmed();
-    std::future<Response> pending_;
-    std::stop_source stop_;
-    Task running_{};
-    std::string segment_;
+    Scheduler scheduler_;
     bool external_ = false, review_ = false, failed_ = false;
     Keys keys_;
     HWND window_{};
