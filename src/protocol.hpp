@@ -1,5 +1,6 @@
 #pragma once
 #include "audio_queue.hpp"
+#include "engine.hpp"
 #include "session.hpp"
 #include <algorithm>
 #include <cstring>
@@ -9,12 +10,13 @@
 
 namespace enuncy::ipc {
 // O limite vale para o corpo. O cabeçalho mantém o tamanho da v1 para reconhecer versões.
-constexpr Id version = 3, limit = 4096, text_limit = 1024 * 1024;
+constexpr Id version = 4, limit = 4096, text_limit = 1024 * 1024;
 // Na fala, task encerra o áudio com totais e result anuncia os totais do texto.
 // silence repete os totais do áudio examinado. undetected indica falha do detector.
+// whole substitui task e dispensa o detector. refused leva o motivo do motor.
 enum class Kind : Id {
     start = 1, ready, task, result, error, cancel, release, shutdown,
-    block, partial, part, receipt, silence, undetected
+    block, partial, part, receipt, silence, undetected, whole, refused
 };
 
 // Windows x64, little endian. Uma tarefa por vez em cada par de pipes.
@@ -76,6 +78,16 @@ inline std::optional<Totals> read_totals(std::string_view body) {
     if (body.size() != sizeof result) return {};
     std::memcpy(&result, body.data(), sizeof result);
     return result;
+}
+
+// Só os motivos com tratamento próprio. Falha geral do motor usa error.
+inline std::optional<EngineStatus> read_refusal(std::string_view body) {
+    EngineStatus reason{};
+    if (body.size() != sizeof reason) return {};
+    std::memcpy(&reason, body.data(), sizeof reason);
+    if (reason != EngineStatus::missing && reason != EngineStatus::memory && reason != EngineStatus::device)
+        return {};
+    return reason;
 }
 
 inline Header header(Kind kind, const Task& t, Id size = 0) {

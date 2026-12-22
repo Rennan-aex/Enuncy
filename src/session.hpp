@@ -13,6 +13,8 @@ enum class Engine { speech, review };
 struct Task {
     Id id, draft, version, begin_ms, end_ms;
     Engine engine;
+    // Transcreve sem consultar o detector de fala. Só por pedido explícito.
+    bool whole = false;
     bool operator==(const Task&) const = default;
 };
 
@@ -43,7 +45,7 @@ public:
     void edit(std::string text);
     void resume(Id now_ms);
     // Repete a fala de um trecho que ainda não entrou no rascunho.
-    bool retry(Id begin_ms, Id end_ms);
+    bool retry(Id begin_ms, Id end_ms, bool whole = false);
     void cancel();
     void interrupt();
     std::optional<SimulatedIntent> confirm(Id now_ms);

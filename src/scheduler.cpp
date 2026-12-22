@@ -1,5 +1,4 @@
 #include "scheduler.hpp"
-#include "audio_queue.hpp"
 #include <algorithm>
 
 namespace enuncy {
@@ -24,10 +23,9 @@ void Scheduler::launch(Lane& lane) {
         lane.result = std::async(std::launch::async,
             [worker = worker_, request = std::move(request), stop = lane.stop.get_token()] {
                 const auto start = Clock::now();
-                // Mais 1 ms por quadro de 20 ms, até 30 s.
-                const auto frames = request.audio ? request.audio->size() / Pcm{}.size() : 0;
-                auto response = worker(request.task, request.input, stop,
-                                       5000 + static_cast<unsigned>(frames), request.audio);
+                const auto timeout = request.task.engine == Engine::review ? 5000 :
+                    speech_timeout(request.audio ? request.audio->size() : 0);
+                auto response = worker(request.task, request.input, stop, timeout, request.audio);
                 return Completion{request.task, std::move(response), start - request.queued,
                                   Clock::now() - start};
             });

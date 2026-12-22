@@ -13,7 +13,7 @@ namespace {
 constexpr wchar_t window_class[] = L"Enuncy.Host";
 constexpr UINT callback = WM_APP + 1;
 constexpr UINT shortcut = WM_APP + 2;
-constexpr UINT toggle = 1, quit = 2, startup = 3, pause = 4, unload = 5, discard = 6;
+constexpr UINT toggle = 1, quit = 2, startup = 3, pause = 4, unload = 5, discard = 6, recover = 7;
 
 struct Host {
     Shell shell;
@@ -115,7 +115,8 @@ struct Host {
                          pause, L"Exigir &pausa para confirmar") ||
             !AppendMenuW(popup, flags | (shell.test_profile ? MF_GRAYED : 0) | (settings.startup ? MF_CHECKED : 0),
                          startup, L"&Iniciar com Windows") ||
-            (input.retained() && !AppendMenuW(popup, MF_STRING, discard, L"&Descartar trecho sem texto")) ||
+            (input.recoverable() && !AppendMenuW(popup, MF_STRING, recover, L"&Transcrever trecho sem detector de fala")) ||
+            ((input.retained() || input.omitted()) && !AppendMenuW(popup, MF_STRING, discard, L"&Descartar trecho sem texto")) ||
             !AppendMenuW(popup, MF_STRING, unload, L"&Liberar auxiliares") ||
             !AppendMenuW(popup, MF_STRING, quit, L"S&air")) {
             if (popup) DestroyMenu(popup);
@@ -145,6 +146,10 @@ struct Host {
         }
         if (choice == discard) {
             input.discard();
+            update_worker();
+        }
+        if (choice == recover) {
+            input.recover();
             update_worker();
         }
         if (choice == quit) {
@@ -279,7 +284,7 @@ int serve(Host& host, HINSTANCE module) {
             if (!host.indicator) host.close(1);
         }
         if (!host.closing && (host.shell.test_profile || (host.preferences && host.preferences->writable()))) {
-            host.input.use_workers(host.shell.test_profile);
+            host.input.use_workers(host.shell.test_profile, host.shell.source != nullptr);
             if (host.shell.source) host.input.use_source(host.shell.source);
             receiver = &host;
             if (host.shell.mouse) hook = SetWindowsHookExW(WH_MOUSE_LL, mouse_event_proc, module, 0);

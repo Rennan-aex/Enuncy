@@ -1,5 +1,9 @@
 #include "detection.hpp"
 #include "protocol.hpp"
+#ifndef REVIEW_HELPER
+#include <future>
+#include <thread>
+#endif
 
 using namespace enuncy;
 using namespace enuncy::ipc;
@@ -83,31 +87,52 @@ std::optional<std::vector<Interval>> find_voice(std::span<const std::int16_t> au
 #endif
 }
 
-// Motor fictício. Recebe o áudio integral e a voz detectada. Texto vazio indica falha.
-std::string transcribe(const std::vector<std::int16_t>& audio,
-                       [[maybe_unused]] const std::vector<Interval>& voice) {
+#ifndef SPEECH_ENGINE
+// Motor fictício em CPU. O real de C6 depende de autorização e artefatos locais.
+class Simulator final : public SpeechEngine {
+public:
+    Loaded load() override { return {EngineStatus::ready, Device::cpu}; }
+
+    // Texto vazio indica falha.
+    Transcript transcribe([[maybe_unused]] std::span<const std::int16_t> audio,
+                          [[maybe_unused]] std::span<const Interval> voice) override {
 #ifdef SPEECH_EXACT
-    // Confere cada amostra do padrão de teste. Um acento cruza cada fronteira do texto.
-    for (std::size_t i = 0; i < audio.size(); ++i)
-        if (audio[i] != static_cast<std::int16_t>(i % 32768)) return {};
-    std::string text = "a";
-    while (text.size() < 8193) text += "\xC3\xA9";
-    return text;
+        // Confere cada amostra do padrão de teste. Um acento cruza cada fronteira do texto.
+        for (std::size_t i = 0; i < audio.size(); ++i)
+            if (audio[i] != static_cast<std::int16_t>(i % 32768)) return {EngineStatus::ready};
+        std::string text = "a";
+        while (text.size() < 8193) text += "\xC3\xA9";
+        return {EngineStatus::ready, text};
 #elif defined(SPEECH_DETECT)
-    // Descreve a entrada do motor para o teste comparar com o áudio enviado.
-    const auto sum = totals({reinterpret_cast<const char*>(audio.data()), audio.size() * sizeof audio[0]},
-                            block_bytes);
-    auto text = std::to_string(sum.bytes) + " " + std::to_string(sum.digest);
-    for (const auto& part : voice)
-        text += " [" + std::to_string(part.begin) + "," + std::to_string(part.end) + ")";
-    return text;
+        // Descreve a entrada do motor para o teste comparar com o áudio enviado.
+        const auto sum = totals({reinterpret_cast<const char*>(audio.data()), audio.size_bytes()}, block_bytes);
+        auto text = std::to_string(sum.bytes) + " " + std::to_string(sum.digest);
+        for (const auto& part : voice)
+            text += " [" + std::to_string(part.begin) + "," + std::to_string(part.end) + ")";
+        return {EngineStatus::ready, text};
 #else
-    (void)audio;
-    return "teste ";
+        return {EngineStatus::ready, "teste "};
 #endif
+    }
+};
+#endif
+
+// O motor carrega em outra thread enquanto o áudio chega.
+struct Loader {
+    std::shared_ptr<EngineSetup> setup;
+    std::future<EngineStatus> status;
+};
+
+Loader begin_load() {
+    auto setup = std::make_shared<EngineSetup>(make_engine());
+    std::promise<EngineStatus> done;
+    Loader loader{setup, done.get_future()};
+    // Sem espera na saída. Um cancelamento encerra o processo no meio da carga.
+    std::thread([setup, done = std::move(done)]() mutable { done.set_value(load(*setup)); }).detach();
+    return loader;
 }
 
-int serve(HANDLE in, HANDLE out, Task task) {
+int serve(HANDLE in, HANDLE out, Task task, Loader loader) {
     Header h{};
     std::string body;
     std::vector<std::int16_t> audio;
@@ -123,17 +148,25 @@ int serve(HANDLE in, HANDLE out, Task task) {
         body.resize(h.size);
         return !h.size || read_bytes(in, body.data(), static_cast<DWORD>(h.size));
     };
-    // Só sai após o recibo dos mesmos totais.
+    // Falha geral usa error. As demais levam o motivo.
+    auto refuse = [&](EngineStatus reason) {
+        if (reason == EngineStatus::failed) return error();
+        send(out, Kind::refused, task, bytes_of(reason));
+        return 1;
+    };
+    bool loaded = false;
+    // Só libera o motor e sai após o recibo dos mesmos totais.
     auto conclude = [&](const Totals& sent) {
         if (!next()) return error();
         const bool stopped = h.kind == Kind::cancel && !h.size;
         if (!stopped && (h.kind != Kind::receipt || read_totals(body) != sent)) return error();
+        if (loaded) loader.setup->engine.reset();
         return send(out, Kind::shutdown, task) ? 0 : 1;
     };
     for (;;) {
         if (!next()) return error();
         if (h.kind == Kind::cancel && !h.size) return send(out, Kind::shutdown, task) ? 0 : 1;
-        if (h.kind == Kind::task) break;
+        if (h.kind == Kind::task || h.kind == Kind::whole) break;
         const auto data = h.kind == Kind::block ? numbered(body, received.count) : std::nullopt;
         if (!data || last || data->size() > block_bytes || data->size() % sizeof(std::int16_t) ||
             received.bytes + data->size() > audio_limit) return error();
@@ -146,19 +179,27 @@ int serve(HANDLE in, HANDLE out, Task task) {
         if (received.count % 50 == 0 && !send(out, Kind::partial, task, "teste", previews++)) return 1;
     }
     if (read_totals(body) != received) return error();
-    Detection detection{Voice::present};
+    const bool whole = h.kind == Kind::whole;
+    if (whole && audio.empty()) return error();
+    Detection detection{Voice::present, {{0, audio.size()}}};
     // O perfil sem fonte não envia áudio e não tem o que detectar.
-    if (!audio.empty()) detection = detect(audio, find_voice);
+    if (!audio.empty() && !whole) detection = detect(audio, find_voice);
     if (detection.voice == Voice::failed) {
         send(out, Kind::undetected, task);
         return 1;
     }
-    if (detection.voice == Voice::absent) {
-        if (!send(out, Kind::silence, task, bytes_of(received))) return 1;
-        return conclude(received);
+    auto silence = [&] { return send(out, Kind::silence, task, bytes_of(received)) ? conclude(received) : 1; };
+    if (detection.voice == Voice::absent) return silence();
+    const auto status = loader.status.get();
+    if (status != EngineStatus::ready) return refuse(status);
+    loaded = true;
+    const auto transcript = transcribe(*loader.setup->engine, audio, detection.intervals);
+    if (transcript.status != EngineStatus::ready) return refuse(transcript.status);
+    const auto& text = transcript.text;
+    if (text.find_first_not_of(" \t\r\n\f\v") == std::string::npos) {
+        // Com voz detectada, a falta de texto é um resultado inválido.
+        return whole ? silence() : error();
     }
-    const auto text = transcribe(audio, detection.intervals);
-    if (text.empty()) return error();
     const auto sent = totals(text, part_bytes);
     if (!send(out, Kind::result, task, bytes_of(sent))) return 1;
     for (Id i = 0; i < sent.count; ++i)
@@ -168,10 +209,18 @@ int serve(HANDLE in, HANDLE out, Task task) {
 #endif
 } // namespace
 
+#if !defined(REVIEW_HELPER) && !defined(SPEECH_ENGINE)
+EngineSetup enuncy::make_engine() { return {std::make_unique<Simulator>(), Device::cpu}; }
+#endif
+
 int main() {
     const auto in = GetStdHandle(STD_INPUT_HANDLE);
     const auto out = GetStdHandle(STD_OUTPUT_HANDLE);
     if (GetFileType(in) != FILE_TYPE_PIPE || GetFileType(out) != FILE_TYPE_PIPE) return 1;
+#ifndef REVIEW_HELPER
+    // Antes da primeira tarefa, que só chega na pausa.
+    auto loader = begin_load();
+#endif
     Header h{};
     if (!read_bytes(in, &h, sizeof h)) return 1;
     const Task task{h.id, h.draft, h.revision, h.begin, h.end, engine};
@@ -179,5 +228,9 @@ int main() {
         send(out, Kind::error, task);
         return 1;
     }
+#ifdef REVIEW_HELPER
     return serve(in, out, task);
+#else
+    return serve(in, out, task, std::move(loader));
+#endif
 }
