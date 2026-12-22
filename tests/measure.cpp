@@ -1,3 +1,4 @@
+#include "clips.hpp"
 #include "fake_source.hpp"
 #include "metrics.hpp"
 #include "protocol.hpp"
@@ -9,9 +10,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <filesystem>
-#include <fstream>
 #include <iostream>
-#include <numbers>
 #include <random>
 #include <sstream>
 
@@ -460,54 +459,6 @@ int times(int repetitions, int packets, int rest_s) {
 
 // Partidas com o motor real, só em bancada autorizada.
 
-// Sobe de 16 para 48 kHz por seno cardinal com janela de Hann. O conversor do host desfaz.
-std::vector<float> upsample(std::span<const std::int16_t> audio) {
-    constexpr int reach = 32;
-    std::vector<float> result(audio.size() * 3);
-    for (std::size_t i = 0; i < result.size(); ++i) {
-        const auto center = std::ptrdiff_t(i / 3);
-        if (i % 3 == 0) { result[i] = audio[center] / 32768.f; continue; }
-        double sum = 0;
-        for (auto k = center - reach + 1; k <= center + reach; ++k) {
-            if (k < 0 || k >= std::ssize(audio)) continue;
-            const double x = std::numbers::pi * (double(i) / 3 - double(k));
-            sum += audio[k] * std::sin(x) / x * (0.5 + 0.5 * std::cos(x / reach));
-        }
-        result[i] = float(sum / 32768);
-    }
-    return result;
-}
-
-// Áudio de 48 kHz entregue no ritmo da fala, em pacotes de 10 ms.
-class Player final : public CaptureSource {
-    const std::vector<float>* audio_;
-    std::atomic<bool>& done_;
-    Clock::time_point start_;
-    std::size_t at_ = 0;
-    static constexpr std::size_t packet = 480;
-public:
-    Player(const std::vector<float>& audio, std::atomic<bool>& done) : audio_(&audio), done_(done) {}
-    CaptureError open(SourceFormat& format) override {
-        format = {SampleEncoding::float32, 48000, 1};
-        start_ = Clock::now();
-        return CaptureError::none;
-    }
-    SourceReading read() override {
-        const auto due = start_ + std::chrono::milliseconds(10 * (at_ / packet + 1));
-        if (at_ >= audio_->size() || Clock::now() < due) {
-            done_ = at_ >= audio_->size();
-            std::this_thread::sleep_for(std::chrono::milliseconds(1));
-            return {};
-        }
-        const auto size = (std::min)(packet, audio_->size() - at_);
-        const AudioPacket audio{at_, due - std::chrono::milliseconds(10), size,
-                                std::as_bytes(std::span(*audio_).subspan(at_, size))};
-        at_ += size;
-        return {CaptureError::none, audio};
-    }
-    void close() override {}
-};
-
 // Outro processo com uma thread ocupada, a carga de fundo.
 struct Busy {
     PROCESS_INFORMATION child{};
@@ -544,10 +495,6 @@ struct Clip {
 std::vector<std::string> split(const std::string& text) {
     std::istringstream input(text);
     return {std::istream_iterator<std::string>(input), {}};
-}
-std::string load_file(const std::filesystem::path& path) {
-    std::ifstream file(path, std::ios::binary);
-    return {std::istreambuf_iterator<char>(file), {}};
 }
 
 struct Peaks { Id resident = 0, committed = 0, dedicated = 0, shared = 0; bool vram = false; };
@@ -811,13 +758,6 @@ int quality() {
     sampler = nullptr;
     CHECK(!failures);
     return 0;
-}
-
-std::vector<std::int16_t> load_pcm(const std::filesystem::path& path) {
-    const auto bytes = load_file(path);
-    std::vector<std::int16_t> audio(bytes.size() / 2);
-    std::memcpy(audio.data(), bytes.data(), audio.size() * 2);
-    return audio;
 }
 
 // Picos conforme a duração, até o limite do trecho. A fala longa se repete até completar.
