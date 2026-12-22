@@ -271,6 +271,8 @@ void Shortcuts::reset_capture() {
 void Shortcuts::open_source() {
     if (!capture_) return;
     reset_capture();
+    // Sem o motor, a pessoa falaria em vão.
+    if (!resources_.present()) return interrupt(CaptureError::engine);
     capture_->start();
     if (capture_->view().state == CaptureState::failed) interrupt(capture_->view().error);
     // A captura começa antes da carga.
@@ -410,6 +412,7 @@ const wchar_t* Shortcuts::status() const {
     case CaptureError::full: return L"Limite de áudio em memória — retome ou cancele";
     case CaptureError::discontinuity: return L"Falha de continuidade do áudio — retome ou cancele";
     case CaptureError::indicator: return L"Falha do indicador — microfone fechado";
+    case CaptureError::engine: return L"Motor de fala ausente — retome ou cancele";
     case CaptureError::failed: return L"Falha no microfone — retome ou cancele";
     }
     if (failure_ == Failure::resources) return L"Sem margem de memória — retome ou cancele";

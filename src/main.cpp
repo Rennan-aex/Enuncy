@@ -1,9 +1,11 @@
 #include "core.hpp"
 #include "host.hpp"
+#include "local.hpp"
 #include "settings.hpp"
 #include "wasapi.hpp"
 
 #include <string_view>
+#include <werapi.h>
 
 int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     int argc = 0;
@@ -11,9 +13,23 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     if (!argv) return 1;
     const bool test = argc == 2 && std::wstring_view{argv[1]} == L"--self-test";
     const bool shortcuts = argc == 2 && std::wstring_view{argv[1]} == L"--shortcut-test";
-    // Único caminho que liga a fonte real. O microfone só abre com o atalho.
+    // Só estes dois modos ligam a fonte real. O microfone só abre com o atalho.
     const bool capture = argc == 2 && std::wstring_view{argv[1]} == L"--capture-test";
+    // Único caminho que une o microfone ao motor real. Exige a pasta do motor a cada execução.
+    const bool local = argc == 3 && std::wstring_view{argv[1]} == L"--local";
+    const std::filesystem::path folder = local ? argv[2] : L"";
     LocalFree(argv);
+    if (local) {
+        if (!folder.is_absolute()) return 2;
+        // Uma falha não pode levar áudio ou texto da memória para um relatório do Windows.
+        SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX);
+        if (FAILED(WerSetFlags(WER_FAULT_REPORTING_FLAG_NOHEAP))) return 1;
+        enuncy::Shell shell;
+        shell.test_profile = true;
+        shell.source = enuncy::wasapi_source;
+        shell.speech = enuncy::local_setup(folder);
+        return enuncy::run_host(shell);
+    }
     if (shortcuts || capture) {
         enuncy::Shell shell;
         shell.test_profile = true;

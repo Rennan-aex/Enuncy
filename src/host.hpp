@@ -22,8 +22,9 @@ struct Shell {
     decltype(&RegisterHotKey) bind = RegisterHotKey;
     decltype(&UnregisterHotKey) release = UnregisterHotKey;
     bool mouse = true;
-    // Estimativa de memória dos auxiliares em uso.
-    MemoryProfile profile = simulated_profile;
+    Memory (*memory)() = available_memory;
+    // Auxiliar de fala e estimativa de memória. Com um motor real, é o modo local explícito.
+    SpeechSetup speech{};
 };
 
 class Preferences;

@@ -194,7 +194,7 @@ int main(int argc, char** argv) {
         shell.release = release_key;
         shell.mouse = false;
         shell.preview = scenario != "direct";
-        if (scenario == "margin") shell.profile.preview.ram = ~enuncy::Id{0};
+        if (scenario == "margin") shell.speech.profile.preview.ram = ~enuncy::Id{0};
         driver = std::thread([&] {
             driven = drive();
             PostMessageW(tray, WM_CLOSE, 0, 0);

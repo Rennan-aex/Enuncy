@@ -1,6 +1,7 @@
 #include "whisper_engine.hpp"
 
 #include <windows.h>
+#include <shellapi.h>
 #include <algorithm>
 #include <cmath>
 #include <mutex>
@@ -43,9 +44,19 @@ std::string utf8(const fs::path& path) {
 }
 
 // Funções resolvidas em execução. O pacote não traz biblioteca de importação.
+// O pedido do host prevalece por inteiro sobre o ambiente. Incompleto, indica motor ausente.
+WhisperSetup requested() {
+    int count = 0;
+    const std::unique_ptr<LPWSTR, decltype(&LocalFree)> arguments(CommandLineToArgvW(GetCommandLineW(), &count), LocalFree);
+    if (!arguments) return {};
+    const auto values = arguments.get();
+    if (count < 2 || std::wstring_view(values[1]) != engine_option) return whisper_setup();
+    return count == 4 ? whisper_setup(values[2], values[3]) : WhisperSetup{};
+}
+
 struct Library {
     EngineStatus status = EngineStatus::missing;
-    const WhisperSetup setup = whisper_setup();
+    const WhisperSetup setup = requested();
 
 #define ENUNCY_API(name) decltype(&::name) name = nullptr
     ENUNCY_API(ggml_log_set);
@@ -75,17 +86,8 @@ struct Library {
     fs::path path(const EngineFile& file) const { return setup.folder / file.name; }
 
 private:
-    bool present(const EngineFile& file) const {
-        std::error_code error;
-        const auto size = fs::file_size(path(file), error);
-        return !error && size == file.bytes;
-    }
-
     EngineStatus open() {
-        if (!setup.folder.is_absolute()) return EngineStatus::missing;
-        for (const auto& file : setup.files.libraries)
-            if (!present(file)) return EngineStatus::missing;
-        if (!present(setup.files.model) || !present(setup.files.detector)) return EngineStatus::missing;
+        if (!present(setup)) return EngineStatus::missing;
 
         // Só a pasta do motor e a do sistema. Nem a pasta atual nem o PATH participam.
         if (!SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32 | LOAD_LIBRARY_SEARCH_USER_DIRS))
@@ -264,13 +266,13 @@ std::optional<std::vector<Interval>> find_voice(std::span<const std::int16_t> au
 
 // As bibliotecas abrem na thread da carga, para o canal responder logo.
 #ifndef SPEECH_MEASURED
-EngineSetup make_engine() { return {std::make_unique<WhisperEngine>(), whisper_setup().device}; }
+EngineSetup make_engine() { return {std::make_unique<WhisperEngine>(), requested().device}; }
 #endif
 Detector make_detector() { return find_voice; }
 } // namespace enuncy
 #ifdef SPEECH_MEASURED
 // A bancada registra os instantes em volta deste motor.
 enuncy::EngineSetup make_target() {
-    return {std::make_unique<enuncy::WhisperEngine>(), enuncy::whisper_setup().device};
+    return {std::make_unique<enuncy::WhisperEngine>(), enuncy::requested().device};
 }
 #endif

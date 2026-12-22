@@ -80,6 +80,13 @@ int whisper_full(whisper_context* context, whisper_full_params p, const float* s
     if (p.no_context) context->residue.clear();
     // Como o motor real, devolve vazio quando o próprio VAD não acha fala.
     if (mode(L"blank")) { text = " \n"; return 0; }
+    if (mode(L"lines")) { text = " primeira ação\nsegunda linha"; return 0; }
+    if (mode(L"long")) {
+        text = "inicio";
+        for (int i = 0; i < 200; ++i) text += " fração";
+        text += " fim";
+        return 0;
+    }
     if (mode(L"utf8")) { text = "texto \xC3"; return 0; }
     if (p.abort_callback && mode(L"slow"))
         for (int i = 0; i < 500; ++i) {

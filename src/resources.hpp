@@ -1,5 +1,6 @@
 #pragma once
 #include "preview.hpp"
+#include <functional>
 #include <future>
 #include <mutex>
 
@@ -33,6 +34,18 @@ constexpr MemoryProfile simulated_profile{{16, 0}, {0, 0}, {16, 0}};
 constexpr MemoryProfile turbo_profile{{704, 1920}, {64, 0}, {}};
 constexpr MemoryProfile large_profile{{704, 2240}, {64, 0}, {}};
 
+// Tudo que muda com o motor. O executável nunca é trocado sem o perfil medido dele.
+struct SpeechSetup {
+    SpeechSetup(MemoryProfile memory = simulated_profile, SpeechHelper process = {})
+        : profile(memory), helper(std::move(process)) {}
+    MemoryProfile profile;
+    SpeechHelper helper;
+    // Nome do modelo real mostrado à pessoa. Vazio nos auxiliares fictícios.
+    std::wstring model{};
+    // Consultada antes de cada abertura da fonte. Vazia quando não há o que conferir.
+    std::function<bool()> present{};
+};
+
 class Idle {
     std::optional<Id> since_;
     bool manual_ = false;
@@ -58,8 +71,10 @@ public:
 
 class Resources {
 public:
-    explicit Resources(Memory (*probe)() = available_memory, MemoryProfile profile = simulated_profile)
-        : probe_(probe), profile_(profile) {}
+    explicit Resources(Memory (*probe)() = available_memory, SpeechSetup setup = {})
+        : probe_(probe), setup_(std::move(setup)) {}
+    // Falso se faltar um arquivo do motor.
+    bool present() const { return !setup_.present || setup_.present(); }
     Response run(Task task, const std::string& text, std::stop_token stop, unsigned timeout,
                  const Audio& audio = {});
     // Cria o auxiliar de fala e inicia a carga em outra thread. Não espera.
@@ -89,7 +104,8 @@ private:
     Claim admit(const Estimate& need);
 
     Memory (*probe_)();
-    const MemoryProfile profile_;
+    const SpeechSetup setup_;
+    const MemoryProfile& profile_ = setup_.profile;
     std::mutex claims_mutex_;
     Estimate claimed_{0, 0};
     // Uma revisão em curso retém a trava até terminar.
