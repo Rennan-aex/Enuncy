@@ -96,6 +96,10 @@ Ao suspender o Windows, o host interrompe a simulação e conserva em memória o
 
 Execute `ctest --preset win-x64-debug -L "^B9$" --no-tests=error --output-on-failure` e repita em Release. Espere oito testes B9 e 57 no total por configuração. Veja os [ciclos de inatividade e as limitações das medições](docs/plans/b0.md#b9--recursos-inatividade-e-recuperação).
 
+### Aceite integrado (B10)
+
+O [roteiro e a matriz de B10](docs/plans/b0.md#b10--aceite-integrado-offline) separam a compilação com rede restrita do ensaio da bandeja no desktop comum. A verificação offline por processo segue inconclusiva. O perfil de teste usa texto fictício e conta confirmações em memória. A edição é exercitada nos testes do núcleo.
+
 ### CI nativo no Windows
 
 Em PRs destinadas à `main` e pushes na `main`, o [workflow nativo](.github/workflows/native.yml) executa configuração, compilação e CTest com os mesmos presets em dois jobs independentes. Cada job registra a imagem e as versões das ferramentas instaladas no runner.
