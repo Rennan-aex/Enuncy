@@ -79,16 +79,22 @@ static bool fits(Memory free) {
     return free.ram && *free.ram >= 2048 + ram && margin(free, ram, 0) != Margin::insufficient;
 }
 
-void Resources::prepare() {
+void Resources::prepare(bool previews) {
     discard();
     std::lock_guard lock(mutex_);
     try {
-        prepared_ = std::async(std::launch::async, [probe = probe_, before = std::move(closing_)] {
+        if (previews) feed_ = std::make_shared<PreviewFeed>();
+        prepared_ = std::async(std::launch::async, [probe = probe_, feed = feed_, before = std::move(closing_)] {
             // O anterior libera a memória antes da consulta.
             if (before.valid()) before.wait();
             Transcriber speech;
             // Sem margem ou sem processo, a pausa tenta de novo e informa o motivo.
             if (fits(probe())) speech.launch();
+            // A falha da prévia não chega à transcrição. Outro processo assume, sem novas prévias.
+            if (feed && speech && !feed->serve(speech)) {
+                speech = {};
+                if (!feed->dropped() && fits(probe())) speech.launch();
+            }
             return speech;
         });
     } catch (const std::system_error&) {
@@ -96,8 +102,31 @@ void Resources::prepare() {
     }
 }
 
+void Resources::offer(PreviewWindow window) {
+    std::lock_guard lock(mutex_);
+    if (feed_) feed_->offer(std::move(window));
+}
+
+std::optional<PreviewReply> Resources::reply() {
+    std::lock_guard lock(mutex_);
+    return feed_ ? feed_->take() : std::nullopt;
+}
+
+bool Resources::preview_failed() {
+    std::lock_guard lock(mutex_);
+    return feed_ && feed_->failed();
+}
+
+void Resources::settle() {
+    std::lock_guard lock(mutex_);
+    if (feed_) feed_->settle();
+}
+
 void Resources::discard() {
     std::lock_guard lock(mutex_);
+    // Vale também para o auxiliar que a fila de fala já retirou.
+    if (feed_) feed_->drop();
+    feed_.reset();
     if (!prepared_.valid()) return;
     try {
         closing_ = std::async(std::launch::async,
@@ -118,6 +147,7 @@ Response Resources::run(Task task, const std::string& text, std::stop_token stop
         {
             std::lock_guard lock(mutex_);
             prepared = std::move(prepared_);
+            if (feed_) feed_->settle();
         }
         // O auxiliar preparado já ocupa a memória que a consulta mediria.
         if (prepared.valid())

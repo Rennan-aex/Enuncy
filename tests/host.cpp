@@ -38,7 +38,7 @@ BOOL WINAPI notify(DWORD action, PNOTIFYICONDATAW icon) {
             SendMessageW(icon->hWnd, WM_ENDSESSION, FALSE, 0);
             if (!present) invalid = true;
             PostMessageW(icon->hWnd, WM_ENDSESSION, TRUE, 0);
-        } else if (scenario == "capture" || scenario == "indicator") {
+        } else if (scenario == "capture" || scenario == "indicator" || scenario == "preview" || scenario == "direct") {
             tray = icon->hWnd;
         } else if (scenario == "recreate" && versions == 1) {
             present = false; // Explorer lost the icon.
@@ -61,6 +61,7 @@ FakeDevice device;
 std::atomic<bool> hidden = false;
 std::atomic<int> recording = 0;
 std::atomic<bool> paused = false;
+std::atomic<int> previews = 0;
 
 HWND WINAPI foreground() { return reinterpret_cast<HWND>(42); }
 BOOL WINAPI bind_key(HWND, int, UINT, UINT) { return TRUE; }
@@ -68,6 +69,9 @@ BOOL WINAPI release_key(HWND, int) { return TRUE; }
 BOOL WINAPI indicate(HWND window, LPCWSTR text) {
     if (hidden) return FALSE;
     if (wcsstr(text, L"MICROFONE") && wcsstr(text, L"Gravando") && wcsstr(text, L"Nível █")) ++recording;
+    if (wcsstr(text, L"Gravando") && wcsstr(text, L"\nPrévia: prévia simulada")) ++previews;
+    // A prévia some ao pausar.
+    if (!wcsstr(text, L"Gravando") && wcsstr(text, L"Prévia")) invalid = true;
     paused = wcsstr(text, L"| Pausa |") != nullptr;
     return SetWindowTextW(window, text);
 }
@@ -102,6 +106,13 @@ bool drive() {
     if (!quiet() || device.attempts) return false;
     press(start);
     if (!until([] { return recording > 0; })) return false;
+    if (scenario == "preview" || scenario == "direct") {
+        const bool shown = scenario == "preview";
+        // O modo direto recebe o dobro do áudio que a primeira prévia exige.
+        if (shown ? !until([] { return previews > 0; }) : !until([] { return device.reads > 400; })) return false;
+        press(pause);
+        return until([] { return device.closes == 1 && paused; }) && (previews > 0) == shown;
+    }
     if (scenario == "indicator") {
         hidden = true;
         if (!until([] { return device.closes == 1; }) || !quiet()) return false;
@@ -136,7 +147,7 @@ int main(int argc, char** argv) {
         existing = CreateMutexW(nullptr, FALSE, shell.instance);
         if (!existing) return 1;
     }
-    const bool capture = scenario == "capture" || scenario == "indicator";
+    const bool capture = scenario == "capture" || scenario == "indicator" || scenario == "preview" || scenario == "direct";
     bool driven = true;
     std::thread driver;
     if (capture) {
@@ -148,6 +159,7 @@ int main(int argc, char** argv) {
         shell.bind = bind_key;
         shell.release = release_key;
         shell.mouse = false;
+        shell.preview = scenario != "direct";
         driver = std::thread([&] {
             driven = drive();
             PostMessageW(tray, WM_CLOSE, 0, 0);

@@ -14,6 +14,8 @@ struct Shell {
     bool test_profile = false;
     // Presente só no modo local explícito com microfone.
     SourceFactory source = {};
+    // Prévia durante a fala. Falso deixa só a transcrição integral.
+    bool preview = true;
     decltype(&GetForegroundWindow) foreground = GetForegroundWindow;
     decltype(&SetWindowTextW) indicate = SetWindowTextW;
     decltype(&RegisterHotKey) bind = RegisterHotKey;

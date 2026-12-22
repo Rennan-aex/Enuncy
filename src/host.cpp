@@ -13,7 +13,19 @@ namespace {
 constexpr wchar_t window_class[] = L"Enuncy.Host";
 constexpr UINT callback = WM_APP + 1;
 constexpr UINT shortcut = WM_APP + 2;
-constexpr UINT toggle = 1, quit = 2, startup = 3, pause = 4, unload = 5, discard = 6, recover = 7;
+constexpr UINT toggle = 1, quit = 2, startup = 3, pause = 4, unload = 5, discard = 6, recover = 7, preview = 8;
+
+// Uma linha com o fim do texto, que é a parte mais recente.
+std::wstring line(const std::string& text) {
+    constexpr std::size_t longest = 240;
+    std::wstring wide(text.size(), L'\0');
+    wide.resize(MultiByteToWideChar(CP_UTF8, 0, text.data(), static_cast<int>(text.size()),
+                                    wide.data(), static_cast<int>(wide.size())));
+    for (auto& c : wide) if (c < L' ') c = L' ';
+    if (wide.size() <= longest) return wide;
+    const auto space = wide.find(L' ', wide.size() - longest);
+    return L"…" + wide.substr(space == std::wstring::npos ? wide.size() - longest : space);
+}
 
 struct Host {
     Shell shell;
@@ -46,6 +58,11 @@ struct Host {
                 input.status(), tenths / 600, tenths / 10 % 60, tenths % 10,
                 std::wstring(level, L'█').c_str(), std::wstring(8 - level, L'░').c_str(),
                 first.c_str(), input.confirmations());
+            std::wstring shown = text;
+            const auto& glimpse = input.preview();
+            if (glimpse.failed()) shown += L"\nPrévia indisponível — a pausa transcreve o trecho inteiro";
+            else if (!glimpse.text().empty()) shown += L"\nPrévia: " + line(glimpse.text());
+            return shell.indicate(indicator, shown.c_str()) && IsWindowVisible(indicator);
         } else {
             swprintf_s(text, L"Enuncy TESTE | %s | Confirmações: %u", input.status(), input.confirmations());
         }
@@ -113,6 +130,8 @@ struct Host {
                 L"&Retomar atalhos" : L"&Suspender atalhos") ||
             !AppendMenuW(popup, flags | (settings.require_pause ? MF_CHECKED : 0),
                          pause, L"Exigir &pausa para confirmar") ||
+            (shell.source && !AppendMenuW(popup, MF_STRING | (shell.preview ? MF_CHECKED : 0),
+                                          preview, L"&Mostrar prévia durante a fala")) ||
             !AppendMenuW(popup, flags | (shell.test_profile ? MF_GRAYED : 0) | (settings.startup ? MF_CHECKED : 0),
                          startup, L"&Iniciar com Windows") ||
             (input.recoverable() && !AppendMenuW(popup, MF_STRING, recover, L"&Transcrever trecho sem detector de fala")) ||
@@ -151,6 +170,10 @@ struct Host {
         if (choice == recover) {
             input.recover();
             update_worker();
+        }
+        if (choice == preview) {
+            shell.preview = !shell.preview;
+            input.use_preview(shell.preview);
         }
         if (choice == quit) {
             close(0);
@@ -279,13 +302,15 @@ int serve(Host& host, HINSTANCE module) {
     if (icon.hIcon && host.install()) {
         if (host.shell.test_profile) {
             host.indicator = CreateWindowExW(WS_EX_TOPMOST | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW,
-                L"STATIC", L"", WS_POPUP | WS_VISIBLE | WS_BORDER | SS_CENTER | SS_CENTERIMAGE,
-                20, 20, host.shell.source ? 900 : 500, 44, nullptr, nullptr, module, nullptr);
+                L"STATIC", L"", WS_POPUP | WS_VISIBLE | WS_BORDER | SS_CENTER |
+                    (host.shell.source ? SS_NOPREFIX : SS_CENTERIMAGE),
+                20, 20, host.shell.source ? 900 : 500, host.shell.source ? 84 : 44, nullptr, nullptr, module, nullptr);
             if (!host.indicator) host.close(1);
         }
         if (!host.closing && (host.shell.test_profile || (host.preferences && host.preferences->writable()))) {
             host.input.use_workers(host.shell.test_profile, host.shell.source != nullptr);
             if (host.shell.source) host.input.use_source(host.shell.source);
+            host.input.use_preview(host.shell.preview);
             receiver = &host;
             if (host.shell.mouse) hook = SetWindowsHookExW(WH_MOUSE_LL, mouse_event_proc, module, 0);
             if (host.shell.mouse && !hook) host.close(1);

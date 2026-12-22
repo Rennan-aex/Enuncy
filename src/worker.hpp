@@ -20,6 +20,21 @@ struct Response {
     bool silent = false;
 };
 
+// Identifica uma prévia pelo trecho, pela versão do rascunho e pela ordem da janela.
+struct PreviewKey {
+    Id draft, version, begin_ms, sequence;
+    bool operator==(const PreviewKey&) const = default;
+};
+struct PreviewWindow {
+    PreviewKey key;
+    // Cópia do fim do áudio já capturado. O trecho inteiro continua no host.
+    Audio audio;
+};
+struct PreviewReply {
+    PreviewKey key;
+    std::string text;
+};
+
 // A fila de revisão tem acesso exclusivo até devolver o resultado ao host.
 class Reviewer {
     struct State;
@@ -40,6 +55,9 @@ class Transcriber {
 public:
     bool launch();
     explicit operator bool() const { return state_ != nullptr; }
+    // Uma janela por vez, antes de run. Texto vazio indica que não há prévia nova.
+    // pause interrompe a inferência e conserva o processo. Após uma falha, descartar o objeto.
+    Failure preview(const PreviewWindow& window, std::stop_token pause, std::stop_token drop, std::string& text);
     Response run(Task task, std::stop_token stop, unsigned timeout_ms, const Audio& audio);
 };
 

@@ -133,6 +133,12 @@ const CaptureView& Capture::poll() {
     return view_;
 }
 
+Audio Capture::copy(std::size_t begin, std::size_t end) const {
+    if (!run_ || begin >= end || end > run_->samples.size()) return {};
+    const auto first = run_->samples.begin();
+    return std::make_shared<const std::vector<std::int16_t>>(first + begin, first + end);
+}
+
 CaptureError Capture::listen(Run& run, CaptureSource& source, std::optional<AudioConverter>& converter) {
     const auto opened = Clock::now();
     auto heard = opened;

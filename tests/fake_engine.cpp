@@ -21,6 +21,8 @@ void signal(const wchar_t* name) {
 
 class FakeEngine final : public SpeechEngine {
     const std::wstring mode_ = variable(L"ENUNCY_ENGINE");
+    // Contexto deixado pelas prévias. Contamina o bruto se não for apagado.
+    std::string context_;
 public:
     ~FakeEngine() override {
         signal(L"freed");
@@ -52,7 +54,39 @@ public:
         auto text = std::to_string(sum.bytes) + " " + std::to_string(sum.digest);
         for (const auto& part : voice)
             text += " [" + std::to_string(part.begin) + "," + std::to_string(part.end) + ")";
+        return {EngineStatus::ready, text + context_};
+    }
+
+    // Um número é o atraso em ms. deaf ignora a interrupção.
+    Transcript preview(std::span<const std::int16_t> audio, std::span<const Interval>,
+                       const std::function<bool()>& stop) override {
+        const auto mode = variable(L"ENUNCY_PREVIEW");
+        const auto sum = ipc::totals({reinterpret_cast<const char*>(audio.data()), audio.size_bytes()},
+                                     ipc::block_bytes);
+        const auto text = std::to_string(sum.bytes) + " " + std::to_string(sum.digest);
+        context_ += " contexto " + text;
+        if (const auto count = OpenSemaphoreW(SEMAPHORE_MODIFY_STATE, FALSE,
+                                              (variable(L"ENUNCY_EVENTS") + L"previews").c_str())) {
+            ReleaseSemaphore(count, 1, nullptr);
+            CloseHandle(count);
+        }
+        if (mode == L"deaf") Sleep(30000);
+        if (mode == L"die") ExitProcess(3);
+        if (mode == L"throw") throw std::runtime_error("preview");
+        if (mode == L"memory") return {EngineStatus::memory, "parcial"};
+        if (mode == L"utf8") return {EngineStatus::ready, "texto \xC3"};
+        if (mode == L"large") return {EngineStatus::ready, std::string(ipc::limit + 1, 'x')};
+        const auto end = GetTickCount64() + _wtoi(mode.c_str());
+        while (GetTickCount64() < end) {
+            if (stop()) return {EngineStatus::ready, "interrompida"};
+            Sleep(1);
+        }
         return {EngineStatus::ready, text};
+    }
+
+    void reset() override {
+        if (variable(L"ENUNCY_PREVIEW") == L"dirty") throw std::runtime_error("reset");
+        context_.clear();
     }
 };
 } // namespace

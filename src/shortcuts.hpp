@@ -46,6 +46,11 @@ public:
         review_ = review;
         preload_ = preload;
     }
+    // Prévia durante a fala, com o auxiliar preparado. Vale a partir do próximo trecho.
+    void use_preview(bool enabled) { previews_ = enabled; }
+    // Só para exibição. Vazia fora da gravação e nunca entra no rascunho.
+    const Preview& preview() const { return preview_; }
+    const Draft& draft() const { return session_.current(); }
     bool busy() const { return scheduler_.busy() || (capture_ && capture_->engaged()); }
     void poll(Id focus);
     void enable(HWND window, const Settings& settings);
@@ -65,11 +70,14 @@ private:
     void reset_capture();
     void open_source();
     void listen();
+    // Fim da fala. A drenagem e a transcrição integral não esperam uma prévia.
+    void hush();
     std::optional<SimulatedIntent> advance();
     Resources resources_;
     Scheduler scheduler_;
     bool sleeping_ = false;
-    bool external_ = false, review_ = false, preload_ = false;
+    bool external_ = false, review_ = false, preload_ = false, previews_ = false;
+    Preview preview_;
     Failure failure_ = Failure::none;
     // O último trecho terminou sem voz detectada.
     bool silent_ = false;
