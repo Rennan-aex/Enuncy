@@ -138,6 +138,12 @@ AudioResult AudioConverter::finish() {
     return result_;
 }
 
+AudioResult AudioConverter::abort(AudioStatus reason) {
+    if (result_.status != ok) return result_;
+    if (finished_) return {closed};
+    return fail(reason);
+}
+
 AudioResult AudioConverter::fail(AudioStatus reason) {
     flush();
     if (result_.status == ok) result_ = queue_.fail(id_, reason);

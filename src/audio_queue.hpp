@@ -25,7 +25,7 @@ struct AudioFrame {
 
 enum class AudioStatus {
     ok, empty, end, closed, stale, full, bad_sequence, bad_time, bad_size,
-    bad_format, discontinuity
+    bad_format, discontinuity, source_failed
 };
 
 struct AudioResult {

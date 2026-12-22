@@ -1,6 +1,7 @@
 #include "core.hpp"
 #include "host.hpp"
 #include "settings.hpp"
+#include "wasapi.hpp"
 
 #include <string_view>
 
@@ -10,10 +11,13 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     if (!argv) return 1;
     const bool test = argc == 2 && std::wstring_view{argv[1]} == L"--self-test";
     const bool shortcuts = argc == 2 && std::wstring_view{argv[1]} == L"--shortcut-test";
+    // Único caminho que liga a fonte real. O microfone só abre com o atalho.
+    const bool capture = argc == 2 && std::wstring_view{argv[1]} == L"--capture-test";
     LocalFree(argv);
-    if (shortcuts) {
+    if (shortcuts || capture) {
         enuncy::Shell shell;
         shell.test_profile = true;
+        if (capture) shell.source = enuncy::wasapi_source;
         return enuncy::run_host(shell);
     }
     if (argc == 1) {

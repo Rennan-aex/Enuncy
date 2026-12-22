@@ -2,7 +2,10 @@
 #include "core.hpp"
 #include "settings.hpp"
 #include "shortcuts.hpp"
+#include <algorithm>
+#include <cmath>
 #include <future>
+#include <string>
 #include <windowsx.h>
 
 namespace enuncy {
@@ -24,22 +27,43 @@ struct Host {
     bool closing = false;
     bool menu_open = false;
     int result = 0;
-    Shortcuts input{};
+    Shortcuts input{Keys{shell.bind, shell.release}};
     Buttons buttons{};
     HWND indicator{};
 
-    void display() const {
-        if (!indicator) return;
-        wchar_t text[128]{};
-        swprintf_s(text, L"Enuncy TESTE | %s | Confirmações: %u", input.status(), input.confirmations());
-        SetWindowTextW(indicator, text);
+    // Falso quando o usuário pode não estar vendo o estado do microfone.
+    bool display() const {
+        if (!indicator) return !shell.source;
+        wchar_t text[256]{};
+        if (const auto* capture = input.capture()) {
+            const auto& view = capture->view();
+            const auto tenths = view.samples * 10 / sample_rate;
+            // Oito passos de 6 dB até a escala cheia.
+            const int level = view.peak ? std::clamp(
+                static_cast<int>(std::ceil(8 + 20 * std::log10(view.peak / 32768.0) / 6)), 0, 8) : 0;
+            const auto first = view.latency ? std::to_wstring(view.latency->count()) + L" ms" : L"—";
+            swprintf_s(text, L"Enuncy MICROFONE | %s | %02llu:%02llu,%llu | Nível %s%s | Início %s | Confirmações: %u",
+                input.status(), tenths / 600, tenths / 10 % 60, tenths % 10,
+                std::wstring(level, L'█').c_str(), std::wstring(8 - level, L'░').c_str(),
+                first.c_str(), input.confirmations());
+        } else {
+            swprintf_s(text, L"Enuncy TESTE | %s | Confirmações: %u", input.status(), input.confirmations());
+        }
+        return shell.indicate(indicator, text) && IsWindowVisible(indicator);
     }
 
     void update_worker() {
         const bool monitor = input.maintain(GetTickCount64());
         if (!input.busy() && !monitor) KillTimer(icon.hWnd, 1);
         else if (!SetTimer(icon.hWnd, 1, input.busy() ? 20 : 500, nullptr)) close(1);
-        display();
+        if (!display() && shell.source) input.interrupt(CaptureError::indicator);
+    }
+
+    bool allowed(Action action) const {
+        // Não abre o microfone sem indicador. Pausar e cancelar continuam disponíveis.
+        const auto* capture = input.capture();
+        const bool opens = action == Action::start || action == Action::pause;
+        return !capture || capture->active() || !opens || display();
     }
 
     void configure(const Settings& next) {
@@ -78,7 +102,8 @@ struct Host {
         const bool suspended = settings.suspended;
         const auto popup = CreatePopupMenu();
         if (!popup ||
-            !AppendMenuW(popup, MF_GRAYED, 0, L"Enuncy — teste sem áudio ou envio") ||
+            !AppendMenuW(popup, MF_GRAYED, 0, shell.source ?
+                L"Enuncy — teste local com microfone, sem envio" : L"Enuncy — teste sem áudio ou envio") ||
             !AppendMenuW(popup, MF_GRAYED, 0, input.status()) ||
             !AppendMenuW(popup, MF_SEPARATOR, 0, nullptr) ||
             (busy && !AppendMenuW(popup, MF_GRAYED, 0, L"Salvando preferências…")) ||
@@ -157,7 +182,7 @@ LRESULT CALLBACK mouse_event_proc(int code, WPARAM w, LPARAM l) {
                 if (!action) return false;
                 const auto token = static_cast<WPARAM>(host.input.generation()) << 8;
                 return PostMessageW(host.icon.hWnd, shortcut, token | static_cast<unsigned>(*action),
-                                    reinterpret_cast<LPARAM>(GetForegroundWindow())) != FALSE;
+                                    reinterpret_cast<LPARAM>(host.shell.foreground())) != FALSE;
             })) return 1;
     }
     return CallNextHookEx(nullptr, code, w, l);
@@ -172,19 +197,19 @@ LRESULT CALLBACK dispatch(HWND window, UINT message, WPARAM w, LPARAM l) {
     if (host && !host->closing) {
         if (message == shortcut || message == WM_HOTKEY) {
             if (host->menu_open) return 0;
-            const auto focus = GetForegroundWindow();
+            const auto focus = host->shell.foreground();
             auto action = message == WM_HOTKEY ? host->input.keyboard(w, l) :
                 std::optional<Action>{static_cast<Action>(w & 255)};
             if (message == shortcut && ((w >> 8) != host->input.generation() ||
                 reinterpret_cast<HWND>(l) != focus)) return 0;
-            if (action) {
+            if (action && host->allowed(*action)) {
                 host->input.execute(*action, reinterpret_cast<Id>(focus), GetTickCount64());
                 host->update_worker();
             }
             return 0;
         }
         if (message == WM_TIMER && w == 1) {
-            if (host->input.busy()) host->input.poll(reinterpret_cast<Id>(GetForegroundWindow()));
+            if (host->input.busy()) host->input.poll(reinterpret_cast<Id>(host->shell.foreground()));
             host->update_worker();
             return 0;
         }
@@ -245,14 +270,15 @@ int serve(Host& host, HINSTANCE module) {
         if (host.shell.test_profile) {
             host.indicator = CreateWindowExW(WS_EX_TOPMOST | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW,
                 L"STATIC", L"", WS_POPUP | WS_VISIBLE | WS_BORDER | SS_CENTER | SS_CENTERIMAGE,
-                20, 20, 500, 44, nullptr, nullptr, module, nullptr);
+                20, 20, host.shell.source ? 900 : 500, 44, nullptr, nullptr, module, nullptr);
             if (!host.indicator) host.close(1);
         }
         if (!host.closing && (host.shell.test_profile || (host.preferences && host.preferences->writable()))) {
             host.input.use_workers(host.shell.test_profile);
+            if (host.shell.source) host.input.use_source(host.shell.source);
             receiver = &host;
-            hook = SetWindowsHookExW(WH_MOUSE_LL, mouse_event_proc, module, 0);
-            if (!hook) host.close(1);
+            if (host.shell.mouse) hook = SetWindowsHookExW(WH_MOUSE_LL, mouse_event_proc, module, 0);
+            if (host.shell.mouse && !hook) host.close(1);
             else host.configure(host.settings);
         }
         MSG msg{};

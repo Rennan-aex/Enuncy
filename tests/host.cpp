@@ -1,3 +1,4 @@
+#include "fake_source.hpp"
 #include "host.hpp"
 #include <string>
 #include <string_view>
@@ -7,6 +8,7 @@ std::string_view scenario;
 int additions, versions, removals;
 bool present, invalid;
 constexpr UINT restart = WM_APP + 50;
+std::atomic<HWND> tray = nullptr;
 
 UINT WINAPI register_message(LPCWSTR) {
     return scenario == "registration" ? 0 : restart;
@@ -36,6 +38,8 @@ BOOL WINAPI notify(DWORD action, PNOTIFYICONDATAW icon) {
             SendMessageW(icon->hWnd, WM_ENDSESSION, FALSE, 0);
             if (!present) invalid = true;
             PostMessageW(icon->hWnd, WM_ENDSESSION, TRUE, 0);
+        } else if (scenario == "capture" || scenario == "indicator") {
+            tray = icon->hWnd;
         } else if (scenario == "recreate" && versions == 1) {
             present = false; // Explorer lost the icon.
             PostMessageW(icon->hWnd, restart, 0, 0);
@@ -44,10 +48,81 @@ BOOL WINAPI notify(DWORD action, PNOTIFYICONDATAW icon) {
             PostMessageW(icon->hWnd, WM_CLOSE, 0, 0);
         }
         return TRUE;
+    case NIM_SETFOCUS:
+        return TRUE;
     default:
         invalid = true;
         return FALSE;
     }
+}
+
+// Modo com microfone usando a janela real e uma fonte falsa.
+FakeDevice device;
+std::atomic<bool> hidden = false;
+std::atomic<int> recording = 0;
+std::atomic<bool> paused = false;
+
+HWND WINAPI foreground() { return reinterpret_cast<HWND>(42); }
+BOOL WINAPI bind_key(HWND, int, UINT, UINT) { return TRUE; }
+BOOL WINAPI release_key(HWND, int) { return TRUE; }
+BOOL WINAPI indicate(HWND window, LPCWSTR text) {
+    if (hidden) return FALSE;
+    if (wcsstr(text, L"MICROFONE") && wcsstr(text, L"Gravando") && wcsstr(text, L"Nível █")) ++recording;
+    paused = wcsstr(text, L"| Pausa |") != nullptr;
+    return SetWindowTextW(window, text);
+}
+
+template<class Check>
+bool until(Check check) {
+    for (int i = 0; i < 1000; ++i) {
+        if (check()) return true;
+        Sleep(5);
+    }
+    return false;
+}
+
+// Só a geração vigente do mapa aceita a mensagem interna de atalho.
+void press(unsigned action) {
+    for (WPARAM generation = 0; generation < 32; ++generation)
+        PostMessageW(tray, WM_APP + 2, generation << 8 | action, 42);
+}
+
+bool quiet() {
+    const int attempts = device.attempts, reads = device.reads;
+    Sleep(100);
+    return attempts == device.attempts && reads == device.reads && device.closed();
+}
+
+bool drive() {
+    enum { start, pause, confirm, cancel };
+    if (!until([] { return tray != nullptr; }) || !quiet() || device.attempts) return false;
+    // Abrir e fechar o menu não acessa a fonte.
+    PostMessageW(tray, WM_APP + 1, 0, MAKELPARAM(NIN_SELECT, 1));
+    PostMessageW(tray, WM_CANCELMODE, 0, 0);
+    if (!quiet() || device.attempts) return false;
+    press(start);
+    if (!until([] { return recording > 0; })) return false;
+    if (scenario == "indicator") {
+        hidden = true;
+        if (!until([] { return device.closes == 1; }) || !quiet()) return false;
+        // Sem indicador, retomar não abre a fonte.
+        press(pause);
+        if (!quiet() || device.attempts != 1) return false;
+        hidden = false;
+        return quiet() && device.attempts == 1;
+    }
+    press(pause);
+    // Retomar exige que o auxiliar fictício entregue o trecho.
+    if (!until([] { return device.closes == 1 && paused; }) || !quiet()) return false;
+    press(pause);
+    if (!until([] { return device.opens == 2; })) return false;
+    PostMessageW(tray, WM_POWERBROADCAST, PBT_APMSUSPEND, 0);
+    PostMessageW(tray, WM_POWERBROADCAST, PBT_APMRESUMEAUTOMATIC, 0);
+    if (!until([] { return device.closes == 2; }) || !quiet()) return false;
+    press(cancel);
+    press(start);
+    // Sai com a captura em andamento.
+    return until([] { return device.opens == 3; });
 }
 } // namespace
 
@@ -61,9 +136,32 @@ int main(int argc, char** argv) {
         existing = CreateMutexW(nullptr, FALSE, shell.instance);
         if (!existing) return 1;
     }
+    const bool capture = scenario == "capture" || scenario == "indicator";
+    bool driven = true;
+    std::thread driver;
+    if (capture) {
+        device.flowing = true;
+        shell.test_profile = true;
+        shell.source = device.factory();
+        shell.foreground = foreground;
+        shell.indicate = indicate;
+        shell.bind = bind_key;
+        shell.release = release_key;
+        shell.mouse = false;
+        driver = std::thread([&] {
+            driven = drive();
+            PostMessageW(tray, WM_CLOSE, 0, 0);
+        });
+    }
     const int result = enuncy::run_host(shell);
+    if (driver.joinable()) driver.join();
     if (existing) CloseHandle(existing);
     if (invalid || present || OpenMutexW(SYNCHRONIZE, FALSE, shell.instance)) return 1;
+    if (capture) {
+        const int reads = device.reads;
+        Sleep(50);
+        return result != 0 || !driven || !device.closed() || device.violations || reads != device.reads;
+    }
     if (scenario == "power") return result != 0 || additions != 1 || removals != 1;
     if (scenario == "duplicate") return result != 0 || additions != 0;
     if (scenario == "registration") return result != 1 || additions != 0;
