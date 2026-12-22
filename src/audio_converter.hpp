@@ -42,6 +42,8 @@ public:
     [[nodiscard]] AudioResult push(const AudioPacket& packet);
     // Drena o filtro, entrega o quadro parcial e sela a fila.
     [[nodiscard]] AudioResult finish();
+    // Falha da fonte. Entrega o áudio já aceito e encerra a geração com o motivo.
+    [[nodiscard]] AudioResult abort(AudioStatus reason);
     [[nodiscard]] AudioResult status() const { return result_; }
     [[nodiscard]] const ConversionTotals& totals() const { return totals_; }
 

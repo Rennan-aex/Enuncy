@@ -27,11 +27,11 @@ Atualize o progresso na própria entrega, distinguindo plano pronto de bloco imp
 
 ## Bloco C · Captura e ditado local
 
-Após o [planejamento de C0](docs/plans/c0.md), C1 validou a fila e C2 a conversão contínua, ambas com dados sintéticos. A próxima etapa é C3. O aceite físico e a medição de recursos permanecem pendentes.
+Após o [planejamento de C0](docs/plans/c0.md), C1 validou a fila e C2 a conversão contínua, ambas com dados sintéticos. C3 ligou a fonte WASAPI ao host em modo local explícito e foi validada com fonte falsa. O [ensaio com microfone real](docs/plans/c0.md#ensaio-pendente-no-desktop) aguarda autorização. A próxima etapa é C4. O aceite físico e a medição de recursos permanecem pendentes.
 
 - [x] C1 — Fila de áudio em memória
 - [x] C2 — Conversão e continuidade
-- [ ] C3 — Fonte WASAPI e privacidade
+- [x] C3 — Fonte WASAPI e privacidade, com ensaio no desktop pendente
 - [ ] C4 — Transporte e recuperação
 - [ ] C5 — Detecção de fala
 - [ ] C6 — Transcrição integral direta

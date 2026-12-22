@@ -23,8 +23,15 @@ public:
     void wake();
     void unload() { resources_.request(); }
     bool maintain(Id now);
+    // Troca os quadros fictícios por uma fonte real ou de teste.
+    void use_source(SourceFactory factory, CaptureLimits limits = {}) {
+        capture_ = std::make_unique<Capture>(std::move(factory), limits);
+    }
+    const Capture* capture() const { return capture_.get(); }
+    // Fecha a fonte e conserva o rascunho.
+    void interrupt(CaptureError error);
     void use_workers(bool review) { external_ = true; review_ = review; }
-    bool busy() const { return scheduler_.busy(); }
+    bool busy() const { return scheduler_.busy() || (capture_ && capture_->engaged()); }
     void poll(Id focus);
     void enable(HWND window, const Settings& settings);
     void disable();
@@ -39,11 +46,20 @@ private:
     void context(bool active);
     void release();
     void confirmed();
+    void reset_capture();
+    void open_source();
+    void listen();
+    std::optional<SimulatedIntent> advance();
     Resources resources_;
     Scheduler scheduler_;
     bool sleeping_ = false;
     bool external_ = false, review_ = false;
     Failure failure_ = Failure::none;
+    std::unique_ptr<Capture> capture_;
+    CaptureError capture_error_ = CaptureError::none;
+    // Instante da pausa pedida, aplicada à sessão após a drenagem.
+    std::optional<Id> stopping_;
+    bool confirm_ = false;
     Keys keys_;
     HWND window_{};
     Settings settings_;

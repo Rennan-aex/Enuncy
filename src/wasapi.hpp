@@ -1,0 +1,22 @@
+#pragma once
+
+#include "capture.hpp"
+
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <mmreg.h>
+
+namespace enuncy {
+struct StreamPlan {
+    WAVEFORMATEXTENSIBLE request;
+    SourceFormat output;
+    // O Windows converte taxa, canais ou codificação antes da entrega.
+    bool converted;
+};
+StreamPlan plan_stream(const WAVEFORMATEX& mix);
+CaptureError capture_error(HRESULT result);
+
+// Dispositivo padrão de entrada no momento da abertura, em modo compartilhado.
+// Criar a fonte não acessa o microfone.
+std::unique_ptr<CaptureSource> wasapi_source();
+} // namespace enuncy

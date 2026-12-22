@@ -32,6 +32,7 @@ void Shortcuts::suspend() {
     release();
     enabled_ = false;
     scheduler_.cancel_all();
+    reset_capture();
     session_.interrupt();
     unload();
 }
@@ -48,6 +49,7 @@ void Shortcuts::disable() {
     release();
     enabled_ = active_ = conflict_ = false;
     scheduler_.cancel_all();
+    reset_capture();
     session_.cancel();
     maintain(GetTickCount64());
 }
@@ -100,35 +102,92 @@ void Shortcuts::execute(Action action, Id focus, Id now) {
         session_ = Session(settings_.require_pause, review_);
         session_.focus_changed(focus);
         session_.start(now);
-        session_.frame(true);
+        if (!capture_) session_.frame(true);
+        // Só abre a fonte depois de registrar o cancelamento.
         context(true);
+        if (enabled_) open_source();
         return;
     }
     session_.focus_changed(focus);
     if (action == Action::cancel) {
+        reset_capture();
         session_.cancel();
         scheduler_.sync(session_);
         context(false);
         return;
     }
     if (focus != session_.current().destination) return;
+    if (capture_ && session_.current().phase == Phase::dictating) {
+        if (action == Action::confirm) {
+            if (!stopping_ && settings_.require_pause) return;
+            confirm_ = true;
+        }
+        if (!stopping_) {
+            stopping_ = now;
+            capture_->stop();
+        }
+        return;
+    }
     auto intent = std::optional<SimulatedIntent>{};
     if (action == Action::pause) {
         if (session_.current().phase == Phase::dictating) session_.pause(now);
         else {
             failure_ = Failure::none;
             session_.resume(now);
-            session_.frame(true);
+            if (!capture_) session_.frame(true);
+            else if (session_.current().phase == Phase::dictating) open_source();
         }
     } else if (action == Action::confirm) {
         intent = session_.confirm(now);
     }
-    if (external_) {
-        scheduler_.sync(session_);
-    } else if (auto task = session_.current().task) {
-        intent = session_.complete(*task, "teste ");
-    }
+    if (auto next = advance()) intent = std::move(next);
     if (intent) confirmed();
+}
+
+std::optional<SimulatedIntent> Shortcuts::advance() {
+    if (external_) scheduler_.sync(session_);
+    else if (auto task = session_.current().task) return session_.complete(*task, "teste ");
+    return {};
+}
+
+void Shortcuts::reset_capture() {
+    if (capture_) capture_->cancel();
+    capture_error_ = CaptureError::none;
+    stopping_.reset();
+    confirm_ = false;
+}
+
+void Shortcuts::open_source() {
+    if (!capture_) return;
+    reset_capture();
+    capture_->start();
+    if (capture_->view().state == CaptureState::failed) interrupt(capture_->view().error);
+}
+
+void Shortcuts::interrupt(CaptureError error) {
+    if (session_.current().phase != Phase::dictating) return;
+    reset_capture();
+    capture_error_ = error;
+    session_.interrupt();
+}
+
+void Shortcuts::listen() {
+    if (!capture_ || !capture_->active()) return;
+    const auto before = capture_->view().samples;
+    const auto& view = capture_->poll();
+    if (view.samples > before) session_.frame(true);
+    if (view.state == CaptureState::failed) {
+        interrupt(view.error);
+    } else if (view.state == CaptureState::done && stopping_) {
+        const auto paused = *stopping_;
+        const bool confirm = confirm_;
+        reset_capture();
+        session_.pause(paused);
+        // Sem áudio neste trecho, não confirma o texto anterior.
+        if (!session_.current().task) return;
+        if (confirm) session_.confirm(paused);
+        if (advance()) confirmed();
+    }
 }
 
 void Shortcuts::confirmed() {
@@ -138,6 +197,7 @@ void Shortcuts::confirmed() {
 
 void Shortcuts::poll(Id focus) {
     session_.focus_changed(focus);
+    listen();
     if (auto done = scheduler_.poll(session_)) {
         failure_ = done->response.failure;
         if (done->intent) confirmed();
@@ -145,12 +205,29 @@ void Shortcuts::poll(Id focus) {
 }
 
 const wchar_t* Shortcuts::status() const {
+    const bool dictating = session_.current().phase == Phase::dictating;
+    if (capture_ && !dictating && capture_->engaged()) return L"Fechando microfone";
     if (conflict_) return L"Conflito de teclado — atalhos desativados";
     if (!enabled_) return L"Atalhos suspensos";
     if (!active_) return L"Repouso";
+    switch (capture_error_) {
+    case CaptureError::none: break;
+    case CaptureError::denied: return L"Microfone sem permissão — retome ou cancele";
+    case CaptureError::missing: return L"Nenhum microfone disponível — retome ou cancele";
+    case CaptureError::unsupported: return L"Formato do microfone recusado — retome ou cancele";
+    case CaptureError::lost: return L"Microfone desconectado — retome ou cancele";
+    case CaptureError::stalled: return L"Microfone sem resposta — retome ou cancele";
+    case CaptureError::full: return L"Limite de áudio em memória — retome ou cancele";
+    case CaptureError::discontinuity: return L"Falha de continuidade do áudio — retome ou cancele";
+    case CaptureError::indicator: return L"Falha do indicador — microfone fechado";
+    case CaptureError::failed: return L"Falha no microfone — retome ou cancele";
+    }
     if (failure_ == Failure::resources) return L"Sem margem de memória — retome ou cancele";
     if (failure_ != Failure::none) return L"Falha no auxiliar — retome ou cancele";
     if (session_.current().task) return L"Processando";
-    return session_.current().phase == Phase::dictating ? L"Ditando" : L"Pausa";
+    if (!dictating) return L"Pausa";
+    if (!capture_) return L"Ditando";
+    if (stopping_) return L"Finalizando captura";
+    return capture_->view().state == CaptureState::opening ? L"Abrindo microfone" : L"Gravando";
 }
 } // namespace enuncy

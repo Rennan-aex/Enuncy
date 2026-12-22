@@ -4,12 +4,21 @@
 #include <windows.h>
 #include <shellapi.h>
 
+#include "capture.hpp"
+
 namespace enuncy {
 struct Shell {
     const wchar_t* instance = L"Local\\Enuncy.Host";
     decltype(&RegisterWindowMessageW) register_message = RegisterWindowMessageW;
     decltype(&Shell_NotifyIconW) notify = Shell_NotifyIconW;
     bool test_profile = false;
+    // Presente só no modo local explícito com microfone.
+    SourceFactory source = {};
+    decltype(&GetForegroundWindow) foreground = GetForegroundWindow;
+    decltype(&SetWindowTextW) indicate = SetWindowTextW;
+    decltype(&RegisterHotKey) bind = RegisterHotKey;
+    decltype(&UnregisterHotKey) release = UnregisterHotKey;
+    bool mouse = true;
 };
 
 class Preferences;
