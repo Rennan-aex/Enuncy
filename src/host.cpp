@@ -34,6 +34,12 @@ struct Host {
         SetWindowTextW(indicator, text);
     }
 
+    void update_worker() {
+        if (!input.busy()) KillTimer(icon.hWnd, 1);
+        else if (!SetTimer(icon.hWnd, 1, 20, nullptr)) close(1);
+        display();
+    }
+
     void configure(const Settings& next) {
         settings = next;
         input.enable(icon.hWnd, settings);
@@ -165,8 +171,13 @@ LRESULT CALLBACK dispatch(HWND window, UINT message, WPARAM w, LPARAM l) {
                 reinterpret_cast<HWND>(l) != focus)) return 0;
             if (action) {
                 host->input.execute(*action, reinterpret_cast<Id>(focus), GetTickCount64());
-                host->display();
+                host->update_worker();
             }
+            return 0;
+        }
+        if (message == WM_TIMER && w == 1) {
+            host->input.poll(reinterpret_cast<Id>(GetForegroundWindow()));
+            host->update_worker();
             return 0;
         }
         if (message == WM_CLOSE) {
@@ -213,6 +224,7 @@ int serve(Host& host, HINSTANCE module) {
             if (!host.indicator) host.close(1);
         }
         if (!host.closing && (host.shell.test_profile || (host.preferences && host.preferences->writable()))) {
+            host.input.use_workers(host.shell.test_profile);
             receiver = &host;
             hook = SetWindowsHookExW(WH_MOUSE_LL, mouse_event_proc, module, 0);
             if (!hook) host.close(1);
