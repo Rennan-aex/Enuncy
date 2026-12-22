@@ -171,8 +171,13 @@ add_executable(contention_tests tests/contention.cpp tests/metrics.cpp src/local
 target_compile_definitions(contention_tests PRIVATE WORKER_TEST)
 target_link_libraries(contention_tests PRIVATE enuncy_core)
 add_dependencies(contention_tests whisper_measured gpu_occupier)
+# Observadores de sessões, processos e controles. tests/audit.py prepara as cópias e chama o monitor elevado.
+add_executable(audit_tests tests/audit.cpp tests/metrics.cpp src/local.cpp src/whisper_files.cpp src/engine_files.cpp src/worker.cpp)
+target_compile_definitions(audit_tests PRIVATE WORKER_TEST)
+target_link_libraries(audit_tests PRIVATE enuncy_core ws2_32 dbghelp ole32)
+add_dependencies(audit_tests enuncy enuncy_whisper enuncy_speech enuncy_review)
 
-foreach(target IN ITEMS contention_tests gpu_occupier overlap_tests local_tests setup_tests whisper_measured resident_tests real_tests enuncy_whisper speech_whisper fake_whisper whisper_tests budget_tests speech_measured measure_tests resume_tests preview_tests speech_engine engine_tests speech_detect detection_tests speech_exact transport_tests capture_tests audio_converter_tests audio_queue_tests resource_tests review_barrier priority_tests enuncy_speech enuncy_review worker_tests enuncy_core enuncy enuncy_tests host_tests settings_tests session_tests shortcut_tests)
+foreach(target IN ITEMS audit_tests contention_tests gpu_occupier overlap_tests local_tests setup_tests whisper_measured resident_tests real_tests enuncy_whisper speech_whisper fake_whisper whisper_tests budget_tests speech_measured measure_tests resume_tests preview_tests speech_engine engine_tests speech_detect detection_tests speech_exact transport_tests capture_tests audio_converter_tests audio_queue_tests resource_tests review_barrier priority_tests enuncy_speech enuncy_review worker_tests enuncy_core enuncy enuncy_tests host_tests settings_tests session_tests shortcut_tests)
     target_compile_definitions(${target} PRIVATE UNICODE _UNICODE)
     target_compile_options(${target} PRIVATE /W4 /permissive- /utf-8)
 endforeach()
