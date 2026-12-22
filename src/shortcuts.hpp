@@ -59,6 +59,8 @@ private:
     bool sleeping_ = false;
     bool external_ = false, review_ = false;
     Failure failure_ = Failure::none;
+    // O último trecho terminou sem voz detectada.
+    bool silent_ = false;
     std::unique_ptr<Capture> capture_;
     CaptureError capture_error_ = CaptureError::none;
     // Instante da pausa pedida, aplicada à sessão após a drenagem.

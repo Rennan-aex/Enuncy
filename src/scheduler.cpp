@@ -76,7 +76,7 @@ std::optional<Scheduler::Completion> Scheduler::poll(Session& session, const Aud
             if (session.current().task == task) session.focus_changed(0);
             if (task.engine == Engine::review) response.text.clear();
         }
-        done.saved = task.engine == Engine::speech && !response.text.empty() &&
+        done.saved = task.engine == Engine::speech && (response.silent || !response.text.empty()) &&
             session.pending(task.draft) == task;
         done.intent = session.complete(task, response.text);
         if (task.engine == Engine::speech) {

@@ -8,12 +8,14 @@
 namespace enuncy {
 // PCM mono de 16 bits a 16 kHz. O host e o envio em curso compartilham a mesma cópia.
 using Audio = std::shared_ptr<const std::vector<std::int16_t>>;
-enum class Failure { none, launch, protocol, disconnected, timeout, cancelled, engine, shutdown, resources };
+enum class Failure { none, launch, protocol, disconnected, timeout, cancelled, engine, shutdown, resources, detector };
 struct Response {
     Failure failure;
     std::string text{};
     // Última prévia descartável. Nunca substitui o texto.
     std::string preview{};
+    // O detector examinou o trecho inteiro e não encontrou voz. Não é falha.
+    bool silent = false;
 };
 
 // A fila de revisão tem acesso exclusivo até devolver o resultado ao host.
