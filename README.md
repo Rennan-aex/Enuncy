@@ -98,7 +98,7 @@ Execute `ctest --preset win-x64-debug -L "^B9$" --no-tests=error --output-on-fai
 
 ### Aceite integrado (B10)
 
-O [roteiro e a matriz de B10](docs/plans/b0.md#b10--aceite-integrado-offline) separam a compilação com rede restrita do ensaio da bandeja no desktop comum. A verificação offline por processo segue inconclusiva. O perfil de teste usa texto fictício e conta confirmações em memória. A edição é exercitada nos testes do núcleo.
+O [ensaio offline de B10](docs/plans/b0.md#retomada-com-auditoria-por-processo) passou com saída bloqueada no desktop Windows. A auditoria não encontrou eventos de conexão nos oito processos do Enuncy. O perfil de teste usa texto fictício e conta confirmações em memória. A edição é exercitada nos testes do núcleo. O registro de uso do microfone e a medição de VRAM têm limites descritos no plano.
 
 ### CI nativo no Windows
 
