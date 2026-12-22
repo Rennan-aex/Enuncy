@@ -64,6 +64,8 @@ void before_payload() {}
 namespace {
 constexpr Id mib = 1024 * 1024;
 std::filesystem::path engine;
+// O adaptador real, com ou sem os instantes registrados.
+const wchar_t* helper = L"whisper_measured.exe";
 
 std::size_t made() {
     std::lock_guard lock(watch);
@@ -133,7 +135,7 @@ struct Bench {
     std::vector<Received> received;
     Shortcuts input;
     explicit Bench(Memory (*probe)() = available_memory)
-        : input({bind_key, release_key}, probe, local_setup(engine, L"whisper_measured.exe")) {
+        : input({bind_key, release_key}, probe, local_setup(engine, helper)) {
         input.use_source([this] {
             ++opened;
             return std::make_unique<Player>(playing->audio, played, speed);
