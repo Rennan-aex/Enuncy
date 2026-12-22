@@ -164,8 +164,15 @@ add_executable(overlap_tests tests/overlap.cpp tests/metrics.cpp src/local.cpp s
 target_compile_definitions(overlap_tests PRIVATE WORKER_TEST)
 target_link_libraries(overlap_tests PRIVATE enuncy_core)
 add_dependencies(overlap_tests whisper_measured)
+# A placa disputada por um ocupante próprio, só em bancada autorizada e fora do CTest.
+add_executable(gpu_occupier tests/occupier.cpp)
+target_link_libraries(gpu_occupier PRIVATE d3d11 dxgi d3dcompiler)
+add_executable(contention_tests tests/contention.cpp tests/metrics.cpp src/local.cpp src/whisper_files.cpp src/engine_files.cpp src/worker.cpp)
+target_compile_definitions(contention_tests PRIVATE WORKER_TEST)
+target_link_libraries(contention_tests PRIVATE enuncy_core)
+add_dependencies(contention_tests whisper_measured gpu_occupier)
 
-foreach(target IN ITEMS overlap_tests local_tests setup_tests whisper_measured resident_tests real_tests enuncy_whisper speech_whisper fake_whisper whisper_tests budget_tests speech_measured measure_tests resume_tests preview_tests speech_engine engine_tests speech_detect detection_tests speech_exact transport_tests capture_tests audio_converter_tests audio_queue_tests resource_tests review_barrier priority_tests enuncy_speech enuncy_review worker_tests enuncy_core enuncy enuncy_tests host_tests settings_tests session_tests shortcut_tests)
+foreach(target IN ITEMS contention_tests gpu_occupier overlap_tests local_tests setup_tests whisper_measured resident_tests real_tests enuncy_whisper speech_whisper fake_whisper whisper_tests budget_tests speech_measured measure_tests resume_tests preview_tests speech_engine engine_tests speech_detect detection_tests speech_exact transport_tests capture_tests audio_converter_tests audio_queue_tests resource_tests review_barrier priority_tests enuncy_speech enuncy_review worker_tests enuncy_core enuncy enuncy_tests host_tests settings_tests session_tests shortcut_tests)
     target_compile_definitions(${target} PRIVATE UNICODE _UNICODE)
     target_compile_options(${target} PRIVATE /W4 /permissive- /utf-8)
 endforeach()
