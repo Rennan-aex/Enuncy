@@ -82,6 +82,8 @@ public:
 
     void focus_changed(Id destination);
     void frame(bool voiced);
+    // Encerra uma revisão dispensada. Não é falha e não revoga a confirmação, que nunca usa a sugestão.
+    std::optional<SimulatedIntent> waive(Task review);
     // Ausência de resultado indica falha do motor.
     std::optional<SimulatedIntent> complete(Task task, std::optional<std::string> result);
 

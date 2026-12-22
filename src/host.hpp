@@ -5,6 +5,7 @@
 #include <shellapi.h>
 
 #include "capture.hpp"
+#include "resources.hpp"
 
 namespace enuncy {
 struct Shell {
@@ -21,6 +22,8 @@ struct Shell {
     decltype(&RegisterHotKey) bind = RegisterHotKey;
     decltype(&UnregisterHotKey) release = UnregisterHotKey;
     bool mouse = true;
+    // Estimativa de memória dos auxiliares em uso.
+    MemoryProfile profile = simulated_profile;
 };
 
 class Preferences;

@@ -109,7 +109,7 @@ void Shortcuts::execute(Action action, Id focus, Id now) {
     if (action == Action::start) {
         if (!focus) return;
         failure_ = Failure::none;
-        silent_ = false;
+        silent_ = waived_ = false;
         forget();
         limited_ = false;
         begin_ = now;
@@ -191,6 +191,7 @@ void Shortcuts::resume(Id now, bool seen) {
     }
     session_.resume(now, seen);
     if (session_.current().phase != Phase::dictating) return;
+    waived_ = false;
     begin_ = now;
     limited_ = false;
     if (capture_) open_source();
@@ -350,6 +351,8 @@ void Shortcuts::confirmed() {
 }
 
 void Shortcuts::settle(const Scheduler::Completion& done) {
+    waived_ = done.task.engine == Engine::review && done.response.failure == Failure::resources;
+    if (waived_) return;
     if (done.response.failure != Failure::none) failure_ = done.response.failure;
     if (done.response.silent) silent_ = true;
     const auto it = std::find_if(pieces_.begin(), pieces_.end(),
@@ -368,6 +371,7 @@ void Shortcuts::poll(Id focus) {
     aim(focus);
     listen();
     if (auto done = scheduler_.poll(session_, current_audio())) {
+        if (observer_) observer_(*done);
         settle(*done);
         if (done->intent) confirmed();
     }
@@ -415,6 +419,7 @@ const wchar_t* Shortcuts::status() const {
         L"Nenhuma fala detectada — retome ou cancele";
     if (processing && pieces_.size() >= piece_limit) return L"Processando — aguarde para retomar";
     if (processing) return limited_ ? L"Limite de dez minutos — processando" : L"Processando";
-    return limited_ ? L"Limite de dez minutos — confira e retome" : L"Pausa";
+    if (limited_) return L"Limite de dez minutos — confira e retome";
+    return waived_ ? L"Pausa — sem memória para a revisão" : L"Pausa";
 }
 } // namespace enuncy

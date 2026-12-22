@@ -10,7 +10,24 @@ struct Memory {
 enum class Margin { sufficient, insufficient, unknown };
 Memory available_memory();
 std::optional<Id> dedicated_usage(unsigned long pid);
-Margin margin(Memory available, Id ram_mib, Id vram_mib);
+// Folga mínima, em MiB, que deve restar depois da carga.
+constexpr Id ram_floor = 2048, vram_floor = 1024;
+// Uma falta conhecida prevalece. Sem algum dos valores, a margem fica indeterminada.
+Margin margin(Memory available, std::optional<Id> ram_mib, std::optional<Id> vram_mib);
+
+// Pico previsto de um processo, em MiB. Ausente significa não medido e impede a carga.
+// Zero de VRAM só vale para motor em CPU.
+struct Estimate {
+    std::optional<Id> ram, vram;
+};
+Estimate operator+(const Estimate& a, const Estimate& b);
+// Um perfil por conjunto de motor e modelos. Quem monta o host o define com picos medidos.
+struct MemoryProfile {
+    // preview é o acréscimo da prévia ao pico da fala.
+    Estimate speech, preview, review;
+};
+// Auxiliares fictícios em CPU. Não serve para modelos reais.
+constexpr MemoryProfile simulated_profile{{16, 0}, {0, 0}, {16, 0}};
 
 class Idle {
     std::optional<Id> since_;
@@ -37,7 +54,8 @@ public:
 
 class Resources {
 public:
-    explicit Resources(Memory (*probe)() = available_memory) : probe_(probe) {}
+    explicit Resources(Memory (*probe)() = available_memory, MemoryProfile profile = simulated_profile)
+        : probe_(probe), profile_(profile) {}
     Response run(Task task, const std::string& text, std::stop_token stop, unsigned timeout,
                  const Audio& audio = {});
     // Cria o auxiliar de fala e inicia a carga em outra thread. Não espera.
@@ -52,16 +70,32 @@ public:
     // Encerra o auxiliar preparado que ainda não recebeu um trecho. Não espera.
     void discard();
     void request() { idle_.request(); }
-    // Enquanto há trabalho só a fila de revisão pode acessar reviewer_.
     bool maintain(Id now, int seconds, bool busy);
 private:
+    // Memória prometida a um processo que ainda pode não aparecer na consulta.
+    using Claim = std::shared_ptr<Estimate>;
+    struct Prepared {
+        // O processo sai antes de a promessa terminar.
+        Claim claim;
+        Transcriber speech;
+    };
+    // Vazio sem margem.
+    Claim claim(const Estimate& need);
+    // Sem margem para a fala, dispensa o revisor residente e consulta de novo.
+    Claim admit(const Estimate& need);
+
     Memory (*probe_)();
+    const MemoryProfile profile_;
+    std::mutex claims_mutex_;
+    Estimate claimed_{0, 0};
+    // Uma revisão em curso retém a trava até terminar.
+    std::mutex reviewer_mutex_;
+    Reviewer reviewer_;
     // prepare e discard usam a thread do host. run retira o auxiliar na fila de fala.
     std::mutex mutex_;
-    std::future<Transcriber> prepared_;
+    std::future<Prepared> prepared_;
     std::shared_ptr<PreviewFeed> feed_;
-    std::future<void> closing_;
-    Reviewer reviewer_;
+    std::shared_future<void> closing_;
     Idle idle_;
     std::future<bool> releasing_;
 };

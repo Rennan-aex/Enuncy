@@ -27,7 +27,7 @@ Atualize o progresso na própria entrega, distinguindo plano pronto de bloco imp
 
 ## Bloco C · Captura e ditado local
 
-Após o [planejamento de C0](docs/plans/c0.md), C1 validou a fila e C2 a conversão contínua, ambas com dados sintéticos. C3 ligou a fonte WASAPI ao host em modo local explícito e foi validada com fonte falsa. Um [ensaio curto com microfone real](docs/plans/c0.md#ensaio-com-microfone-real) passou em um dispositivo, com cenários físicos ainda pendentes. C4 levou o áudio ao auxiliar fictício com nova tentativa após falha e foi validada com dados sintéticos. C5 separou a detecção de fala no auxiliar e foi validada só com detector falso. O [ensaio com Silero real](docs/plans/c0.md#resultado-de-c5) está pendente. C6 carrega o motor durante a fala e transcreve o trecho inteiro na pausa, validada só com motor falso. O [ensaio com motor e modelos reais](docs/plans/c0.md#resultado-de-c6) está pendente. C7 mostra uma prévia descartável durante a fala, validada só com motor falso. A [prévia com motor real](docs/plans/c0.md#resultado-de-c7) está pendente. C8 permite retomar com trechos anteriores ainda pendentes e confirma uma única vez, [validada só no simulado](docs/plans/c0.md#resultado-de-c8). A próxima etapa é C9. O aceite físico e a medição de recursos permanecem pendentes.
+Após o [planejamento de C0](docs/plans/c0.md), C1 validou a fila e C2 a conversão contínua, ambas com dados sintéticos. C3 ligou a fonte WASAPI ao host em modo local explícito e foi validada com fonte falsa. Um [ensaio curto com microfone real](docs/plans/c0.md#ensaio-com-microfone-real) passou em um dispositivo, com cenários físicos ainda pendentes. C4 levou o áudio ao auxiliar fictício com nova tentativa após falha e foi validada com dados sintéticos. C5 separou a detecção de fala no auxiliar e foi validada só com detector falso. O [ensaio com Silero real](docs/plans/c0.md#resultado-de-c5) está pendente. C6 carrega o motor durante a fala e transcreve o trecho inteiro na pausa, validada só com motor falso. O [ensaio com motor e modelos reais](docs/plans/c0.md#resultado-de-c6) está pendente. C7 mostra uma prévia descartável durante a fala, validada só com motor falso. A [prévia com motor real](docs/plans/c0.md#resultado-de-c7) está pendente. C8 permite retomar com trechos anteriores ainda pendentes e confirma uma única vez, [validada só no simulado](docs/plans/c0.md#resultado-de-c8). C9 tem a [parte simulada concluída](docs/plans/c0.md#resultado-parcial-de-c9), com limites de memória por perfil e coleta validada por controles sintéticos. Ela só termina com as medições reais, que dependem de autorização, artefatos locais e um adaptador. O aceite físico e os requisitos de recursos permanecem sem aprovação.
 
 - [x] C1 — Fila de áudio em memória
 - [x] C2 — Conversão e continuidade
@@ -37,7 +37,7 @@ Após o [planejamento de C0](docs/plans/c0.md), C1 validou a fila e C2 a convers
 - [x] C6 — Transcrição integral direta, com ensaio do motor real pendente
 - [x] C7 — Prévia progressiva, com ensaio do motor real pendente
 - [x] C8 — Pausa, retomada e confirmação, com ensaio do motor real pendente
-- [ ] C9 — Recursos e desempenho
+- [ ] C9 — Recursos e desempenho, com a parte simulada concluída e as medições reais pendentes
 - [ ] C10 — Aceite integrado offline
 
 ## Bloco B · Base nativa do Windows

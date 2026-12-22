@@ -174,6 +174,15 @@ std::optional<SimulatedIntent> Session::confirm(Id now_ms) {
     return {};
 }
 
+std::optional<SimulatedIntent> Session::waive(Task review) {
+    if (review.engine != Engine::review || !expects(review)) return {};
+    auto& d = drafts_.at(review.draft);
+    const bool pending = d.phase == Phase::pending && review.draft == active_;
+    d.task.reset();
+    d.phase = Phase::editing;
+    return pending ? finish() : std::nullopt;
+}
+
 std::optional<SimulatedIntent> Session::complete(Task task, std::optional<std::string> result) {
     if (!expects(task)) return {};
     auto& d = drafts_.at(task.draft);
