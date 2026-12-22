@@ -181,7 +181,7 @@ A compilação também gera `enuncy_whisper.exe`, um [adaptador do whisper.cpp](
 
 ### Modo local com motor real (C10)
 
-`enuncy.exe --local <pasta do motor>` une o microfone ao Whisper Turbo na placa NVIDIA. **Ainda não foi ensaiado com o microfone real.** A retomada passou com o [Turbo real e voz sintética](docs/plans/c0.md#resultado-de-c102), e o texto não mudou com a [placa disputada](docs/plans/c0.md#resultado-de-c103), só demorou mais. A [auditoria sem microfone](docs/plans/c0.md#resultado-de-c104) não encontrou conexão nem escrita em arquivo pelo programa e pelo motor. A pasta deve ter caminho absoluto e os arquivos do [conjunto fixado](src/whisper_files.cpp), que o repositório não traz. Confira os hashes antes de cada sessão.
+`enuncy.exe --local <pasta do motor>` une o microfone ao Whisper Turbo na placa NVIDIA. Uma [sessão curta com microfone real](docs/plans/c0.md#resultado-parcial-de-c105) funcionou, mas uma de cinco frases saiu com o sentido trocado. **Confira o texto antes de usá-lo.** A retomada passou com o [Turbo real e voz sintética](docs/plans/c0.md#resultado-de-c102), e o texto não mudou com a [placa disputada](docs/plans/c0.md#resultado-de-c103), só demorou mais. A [auditoria sem microfone](docs/plans/c0.md#resultado-de-c104) não encontrou conexão nem escrita em arquivo pelo programa e pelo motor. A pasta deve ter caminho absoluto e os arquivos do [conjunto fixado](src/whisper_files.cpp), que o repositório não traz. Confira os hashes antes de cada sessão.
 
 ~~~powershell
 python scripts/check_engine.py "$env:LOCALAPPDATA\Enuncy-A3"
