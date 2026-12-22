@@ -24,7 +24,15 @@ int main() {
 
     bool produced = false;
     for (;;) {
-        if (!read_bytes(in, &h, sizeof h) || !h.matches(task)) return error();
+        if (!read_bytes(in, &h, sizeof h)) return error();
+        if (produced && engine == Engine::review && h.kind == Kind::start) {
+            task = {h.id, h.draft, h.revision, h.begin, h.end, engine};
+            if (!h.matches(task) || h.size || !h.id || h.end < h.begin ||
+                !send(out, Kind::ready, task)) return error();
+            produced = false;
+            continue;
+        }
+        if (!h.matches(task)) return error();
         if (!h.size && (h.kind == Kind::cancel || (produced && h.kind == Kind::release)))
             return send(out, Kind::shutdown, task) ? 0 : 1;
         if (produced || h.kind != Kind::task || (engine == Engine::speech) != (h.size == 0))

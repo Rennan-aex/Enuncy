@@ -43,6 +43,7 @@ public:
     void edit(std::string text);
     void resume(Id now_ms);
     void cancel();
+    void interrupt();
     std::optional<SimulatedIntent> confirm(Id now_ms);
 
     void focus_changed(Id destination);

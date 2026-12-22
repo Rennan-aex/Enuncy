@@ -10,7 +10,7 @@ namespace {
 constexpr wchar_t window_class[] = L"Enuncy.Host";
 constexpr UINT callback = WM_APP + 1;
 constexpr UINT shortcut = WM_APP + 2;
-constexpr UINT toggle = 1, quit = 2, startup = 3, pause = 4;
+constexpr UINT toggle = 1, quit = 2, startup = 3, pause = 4, unload = 5;
 
 struct Host {
     Shell shell;
@@ -20,6 +20,7 @@ struct Host {
     Settings settings{};
     std::future<bool> pending{};
     bool failed = false;
+    bool sleeping = false;
     bool closing = false;
     bool menu_open = false;
     int result = 0;
@@ -35,15 +36,17 @@ struct Host {
     }
 
     void update_worker() {
-        if (!input.busy()) KillTimer(icon.hWnd, 1);
-        else if (!SetTimer(icon.hWnd, 1, 20, nullptr)) close(1);
+        const bool monitor = input.maintain(GetTickCount64());
+        if (!input.busy() && !monitor) KillTimer(icon.hWnd, 1);
+        else if (!SetTimer(icon.hWnd, 1, input.busy() ? 20 : 500, nullptr)) close(1);
         display();
     }
 
     void configure(const Settings& next) {
         settings = next;
         input.enable(icon.hWnd, settings);
-        display();
+        if (sleeping) input.suspend();
+        update_worker();
     }
 
     bool install() {
@@ -87,6 +90,7 @@ struct Host {
                          pause, L"Exigir &pausa para confirmar") ||
             !AppendMenuW(popup, flags | (shell.test_profile ? MF_GRAYED : 0) | (settings.startup ? MF_CHECKED : 0),
                          startup, L"&Iniciar com Windows") ||
+            !AppendMenuW(popup, MF_STRING, unload, L"&Liberar auxiliares") ||
             !AppendMenuW(popup, MF_STRING, quit, L"S&air")) {
             if (popup) DestroyMenu(popup);
             close(1);
@@ -109,6 +113,10 @@ struct Host {
         menu_open = false;
         if (closing) return;
         PostMessageW(icon.hWnd, WM_NULL, 0, 0);
+        if (choice == unload) {
+            input.unload();
+            update_worker();
+        }
         if (choice == quit) {
             close(0);
             return;
@@ -176,8 +184,25 @@ LRESULT CALLBACK dispatch(HWND window, UINT message, WPARAM w, LPARAM l) {
             return 0;
         }
         if (message == WM_TIMER && w == 1) {
-            host->input.poll(reinterpret_cast<Id>(GetForegroundWindow()));
+            if (host->input.busy()) host->input.poll(reinterpret_cast<Id>(GetForegroundWindow()));
             host->update_worker();
+            return 0;
+        }
+        if (message == WM_POWERBROADCAST) {
+            if (w == PBT_APMSUSPEND) {
+                host->sleeping = true;
+                host->input.suspend();
+                host->update_worker();
+            } else if (w == PBT_APMRESUMEAUTOMATIC || w == PBT_APMRESUMESUSPEND) {
+                host->sleeping = false;
+                host->input.wake();
+                host->update_worker();
+            }
+            return TRUE;
+        }
+        if (message == WM_QUERYENDSESSION) return TRUE;
+        if (message == WM_ENDSESSION) {
+            if (w) host->close(0);
             return 0;
         }
         if (message == WM_CLOSE) {

@@ -1,0 +1,50 @@
+#pragma once
+#include "worker.hpp"
+#include <future>
+
+namespace enuncy {
+struct Memory {
+    std::optional<Id> ram, vram;
+};
+enum class Margin { sufficient, insufficient, unknown };
+Memory available_memory();
+std::optional<Id> dedicated_usage(unsigned long pid);
+Margin margin(Memory available, Id ram_mib, Id vram_mib);
+
+class Idle {
+    std::optional<Id> since_;
+    bool manual_ = false;
+public:
+    void request() { manual_ = true; }
+    bool release(Id now_ms, int seconds, bool busy, bool loaded) {
+        if (busy) {
+            since_.reset();
+            return false;
+        }
+        if (!loaded) {
+            manual_ = false;
+            since_.reset();
+            return false;
+        }
+        if (!since_) since_ = now_ms;
+        if (!manual_ && (seconds < 0 || now_ms - *since_ < Id(seconds) * 1000)) return false;
+        manual_ = false;
+        since_.reset();
+        return true;
+    }
+};
+
+class Resources {
+public:
+    explicit Resources(Memory (*probe)() = available_memory) : probe_(probe) {}
+    Response run(Task task, const std::string& text, std::stop_token stop, unsigned timeout);
+    void request() { idle_.request(); }
+    // Enquanto há trabalho só a fila de revisão pode acessar reviewer_.
+    bool maintain(Id now, int seconds, bool busy);
+private:
+    Memory (*probe_)();
+    Reviewer reviewer_;
+    Idle idle_;
+    std::future<bool> releasing_;
+};
+} // namespace enuncy

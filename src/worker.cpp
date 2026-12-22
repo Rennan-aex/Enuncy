@@ -120,13 +120,34 @@ struct Child {
 };
 } // namespace
 
-Response run_worker(Task task, const std::string& input, std::stop_token stop, unsigned timeout_ms) {
+struct Reviewer::State : Child {
+    Task last{};
+};
+
+unsigned long Reviewer::pid() const {
+    return state_ && WaitForSingleObject(state_->process.value, 0) == WAIT_TIMEOUT
+        ? GetProcessId(state_->process.value) : 0;
+}
+
+bool Reviewer::release() {
+    auto child = std::move(state_);
+    if (!child) return true;
+    Header h{};
+    DWORD code{};
+    return send(child->input.value, Kind::release, child->last) &&
+        child->receive(&h, sizeof h, GetTickCount64() + 200, {}) == Failure::none &&
+        h.matches(child->last) && h.kind == Kind::shutdown && !h.size &&
+        WaitForSingleObject(child->process.value, 200) == WAIT_OBJECT_0 &&
+        GetExitCodeProcess(child->process.value, &code) && !code;
+}
+
+static Response execute(Child& child, Task task, const std::string& input,
+                        std::stop_token stop, unsigned timeout_ms, bool retain) {
     using namespace ipc;
     if (input.size() > limit || (task.engine == Engine::speech) != input.empty())
         return {Failure::protocol};
     if (stop.stop_requested()) return {Failure::cancelled};
-    Child child;
-    if (!child.launch(task.engine)) return {Failure::launch};
+    if (!child.process.value && !child.launch(task.engine)) return {Failure::launch};
     const auto deadline = GetTickCount64() + timeout_ms;
     Response response{Failure::none};
     auto expect = [&](Kind kind) {
@@ -161,6 +182,7 @@ Response run_worker(Task task, const std::string& input, std::stop_token stop, u
         }
         return {failure};
     }
+    if (retain) return response;
     // O bruto já está no host. Preservá-lo mesmo se o encerramento falhar.
     failure = exchange(Kind::release, Kind::shutdown);
     DWORD code{};
@@ -169,6 +191,20 @@ Response run_worker(Task task, const std::string& input, std::stop_token stop, u
         WaitForSingleObject(child.process.value, static_cast<DWORD>(deadline - now)) != WAIT_OBJECT_0 ||
         !GetExitCodeProcess(child.process.value, &code) || code != 0)
         response.failure = Failure::shutdown;
+    return response;
+}
+
+Response run_worker(Task task, const std::string& input, std::stop_token stop, unsigned timeout_ms) {
+    Child child;
+    return execute(child, task, input, stop, timeout_ms, false);
+}
+
+Response Reviewer::run(Task task, const std::string& input, std::stop_token stop, unsigned timeout_ms) {
+    if (task.engine != Engine::review) return {Failure::protocol};
+    if (!pid()) state_ = std::make_shared<State>();
+    auto response = execute(*state_, task, input, stop, timeout_ms, true);
+    if (response.failure == Failure::none) state_->last = task;
+    else state_.reset();
     return response;
 }
 } // namespace enuncy
