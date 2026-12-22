@@ -112,7 +112,7 @@ O [conversor](src/audio_converter.hpp) adapta pacotes sintéticos de 44,1 ou 48 
 
 A [captura](src/capture.hpp) liga uma fonte substituível à fila e ao conversor. Os testes usam apenas uma fonte falsa. Execute `ctest --preset win-x64-debug -L "^C3$" --no-tests=error --output-on-failure` e repita em Release. Espere 17 [cenários de C3](docs/plans/c0.md#resultado-de-c3) e 94 testes na suíte completa.
 
-O microfone real só pode ser aberto com `enuncy.exe --capture-test`. Abrir o programa ou o menu não liga a entrada. Ctrl+Mouse 4 abre o dispositivo padrão do Windows, Mouse 4 pausa ou retoma e Esc descarta. O indicador mostra estado, tempo, nível e a espera até a primeira amostra. O áudio fica em memória, é medido e descartado. O texto continua fictício. Esse modo ainda não foi ensaiado com um microfone real.
+O microfone real só pode ser aberto com `enuncy.exe --capture-test`. Abrir o programa ou o menu não liga a entrada. Ctrl+Mouse 4 abre o dispositivo padrão do Windows, Mouse 4 pausa ou retoma e Esc descarta. O indicador mostra estado, tempo, nível e a espera até a primeira amostra. O áudio fica em memória, é medido e descartado. O texto continua fictício. Um [ensaio curto com microfone real](docs/plans/c0.md#ensaio-com-microfone-real) passou em um dispositivo. Faltam os cenários físicos listados ali.
 
 Se o Visual Studio estiver em português, uma compilação incremental pode reaproveitar objetos antigos depois de mudar um cabeçalho. Acrescente `--clean-first` a `cmake --build` antes de validar. Veja a [causa](docs/plans/c0.md#resultado-de-c3).
 
