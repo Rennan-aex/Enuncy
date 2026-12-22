@@ -44,6 +44,8 @@ Verdict judge_return(std::optional<Id> base, std::optional<Id> after, Id limit, 
 struct Usage {
     std::optional<double> cpu, gpu;
     std::optional<Id> resident, committed, dedicated, shared;
+    // Máximo registrado pelo sistema, que pega picos entre amostras.
+    std::optional<Id> resident_peak, committed_peak;
 };
 struct Sample {
     Clock::time_point at;
@@ -54,10 +56,11 @@ struct Sample {
     std::map<DWORD, Usage> processes;
 };
 
-// Amostra processos e sistema em uma thread própria.
+// Amostra processos e sistema em uma thread própria. O intervalo padrão deixa folga para ler os contadores
+// sem passar de 100 ms entre amostras.
 class Sampler {
 public:
-    explicit Sampler(std::chrono::milliseconds interval = std::chrono::milliseconds(100));
+    explicit Sampler(std::chrono::milliseconds interval = std::chrono::milliseconds(80));
     ~Sampler();
     // Duplica o handle e observa a saída por ele.
     void watch(HANDLE process);

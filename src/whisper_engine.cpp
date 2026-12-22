@@ -263,6 +263,14 @@ std::optional<std::vector<Interval>> find_voice(std::span<const std::int16_t> au
 } // namespace
 
 // As bibliotecas abrem na thread da carga, para o canal responder logo.
+#ifndef SPEECH_MEASURED
 EngineSetup make_engine() { return {std::make_unique<WhisperEngine>(), whisper_setup().device}; }
+#endif
 Detector make_detector() { return find_voice; }
 } // namespace enuncy
+#ifdef SPEECH_MEASURED
+// A bancada registra os instantes em volta deste motor.
+enuncy::EngineSetup make_target() {
+    return {std::make_unique<enuncy::WhisperEngine>(), enuncy::whisper_setup().device};
+}
+#endif
