@@ -1,6 +1,8 @@
 #include "worker.hpp"
 #include "protocol.hpp"
+#include <algorithm>
 #include <filesystem>
+#include <initializer_list>
 #include <vector>
 
 namespace enuncy {
@@ -56,6 +58,7 @@ struct Child {
 #ifdef WORKER_TEST
         if (fixture == L"missing") exe = dir / L"missing-directory" / L"absent.exe";
         else if (fixture == L"partial") exe = dir / L"review_barrier.exe";
+        else if (fixture == L"detect") exe = dir / L"speech_detect.exe";
         else if (fixture == L"exact") exe = dir / L"speech_exact.exe";
         else if (!fixture.empty() && (fixture != L"ignore" || engine == Engine::review)) {
             exe = path;
@@ -175,19 +178,19 @@ struct Link {
         // O filho pode ter explicado o motivo antes de sair.
         deadline = (std::min)(deadline, GetTickCount64() + 200);
         while (child.waiting())
-            if (const auto reason = receive(Kind::partial); reason != Failure::none)
+            if (const auto reason = receive({Kind::partial}); reason != Failure::none)
                 return reason == Failure::engine ? reason : failure;
         return failure;
     }
 
     // Só aloca o corpo depois de validar tamanho e tipo.
-    Failure receive(Kind kind, std::optional<Kind> other = {}) {
+    Failure receive(std::initializer_list<Kind> expected) {
         body.clear();
         auto failure = child.receive(&h, sizeof h, deadline, stop);
         if (failure != Failure::none) return failure;
         if (!h.matches(task)) return Failure::protocol;
         if (h.kind == Kind::error && !h.size) return Failure::engine;
-        if (h.kind != kind && h.kind != other) return Failure::protocol;
+        if (std::find(expected.begin(), expected.end(), h.kind) == expected.end()) return Failure::protocol;
         if (!h.size) return Failure::none;
 #ifdef WORKER_TEST
         if (h.kind == Kind::result) before_payload();
@@ -198,14 +201,14 @@ struct Link {
 
     Failure control(Kind request, Kind reply, std::string_view data = {}) {
         auto failure = send(request, data);
-        if (failure == Failure::none) failure = receive(reply);
+        if (failure == Failure::none) failure = receive({reply});
         return failure == Failure::none && !body.empty() ? Failure::protocol : failure;
     }
 };
 
 Failure revise(Link& link, const std::string& input, Response& response) {
     auto failure = link.send(Kind::task, input);
-    if (failure == Failure::none) failure = link.receive(Kind::result);
+    if (failure == Failure::none) failure = link.receive({Kind::result});
     if (failure != Failure::none) return failure;
     if (!valid_text(link.body)) return Failure::protocol;
     response.text = std::move(link.body);
@@ -228,7 +231,7 @@ Failure transcribe(Link& link, std::string_view pcm, Totals& expected, Response&
     for (std::size_t at = 0; at < pcm.size(); at += block_bytes) {
         // Prévias não podem encher o canal de volta durante o envio.
         while (link.child.waiting()) {
-            failure = link.receive(Kind::partial);
+            failure = link.receive({Kind::partial});
             if (failure == Failure::none) failure = preview();
             if (failure != Failure::none) return failure;
         }
@@ -240,8 +243,18 @@ Failure transcribe(Link& link, std::string_view pcm, Totals& expected, Response&
     failure = link.send(Kind::task, bytes_of(sent));
     if (failure != Failure::none) return failure;
     for (;;) {
-        failure = link.receive(Kind::result, Kind::partial);
+        failure = link.receive({Kind::result, Kind::partial, Kind::silence, Kind::undetected});
         if (failure != Failure::none) return failure;
+        if (link.h.kind == Kind::undetected)
+            return link.body.empty() ? Failure::detector : Failure::protocol;
+        if (link.h.kind == Kind::silence) {
+            // Só vale se o detector examinou todo o áudio enviado.
+            if (pcm.empty() || read_totals(link.body) != sent) return Failure::protocol;
+            expected = sent;
+            response.preview.clear();
+            response.silent = true;
+            return Failure::none;
+        }
         if (link.h.kind == Kind::result) break;
         failure = preview();
         if (failure != Failure::none) return failure;
@@ -255,7 +268,7 @@ Failure transcribe(Link& link, std::string_view pcm, Totals& expected, Response&
     text.reserve(static_cast<std::size_t>(expected.bytes));
     Totals received;
     while (received.count < expected.count) {
-        failure = link.receive(Kind::part);
+        failure = link.receive({Kind::part});
         if (failure != Failure::none) return failure;
         const auto data = numbered(link.body, received.count);
         if (!data || data->size() != (std::min<Id>)(part_bytes, expected.bytes - received.bytes))
@@ -314,7 +327,7 @@ static Response execute(Child& child, Task task, const std::string& input, std::
         return {failure};
     }
     if (retain) return response;
-    // O bruto já está no host. Preservá-lo mesmo se o recibo ou o encerramento falhar.
+    // O bruto ou a ausência de voz já está no host. Preservar mesmo se o recibo ou o encerramento falhar.
     failure = speech ? link.control(Kind::receipt, Kind::shutdown, bytes_of(expected))
                      : link.control(Kind::release, Kind::shutdown);
     DWORD code{};

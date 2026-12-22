@@ -9,11 +9,12 @@
 
 namespace enuncy::ipc {
 // O limite vale para o corpo. O cabeçalho mantém o tamanho da v1 para reconhecer versões.
-constexpr Id version = 2, limit = 4096, text_limit = 1024 * 1024;
+constexpr Id version = 3, limit = 4096, text_limit = 1024 * 1024;
 // Na fala, task encerra o áudio com totais e result anuncia os totais do texto.
+// silence repete os totais do áudio examinado. undetected indica falha do detector.
 enum class Kind : Id {
     start = 1, ready, task, result, error, cancel, release, shutdown,
-    block, partial, part, receipt
+    block, partial, part, receipt, silence, undetected
 };
 
 // Windows x64, little endian. Uma tarefa por vez em cada par de pipes.

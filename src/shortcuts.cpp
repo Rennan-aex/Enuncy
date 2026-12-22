@@ -101,6 +101,7 @@ void Shortcuts::execute(Action action, Id focus, Id now) {
     if (action == Action::start) {
         if (!focus) return;
         failure_ = Failure::none;
+        silent_ = false;
         audio_.reset();
         limited_ = false;
         begin_ = now;
@@ -144,6 +145,7 @@ void Shortcuts::execute(Action action, Id focus, Id now) {
         if (session_.current().phase == Phase::dictating) session_.pause(now);
         else {
             failure_ = Failure::none;
+            silent_ = false;
             session_.resume(now);
             if (session_.current().phase == Phase::dictating) {
                 begin_ = now;
@@ -233,6 +235,7 @@ void Shortcuts::poll(Id focus) {
     if (auto done = scheduler_.poll(session_, audio_)) {
         if (done->saved) audio_.reset();
         failure_ = done->response.failure;
+        silent_ = done->response.silent;
         if (done->intent) confirmed();
     }
 }
@@ -255,11 +258,14 @@ const wchar_t* Shortcuts::status() const {
     case CaptureError::indicator: return L"Falha do indicador — microfone fechado";
     case CaptureError::failed: return L"Falha no microfone — retome ou cancele";
     }
+    if (retained() && failure_ == Failure::detector)
+        return L"Falha na detecção de fala — repita ou descarte o trecho";
     if (retained()) return failure_ == Failure::resources ?
         L"Sem margem de memória — repita ou descarte o trecho" :
         L"Transcrição interrompida — repita ou descarte o trecho";
     if (failure_ == Failure::resources) return L"Sem margem de memória — retome ou cancele";
     if (failure_ != Failure::none) return L"Falha no auxiliar — retome ou cancele";
+    if (silent_) return L"Nenhuma fala detectada — retome ou cancele";
     if (session_.current().task) return limited_ ? L"Limite de dez minutos — processando" : L"Processando";
     if (!dictating) return limited_ ? L"Limite de dez minutos — confira e retome" : L"Pausa";
     if (!capture_) return L"Ditando";

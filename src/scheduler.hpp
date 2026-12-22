@@ -20,7 +20,7 @@ public:
         Task task;
         Response response;
         Clock::duration queue, execution;
-        // O bruto entrou no rascunho. A cópia do áudio já pode ser descartada.
+        // O bruto entrou no rascunho ou o trecho não tinha voz. O áudio já pode ser descartado.
         bool saved = false;
         std::optional<SimulatedIntent> intent{};
     };
