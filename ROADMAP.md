@@ -16,7 +16,7 @@ Cada bloco começa por uma etapa de planejamento. Em X0, leia os requisitos, def
 | --- | --- | --- |
 | [x] A0 | Viabilidade local e arquitetura | Comparação reproduzível de transcrição e revisão em PT-BR, latência fria e quente, memória, licenças e decisão de stack |
 | [x] B0 | [Base nativa do Windows](docs/plans/b0.md) | Compilação reproduzível, CI de código, bandeja, configurações, atalhos e ciclo de vida |
-| [ ] C0 | Captura e ditado local | Áudio desde o primeiro instante, detecção de fala, transcrição progressiva, pausa, retomada e descarregamento |
+| [x] C0 | [Captura e ditado local](docs/plans/c0.md) | Áudio desde o primeiro instante, detecção de fala, transcrição progressiva, pausa, retomada e descarregamento |
 | [ ] D0 | Revisão e editor flutuante | Revisão fiel, edição protegida, seleção, rascunhos, posição persistente, confirmação direta e [destaques reversíveis](README.md#conferir-e-restaurar-uma-correção) por mouse e teclado |
 | [ ] E0 | Destinos e perfis | Inserção verificada, envio por perfil, recuperação, proteção da área de transferência e comandos de voz |
 | [ ] F0 | Personalização e aprendizado | Painéis completos, dicionário adaptativo, controles de privacidade, importação e exportação |
@@ -24,6 +24,21 @@ Cada bloco começa por uma etapa de planejamento. Em X0, leia os requisitos, def
 | [ ] H0 | Estabilização e distribuição | Testes de acessibilidade, desempenho, privacidade, instalação offline, atualização e documentação de compilação |
 
 Atualize o progresso na própria entrega, distinguindo plano pronto de bloco implementado. Na retomada, confirme o merge no GitHub antes de assumir que uma etapa entrou na main.
+
+## Bloco C · Captura e ditado local
+
+Somente o [planejamento de C0](docs/plans/c0.md) foi concluído. A próxima entrega usa dados sintéticos em memória. O aceite físico e a medição de recursos permanecem pendentes.
+
+- [ ] C1 — Fila de áudio em memória
+- [ ] C2 — Conversão e continuidade
+- [ ] C3 — Fonte WASAPI e privacidade
+- [ ] C4 — Transporte e recuperação
+- [ ] C5 — Detecção de fala
+- [ ] C6 — Transcrição integral direta
+- [ ] C7 — Prévia progressiva
+- [ ] C8 — Pausa, retomada e confirmação
+- [ ] C9 — Recursos e desempenho
+- [ ] C10 — Aceite integrado offline
 
 ## Bloco B · Base nativa do Windows
 
