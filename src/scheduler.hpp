@@ -3,6 +3,7 @@
 #include <chrono>
 #include <deque>
 #include <future>
+#include <functional>
 
 namespace enuncy {
 // Apenas a thread do host modifica filas e sessão.
@@ -20,7 +21,8 @@ public:
         Clock::duration queue, execution;
         std::optional<SimulatedIntent> intent{};
     };
-    explicit Scheduler(decltype(&run_worker) worker = run_worker) : worker_(worker) {}
+    using Worker = std::function<decltype(run_worker)>;
+    explicit Scheduler(Worker worker = run_worker) : worker_(std::move(worker)) {}
     ~Scheduler() { cancel_all(); }
     void cancel_all();
     bool busy() const;
@@ -36,7 +38,7 @@ private:
         std::future<Completion> result;
     };
     Lane speech_, review_;
-    decltype(&run_worker) worker_;
+    Worker worker_;
     void launch(Lane& lane);
 };
 } // namespace enuncy

@@ -21,11 +21,35 @@ void Shortcuts::release() {
     ++generation_;
 }
 
+bool Shortcuts::maintain(Id now) {
+    return resources_.maintain(now, settings_.idle_seconds,
+        busy() || session_.current().phase == Phase::dictating);
+}
+
+void Shortcuts::suspend() {
+    if (sleeping_ || !enabled_) return;
+    sleeping_ = true;
+    release();
+    enabled_ = false;
+    scheduler_.cancel_all();
+    session_.interrupt();
+    unload();
+}
+
+void Shortcuts::wake() {
+    if (!sleeping_) return;
+    sleeping_ = false;
+    context(active_);
+}
+
 void Shortcuts::disable() {
+    sleeping_ = false;
+    unload();
     release();
     enabled_ = active_ = conflict_ = false;
     scheduler_.cancel_all();
     session_.cancel();
+    maintain(GetTickCount64());
 }
 
 void Shortcuts::enable(HWND window, const Settings& settings) {
@@ -72,7 +96,7 @@ void Shortcuts::execute(Action action, Id focus, Id now) {
     if (!enabled_ || (action == Action::start) == active_) return;
     if (action == Action::start) {
         if (!focus) return;
-        failed_ = false;
+        failure_ = Failure::none;
         session_ = Session(settings_.require_pause, review_);
         session_.focus_changed(focus);
         session_.start(now);
@@ -92,7 +116,7 @@ void Shortcuts::execute(Action action, Id focus, Id now) {
     if (action == Action::pause) {
         if (session_.current().phase == Phase::dictating) session_.pause(now);
         else {
-            failed_ = false;
+            failure_ = Failure::none;
             session_.resume(now);
             session_.frame(true);
         }
@@ -115,7 +139,7 @@ void Shortcuts::confirmed() {
 void Shortcuts::poll(Id focus) {
     session_.focus_changed(focus);
     if (auto done = scheduler_.poll(session_)) {
-        failed_ = done->response.failure != Failure::none;
+        failure_ = done->response.failure;
         if (done->intent) confirmed();
     }
 }
@@ -124,7 +148,8 @@ const wchar_t* Shortcuts::status() const {
     if (conflict_) return L"Conflito de teclado — atalhos desativados";
     if (!enabled_) return L"Atalhos suspensos";
     if (!active_) return L"Repouso";
-    if (failed_) return L"Falha no auxiliar — retome ou cancele";
+    if (failure_ == Failure::resources) return L"Sem margem de memória — retome ou cancele";
+    if (failure_ != Failure::none) return L"Falha no auxiliar — retome ou cancele";
     if (session_.current().task) return L"Processando";
     return session_.current().phase == Phase::dictating ? L"Ditando" : L"Pausa";
 }

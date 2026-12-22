@@ -21,7 +21,7 @@ BOOL WINAPI release_key(HWND, int id) {
 int main(int argc, char** argv) {
     if (argc != 2) return 1;
     const std::string_view scenario = argv[1];
-    Shortcuts input({bind_key, release_key});
+    Shortcuts input({bind_key, release_key}, [] { return Memory{4096, 2048}; });
     Settings s;
     Buttons buttons;
     Id focus = 42;

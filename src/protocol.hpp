@@ -7,7 +7,7 @@ namespace enuncy::ipc {
 constexpr Id version = 1, limit = 4096;
 enum class Kind : Id { start = 1, ready, task, result, error, cancel, release, shutdown };
 
-// Windows x64, little endian. Uma tarefa por par de pipes.
+// Windows x64, little endian. Uma tarefa por vez em cada par de pipes.
 struct Header {
     Id protocol;
     Kind kind;

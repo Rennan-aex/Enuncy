@@ -8,7 +8,7 @@
 
 **Bloco A encerrado com resultado misto.** A [decisão da A6](docs/decisions/a6.md) consolida os cinco ensaios complementares e recomenda transcrição direta com conferência humana. O host guarda o rascunho, prioriza a fala e encerra o auxiliar após receber o texto. O revisor opcional fica isolado e pode interromper gerações obsoletas. A fidelidade e o ciclo de vida impedem aprovar a dupla automática. Reserva fechada.
 
-**B1 a B8 concluídas.** O [plano da base nativa](docs/plans/b0.md) registra o aceite da bandeja no desktop, das preferências locais, da sessão simulada, dos atalhos com mouse físico, dos auxiliares simulados e da prioridade da fala. O CI do Windows x64 compila e testa o host e o núcleo em Debug e Release.
+**B1 a B9 concluídas com VRAM por processo inconclusiva em B9.** O [plano da base nativa](docs/plans/b0.md) registra o aceite da bandeja no desktop, das preferências locais, da sessão simulada, dos atalhos com mouse físico, dos auxiliares simulados, da prioridade da fala e dos três ciclos de inatividade e recarga. O CI do Windows x64 compila e testa o host e o núcleo em Debug e Release.
 
 Cada bloco começa por uma etapa de planejamento. Em X0, leia os requisitos, defina escolhas, riscos, dependências e testes, e desdobre apenas esse bloco em X1, X2 e quantas entregas pequenas forem necessárias. Registre o plano aqui ou vincule um documento se for extenso. Planejamento termina com critérios verificáveis para X1. Aguarde uma tarefa de implementação para começar X1.
 
@@ -37,7 +37,7 @@ O [plano de execução e aceite](docs/plans/b0.md) é a referência para cada en
 - [x] B6 — Atalhos contextuais e suspensão
 - [x] B7 — Processos auxiliares simulados e comunicação local
 - [x] B8 — Prioridade da fala e interrupção de trabalho obsoleto
-- [ ] B9 — Recursos, inatividade e recuperação
+- [x] B9 — Recursos, inatividade e recuperação
 - [ ] B10 — Aceite integrado offline e decisão de encerramento
 
 ## Bloco A · Plano de viabilidade

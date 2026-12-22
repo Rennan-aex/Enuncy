@@ -29,7 +29,14 @@ BOOL WINAPI notify(DWORD action, PNOTIFYICONDATAW icon) {
     case NIM_SETVERSION:
         if (!present || icon->uVersion != NOTIFYICON_VERSION_4) invalid = true;
         ++versions;
-        if (scenario == "recreate" && versions == 1) {
+        if (scenario == "power") {
+            if (!SendMessageW(icon->hWnd, WM_POWERBROADCAST, PBT_APMSUSPEND, 0) ||
+                !SendMessageW(icon->hWnd, WM_POWERBROADCAST, PBT_APMRESUMEAUTOMATIC, 0) ||
+                !SendMessageW(icon->hWnd, WM_QUERYENDSESSION, 0, 0)) invalid = true;
+            SendMessageW(icon->hWnd, WM_ENDSESSION, FALSE, 0);
+            if (!present) invalid = true;
+            PostMessageW(icon->hWnd, WM_ENDSESSION, TRUE, 0);
+        } else if (scenario == "recreate" && versions == 1) {
             present = false; // Explorer lost the icon.
             PostMessageW(icon->hWnd, restart, 0, 0);
             PostMessageW(icon->hWnd, restart, 0, 0);
@@ -57,6 +64,7 @@ int main(int argc, char** argv) {
     const int result = enuncy::run_host(shell);
     if (existing) CloseHandle(existing);
     if (invalid || present || OpenMutexW(SYNCHRONIZE, FALSE, shell.instance)) return 1;
+    if (scenario == "power") return result != 0 || additions != 1 || removals != 1;
     if (scenario == "duplicate") return result != 0 || additions != 0;
     if (scenario == "registration") return result != 1 || additions != 0;
     if (scenario == "unavailable") return result != 1 || additions != 1 || versions != 0;

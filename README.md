@@ -46,7 +46,7 @@ Abra `out\build\win-x64-release\enuncy.exe` sem argumentos. Outra abertura na me
 
 Use **Win+B** e as setas para localizar **Enuncy**. Expanda os ícones ocultos se necessário. Pressione **Enter** ou **Shift+F10** para abrir o menu. Confira o estado, use **S** para suspender, **R** para retomar e selecione **Sair** com as setas e **Enter**. **Esc** fecha o menu. A suspensão persiste entre sessões desde B4. Os atalhos controlam uma sessão fictícia. O host não captura áudio.
 
-O alvo adicional `host_tests.exe` simula a bandeja e usa a janela e a fila reais. Execute `ctest --preset win-x64-debug -L "^B3$" --no-tests=error --output-on-failure` e repita com `win-x64-release`. Espere cinco testes B3 e 49 na suíte completa. Veja o [roteiro de desktop](docs/plans/b0.md).
+O alvo adicional `host_tests.exe` simula a bandeja e usa a janela e a fila reais. Execute `ctest --preset win-x64-debug -L "^B3$" --no-tests=error --output-on-failure` e repita com `win-x64-release`. Espere cinco testes B3 e 57 na suíte completa. Veja o [roteiro de desktop](docs/plans/b0.md).
 
 ### Configurações locais (B4)
 
@@ -58,7 +58,7 @@ A primeira alteração grava `%LOCALAPPDATA%\Enuncy\settings.json`. Estes são o
 {"version":2,"start":"Ctrl+Mouse4","pause":"Mouse4","confirm":"Mouse5","cancel":"Esc","suspended":false,"requirePause":false,"idleSeconds":300,"startup":false}
 ~~~
 
-Com o aplicativo fechado, é possível ajustar os quatro atalhos sem repetir valores. Use Mouse4, Mouse5, Ctrl+Mouse4, Ctrl+Mouse5, Esc ou F8 a F12. Para inatividade, use 0 para liberar imediatamente, 1 a 86400 segundos para temporizar ou -1 para manter carregado. B4 apenas guarda o mapa, a regra de confirmação e a política de inatividade.
+Com o aplicativo fechado, é possível ajustar os quatro atalhos sem repetir valores. Use Mouse4, Mouse5, Ctrl+Mouse4, Ctrl+Mouse5, Esc ou F8 a F12. Para inatividade, use 0 para liberar imediatamente, 1 a 86400 segundos para temporizar ou -1 para manter carregado. A política de inatividade vale para auxiliares residentes.
 
 Se o menu indicar configuração incompatível, feche o programa e guarde uma cópia do arquivo antes de corrigir ou renomear. Veja o [formato e os testes](docs/plans/b0.md#b4--configurações-locais).
 
@@ -66,7 +66,7 @@ Se o menu indicar configuração incompatível, feche o programa e guarde uma c�
 
 O núcleo guarda os rascunhos em memória. Cada confirmação válida produz uma intenção em memória, sem inserir texto em outro aplicativo.
 
-Após compilar, execute `ctest --preset win-x64-debug -L "^B5$" --no-tests=error --output-on-failure` e repita em Release. Espere sete cenários B5 e 49 testes por configuração na suíte completa.
+Após compilar, execute `ctest --preset win-x64-debug -L "^B5$" --no-tests=error --output-on-failure` e repita em Release. Espere sete cenários B5 e 57 testes por configuração na suíte completa.
 
 ### Atalhos contextuais (B6)
 
@@ -80,13 +80,21 @@ Veja o [roteiro de teste físico](docs/plans/b0.md#b6--atalhos-contextuais). Nã
 
 Mantenha `enuncy_speech.exe` e `enuncy_review.exe` na pasta de `enuncy.exe`. A simulação padrão usa apenas fala. O perfil `--shortcut-test` também exercita a revisão fictícia. Ao pausar, é possível retomar com Mouse 4 durante a revisão. Para confirmar, use Mouse 5 e aguarde o fim de **Processando**. Esc cancela. Em caso de falha, o host conserva o texto já recebido em memória. Use Mouse 4 para retomar e pause novamente para outra tentativa.
 
-Execute `ctest --preset win-x64-debug -L "^B7$" --no-tests=error --output-on-failure` e repita em Release. Espere 13 testes B7 e 49 na suíte completa. Veja o [protocolo e os cenários](docs/plans/b0.md#b7--auxiliares-e-comunicação-local).
+Execute `ctest --preset win-x64-debug -L "^B7$" --no-tests=error --output-on-failure` e repita em Release. Espere 13 testes B7 e 57 na suíte completa. Veja o [protocolo e os cenários](docs/plans/b0.md#b7--auxiliares-e-comunicação-local).
 
 ### Prioridade e concorrência (B8)
 
 O ditado adia novas revisões. Retomar invalida a sugestão do trecho anterior e libera a próxima fala para começar mesmo durante o cancelamento. O texto original permanece no rascunho.
 
-Execute `ctest --preset win-x64-debug -L "^B8$" -V` e repita em Release. Espere 11 testes B8 e 49 na suíte completa. Veja as [medidas de fila e execução](docs/plans/b0.md#b8--prioridade-e-concorrência).
+Execute `ctest --preset win-x64-debug -L "^B8$" -V` e repita em Release. Espere 11 testes B8 e 57 na suíte completa. Veja as [medidas de fila e execução](docs/plans/b0.md#b8--prioridade-e-concorrência).
+
+### Recursos e recuperação (B9)
+
+O auxiliar de fala sai após cada transferência. No perfil em memória `--shortcut-test`, o revisor simulado aguarda novas tarefas por cinco minutos. Use **Liberar auxiliares** na bandeja para antecipar a saída. Se houver ditado ou trabalho pendente, a liberação aguarda o fim da atividade. O perfil normal lê `idleSeconds`, mas ainda usa somente fala.
+
+Ao suspender o Windows, o host interrompe a simulação e conserva em memória o texto recebido. Após o retorno, use Mouse 4 para continuar ou Mouse 5 para confirmar explicitamente no destino original. Encerrar o processo descarta o conteúdo.
+
+Execute `ctest --preset win-x64-debug -L "^B9$" --no-tests=error --output-on-failure` e repita em Release. Espere oito testes B9 e 57 no total por configuração. Veja os [ciclos de inatividade e as limitações das medições](docs/plans/b0.md#b9--recursos-inatividade-e-recuperação).
 
 ### CI nativo no Windows
 

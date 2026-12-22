@@ -74,6 +74,11 @@ void Session::edit(std::string text) {
     active().editable = std::move(text);
 }
 
+void Session::interrupt() {
+    if (current().phase == Phase::dictating || current().task)
+        invalidate(Phase::editing);
+}
+
 void Session::cancel() {
     if (current().phase != Phase::idle && current().phase != Phase::cancelled)
         invalidate(Phase::cancelled);

@@ -1,5 +1,6 @@
 #pragma once
 #include "scheduler.hpp"
+#include "resources.hpp"
 #include "settings.hpp"
 #include "host.hpp"
 
@@ -13,7 +14,15 @@ struct Keys {
 
 class Shortcuts {
 public:
-    explicit Shortcuts(Keys keys = {}) : keys_(keys) {}
+    explicit Shortcuts(Keys keys = {}, Memory (*probe)() = available_memory)
+        : resources_(probe), scheduler_([this](Task task, const std::string& input,
+                                              std::stop_token stop, unsigned timeout) {
+            return resources_.run(task, input, stop, timeout);
+        }), keys_(keys) {}
+    void suspend();
+    void wake();
+    void unload() { resources_.request(); }
+    bool maintain(Id now);
     void use_workers(bool review) { external_ = true; review_ = review; }
     bool busy() const { return scheduler_.busy(); }
     void poll(Id focus);
@@ -30,8 +39,11 @@ private:
     void context(bool active);
     void release();
     void confirmed();
+    Resources resources_;
     Scheduler scheduler_;
-    bool external_ = false, review_ = false, failed_ = false;
+    bool sleeping_ = false;
+    bool external_ = false, review_ = false;
+    Failure failure_ = Failure::none;
     Keys keys_;
     HWND window_{};
     Settings settings_;
