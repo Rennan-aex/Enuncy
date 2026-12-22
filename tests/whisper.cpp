@@ -233,21 +233,46 @@ int detector() {
 BOOL WINAPI bind_key(HWND, int, UINT, UINT) { return TRUE; }
 BOOL WINAPI release_key(HWND, int) { return TRUE; }
 
-// Sem picos medidos, nada carrega, por maior que seja a folga.
+std::atomic<Id> ram_left, vram_left;
+Memory simulated_free() { return {ram_left.load(), vram_left.load()}; }
+
+// Cada perfil medido recusa 1 MiB abaixo do pico e aceita no limite. Sem picos, nada carrega.
 int profile() {
-    fixture = L"whisper";
-    FakeDevice device;
-    Shortcuts input{{bind_key, release_key}, [] { return Memory{1 << 20, 1 << 20}; }, whisper_profile};
-    input.use_source(device.factory());
-    input.use_workers(false, true);
-    input.enable(nullptr, {});
-    input.execute(Action::start, 42, 100);
-    device.feed(20, {0.5f});
-    CHECK(until([&] { input.poll(42); return device.drained() && input.capture()->view().samples >= 2880; }));
-    input.execute(Action::pause, 42, 200);
-    CHECK(until([&] { input.poll(42); return !input.busy(); }));
-    CHECK(std::wstring_view(input.status()) == L"Sem margem de memória — repita ou descarte o trecho");
-    CHECK(input.retained() && children.empty() && device.closed());
+    const Folder folder;
+    use(L"");
+    std::size_t expected = 0;
+    for (const auto& measured : {turbo_profile, large_profile, MemoryProfile{}}) {
+        const Id ram = ram_floor + measured.speech.ram.value_or(1 << 20), vram = vram_floor + measured.speech.vram.value_or(1 << 20);
+        FakeDevice device;
+        Shortcuts input{{bind_key, release_key}, simulated_free, measured};
+        input.use_source(device.factory());
+        input.use_workers(false, true);
+        input.enable(nullptr, {});
+        ram_left = ram - 1;
+        vram_left = vram;
+        input.execute(Action::start, 42, 100);
+        device.feed(20, {0.5f});
+        CHECK(until([&] { input.poll(42); return device.drained() && input.capture()->view().samples >= 2880; }));
+        const auto refused = [&] {
+            return until([&] { input.poll(42); return !input.busy(); }) && input.retained() && children.size() == expected &&
+                std::wstring_view(input.status()) == L"Sem margem de memória — repita ou descarte o trecho";
+        };
+        input.execute(Action::pause, 42, 200);
+        CHECK(refused());
+        ram_left = ram;
+        vram_left = vram - 1;
+        input.execute(Action::pause, 42, 300);
+        CHECK(refused());
+        vram_left = vram;
+        input.execute(Action::pause, 42, 400);
+        if (measured.speech.ram) {
+            CHECK(until([&] { input.poll(42); return !input.busy(); }) && !input.retained() && children.size() == ++expected);
+            CHECK(input.draft().original.starts_with("ação 3200 "));
+        } else {
+            CHECK(refused());
+        }
+        CHECK(exited() && device.closed());
+    }
     return 0;
 }
 } // namespace
