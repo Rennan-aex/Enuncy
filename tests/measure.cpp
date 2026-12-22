@@ -10,6 +10,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <iostream>
 #include <numbers>
 #include <random>
 #include <sstream>
@@ -556,7 +557,7 @@ constexpr const char* real_metrics[]{"primeiro quadro", "carga", "primeira prév
     "pausa ao bruto", "inferência ao bruto", "inferência à saída", "pausa à saída"};
 
 // Falso se a partida falhar. Os tempos entram na tabela de qualquer modo.
-bool start_real(int index, const Clip& clip, bool preview, Trial& times, Peaks& peaks, bool& same) {
+bool start_real(int index, const Clip& clip, bool preview, Trial& times, Peaks& peaks, std::string& text) {
     Tracing tracing(index);
     std::atomic<bool> played = false;
     std::vector<Received> received;
@@ -585,7 +586,7 @@ bool start_real(int index, const Clip& clip, bool preview, Trial& times, Peaks& 
                 const auto words = split(input.preview().text());
                 const auto known = std::count_if(words.begin(), words.end(), [&](const auto& word) {
                     return std::find(clip.words.begin(), clip.words.end(), word) != clip.words.end(); });
-                if (known * 2 >= std::ssize(words)) shown = Clock::now();
+                if (clip.words.empty() || known * 2 >= std::ssize(words)) shown = Clock::now();
             }
             return played && input.capture()->view().samples + 640 >= clip.samples;
         }, limit);
@@ -624,9 +625,8 @@ bool start_real(int index, const Clip& clip, bool preview, Trial& times, Peaks& 
                 peaks.shared = (std::max)(peaks.shared, usage.shared.value_or(0));
                 peaks.vram |= usage.dedicated.has_value();
             }
-    auto text = received.empty() ? std::string{} : received[0].text;
+    text = received.empty() ? std::string{} : received[0].text;
     while (!text.empty() && text.back() == ' ') text.pop_back();
-    same = text == clip.expected;
     return ok && exit;
 }
 
@@ -679,12 +679,13 @@ int real(const std::filesystem::path& folder, std::wstring_view mode) {
         const auto before = sampling.samples().size();
         Trial trial;
         Peaks used;
-        bool same = false;
+        std::string got;
         {
             const Busy load(busy);
-            failures += !start_real(int(i), clips[which], preview, trial, used, same);
+            failures += !start_real(int(i), clips[which], preview, trial, used, got);
             std::this_thread::sleep_for(std::chrono::seconds(rest));
         }
+        const bool same = got == clips[which].expected;
         different += !same;
         const auto all = sampling.samples();
         std::optional<Id> ram, dedicated;
@@ -761,6 +762,56 @@ int real(const std::filesystem::path& folder, std::wstring_view mode) {
     CHECK(!failures && !stopped);
     return 0;
 }
+
+// Um PCM por linha na entrada. Cada um em lote e em tempo real, com e sem o corte de silêncio.
+// Os textos saem só pelo canal de quem chamou. Nada é gravado.
+int quality() {
+    fixture = L"timed";
+    SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED);
+    Sampler sampling;
+    sampler = &sampling;
+    std::string line;
+    int trials = 0, failures = 0;
+    for (int index = 0; std::getline(std::cin, line); ++index) {
+        while (!line.empty() && (line.back() == '\r' || line.back() == '\n')) line.pop_back();
+        const auto bytes = load_file(std::filesystem::path(std::u8string(line.begin(), line.end())));
+        std::vector<std::int16_t> audio(bytes.size() / 2);
+        std::memcpy(audio.data(), bytes.data(), audio.size() * 2);
+        CHECK(!audio.empty());
+        const auto samples = std::make_shared<const std::vector<std::int16_t>>(audio);
+        const Clip clip{"", audio.size(), upsample(audio)};
+        for (const bool live : {false, true})
+            for (const bool whole : {false, true}) {
+                SetEnvironmentVariableW(L"ENUNCY_VAD", whole ? L"whole" : L"");
+                std::string got;
+                std::optional<double> preview, wait;
+                bool ok;
+                if (live) {
+                    Trial trial;
+                    Peaks peaks;
+                    ok = start_real(trials++, clip, true, trial, peaks, got);
+                    preview = trial["primeira prévia"].ms;
+                    wait = trial["pausa ao bruto"].ms;
+                } else {
+                    const auto begin = Clock::now();
+                    const auto result = run_worker({1, 1, 1, 10, 20, Engine::speech}, "", {}, speech_timeout(samples->size()), samples);
+                    wait = std::chrono::duration<double, std::milli>(Clock::now() - begin).count();
+                    ok = result.failure == Failure::none;
+                    got = result.text;
+                    while (!got.empty() && got.back() == ' ') got.pop_back();
+                }
+                failures += !ok;
+                std::replace(got.begin(), got.end(), '\n', ' ');
+                std::replace(got.begin(), got.end(), '\t', ' ');
+                std::printf("%d\t%s-%s\t%d\t%.0f\t%.0f\t%s\n", index, live ? "real" : "lote",
+                    whole ? "inteiro" : "corte", ok, preview.value_or(-1), wait.value_or(-1), got.c_str());
+                std::fflush(stdout);
+            }
+    }
+    sampler = nullptr;
+    CHECK(!failures);
+    return 0;
+}
 } // namespace
 
 int wmain(int argc, wchar_t** argv) {
@@ -771,6 +822,7 @@ int wmain(int argc, wchar_t** argv) {
     if (mode == L"--busy") return spin();
     // Pasta com os PCM e o modo: full, first ou quick.
     if (mode == L"real" && argc == 4) return real(argv[2], argv[3]);
+    if (mode == L"quality") return quality();
     if (mode == L"summary") return summary();
     if (mode == L"process") return process();
     if (mode == L"graphics") return graphics();
