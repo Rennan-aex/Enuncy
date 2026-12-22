@@ -19,6 +19,8 @@ constexpr std::size_t voice_margin = 4800;
 
 // Devolve a voz em ordem, sem margem. Vazio indica silêncio. Ausência de valor indica falha.
 using Detector = std::function<std::optional<std::vector<Interval>>(std::span<const std::int16_t>)>;
+// Definida por quem monta o auxiliar. Usada por uma thread de cada vez.
+Detector make_detector();
 
 enum class Voice { present, absent, failed };
 struct Detection {

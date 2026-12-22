@@ -1,6 +1,7 @@
 #include "detection.hpp"
 #include "protocol.hpp"
 #ifndef REVIEW_HELPER
+#include <cstdio>
 #include <future>
 #include <thread>
 #endif
@@ -67,7 +68,8 @@ int serve(HANDLE in, HANDLE out, Task task) {
 #else
 constexpr auto engine = Engine::speech;
 
-// Detector fictício. O real de C5 depende de autorização e artefato local.
+#ifndef SPEECH_WHISPER
+// Detector fictício do auxiliar padrão.
 std::optional<std::vector<Interval>> find_voice(std::span<const std::int16_t> audio) {
 #ifdef SPEECH_DETECT
     // Quadro com amplitude média tem voz. Amplitude alta em qualquer ponto simula falha.
@@ -86,6 +88,7 @@ std::optional<std::vector<Interval>> find_voice(std::span<const std::int16_t> au
     return std::vector<Interval>{{0, audio.size()}};
 #endif
 }
+#endif
 
 // Junta blocos numerados. Só o último pode ser menor.
 struct Assembly {
@@ -108,7 +111,7 @@ struct Assembly {
 };
 
 #ifndef SPEECH_ENGINE
-// Motor fictício em CPU. O real de C6 depende de autorização e artefatos locais.
+// Motor fictício em CPU, usado pelo auxiliar padrão.
 class Simulator final : public SpeechEngine {
 public:
     Loaded load() override { return {EngineStatus::ready, Device::cpu}; }
@@ -180,7 +183,7 @@ bool glimpse(HANDLE in, HANDLE out, Header h, Loader& loader) {
     // Durante a carga ou sem motor não há prévia. A pausa informa a falha do motor.
     if (loader.status.wait_for(std::chrono::seconds(0)) == std::future_status::ready &&
         loader.status.get() == EngineStatus::ready) {
-        const auto detection = detect(window.audio, find_voice);
+        const auto detection = detect(window.audio, make_detector());
         // O host só escreve durante a inferência para interromper.
         const auto stop = [in] {
             DWORD available{};
@@ -241,8 +244,10 @@ int serve(HANDLE in, HANDLE out, Task task, Loader loader) {
     if (whole && audio.empty()) return error();
     Detection detection{Voice::present, {{0, audio.size()}}};
     // O perfil sem fonte não envia áudio e não tem o que detectar.
-    if (!audio.empty() && !whole) detection = detect(audio, find_voice);
+    if (!audio.empty() && !whole) detection = detect(audio, make_detector());
     if (detection.voice == Voice::failed) {
+        // Sem motor, o detector do mesmo pacote também falha. O motivo do motor é mais útil.
+        if (const auto status = loader.status.get(); status != EngineStatus::ready) return refuse(status);
         send(out, Kind::undetected, task);
         return 1;
     }
@@ -270,14 +275,32 @@ int serve(HANDLE in, HANDLE out, Task task, Loader loader) {
 #endif
 } // namespace
 
+#if !defined(REVIEW_HELPER) && !defined(SPEECH_WHISPER)
+Detector enuncy::make_detector() { return find_voice; }
+#endif
 #if !defined(REVIEW_HELPER) && !defined(SPEECH_ENGINE)
 EngineSetup enuncy::make_engine() { return {std::make_unique<Simulator>(), Device::cpu}; }
 #endif
 
 int main() {
     const auto in = GetStdHandle(STD_INPUT_HANDLE);
-    const auto out = GetStdHandle(STD_OUTPUT_HANDLE);
+    auto out = GetStdHandle(STD_OUTPUT_HANDLE);
     if (GetFileType(in) != FILE_TYPE_PIPE || GetFileType(out) != FILE_TYPE_PIPE) return 1;
+#ifdef SPEECH_WHISPER
+    // O canal fica só com o auxiliar. Uma mensagem impressa pelo motor corromperia o protocolo.
+    HANDLE channel{};
+    const auto self = GetCurrentProcess();
+    std::FILE* ignored{};
+    if (!DuplicateHandle(self, out, self, &channel, 0, FALSE, DUPLICATE_SAME_ACCESS) ||
+        freopen_s(&ignored, "NUL", "w", stdout) || freopen_s(&ignored, "NUL", "w", stderr)) return 1;
+    out = channel;
+    const auto sink = CreateFileW(L"NUL", GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
+                                  OPEN_EXISTING, 0, nullptr);
+    if (sink == INVALID_HANDLE_VALUE || !SetStdHandle(STD_OUTPUT_HANDLE, sink) ||
+        !SetStdHandle(STD_ERROR_HANDLE, sink)) return 1;
+    // Uma falha nativa encerra o processo sem abrir janela.
+    SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX);
+#endif
 #ifndef REVIEW_HELPER
     // Antes da primeira tarefa, que só chega na pausa.
     auto loader = begin_load();
