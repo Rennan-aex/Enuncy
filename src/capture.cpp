@@ -16,8 +16,9 @@ struct Capture::Run {
     const AudioTime started = Clock::now();
     Generation id = 0;
     std::stop_source stop;
-    // Só a thread do host usa este campo.
+    // Só a thread do host usa estes campos.
     std::optional<AudioStatus> ending;
+    std::vector<std::int16_t> samples;
 
     std::mutex mutex;
     CaptureError error = CaptureError::none;
@@ -55,8 +56,11 @@ Capture::~Capture() {
 void Capture::start() {
     if (run_) return;
     view_ = {CaptureState::opening};
+    audio_.reset();
     try {
         auto run = std::make_shared<Run>(limits_);
+        // Reserva o limite antes de abrir a fonte. Nenhuma cópia por crescimento.
+        run->samples.reserve(limits_.samples);
         run->id = run->queue.open().value();
         run_ = run;
         std::thread(record, std::move(run), gate_, factory_).detach();
@@ -73,6 +77,7 @@ void Capture::stop() {
 }
 
 void Capture::cancel() {
+    audio_.reset();
     if (!run_) return;
     run_->stop.request_stop();
     (void)run_->queue.cancel(run_->id);
@@ -95,11 +100,16 @@ const CaptureView& Capture::poll() {
             run.ending = result.status;
             break;
         }
-        view_.samples += frame.valid;
-        for (std::size_t i = 0; i < frame.valid; ++i)
+        const auto kept = (std::min)(frame.valid, limits_.samples - run.samples.size());
+        run.samples.insert(run.samples.end(), frame.samples.begin(), frame.samples.begin() + kept);
+        view_.samples += kept;
+        if (kept < frame.valid) view_.limited = true;
+        for (std::size_t i = 0; i < kept; ++i)
             peak = (std::max)(peak, std::abs(int{frame.samples[i]}));
     }
     if (peak >= 0) view_.peak = peak;
+    if (!run.stop.stop_requested() && run.samples.size() == limits_.samples) view_.limited = true;
+    if (view_.limited && !run.stop.stop_requested()) stop();
 
     std::lock_guard lock(run.mutex);
     if (run.first) {
@@ -112,8 +122,12 @@ const CaptureView& Capture::poll() {
         view_.error = run.error;
         if (run.error == CaptureError::none && *run.ending != AudioStatus::end)
             view_.error = CaptureError::failed;
+        // O trecho já estava completo quando a falha ocorreu.
+        if (view_.limited) view_.error = CaptureError::none;
         view_.state = view_.error == CaptureError::none ? CaptureState::done : CaptureState::failed;
         view_.peak = 0;
+        if (view_.state == CaptureState::done && !run.samples.empty())
+            audio_ = std::make_shared<const std::vector<std::int16_t>>(std::move(run.samples));
         run_.reset();
     }
     return view_;

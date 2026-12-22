@@ -16,7 +16,7 @@ bool hold_first{};
 std::atomic<int> speech{}, reviews{};
 std::atomic<bool> stopped{};
 
-Response simulate(Task task, const std::string& input, std::stop_token token, unsigned) {
+Response simulate(Task task, const std::string& input, std::stop_token token, unsigned, const Audio&) {
     if (task.engine == Engine::speech) {
         if (++speech == 1 && hold_first) {
             speaking.release();

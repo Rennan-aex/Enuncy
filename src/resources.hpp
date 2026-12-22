@@ -37,7 +37,8 @@ public:
 class Resources {
 public:
     explicit Resources(Memory (*probe)() = available_memory) : probe_(probe) {}
-    Response run(Task task, const std::string& text, std::stop_token stop, unsigned timeout);
+    Response run(Task task, const std::string& text, std::stop_token stop, unsigned timeout,
+                 const Audio& audio = {});
     void request() { idle_.request(); }
     // Enquanto há trabalho só a fila de revisão pode acessar reviewer_.
     bool maintain(Id now, int seconds, bool busy);

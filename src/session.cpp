@@ -67,6 +67,14 @@ void Session::resume(Id now_ms) {
     voiced_ = false;
 }
 
+bool Session::retry(Id begin_ms, Id end_ms) {
+    if ((current().phase != Phase::editing && current().phase != Phase::paused) || current().task ||
+        end_ms < begin_ms) return false;
+    invalidate(Phase::paused);
+    active().task = Task{next_task_++, active_, current().version, begin_ms, end_ms, Engine::speech};
+    return true;
+}
+
 void Session::edit(std::string text) {
     const auto phase = current().phase;
     if (phase == Phase::idle || phase == Phase::dictating) return;

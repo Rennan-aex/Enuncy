@@ -14,6 +14,8 @@ using Generation = std::uint64_t;
 constexpr std::size_t sample_rate = 16000;
 using Pcm = std::array<std::int16_t, sample_rate / 50>;
 static_assert(sizeof(Pcm) == 640);
+// Dez minutos por trecho, 30.000 quadros completos.
+constexpr std::size_t segment_limit = 30000 * Pcm{}.size();
 
 struct AudioFrame {
     Generation generation;

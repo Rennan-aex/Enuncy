@@ -1,4 +1,5 @@
 #include "scheduler.hpp"
+#include "audio_queue.hpp"
 #include <algorithm>
 
 namespace enuncy {
@@ -23,7 +24,10 @@ void Scheduler::launch(Lane& lane) {
         lane.result = std::async(std::launch::async,
             [worker = worker_, request = std::move(request), stop = lane.stop.get_token()] {
                 const auto start = Clock::now();
-                auto response = worker(request.task, request.input, stop, 5000);
+                // Mais 1 ms por quadro de 20 ms, até 30 s.
+                const auto frames = request.audio ? request.audio->size() / Pcm{}.size() : 0;
+                auto response = worker(request.task, request.input, stop,
+                                       5000 + static_cast<unsigned>(frames), request.audio);
                 return Completion{request.task, std::move(response), start - request.queued,
                                   Clock::now() - start};
             });
@@ -32,7 +36,7 @@ void Scheduler::launch(Lane& lane) {
     }
 }
 
-void Scheduler::sync(const Session& session) {
+void Scheduler::sync(const Session& session, const Audio& audio) {
     for (auto lane : {&speech_, &review_}) {
         std::erase_if(lane->waiting, [&](const Request& r) {
             return session.pending(r.task.draft) != r.task;
@@ -45,14 +49,14 @@ void Scheduler::sync(const Session& session) {
         if ((speech_.running != task || speech_.stop.stop_requested()) &&
             std::none_of(speech_.waiting.begin(), speech_.waiting.end(),
                          [&](const Request& r) { return r.task == task; }))
-            speech_.waiting.push_back({*task, {}});
+            speech_.waiting.push_back({*task, {}, audio});
     }
     launch(speech_);
     if (!speech_.running && session.current().phase != Phase::dictating) launch(review_);
 }
 
-std::optional<Scheduler::Completion> Scheduler::poll(Session& session) {
-    sync(session);
+std::optional<Scheduler::Completion> Scheduler::poll(Session& session, const Audio& audio) {
+    sync(session, audio);
     for (auto lane : {&speech_, &review_}) {
         if (!lane->running) continue;
         auto& result = lane->result;
@@ -63,7 +67,7 @@ std::optional<Scheduler::Completion> Scheduler::poll(Session& session) {
         lane->running.reset();
         // IDs podem se repetir após substituir a sessão inteira.
         if (lane->stop.stop_requested()) {
-            sync(session);
+            sync(session, audio);
             continue;
         }
         auto& response = done.response;
@@ -72,11 +76,13 @@ std::optional<Scheduler::Completion> Scheduler::poll(Session& session) {
             if (session.current().task == task) session.focus_changed(0);
             if (task.engine == Engine::review) response.text.clear();
         }
+        done.saved = task.engine == Engine::speech && !response.text.empty() &&
+            session.pending(task.draft) == task;
         done.intent = session.complete(task, response.text);
         if (task.engine == Engine::speech) {
             if (auto next = session.pending(task.draft)) {
                 if (response.failure == Failure::none)
-                    review_.waiting.push_back({*next, response.text});
+                    review_.waiting.push_back({*next, response.text, {}});
                 else
                     session.complete(*next, std::nullopt);
             }

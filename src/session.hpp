@@ -42,6 +42,8 @@ public:
     void pause(Id now_ms);
     void edit(std::string text);
     void resume(Id now_ms);
+    // Repete a fala de um trecho que ainda não entrou no rascunho.
+    bool retry(Id begin_ms, Id end_ms);
     void cancel();
     void interrupt();
     std::optional<SimulatedIntent> confirm(Id now_ms);

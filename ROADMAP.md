@@ -27,12 +27,12 @@ Atualize o progresso na própria entrega, distinguindo plano pronto de bloco imp
 
 ## Bloco C · Captura e ditado local
 
-Após o [planejamento de C0](docs/plans/c0.md), C1 validou a fila e C2 a conversão contínua, ambas com dados sintéticos. C3 ligou a fonte WASAPI ao host em modo local explícito e foi validada com fonte falsa. Um [ensaio curto com microfone real](docs/plans/c0.md#ensaio-com-microfone-real) passou em um dispositivo, com cenários físicos ainda pendentes. A próxima etapa é C4. O aceite físico e a medição de recursos permanecem pendentes.
+Após o [planejamento de C0](docs/plans/c0.md), C1 validou a fila e C2 a conversão contínua, ambas com dados sintéticos. C3 ligou a fonte WASAPI ao host em modo local explícito e foi validada com fonte falsa. Um [ensaio curto com microfone real](docs/plans/c0.md#ensaio-com-microfone-real) passou em um dispositivo, com cenários físicos ainda pendentes. C4 levou o áudio ao auxiliar fictício com nova tentativa após falha e foi validada com dados sintéticos. A próxima etapa é C5. O aceite físico e a medição de recursos permanecem pendentes.
 
 - [x] C1 — Fila de áudio em memória
 - [x] C2 — Conversão e continuidade
 - [x] C3 — Fonte WASAPI e privacidade, com cenários físicos pendentes
-- [ ] C4 — Transporte e recuperação
+- [x] C4 — Transporte e recuperação
 - [ ] C5 — Detecção de fala
 - [ ] C6 — Transcrição integral direta
 - [ ] C7 — Prévia progressiva
