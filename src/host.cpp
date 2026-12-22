@@ -15,16 +15,18 @@ constexpr UINT callback = WM_APP + 1;
 constexpr UINT shortcut = WM_APP + 2;
 constexpr UINT toggle = 1, quit = 2, startup = 3, pause = 4, unload = 5, discard = 6, recover = 7, preview = 8;
 
-// Uma linha com o fim do texto, que é a parte mais recente.
-std::wstring line(const std::string& text) {
-    constexpr std::size_t longest = 240;
+// O fim do texto, que é a parte mais recente. breaks conserva as quebras de linha.
+std::wstring tail(std::string_view text, std::size_t longest, bool breaks) {
     std::wstring wide(text.size(), L'\0');
     wide.resize(MultiByteToWideChar(CP_UTF8, 0, text.data(), static_cast<int>(text.size()),
                                     wide.data(), static_cast<int>(wide.size())));
-    for (auto& c : wide) if (c < L' ') c = L' ';
+    for (auto& c : wide) if (c < L' ' && !(breaks && c == L'\n')) c = L' ';
     if (wide.size() <= longest) return wide;
-    const auto space = wide.find(L' ', wide.size() - longest);
-    return L"…" + wide.substr(space == std::wstring::npos ? wide.size() - longest : space);
+    auto begin = wide.size() - longest;
+    if (const auto space = wide.find_first_of(L" \n", begin); space != std::wstring::npos) begin = space;
+    // Sem espaço, o corte não pode dividir um caractere.
+    else if (IS_LOW_SURROGATE(wide[begin])) ++begin;
+    return L"…" + wide.substr(begin);
 }
 
 struct Host {
@@ -39,9 +41,12 @@ struct Host {
     bool closing = false;
     bool menu_open = false;
     int result = 0;
-    Shortcuts input{Keys{shell.bind, shell.release}, available_memory, shell.profile};
+    Shortcuts input{Keys{shell.bind, shell.release}, shell.memory, shell.speech};
     Buttons buttons{};
     HWND indicator{};
+
+    bool local() const { return !shell.speech.model.empty(); }
+    std::wstring title() const { return L"Enuncy LOCAL | " + shell.speech.model + L" | nada é enviado"; }
 
     // Falso quando o usuário pode não estar vendo o estado do microfone.
     bool display() const {
@@ -54,14 +59,16 @@ struct Host {
             const int level = view.peak ? std::clamp(
                 static_cast<int>(std::ceil(8 + 20 * std::log10(view.peak / 32768.0) / 6)), 0, 8) : 0;
             const auto first = view.latency ? std::to_wstring(view.latency->count()) + L" ms" : L"—";
-            swprintf_s(text, L"Enuncy MICROFONE | %s | %02llu:%02llu,%llu | Nível %s%s | Início %s | Confirmações: %u",
+            swprintf_s(text, L"MICROFONE | %s | %02llu:%02llu,%llu | Nível %s%s | Início %s | Confirmações: %u",
                 input.status(), tenths / 600, tenths / 10 % 60, tenths % 10,
                 std::wstring(level, L'█').c_str(), std::wstring(8 - level, L'░').c_str(),
                 first.c_str(), input.confirmations());
-            std::wstring shown = text;
+            std::wstring shown = (local() ? title() + L"\n" : L"Enuncy ") + text;
             const auto& glimpse = input.preview();
             if (glimpse.failed()) shown += L"\nPrévia indisponível — a pausa transcreve o trecho inteiro";
-            else if (!glimpse.text().empty()) shown += L"\nPrévia: " + line(glimpse.text());
+            else if (!glimpse.text().empty()) shown += L"\nPrévia: " + tail(glimpse.text(), 240, false);
+            // Só no modo local o texto vem da fala.
+            if (local()) if (const auto said = input.transcript(); !said.empty()) shown += L"\n\n" + tail(said, 600, true);
             return shell.indicate(indicator, shown.c_str()) && IsWindowVisible(indicator);
         } else {
             swprintf_s(text, L"Enuncy TESTE | %s | Confirmações: %u", input.status(), input.confirmations());
@@ -119,7 +126,7 @@ struct Host {
         const bool suspended = settings.suspended;
         const auto popup = CreatePopupMenu();
         if (!popup ||
-            !AppendMenuW(popup, MF_GRAYED, 0, shell.source ?
+            !AppendMenuW(popup, MF_GRAYED, 0, local() ? title().c_str() : shell.source ?
                 L"Enuncy — teste local com microfone, sem envio" : L"Enuncy — teste sem áudio ou envio") ||
             !AppendMenuW(popup, MF_GRAYED, 0, input.status()) ||
             !AppendMenuW(popup, MF_SEPARATOR, 0, nullptr) ||
@@ -304,13 +311,14 @@ int serve(Host& host, HINSTANCE module) {
     if (icon.hIcon && host.install()) {
         if (host.shell.test_profile) {
             host.indicator = CreateWindowExW(WS_EX_TOPMOST | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW,
-                L"STATIC", L"", WS_POPUP | WS_VISIBLE | WS_BORDER | SS_CENTER |
+                L"STATIC", L"", WS_POPUP | WS_VISIBLE | WS_BORDER | (host.local() ? SS_LEFT : SS_CENTER) |
                     (host.shell.source ? SS_NOPREFIX : SS_CENTERIMAGE),
-                20, 20, host.shell.source ? 900 : 500, host.shell.source ? 84 : 44, nullptr, nullptr, module, nullptr);
+                20, 20, host.shell.source ? 900 : 500, host.local() ? 220 : host.shell.source ? 84 : 44, nullptr, nullptr, module, nullptr);
             if (!host.indicator) host.close(1);
         }
         if (!host.closing && (host.shell.test_profile || (host.preferences && host.preferences->writable()))) {
-            host.input.use_workers(host.shell.test_profile, host.shell.source != nullptr);
+            // O texto direto é o resultado do modo local. Não há revisor real.
+            host.input.use_workers(host.shell.test_profile && !host.local(), host.shell.source != nullptr);
             if (host.shell.source) host.input.use_source(host.shell.source);
             host.input.use_preview(host.shell.preview);
             receiver = &host;

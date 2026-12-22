@@ -47,6 +47,13 @@ struct Attributes {
     ~Attributes() { if (list) DeleteProcThreadAttributeList(list); }
 };
 
+// Barras no fim dobram para não escapar a aspa. Um caminho do Windows não contém aspas.
+std::wstring quoted(const std::wstring& argument) {
+    const auto last = argument.find_last_not_of(L'\\');
+    const auto slashes = argument.size() - (last == argument.npos ? 0 : last + 1);
+    return L"\"" + argument + std::wstring(slashes, L'\\') + L"\"";
+}
+
 struct Child {
     Handle job, process, input, output;
 
@@ -55,13 +62,14 @@ struct Child {
         if (process.value) WaitForSingleObject(process.value, 1000);
     }
 
-    bool launch(Engine engine) {
+    bool launch(Engine engine, const SpeechHelper& helper = {}) {
         wchar_t path[32768];
         const auto length = GetModuleFileNameW(nullptr, path, 32768);
         if (!length || length >= 32768) return false;
         const auto dir = std::filesystem::path(path).parent_path();
-        auto exe = dir / (engine == Engine::speech ? L"enuncy_speech.exe" : L"enuncy_review.exe");
+        auto exe = dir / (engine == Engine::speech ? helper.executable : L"enuncy_review.exe");
         std::wstring args;
+        if (engine == Engine::speech) for (const auto& argument : helper.arguments) args += L" " + quoted(argument);
 #ifdef WORKER_TEST
         if (fixture == L"missing") exe = dir / L"missing-directory" / L"absent.exe";
         else if (fixture == L"partial") exe = dir / L"review_barrier.exe";
@@ -367,9 +375,9 @@ Response run_worker(Task task, const std::string& input, std::stop_token stop, u
 
 struct Transcriber::State : Child {};
 
-bool Transcriber::launch() {
+bool Transcriber::launch(const SpeechHelper& helper) {
     auto state = std::make_shared<State>();
-    if (state->launch(Engine::speech)) state_ = std::move(state);
+    if (state->launch(Engine::speech, helper)) state_ = std::move(state);
     return state_ != nullptr;
 }
 

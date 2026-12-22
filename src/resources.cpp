@@ -129,7 +129,7 @@ void Resources::prepare(bool previews) {
             // Sem folga para a prévia, a fala segue no modo direto.
             if (!previewing) ready.claim = feed ? claim(profile_.speech) : admit(profile_.speech);
             // Sem margem ou sem processo, a pausa tenta de novo e informa o motivo.
-            if (ready.claim) ready.speech.launch();
+            if (ready.claim) ready.speech.launch(setup_.helper);
             if (!feed) return ready;
             if (!previewing) {
                 feed->refuse();
@@ -137,7 +137,7 @@ void Resources::prepare(bool previews) {
                 // A falha da prévia não chega à transcrição. Outro processo assume, sem novas prévias.
                 ready.speech = {};
                 ready.claim.reset();
-                if (!feed->dropped() && (ready.claim = claim(profile_.speech))) ready.speech.launch();
+                if (!feed->dropped() && (ready.claim = claim(profile_.speech))) ready.speech.launch(setup_.helper);
             }
             return ready;
         });
@@ -210,7 +210,9 @@ Response Resources::run(Task task, const std::string& text, std::stop_token stop
     if (closing.valid()) closing.wait();
     const auto held = admit(profile_.speech);
     if (!held) return {Failure::resources};
-    return run_worker(task, text, stop, timeout, audio);
+    Transcriber speech;
+    if (!speech.launch(setup_.helper)) return {Failure::launch};
+    return speech.run(task, stop, timeout, audio);
 }
 
 bool Resources::maintain(Id now, int seconds, bool busy) {

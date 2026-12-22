@@ -11,8 +11,8 @@ std::wstring variable(const wchar_t* name) {
 }
 } // namespace
 
-// whisper.cpp b5907, CUDA 12.4 x64. Só em bancada, enquanto o host não oferece a escolha.
-WhisperSetup enuncy::whisper_setup() {
+// whisper.cpp b5907, CUDA 12.4 x64.
+WhisperSetup enuncy::whisper_setup(const std::filesystem::path& folder, std::wstring_view model) {
     EngineFiles files{"1.9.6", {
         {L"cuda\\ggml-base.dll", 698880},
         {L"cuda\\ggml.dll", 60416},
@@ -24,10 +24,15 @@ WhisperSetup enuncy::whisper_setup() {
         {L"cuda\\ggml-cuda.dll", 681573376}},
         {L"ggml-large-v3-turbo.bin", 1624555275},
         {L"vad.bin", 885098}};
-    const auto model = variable(L"ENUNCY_MODEL");
     if (model == L"large") files.model = {L"ggml-large-v3-q8_0.bin", 1656538283};
     // Um nome desconhecido não pode virar outro modelo em silêncio.
-    const bool known = model.empty() || model == L"turbo" || model == L"large";
-    return {known ? variable(L"ENUNCY_ENGINE_DIR") : std::wstring{}, std::move(files), Device::gpu,
-            variable(L"ENUNCY_VAD") != L"whole"};
+    const bool known = model == L"turbo" || model == L"large";
+    return {known ? folder : std::filesystem::path{}, std::move(files)};
+}
+
+WhisperSetup enuncy::whisper_setup() {
+    const auto model = variable(L"ENUNCY_MODEL");
+    auto setup = whisper_setup(variable(L"ENUNCY_ENGINE_DIR"), model.empty() ? L"turbo" : model);
+    setup.cut = variable(L"ENUNCY_VAD") != L"whole";
+    return setup;
 }

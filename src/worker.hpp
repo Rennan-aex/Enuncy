@@ -35,6 +35,12 @@ struct PreviewReply {
     std::string text;
 };
 
+// Executável na pasta do host e seus argumentos, sem aspas.
+struct SpeechHelper {
+    std::wstring executable = L"enuncy_speech.exe";
+    std::vector<std::wstring> arguments{};
+};
+
 // A fila de revisão tem acesso exclusivo até devolver o resultado ao host.
 class Reviewer {
     struct State;
@@ -53,7 +59,7 @@ class Transcriber {
     struct State;
     std::shared_ptr<State> state_;
 public:
-    bool launch();
+    bool launch(const SpeechHelper& helper = {});
     explicit operator bool() const { return state_ != nullptr; }
     // Uma janela por vez, antes de run. Texto vazio indica que não há prévia nova.
     // pause interrompe a inferência e conserva o processo. Após uma falha, descartar o objeto.

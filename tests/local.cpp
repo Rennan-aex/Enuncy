@@ -1,0 +1,381 @@
+// Modo local explícito com a janela real, processos reais, a DLL falsa e a fonte falsa.
+#include "fake_source.hpp"
+#include "host.hpp"
+#include "local.hpp"
+
+#include <algorithm>
+#include <cstdio>
+#include <filesystem>
+
+using namespace enuncy;
+#define CHECK(expr) do { if (!(expr)) { std::fprintf(stderr, "falha na linha %d: %s\n[%ls]\n", \
+    __LINE__, #expr, seen().c_str()); return false; } } while (false)
+
+namespace enuncy {
+std::wstring fixture;
+std::mutex watch;
+std::vector<HANDLE> children;
+std::vector<std::wstring> images;
+void observe(HANDLE process) {
+    HANDLE copy{};
+    DuplicateHandle(GetCurrentProcess(), process, GetCurrentProcess(), &copy, 0, FALSE, DUPLICATE_SAME_ACCESS);
+    wchar_t path[32768]{};
+    DWORD size = 32768;
+    QueryFullProcessImageNameW(process, 0, path, &size);
+    std::lock_guard lock(watch);
+    children.push_back(copy);
+    images.push_back(std::filesystem::path(path).filename().wstring());
+}
+void before_payload() {}
+}
+
+namespace {
+namespace fs = std::filesystem;
+enum { start, pause, confirm, cancel };
+constexpr auto absent_start = L"Motor de fala ausente — retome ou cancele";
+
+std::string_view scenario;
+FakeDevice device;
+std::atomic<HWND> tray = nullptr;
+std::atomic<bool> hidden = false, invalid = false;
+std::atomic<int> confirmations = 0;
+std::atomic<Id> ram_left = 8192, vram_left = 8192;
+std::mutex text_mutex;
+std::wstring last;
+bool overflow = false;
+
+std::wstring seen() {
+    std::lock_guard lock(text_mutex);
+    return last;
+}
+bool shows(const wchar_t* part) { return seen().find(part) != std::wstring::npos; }
+// O bruto vem depois de uma linha vazia. A prévia nunca usa esse lugar.
+std::wstring transcript() {
+    const auto text = seen();
+    const auto at = text.find(L"\n\n");
+    return at == text.npos ? std::wstring{} : text.substr(at + 2);
+}
+
+Memory simulated_free() { return {ram_left.load(), vram_left.load()}; }
+HWND WINAPI foreground() { return reinterpret_cast<HWND>(42); }
+BOOL WINAPI bind_key(HWND, int, UINT, UINT) { return TRUE; }
+BOOL WINAPI release_key(HWND, int) { return TRUE; }
+UINT WINAPI register_message(LPCWSTR) { return WM_APP + 50; }
+BOOL WINAPI notify(DWORD action, PNOTIFYICONDATAW icon) {
+    if (action == NIM_SETVERSION) tray = icon->hWnd;
+    return TRUE;
+}
+BOOL WINAPI indicate(HWND window, LPCWSTR text) {
+    if (hidden) return FALSE;
+    const std::wstring_view view(text);
+    // O texto direto nunca aparece com o microfone aberto nem em repouso.
+    for (const auto state : {L"| Gravando", L"| Abrindo microfone |", L"| Finalizando captura |", L"| Repouso |"})
+        if (view.find(state) != view.npos && view.find(L"\n\n") != view.npos) invalid = true;
+    if (const auto at = view.find(L"Confirmações: "); at != view.npos) confirmations = _wtoi(text + at + 14);
+    RECT area{}, need{};
+    GetClientRect(window, &area);
+    need.right = area.right;
+    if (const auto dc = GetDC(window)) {
+        DrawTextW(dc, text, -1, &need, DT_CALCRECT | DT_WORDBREAK | DT_NOPREFIX);
+        ReleaseDC(window, dc);
+        if (need.bottom > area.bottom) overflow = true;
+    }
+    {
+        std::lock_guard lock(text_mutex);
+        last = view;
+    }
+    return SetWindowTextW(window, text);
+}
+
+template<class Check>
+bool until(Check check, Id limit_ms = 10000) {
+    const auto end = GetTickCount64() + limit_ms;
+    while (!check()) {
+        if (GetTickCount64() > end) return false;
+        Sleep(2);
+    }
+    return true;
+}
+bool exited() {
+    std::lock_guard lock(watch);
+    return std::all_of(children.begin(), children.end(),
+        [](HANDLE child) { return WaitForSingleObject(child, 0) == WAIT_OBJECT_0; });
+}
+std::size_t created(const wchar_t* image = nullptr) {
+    std::lock_guard lock(watch);
+    return image ? std::count(images.begin(), images.end(), image) : images.size();
+}
+// Só a geração vigente do mapa aceita a mensagem interna de atalho.
+void press(unsigned action) {
+    for (WPARAM generation = 0; generation < 32; ++generation)
+        PostMessageW(tray, WM_APP + 2, generation << 8 | action, 42);
+}
+
+struct Folder {
+    fs::path root = fs::temp_directory_path() / (L"Enuncy modo ação " + std::to_wstring(GetCurrentProcessId()));
+    Folder() {
+        wchar_t self[32768];
+        GetModuleFileNameW(nullptr, self, 32768);
+        const auto dll = fs::path(self).parent_path() / L"fake_whisper.dll";
+        fs::create_directories(root / L"cuda");
+        for (const auto name : {L"ggml-base.dll", L"ggml.dll", L"whisper.dll", L"ggml-cpu-haswell.dll", L"ggml-cuda.dll"})
+            fs::copy_file(dll, root / L"cuda" / name, fs::copy_options::overwrite_existing);
+        fill(L"modelo.bin", 32);
+        fill(L"vad.bin", 16);
+        SetEnvironmentVariableW(L"ENUNCY_FAKE_BYTES", std::to_wstring(fs::file_size(dll)).c_str());
+        // Restos de bancada que o modo local deve ignorar.
+        SetEnvironmentVariableW(L"ENUNCY_ENGINE_DIR", L"C:\\pasta que não existe");
+        SetEnvironmentVariableW(L"ENUNCY_MODEL", L"large");
+        SetEnvironmentVariableW(L"ENUNCY_VAD", L"whole");
+    }
+    ~Folder() {
+        until(exited);
+        std::error_code ignored;
+        fs::remove_all(root, ignored);
+    }
+    void fill(const wchar_t* name, std::size_t bytes) const {
+        FILE* file{};
+        if (_wfopen_s(&file, (root / name).c_str(), L"wb")) return;
+        const std::string content(bytes, 'x');
+        std::fwrite(content.data(), 1, bytes, file);
+        std::fclose(file);
+    }
+};
+Folder* folder = nullptr;
+
+// Um segundo, com voz só no meio.
+void speak() {
+    device.feed(40, {0.f});
+    device.feed(20, {0.5f});
+    device.feed(40, {0.f});
+}
+// O conversor retém o fim do trecho até a fonte fechar.
+bool spoken() { return until([] { return device.drained() && shows(L"| Gravando | 00:00,9 |"); }, 4000); }
+bool dictate(unsigned action = start) {
+    speak();
+    const int opens = device.opens;
+    press(action);
+    return until([&] { return device.opens == opens + 1; }) && spoken();
+}
+bool paused(const wchar_t* status = L"| Pausa |") {
+    return until([&] { return device.closed() && shows(status); });
+}
+bool quiet() {
+    const int attempts = device.attempts, reads = device.reads;
+    const auto processes = created();
+    Sleep(150);
+    return attempts == device.attempts && reads == device.reads && device.closed() && processes == created();
+}
+
+// Pasta com espaço e acentos, ambiente de bancada definido, prévia ligada.
+bool bundle() {
+    CHECK(dictate());
+    press(pause);
+    CHECK(paused());
+    // Todas as amostras, parâmetros de A6 e corte, apesar de ENUNCY_VAD e ENUNCY_MODEL.
+    CHECK(transcript().starts_with(L"ação 16000 ") && transcript().ends_with(L" A6 corte "));
+    CHECK(created() == 1 && created(L"speech_whisper.exe") == 1 && until(exited));
+    CHECK(shows(L"Enuncy LOCAL | Turbo | nada é enviado\nMICROFONE | Pausa |"));
+    return true;
+}
+
+bool margin() {
+    const Id ram = ram_floor + *turbo_profile.speech.ram, vram = vram_floor + *turbo_profile.speech.vram;
+    ram_left = ram - 1;
+    vram_left = vram;
+    const auto refused = L"| Sem margem de memória — repita ou descarte o trecho |";
+    CHECK(dictate());
+    press(pause);
+    CHECK(paused(refused) && !created());
+    ram_left = ram;
+    vram_left = vram - 1;
+    press(pause);
+    Sleep(200);
+    CHECK(paused(refused) && !created());
+    vram_left = vram;
+    press(pause);
+    CHECK(until([] { return shows(L"| Pausa |"); }) && transcript().starts_with(L"ação 16000 "));
+    CHECK(created() == 1 && device.attempts == 1);
+    return true;
+}
+
+bool files() {
+    const auto& root = folder->root;
+    const auto aside = root / L"guardado";
+    for (const auto name : {L"modelo.bin", L"vad.bin", L"cuda/ggml-base.dll", L"cuda/ggml.dll", L"cuda/whisper.dll",
+                            L"cuda/ggml-cpu-haswell.dll", L"cuda/ggml-cuda.dll"}) {
+        fs::rename(root / name, aside);
+        press(start);
+        CHECK(until([] { return shows(absent_start); }));
+        // Retomar também confere antes de abrir.
+        press(pause);
+        CHECK(quiet() && shows(absent_start) && !device.attempts && !created());
+        press(cancel);
+        CHECK(until([] { return shows(L"| Repouso |"); }));
+        fs::rename(aside, root / name);
+    }
+    folder->fill(L"modelo.bin", 31);
+    press(start);
+    CHECK(until([] { return shows(absent_start); }) && quiet() && !device.attempts && !created());
+    folder->fill(L"modelo.bin", 32);
+
+    // Sem margem para a carga antecipada, o arquivo some antes de o auxiliar nascer na pausa.
+    ram_left = 0;
+    CHECK(dictate(pause));
+    fs::rename(root / L"modelo.bin", aside);
+    ram_left = 8192;
+    press(pause);
+    CHECK(paused(L"| Motor de fala ausente — repita ou descarte o trecho |") && created() == 1);
+    fs::rename(aside, root / L"modelo.bin");
+    press(pause);
+    CHECK(until([] { return shows(L"| Pausa |"); }) && transcript().starts_with(L"ação 16000 "));
+    CHECK(device.attempts == 1 && created() == 2);
+    return true;
+}
+
+bool flow() {
+    CHECK(dictate());
+    press(pause);
+    CHECK(paused() && transcript().starts_with(L"ação 16000 "));
+    const auto first = transcript();
+    CHECK(dictate(pause) && transcript().empty());
+    press(pause);
+    CHECK(paused() && until([&] { return transcript().size() > first.size(); }));
+    // Dois trechos na ordem, sem contexto do anterior.
+    CHECK(transcript() == first + first);
+    press(cancel);
+    CHECK(until([] { return shows(L"| Repouso |"); }) && transcript().empty() && !confirmations);
+    // Um processo por trecho e nenhum revisor.
+    CHECK(created() == 2 && created(L"speech_whisper.exe") == 2 && until(exited) && quiet());
+    return true;
+}
+
+bool confirmation() {
+    CHECK(dictate());
+    press(pause);
+    CHECK(paused());
+    for (int i = 0; i < 10; ++i) press(confirm);
+    CHECK(until([] { return confirmations == 1 && shows(L"| Repouso |"); }) && transcript().empty());
+    // Confirmar durante a gravação também espera o texto.
+    CHECK(dictate());
+    for (int i = 0; i < 10; ++i) press(confirm);
+    CHECK(until([] { return confirmations == 2; }) && quiet() && confirmations == 2);
+    CHECK(created() == 2 && created(L"enuncy_review.exe") == 0);
+    return true;
+}
+
+bool text() {
+    SetEnvironmentVariableW(L"ENUNCY_FAKE", L"lines");
+    CHECK(dictate());
+    press(pause);
+    CHECK(paused() && transcript() == L"primeira ação\nsegunda linha ");
+    press(cancel);
+    CHECK(until([] { return shows(L"| Repouso |"); }) && transcript().empty());
+    SetEnvironmentVariableW(L"ENUNCY_FAKE", L"long");
+    CHECK(dictate());
+    press(pause);
+    CHECK(paused());
+    // Só o fim, sem partir palavra, e tudo cabe na janela.
+    const auto shown = transcript();
+    CHECK(shown.starts_with(L"… fração ") && shown.ends_with(L" fração fim ") && shown.size() <= 601 && shown.size() > 580);
+    CHECK(!overflow);
+    return true;
+}
+
+bool indicator() {
+    CHECK(dictate());
+    hidden = true;
+    CHECK(until([] { return device.closed(); }) && quiet());
+    press(pause);
+    CHECK(quiet() && device.attempts == 1);
+    hidden = false;
+    CHECK(quiet() && device.attempts == 1 && until(exited));
+    return true;
+}
+
+bool idle() {
+    PostMessageW(tray, WM_APP + 1, 0, MAKELPARAM(NIN_SELECT, 1));
+    Sleep(100);
+    PostMessageW(tray, WM_CANCELMODE, 0, 0);
+    CHECK(quiet() && !device.attempts && !created() && shows(L"Enuncy LOCAL | Turbo | nada é enviado"));
+    return true;
+}
+
+// Sem o pedido explícito, os restos de bancada não ligam o motor.
+bool isolation() {
+    CHECK(dictate());
+    press(pause);
+    CHECK(paused() && transcript().empty());
+    CHECK(shows(L"Enuncy MICROFONE | Pausa |") && !shows(L"LOCAL") && !shows(L"Turbo"));
+    CHECK(created(L"enuncy_speech.exe") == 1 && created(L"enuncy_review.exe") == 1 && created() == 2);
+    return true;
+}
+
+bool arguments() {
+    wchar_t self[32768];
+    GetModuleFileNameW(nullptr, self, 32768);
+    const auto program = fs::path(self).parent_path() / L"enuncy.exe";
+    for (const auto line : {L"--local", L"--local pasta", L"--local \"\"", L"--local \\pasta", L"--local C:pasta",
+                            L"--local C:\\pasta sobra", L"--Local C:\\pasta", L"C:\\pasta --local", L"--local=C:\\pasta",
+                            L"--capture-test C:\\pasta"}) {
+        auto command = L"\"" + program.wstring() + L"\" " + line;
+        STARTUPINFOW startup{sizeof startup};
+        PROCESS_INFORMATION child{};
+        CHECK(CreateProcessW(program.c_str(), command.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &startup, &child));
+        DWORD code = 0;
+        const bool ended = WaitForSingleObject(child.hProcess, 5000) == WAIT_OBJECT_0;
+        if (ended) GetExitCodeProcess(child.hProcess, &code);
+        else TerminateProcess(child.hProcess, 1);
+        CloseHandle(child.hThread);
+        CloseHandle(child.hProcess);
+        if (code != 2) std::fprintf(stderr, "argumentos %ls\n", line);
+        CHECK(ended && code == 2);
+    }
+    return true;
+}
+
+bool drive() {
+    CHECK(until([] { return tray != nullptr && shows(L"| Repouso |"); }) && quiet() && !device.attempts && !created());
+    if (scenario == "bundle") return bundle();
+    if (scenario == "margin") return margin();
+    if (scenario == "files") return files();
+    if (scenario == "flow") return flow();
+    if (scenario == "confirm") return confirmation();
+    if (scenario == "text") return text();
+    if (scenario == "indicator") return indicator();
+    if (scenario == "idle") return idle();
+    if (scenario == "isolation") return isolation();
+    return false;
+}
+} // namespace
+
+int main(int argc, char** argv) {
+    if (argc != 2) return 1;
+    scenario = argv[1];
+    if (scenario == "arguments") return arguments() ? 0 : 1;
+    Folder engine;
+    folder = &engine;
+    const auto name = L"Local\\Enuncy.Local." + std::to_wstring(GetCurrentProcessId());
+    Shell shell{name.c_str(), register_message, notify};
+    shell.test_profile = true;
+    shell.source = device.factory();
+    shell.foreground = foreground;
+    shell.indicate = indicate;
+    shell.bind = bind_key;
+    shell.release = release_key;
+    shell.mouse = false;
+    shell.memory = simulated_free;
+    if (scenario != "isolation") shell.speech = local_setup(engine.root, L"speech_whisper.exe");
+    bool driven = false;
+    std::thread driver([&] {
+        driven = drive();
+        until([] { return tray != nullptr; });
+        PostMessageW(tray, WM_CLOSE, 0, 0);
+    });
+    const int result = run_host(shell);
+    driver.join();
+    const bool clean = until(exited) && device.closed() && !device.violations && !invalid;
+    if (!clean) std::fprintf(stderr, "saída com processo, fonte ou texto fora de hora\n");
+    for (const auto child : children) CloseHandle(child);
+    return result || !driven || !clean;
+}

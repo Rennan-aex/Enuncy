@@ -2,6 +2,7 @@
 #include "engine.hpp"
 
 #include <filesystem>
+#include <string_view>
 #include <vector>
 
 namespace enuncy {
@@ -23,6 +24,12 @@ struct WhisperSetup {
     // VAD interno do motor, como em A6. Sem ele, o trecho segue inteiro após a detecção.
     bool cut = true;
 };
-// Definida por quem monta o auxiliar. Pasta vazia indica motor ausente.
+// Definidas por quem monta o auxiliar. Pasta vazia indica motor ausente.
+// Só a bancada usa a primeira, que lê o ambiente. A segunda ignora o ambiente e segue A6.
 WhisperSetup whisper_setup();
+WhisperSetup whisper_setup(const std::filesystem::path& folder, std::wstring_view model);
+// Pasta absoluta com cada arquivo no tamanho esperado. Não abre nenhum deles.
+bool present(const WhisperSetup& setup);
+// Argumento que leva a pasta e o modelo do host ao auxiliar.
+constexpr wchar_t engine_option[] = L"--engine";
 } // namespace enuncy
