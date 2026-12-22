@@ -4,6 +4,7 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace enuncy {
 using Id = std::uint64_t;
@@ -18,12 +19,28 @@ struct Task {
     bool operator==(const Task&) const = default;
 };
 
+// Um intervalo entre início ou retomada e pausa. A posição na lista é a ordem da fala.
+struct Segment {
+    // Muda a cada repetição. Um retorno só entra se coincidir por inteiro.
+    Task task;
+    std::string text{};
+    bool waiting = true;
+    // Falso depois de uma edição, que substitui o que já existia no texto editável.
+    bool shown = true;
+};
+
 struct Draft {
     Phase phase = Phase::idle;
     Id destination = 0;
     Id version = 0;
     std::string original, suggestion, editable;
+    // A tarefa pendente mais recente. Outros trechos podem estar em segments.
     std::optional<Task> task;
+    std::vector<Segment> segments;
+    // Última edição. Só trechos posteriores a ela entram depois deste texto.
+    std::string base;
+    // Um trecho falhou ou veio sem fala desde a última decisão. Impede confirmar enquanto houver espera.
+    bool notice = false;
 };
 
 struct SimulatedIntent {
@@ -40,15 +57,27 @@ public:
     const Draft& current() const { return drafts_.at(active_); }
     Id draft() const { return active_; }
     std::optional<Task> pending(Id draft) const { return drafts_.at(draft).task; }
+    // Falso para retorno repetido, cancelado, substituído ou de outra versão.
+    bool expects(const Task& task) const;
+    // Texto do último trecho do rascunho, usado na revisão.
+    std::string latest(Id draft) const;
     bool select(Id draft);
     void start(Id now_ms);
-    void pause(Id now_ms);
+    // Verdadeiro se o trecho tem fala e aguarda transcrição.
+    bool pause(Id now_ms);
     void edit(std::string text);
-    void resume(Id now_ms);
-    // Repete a fala de um trecho que ainda não entrou no rascunho.
+    // Não espera os trechos anteriores, que continuam válidos.
+    // seen indica que a pessoa já podia ver os avisos anteriores.
+    void resume(Id now_ms, bool seen = true);
+    // Repete a fala de um trecho que ainda não entrou no rascunho, na posição original.
     bool retry(Id begin_ms, Id end_ms, bool whole = false);
     void cancel();
+    // Encerra só o trecho em gravação.
+    void abandon();
+    // Encerra a gravação e todas as tarefas do rascunho atual.
     void interrupt();
+    // Um erro exige nova confirmação, mesmo com texto aproveitado.
+    void hold(Id draft);
     std::optional<SimulatedIntent> confirm(Id now_ms);
 
     void focus_changed(Id destination);
@@ -59,6 +88,7 @@ public:
 private:
     Draft& active() { return drafts_.at(active_); }
     void invalidate(Phase next);
+    static void refresh(Draft& draft);
     std::optional<SimulatedIntent> finish();
 
     bool require_pause_, review_;

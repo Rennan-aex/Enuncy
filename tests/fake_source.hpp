@@ -15,7 +15,7 @@ struct FakeDevice {
 
     std::atomic<int> attempts = 0, opens = 0, reads = 0, closes = 0, violations = 0;
     std::atomic<int> standard = 1, heard = 0;
-    std::atomic<bool> hold_open = false, flowing = false;
+    std::atomic<bool> hold_open = false, hold_close = false, flowing = false;
     std::atomic<enuncy::CaptureError> refusal = enuncy::CaptureError::none;
     std::atomic<enuncy::CaptureError> removal = enuncy::CaptureError::none;
     enuncy::SourceFormat format{enuncy::SampleEncoding::float32, 48000, 1};
@@ -86,6 +86,7 @@ public:
 
     void close() override {
         if (!open_) ++device_.violations;
+        while (device_.hold_close) std::this_thread::sleep_for(std::chrono::milliseconds(1));
         open_ = false;
         ++device_.closes;
     }

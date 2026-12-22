@@ -6,6 +6,9 @@
 
 namespace enuncy {
 enum class Action : unsigned { start, pause, confirm, cancel };
+// Trechos na fila de transcrição antes de recusar outra retomada. Com o que está em gravação,
+// limita o áudio em memória a quatro vezes dez minutos.
+constexpr std::size_t piece_limit = 3;
 
 struct Keys {
     decltype(&RegisterHotKey) bind = RegisterHotKey;
@@ -31,14 +34,19 @@ public:
     const Capture* capture() const { return capture_.get(); }
     // Fecha a fonte e conserva o rascunho.
     void interrupt(CaptureError error);
-    // Um trecho sem texto aguarda repetição ou descarte. Só fica em memória.
-    bool retained() const { return audio_ && !session_.current().task; }
+    // Retomada pedida enquanto o trecho anterior ainda drena. A fonte abre assim que ele fechar.
+    bool resuming() const { return resume_.has_value(); }
+    // Desiste dessa retomada e conserva o trecho que drena.
+    void stay() { resume_.reset(); }
+    // Algum trecho sem texto aguarda repetição ou descarte. Só fica em memória.
+    bool retained() const { return find(Piece::State::failed) != nullptr; }
+    // Descarta todos os trechos sem texto. Os que ainda transcrevem continuam.
     void discard();
-    // O detector não encontrou voz neste trecho. O áudio fica até a próxima decisão.
-    bool omitted() const { return omitted_ && !session_.current().task; }
+    // O detector não encontrou voz em um trecho. O áudio fica até a próxima decisão.
+    bool omitted() const { return find(Piece::State::silent) != nullptr; }
     // O detector errou ou pode ter errado. A pessoa decide se transcreve mesmo assim.
-    bool recoverable() const { return omitted() || (retained() && failure_ == Failure::detector); }
-    // Transcreve o trecho inteiro sem consultar o detector.
+    bool recoverable() const;
+    // Transcreve esses trechos inteiros sem consultar o detector.
     void recover();
     // preload cria o auxiliar de fala ao abrir a fonte, em paralelo à captura.
     void use_workers(bool review, bool preload = false) {
@@ -63,36 +71,57 @@ public:
     unsigned generation() const { return generation_; }
 
 private:
+    // Trecho gravado cujo texto ainda não entrou no rascunho.
+    struct Piece {
+        enum class State { waiting, failed, silent };
+        Task task;
+        // Ausente no perfil sem fonte, que não tem o que repetir.
+        Audio audio;
+        State state = State::waiting;
+        Failure failure = Failure::none;
+    };
+    const Piece* find(Piece::State state) const;
     void context(bool active);
     void release();
     void confirmed();
-    void forget();
+    void forget() { pieces_.clear(); }
+    void aim(Id focus);
+    // Uma retomada adiada conserva os avisos que surgiram durante a espera.
+    void resume(Id now, bool seen = true);
+    // Repete os trechos escolhidos, na ordem da fala.
+    template<class Choice> void repeat(bool whole, Choice choice);
+    void settle(const Scheduler::Completion& done);
+    // Encerra o auxiliar preparado, exceto se ele já pertence a um trecho na fila.
+    void drop_prepared();
+    void prepare();
     void reset_capture();
     void open_source();
     void listen();
     // Fim da fala. A drenagem e a transcrição integral não esperam uma prévia.
     void hush();
-    std::optional<SimulatedIntent> advance();
+    // Entrega a tarefa recém-criada, com o áudio do trecho.
+    std::optional<SimulatedIntent> advance(Audio audio = {});
+    Audio current_audio() const;
     Resources resources_;
     Scheduler scheduler_;
     bool sleeping_ = false;
     bool external_ = false, review_ = false, preload_ = false, previews_ = false;
     Preview preview_;
+    // Avisos desde a última decisão. Um trecho posterior com sucesso não os apaga.
     Failure failure_ = Failure::none;
-    // O último trecho terminou sem voz detectada.
     bool silent_ = false;
     std::unique_ptr<Capture> capture_;
     CaptureError capture_error_ = CaptureError::none;
     // Instante da pausa pedida, aplicada à sessão após a drenagem.
     std::optional<Id> stopping_;
     bool confirm_ = false;
-    // Cópia do trecho até o bruto entrar no rascunho.
-    Audio audio_;
-    // Cópia de um trecho sem voz detectada. Nunca coexiste com audio_.
-    Audio omitted_;
-    // A repetição mantém o pedido de dispensar o detector.
-    bool whole_ = false;
-    Id begin_ = 0, end_ = 0;
+    // Instante da retomada pedida durante a drenagem.
+    std::optional<Id> resume_;
+    // O auxiliar deste trecho espera a fala anterior terminar. Só um motor por vez.
+    bool prepare_ = false;
+    // Na ordem da fala. A cópia do áudio dura até o bruto entrar no rascunho.
+    std::vector<Piece> pieces_;
+    Id begin_ = 0;
     bool limited_ = false;
     Keys keys_;
     HWND window_{};
