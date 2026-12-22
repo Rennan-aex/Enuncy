@@ -38,6 +38,7 @@ public:
         : require_pause_(require_pause), review_(review) {}
 
     const Draft& current() const { return drafts_.at(active_); }
+    Id draft() const { return active_; }
     std::optional<Task> pending(Id draft) const { return drafts_.at(draft).task; }
     bool select(Id draft);
     void start(Id now_ms);

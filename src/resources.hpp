@@ -1,5 +1,5 @@
 #pragma once
-#include "worker.hpp"
+#include "preview.hpp"
 #include <future>
 #include <mutex>
 
@@ -41,7 +41,14 @@ public:
     Response run(Task task, const std::string& text, std::stop_token stop, unsigned timeout,
                  const Audio& audio = {});
     // Cria o auxiliar de fala e inicia a carga em outra thread. Não espera.
-    void prepare();
+    // Com previews, o mesmo auxiliar atende janelas até a pausa.
+    void prepare(bool previews = false);
+    // Substitui a janela que ainda espera. Sem efeito no modo direto.
+    void offer(PreviewWindow window);
+    std::optional<PreviewReply> reply();
+    bool preview_failed();
+    // Interrompe a prévia antes da drenagem. Não espera.
+    void settle();
     // Encerra o auxiliar preparado que ainda não recebeu um trecho. Não espera.
     void discard();
     void request() { idle_.request(); }
@@ -52,6 +59,7 @@ private:
     // prepare e discard usam a thread do host. run retira o auxiliar na fila de fala.
     std::mutex mutex_;
     std::future<Transcriber> prepared_;
+    std::shared_ptr<PreviewFeed> feed_;
     std::future<void> closing_;
     Reviewer reviewer_;
     Idle idle_;

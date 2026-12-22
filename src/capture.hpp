@@ -76,6 +76,8 @@ public:
     const CaptureView& poll();
     // Entrega uma vez o áudio de uma captura concluída.
     Audio take() { return std::move(audio_); }
+    // Copia as amostras [begin, end) já aceitas da captura em curso. Nulo se não existirem.
+    Audio copy(std::size_t begin, std::size_t end) const;
     const CaptureView& view() const { return view_; }
     bool active() const { return run_ != nullptr; }
     // Verdadeiro também enquanto uma captura cancelada ainda fecha a fonte.

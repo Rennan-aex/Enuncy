@@ -134,6 +134,7 @@ void Shortcuts::execute(Action action, Id focus, Id now) {
         if (!stopping_) {
             stopping_ = now;
             capture_->stop();
+            hush();
         }
         return;
     }
@@ -196,6 +197,7 @@ void Shortcuts::forget() {
 
 void Shortcuts::reset_capture() {
     if (capture_) capture_->cancel();
+    preview_.end();
     resources_.discard();
     capture_error_ = CaptureError::none;
     stopping_.reset();
@@ -208,7 +210,15 @@ void Shortcuts::open_source() {
     capture_->start();
     if (capture_->view().state == CaptureState::failed) interrupt(capture_->view().error);
     // A captura começa antes da carga.
-    else if (external_ && preload_) resources_.prepare();
+    else if (external_ && preload_) {
+        resources_.prepare(previews_);
+        if (previews_) preview_.begin(session_.draft(), session_.current().version, begin_);
+    }
+}
+
+void Shortcuts::hush() {
+    preview_.end();
+    resources_.settle();
 }
 
 void Shortcuts::interrupt(CaptureError error) {
@@ -227,6 +237,15 @@ void Shortcuts::listen() {
         limited_ = true;
         // A pausa acontece no fim do áudio aceito.
         if (!stopping_) stopping_ = begin_ + view.samples * 1000 / sample_rate;
+        hush();
+    }
+    if (preview_.active()) {
+        if (const auto end = preview_.due(view.samples)) {
+            const auto begin = *end > preview_window ? *end - preview_window : 0;
+            if (auto audio = capture_->copy(begin, *end)) resources_.offer({preview_.key(), std::move(audio)});
+        }
+        if (auto reply = resources_.reply()) preview_.accept(std::move(*reply));
+        if (resources_.preview_failed()) preview_.fail();
     }
     if (view.state == CaptureState::failed) {
         interrupt(view.error);

@@ -16,6 +16,10 @@ using namespace ipc;
 
 // Prazo do recibo e da saída, contado depois de o host guardar o resultado.
 constexpr Id release_ms = 3000;
+// Envio de uma janela e espera pela interrupção na pausa. Depois disso, outro processo assume.
+constexpr Id preview_grace_ms = 1000;
+// Um motor mais lento que isto não serve para prévia.
+constexpr Id preview_ms = 15000;
 
 struct Handle {
     HANDLE value{};
@@ -363,6 +367,51 @@ bool Transcriber::launch() {
     auto state = std::make_shared<State>();
     if (state->launch(Engine::speech)) state_ = std::move(state);
     return state_ != nullptr;
+}
+
+Failure Transcriber::preview(const PreviewWindow& window, std::stop_token pause, std::stop_token drop,
+                             std::string& text) {
+    text.clear();
+    if (!state_ || !window.audio || window.audio->empty() ||
+        window.audio->size() * sizeof(std::int16_t) > window_limit) return Failure::protocol;
+    auto& child = *state_;
+    const auto& key = window.key;
+    // O cabeçalho leva a sequência no lugar da tarefa, que só existe após a pausa.
+    const Task task{key.sequence, key.draft, key.version, key.begin_ms, key.begin_ms, Engine::speech};
+    Link link{child, task, GetTickCount64() + preview_grace_ms, drop};
+    const std::string_view pcm{reinterpret_cast<const char*>(window.audio->data()),
+                               window.audio->size() * sizeof(std::int16_t)};
+    Totals sent;
+    for (std::size_t at = 0; at < pcm.size(); at += block_bytes) {
+        const auto data = pcm.substr(at, block_bytes);
+        const auto failure = link.send(Kind::window, data, sent.count);
+        if (failure != Failure::none) return failure;
+        sent.add(data);
+    }
+    auto failure = link.send(Kind::preview, bytes_of(sent));
+    if (failure != Failure::none) return failure;
+
+    link.deadline = GetTickCount64() + preview_ms;
+    bool interrupted = false;
+    while (!child.waiting()) {
+        if (drop.stop_requested()) return Failure::cancelled;
+        if (GetTickCount64() >= link.deadline) return Failure::timeout;
+        if (pause.stop_requested() && !interrupted) {
+            interrupted = true;
+            link.deadline = GetTickCount64() + preview_grace_ms;
+            failure = link.send(Kind::cancel);
+            if (failure != Failure::none) return failure;
+        }
+        if (WaitForSingleObject(child.process.value, 5) != WAIT_TIMEOUT && !child.waiting())
+            return Failure::disconnected;
+    }
+    // A resposta interrompida também é lida, para deixar o canal limpo.
+    link.deadline = GetTickCount64() + preview_grace_ms;
+    failure = link.receive({Kind::glimpse});
+    if (failure != Failure::none || link.body.empty()) return failure;
+    if (!valid_text(link.body)) return Failure::protocol;
+    text = std::move(link.body);
+    return Failure::none;
 }
 
 Response Transcriber::run(Task task, std::stop_token stop, unsigned timeout_ms, const Audio& audio) {

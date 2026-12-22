@@ -87,6 +87,26 @@ std::optional<std::vector<Interval>> find_voice(std::span<const std::int16_t> au
 #endif
 }
 
+// Junta blocos numerados. Só o último pode ser menor.
+struct Assembly {
+    std::size_t limit;
+    std::vector<std::int16_t> audio{};
+    Totals received{};
+    bool last = false;
+
+    bool add(std::string_view body) {
+        const auto data = numbered(body, received.count);
+        if (!data || last || data->size() > block_bytes || data->size() % sizeof(std::int16_t) ||
+            received.bytes + data->size() > limit) return false;
+        last = data->size() < block_bytes;
+        received.add(*data);
+        const auto offset = audio.size();
+        audio.resize(offset + data->size() / sizeof(std::int16_t));
+        std::memcpy(audio.data() + offset, data->data(), data->size());
+        return true;
+    }
+};
+
 #ifndef SPEECH_ENGINE
 // Motor fictício em CPU. O real de C6 depende de autorização e artefatos locais.
 class Simulator final : public SpeechEngine {
@@ -114,13 +134,20 @@ public:
         return {EngineStatus::ready, "teste "};
 #endif
     }
+
+    Transcript preview(std::span<const std::int16_t>, std::span<const Interval>,
+                       const std::function<bool()>&) override {
+        return {EngineStatus::ready, "prévia simulada"};
+    }
 };
 #endif
 
 // O motor carrega em outra thread enquanto o áudio chega.
 struct Loader {
     std::shared_ptr<EngineSetup> setup;
-    std::future<EngineStatus> status;
+    std::shared_future<EngineStatus> status;
+    // Só após uma prévia há contexto para limpar.
+    bool previewed = false;
 };
 
 Loader begin_load() {
@@ -132,13 +159,51 @@ Loader begin_load() {
     return loader;
 }
 
+// Atende uma janela já iniciada por h. Falso encerra o auxiliar.
+bool glimpse(HANDLE in, HANDLE out, Header h, Loader& loader) {
+    const Task task{h.id, h.draft, h.revision, h.begin, h.end, engine};
+    auto error = [&] {
+        send(out, Kind::error, task);
+        return false;
+    };
+    Assembly window{window_limit};
+    std::string body;
+    for (;;) {
+        if (!h.matches(task) || !h.id) return error();
+        body.resize(h.size);
+        if (h.size && !read_bytes(in, body.data(), static_cast<DWORD>(h.size))) return error();
+        if (h.kind == Kind::preview) break;
+        if (h.kind != Kind::window || !window.add(body) || !read_bytes(in, &h, sizeof h)) return error();
+    }
+    if (window.audio.empty() || read_totals(body) != window.received) return error();
+    Transcript result{EngineStatus::ready};
+    // Durante a carga ou sem motor não há prévia. A pausa informa a falha do motor.
+    if (loader.status.wait_for(std::chrono::seconds(0)) == std::future_status::ready &&
+        loader.status.get() == EngineStatus::ready) {
+        const auto detection = detect(window.audio, find_voice);
+        // O host só escreve durante a inferência para interromper.
+        const auto stop = [in] {
+            DWORD available{};
+            return !PeekNamedPipe(in, nullptr, 0, nullptr, &available, nullptr) || available;
+        };
+        if (detection.voice == Voice::present) {
+            loader.previewed = true;
+            result = preview(*loader.setup->engine, window.audio, detection.intervals, stop);
+            if (stop()) result.text.clear();
+        }
+    }
+    if (result.status != EngineStatus::ready || result.text.size() > limit) return error();
+    if (result.text.find_first_not_of(" \t\r\n\f\v") == std::string::npos) result.text.clear();
+    return send(out, Kind::glimpse, task, result.text);
+}
+
 int serve(HANDLE in, HANDLE out, Task task, Loader loader) {
     Header h{};
     std::string body;
-    std::vector<std::int16_t> audio;
-    Totals received;
+    Assembly segment{audio_limit};
+    auto& audio = segment.audio;
+    const auto& received = segment.received;
     Id previews = 0;
-    bool last = false;
     auto error = [&] {
         send(out, Kind::error, task);
         return 1;
@@ -167,14 +232,7 @@ int serve(HANDLE in, HANDLE out, Task task, Loader loader) {
         if (!next()) return error();
         if (h.kind == Kind::cancel && !h.size) return send(out, Kind::shutdown, task) ? 0 : 1;
         if (h.kind == Kind::task || h.kind == Kind::whole) break;
-        const auto data = h.kind == Kind::block ? numbered(body, received.count) : std::nullopt;
-        if (!data || last || data->size() > block_bytes || data->size() % sizeof(std::int16_t) ||
-            received.bytes + data->size() > audio_limit) return error();
-        last = data->size() < block_bytes;
-        received.add(*data);
-        const auto offset = audio.size();
-        audio.resize(offset + data->size() / sizeof(std::int16_t));
-        std::memcpy(audio.data() + offset, data->data(), data->size());
+        if (h.kind != Kind::block || !segment.add(body)) return error();
         // Uma prévia fictícia a cada seis segundos de áudio.
         if (received.count % 50 == 0 && !send(out, Kind::partial, task, "teste", previews++)) return 1;
     }
@@ -193,6 +251,9 @@ int serve(HANDLE in, HANDLE out, Task task, Loader loader) {
     const auto status = loader.status.get();
     if (status != EngineStatus::ready) return refuse(status);
     loaded = true;
+    if (loader.previewed) {
+        if (const auto clean = reset(*loader.setup->engine); clean != EngineStatus::ready) return refuse(clean);
+    }
     const auto transcript = transcribe(*loader.setup->engine, audio, detection.intervals);
     if (transcript.status != EngineStatus::ready) return refuse(transcript.status);
     const auto& text = transcript.text;
@@ -223,6 +284,14 @@ int main() {
 #endif
     Header h{};
     if (!read_bytes(in, &h, sizeof h)) return 1;
+#ifndef REVIEW_HELPER
+    while (h.kind == Kind::window) {
+        const Task window{h.id, h.draft, h.revision, h.begin, h.end, engine};
+        if (!glimpse(in, out, h, loader) || !read_bytes(in, &h, sizeof h)) return 1;
+        // A interrupção pode chegar depois da resposta.
+        if (h.kind == Kind::cancel && !h.size && h.matches(window) && !read_bytes(in, &h, sizeof h)) return 1;
+    }
+#endif
     const Task task{h.id, h.draft, h.revision, h.begin, h.end, engine};
     if (!accepted(h, task) || !send(out, Kind::ready, task)) {
         send(out, Kind::error, task);

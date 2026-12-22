@@ -1,6 +1,7 @@
 #pragma once
 #include "detection.hpp"
 
+#include <functional>
 #include <memory>
 #include <string>
 
@@ -26,6 +27,12 @@ public:
     virtual Loaded load() = 0;
     // Recebe o trecho inteiro. A voz detectada é só uma indicação.
     virtual Transcript transcribe(std::span<const std::int16_t> audio, std::span<const Interval> voice) = 0;
+    // Prévia descartável de uma janela. Consultar stop com frequência e devolver logo quando for verdadeiro.
+    // Sem suporte, devolve texto vazio.
+    virtual Transcript preview(std::span<const std::int16_t>, std::span<const Interval>,
+                               const std::function<bool()>&) { return {EngineStatus::ready}; }
+    // Apaga todo contexto deixado pelas prévias. Obrigatório para o motor que as produz.
+    virtual void reset() {}
 };
 
 struct EngineSetup {
@@ -39,4 +46,7 @@ EngineSetup make_engine();
 EngineStatus load(const EngineSetup& setup);
 Transcript transcribe(SpeechEngine& engine, std::span<const std::int16_t> audio,
                       std::span<const Interval> voice);
+Transcript preview(SpeechEngine& engine, std::span<const std::int16_t> audio,
+                   std::span<const Interval> voice, const std::function<bool()>& stop);
+EngineStatus reset(SpeechEngine& engine);
 } // namespace enuncy

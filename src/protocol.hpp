@@ -10,13 +10,16 @@
 
 namespace enuncy::ipc {
 // O limite vale para o corpo. O cabeçalho mantém o tamanho da v1 para reconhecer versões.
-constexpr Id version = 4, limit = 4096, text_limit = 1024 * 1024;
+constexpr Id version = 5, limit = 4096, text_limit = 1024 * 1024;
 // Na fala, task encerra o áudio com totais e result anuncia os totais do texto.
 // silence repete os totais do áudio examinado. undetected indica falha do detector.
 // whole substitui task e dispensa o detector. refused leva o motivo do motor.
+// Antes de start, window leva blocos de uma janela e preview encerra com totais.
+// Cada preview recebe um glimpse, vazio se não houver texto. cancel interrompe a inferência.
 enum class Kind : Id {
     start = 1, ready, task, result, error, cancel, release, shutdown,
-    block, partial, part, receipt, silence, undetected, whole, refused
+    block, partial, part, receipt, silence, undetected, whole, refused,
+    window, preview, glimpse
 };
 
 // Windows x64, little endian. Uma tarefa por vez em cada par de pipes.
@@ -39,6 +42,8 @@ constexpr std::size_t part_bytes = limit - sizeof(Id);
 constexpr std::size_t block_bytes = 6 * sizeof(Pcm);
 static_assert(block_bytes <= part_bytes);
 constexpr std::size_t audio_limit = segment_limit * sizeof(std::int16_t);
+// Seis segundos de áudio, menos que o canal de ida.
+constexpr std::size_t window_limit = 6 * sample_rate * sizeof(std::int16_t);
 
 struct Totals {
     Id count = 0, bytes = 0, digest = 14695981039346656037ULL;
