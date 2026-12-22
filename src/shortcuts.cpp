@@ -50,6 +50,8 @@ void Shortcuts::disable() {
     enabled_ = active_ = conflict_ = false;
     scheduler_.cancel_all();
     reset_capture();
+    audio_.reset();
+    limited_ = false;
     session_.cancel();
     maintain(GetTickCount64());
 }
@@ -99,6 +101,9 @@ void Shortcuts::execute(Action action, Id focus, Id now) {
     if (action == Action::start) {
         if (!focus) return;
         failure_ = Failure::none;
+        audio_.reset();
+        limited_ = false;
+        begin_ = now;
         session_ = Session(settings_.require_pause, review_);
         session_.focus_changed(focus);
         session_.start(now);
@@ -111,6 +116,8 @@ void Shortcuts::execute(Action action, Id focus, Id now) {
     session_.focus_changed(focus);
     if (action == Action::cancel) {
         reset_capture();
+        audio_.reset();
+        limited_ = false;
         session_.cancel();
         scheduler_.sync(session_);
         context(false);
@@ -129,11 +136,19 @@ void Shortcuts::execute(Action action, Id focus, Id now) {
         return;
     }
     auto intent = std::optional<SimulatedIntent>{};
-    if (action == Action::pause) {
+    if (retained()) {
+        // Confirmar agora omitiria o trecho sem texto.
+        if (action != Action::pause || !session_.retry(begin_, end_)) return;
+        failure_ = Failure::none;
+    } else if (action == Action::pause) {
         if (session_.current().phase == Phase::dictating) session_.pause(now);
         else {
             failure_ = Failure::none;
             session_.resume(now);
+            if (session_.current().phase == Phase::dictating) {
+                begin_ = now;
+                limited_ = false;
+            }
             if (!capture_) session_.frame(true);
             else if (session_.current().phase == Phase::dictating) open_source();
         }
@@ -145,9 +160,18 @@ void Shortcuts::execute(Action action, Id focus, Id now) {
 }
 
 std::optional<SimulatedIntent> Shortcuts::advance() {
-    if (external_) scheduler_.sync(session_);
-    else if (auto task = session_.current().task) return session_.complete(*task, "teste ");
+    if (external_) scheduler_.sync(session_, audio_);
+    else if (auto task = session_.current().task) {
+        audio_.reset();
+        return session_.complete(*task, "teste ");
+    }
     return {};
+}
+
+void Shortcuts::discard() {
+    if (!retained()) return;
+    audio_.reset();
+    failure_ = Failure::none;
 }
 
 void Shortcuts::reset_capture() {
@@ -176,15 +200,23 @@ void Shortcuts::listen() {
     const auto before = capture_->view().samples;
     const auto& view = capture_->poll();
     if (view.samples > before) session_.frame(true);
+    if (view.limited) {
+        limited_ = true;
+        // A pausa acontece no fim do áudio aceito.
+        if (!stopping_) stopping_ = begin_ + view.samples * 1000 / sample_rate;
+    }
     if (view.state == CaptureState::failed) {
         interrupt(view.error);
     } else if (view.state == CaptureState::done && stopping_) {
         const auto paused = *stopping_;
         const bool confirm = confirm_;
+        auto audio = capture_->take();
         reset_capture();
         session_.pause(paused);
         // Sem áudio neste trecho, não confirma o texto anterior.
         if (!session_.current().task) return;
+        audio_ = std::move(audio);
+        end_ = paused;
         if (confirm) session_.confirm(paused);
         if (advance()) confirmed();
     }
@@ -198,7 +230,8 @@ void Shortcuts::confirmed() {
 void Shortcuts::poll(Id focus) {
     session_.focus_changed(focus);
     listen();
-    if (auto done = scheduler_.poll(session_)) {
+    if (auto done = scheduler_.poll(session_, audio_)) {
+        if (done->saved) audio_.reset();
         failure_ = done->response.failure;
         if (done->intent) confirmed();
     }
@@ -222,10 +255,13 @@ const wchar_t* Shortcuts::status() const {
     case CaptureError::indicator: return L"Falha do indicador — microfone fechado";
     case CaptureError::failed: return L"Falha no microfone — retome ou cancele";
     }
+    if (retained()) return failure_ == Failure::resources ?
+        L"Sem margem de memória — repita ou descarte o trecho" :
+        L"Transcrição interrompida — repita ou descarte o trecho";
     if (failure_ == Failure::resources) return L"Sem margem de memória — retome ou cancele";
     if (failure_ != Failure::none) return L"Falha no auxiliar — retome ou cancele";
-    if (session_.current().task) return L"Processando";
-    if (!dictating) return L"Pausa";
+    if (session_.current().task) return limited_ ? L"Limite de dez minutos — processando" : L"Processando";
+    if (!dictating) return limited_ ? L"Limite de dez minutos — confira e retome" : L"Pausa";
     if (!capture_) return L"Ditando";
     if (stopping_) return L"Finalizando captura";
     return capture_->view().state == CaptureState::opening ? L"Abrindo microfone" : L"Gravando";

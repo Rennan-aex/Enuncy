@@ -12,6 +12,7 @@ class Scheduler {
     struct Request {
         Task task;
         std::string input;
+        Audio audio;
         Clock::time_point queued = Clock::now();
     };
 public:
@@ -19,6 +20,8 @@ public:
         Task task;
         Response response;
         Clock::duration queue, execution;
+        // O bruto entrou no rascunho. A cópia do áudio já pode ser descartada.
+        bool saved = false;
         std::optional<SimulatedIntent> intent{};
     };
     using Worker = std::function<decltype(run_worker)>;
@@ -27,8 +30,9 @@ public:
     void cancel_all();
     bool busy() const;
     // Chamar após cada comando, inclusive antes de trocar de rascunho.
-    void sync(const Session& session);
-    std::optional<Completion> poll(Session& session);
+    // O áudio pertence à fala pendente do rascunho atual.
+    void sync(const Session& session, const Audio& audio = {});
+    std::optional<Completion> poll(Session& session, const Audio& audio = {});
 
 private:
     struct Lane {

@@ -16,8 +16,9 @@ class Shortcuts {
 public:
     explicit Shortcuts(Keys keys = {}, Memory (*probe)() = available_memory)
         : resources_(probe), scheduler_([this](Task task, const std::string& input,
-                                              std::stop_token stop, unsigned timeout) {
-            return resources_.run(task, input, stop, timeout);
+                                              std::stop_token stop, unsigned timeout,
+                                              const Audio& audio) {
+            return resources_.run(task, input, stop, timeout, audio);
         }), keys_(keys) {}
     void suspend();
     void wake();
@@ -30,6 +31,9 @@ public:
     const Capture* capture() const { return capture_.get(); }
     // Fecha a fonte e conserva o rascunho.
     void interrupt(CaptureError error);
+    // Um trecho sem texto aguarda repetição ou descarte. Só fica em memória.
+    bool retained() const { return audio_ && !session_.current().task; }
+    void discard();
     void use_workers(bool review) { external_ = true; review_ = review; }
     bool busy() const { return scheduler_.busy() || (capture_ && capture_->engaged()); }
     void poll(Id focus);
@@ -60,6 +64,10 @@ private:
     // Instante da pausa pedida, aplicada à sessão após a drenagem.
     std::optional<Id> stopping_;
     bool confirm_ = false;
+    // Cópia do trecho até o bruto entrar no rascunho.
+    Audio audio_;
+    Id begin_ = 0, end_ = 0;
+    bool limited_ = false;
     Keys keys_;
     HWND window_{};
     Settings settings_;

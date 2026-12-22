@@ -1,13 +1,19 @@
 #pragma once
 #include "session.hpp"
+#include <cstdint>
 #include <stop_token>
 #include <memory>
+#include <vector>
 
 namespace enuncy {
+// PCM mono de 16 bits a 16 kHz. O host e o envio em curso compartilham a mesma cópia.
+using Audio = std::shared_ptr<const std::vector<std::int16_t>>;
 enum class Failure { none, launch, protocol, disconnected, timeout, cancelled, engine, shutdown, resources };
 struct Response {
     Failure failure;
     std::string text{};
+    // Última prévia descartável. Nunca substitui o texto.
+    std::string preview{};
 };
 
 // A fila de revisão tem acesso exclusivo até devolver o resultado ao host.
@@ -23,6 +29,7 @@ public:
 };
 
 // Executar fora da thread de mensagens. A cópia recebida pertence ao host.
+// Texto com Failure::shutdown foi validado e deve ser guardado.
 Response run_worker(Task task, const std::string& input, std::stop_token stop = {},
-                    unsigned timeout_ms = 5000);
+                    unsigned timeout_ms = 5000, const Audio& audio = {});
 } // namespace enuncy

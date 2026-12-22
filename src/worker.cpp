@@ -56,6 +56,7 @@ struct Child {
 #ifdef WORKER_TEST
         if (fixture == L"missing") exe = dir / L"missing-directory" / L"absent.exe";
         else if (fixture == L"partial") exe = dir / L"review_barrier.exe";
+        else if (fixture == L"exact") exe = dir / L"speech_exact.exe";
         else if (!fixture.empty() && (fixture != L"ignore" || engine == Engine::review)) {
             exe = path;
             args = L" --fixture " + fixture;
@@ -68,13 +69,15 @@ struct Child {
         if (!job.value || !SetInformationJobObject(job.value, JobObjectExtendedLimitInformation,
                                                    &info, sizeof info)) return false;
 
-        // Uma única tarefa e dois controles cabem juntos mesmo se o filho parar de ler.
         Handle reader, writer;
         SECURITY_ATTRIBUTES sa{sizeof(sa), nullptr, TRUE};
-        if (!CreatePipe(&reader.value, &input.value, &sa, 65536) ||
+        if (!CreatePipe(&reader.value, &input.value, &sa, 262144) ||
             !CreatePipe(&output.value, &writer.value, &sa, 65536) ||
             !SetHandleInformation(input.value, HANDLE_FLAG_INHERIT, 0) ||
             !SetHandleInformation(output.value, HANDLE_FLAG_INHERIT, 0)) return false;
+        // Só a escrita do host deixa de bloquear. O filho mantém a leitura normal.
+        DWORD mode = PIPE_READMODE_BYTE | PIPE_NOWAIT;
+        if (!SetNamedPipeHandleState(input.value, &mode, nullptr, nullptr)) return false;
         HANDLE inherited[]{reader.value, writer.value};
         Attributes attrs;
         if (!attrs.init() ||
@@ -117,7 +120,153 @@ struct Child {
             }
         }
     }
+
+    // Com o pipe cheio, a escrita devolve zero bytes e a espera fica com o host.
+    Failure transmit(const char* data, DWORD size, Id deadline, std::stop_token stop, bool& whole) {
+        whole = true;
+        for (unsigned idle = 0; size;) {
+            if (stop.stop_requested()) return Failure::cancelled;
+            if (GetTickCount64() >= deadline) return Failure::timeout;
+            DWORD written{};
+            if (!WriteFile(input.value, data, size, &written, nullptr)) return Failure::disconnected;
+            if (written) {
+                data += written;
+                size -= written;
+                whole = !size;
+                idle = 0;
+            } else if (++idle < 64) {
+                SwitchToThread();
+            } else if (WaitForSingleObject(process.value, 1) != WAIT_TIMEOUT) {
+                return Failure::disconnected;
+            }
+        }
+        return Failure::none;
+    }
+
+    bool waiting() const {
+        DWORD available{};
+        return PeekNamedPipe(output.value, nullptr, 0, nullptr, &available, nullptr) &&
+            available >= sizeof(Header);
+    }
 };
+
+bool valid_text(const std::string& text) {
+    return text.find_first_not_of(" \t\r\n\f\v") != std::string::npos &&
+        MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, text.data(),
+                            static_cast<int>(text.size()), nullptr, 0) > 0;
+}
+
+// Troca de mensagens de uma tarefa, com um único prazo para leitura e escrita.
+struct Link {
+    Child& child;
+    const Task& task;
+    Id deadline;
+    std::stop_token stop;
+    // Falso se a última mensagem ficou pela metade.
+    bool whole = true;
+    Header h{};
+    std::string body{};
+
+    Failure send(Kind kind, std::string_view data = {}, std::optional<Id> sequence = {}) {
+        Message message;
+        if (!message.build(kind, task, data, sequence)) return Failure::protocol;
+        const auto failure = child.transmit(message.bytes.data(), message.size, deadline, stop, whole);
+        if (failure != Failure::disconnected) return failure;
+        // O filho pode ter explicado o motivo antes de sair.
+        deadline = (std::min)(deadline, GetTickCount64() + 200);
+        while (child.waiting())
+            if (const auto reason = receive(Kind::partial); reason != Failure::none)
+                return reason == Failure::engine ? reason : failure;
+        return failure;
+    }
+
+    // Só aloca o corpo depois de validar tamanho e tipo.
+    Failure receive(Kind kind, std::optional<Kind> other = {}) {
+        body.clear();
+        auto failure = child.receive(&h, sizeof h, deadline, stop);
+        if (failure != Failure::none) return failure;
+        if (!h.matches(task)) return Failure::protocol;
+        if (h.kind == Kind::error && !h.size) return Failure::engine;
+        if (h.kind != kind && h.kind != other) return Failure::protocol;
+        if (!h.size) return Failure::none;
+#ifdef WORKER_TEST
+        if (h.kind == Kind::result) before_payload();
+#endif
+        body.resize(h.size);
+        return child.receive(body.data(), static_cast<DWORD>(h.size), deadline, stop);
+    }
+
+    Failure control(Kind request, Kind reply, std::string_view data = {}) {
+        auto failure = send(request, data);
+        if (failure == Failure::none) failure = receive(reply);
+        return failure == Failure::none && !body.empty() ? Failure::protocol : failure;
+    }
+};
+
+Failure revise(Link& link, const std::string& input, Response& response) {
+    auto failure = link.send(Kind::task, input);
+    if (failure == Failure::none) failure = link.receive(Kind::result);
+    if (failure != Failure::none) return failure;
+    if (!valid_text(link.body)) return Failure::protocol;
+    response.text = std::move(link.body);
+    return Failure::none;
+}
+
+Failure transcribe(Link& link, std::string_view pcm, Totals& expected, Response& response) {
+    Id previews = 0;
+    const auto preview = [&] {
+        const auto text = numbered(link.body, previews);
+        if (!text) return Failure::protocol;
+        std::string copy(*text);
+        if (!valid_text(copy)) return Failure::protocol;
+        response.preview = std::move(copy);
+        ++previews;
+        return Failure::none;
+    };
+    auto failure = Failure::none;
+    Totals sent;
+    for (std::size_t at = 0; at < pcm.size(); at += block_bytes) {
+        // Prévias não podem encher o canal de volta durante o envio.
+        while (link.child.waiting()) {
+            failure = link.receive(Kind::partial);
+            if (failure == Failure::none) failure = preview();
+            if (failure != Failure::none) return failure;
+        }
+        const auto data = pcm.substr(at, block_bytes);
+        failure = link.send(Kind::block, data, sent.count);
+        if (failure != Failure::none) return failure;
+        sent.add(data);
+    }
+    failure = link.send(Kind::task, bytes_of(sent));
+    if (failure != Failure::none) return failure;
+    for (;;) {
+        failure = link.receive(Kind::result, Kind::partial);
+        if (failure != Failure::none) return failure;
+        if (link.h.kind == Kind::result) break;
+        failure = preview();
+        if (failure != Failure::none) return failure;
+    }
+
+    const auto announced = read_totals(link.body);
+    if (!announced || !announced->bytes || announced->bytes > text_limit ||
+        announced->count != (announced->bytes + part_bytes - 1) / part_bytes) return Failure::protocol;
+    expected = *announced;
+    std::string text;
+    text.reserve(static_cast<std::size_t>(expected.bytes));
+    Totals received;
+    while (received.count < expected.count) {
+        failure = link.receive(Kind::part);
+        if (failure != Failure::none) return failure;
+        const auto data = numbered(link.body, received.count);
+        if (!data || data->size() != (std::min<Id>)(part_bytes, expected.bytes - received.bytes))
+            return Failure::protocol;
+        received.add(*data);
+        text.append(*data);
+    }
+    if (received != expected || !valid_text(text)) return Failure::protocol;
+    response.text = std::move(text);
+    return Failure::none;
+}
 } // namespace
 
 struct Reviewer::State : Child {
@@ -132,77 +281,61 @@ unsigned long Reviewer::pid() const {
 bool Reviewer::release() {
     auto child = std::move(state_);
     if (!child) return true;
-    Header h{};
     DWORD code{};
-    return send(child->input.value, Kind::release, child->last) &&
-        child->receive(&h, sizeof h, GetTickCount64() + 200, {}) == Failure::none &&
-        h.matches(child->last) && h.kind == Kind::shutdown && !h.size &&
+    Link link{*child, child->last, GetTickCount64() + 200, {}};
+    return link.control(Kind::release, Kind::shutdown) == Failure::none &&
         WaitForSingleObject(child->process.value, 200) == WAIT_OBJECT_0 &&
         GetExitCodeProcess(child->process.value, &code) && !code;
 }
 
-static Response execute(Child& child, Task task, const std::string& input,
-                        std::stop_token stop, unsigned timeout_ms, bool retain) {
-    using namespace ipc;
-    if (input.size() > limit || (task.engine == Engine::speech) != input.empty())
-        return {Failure::protocol};
+static Response execute(Child& child, Task task, const std::string& input, std::stop_token stop,
+                        unsigned timeout_ms, bool retain, const Audio& audio) {
+    const bool speech = task.engine == Engine::speech;
+    if (input.size() > limit || speech != input.empty() ||
+        (audio && (!speech || audio->size() > segment_limit))) return {Failure::protocol};
     if (stop.stop_requested()) return {Failure::cancelled};
     if (!child.process.value && !child.launch(task.engine)) return {Failure::launch};
-    const auto deadline = GetTickCount64() + timeout_ms;
+    Link link{child, task, GetTickCount64() + timeout_ms, stop};
     Response response{Failure::none};
-    auto expect = [&](Kind kind) {
-        Header h{};
-        auto failure = child.receive(&h, sizeof h, deadline, stop);
-        if (failure != Failure::none) return failure;
-        if (!h.matches(task)) return Failure::protocol;
-        if (h.kind == Kind::error && !h.size) return Failure::engine;
-        if (h.kind != kind || (kind == Kind::result) != (h.size != 0)) return Failure::protocol;
-        if (!h.size) return Failure::none;
-#ifdef WORKER_TEST
-        before_payload();
-#endif
-        std::string text(h.size, '\0');
-        failure = child.receive(text.data(), static_cast<DWORD>(h.size), deadline, stop);
-        if (failure == Failure::none) {
-            if (text.find_first_not_of(" \t\r\n\f\v") == std::string::npos) return Failure::protocol;
-            response.text = std::move(text);
-        }
-        return failure;
-    };
-    auto exchange = [&](Kind request, Kind reply, const std::string& data = {}) {
-        if (!send(child.input.value, request, task, data)) return Failure::disconnected;
-        return expect(reply);
-    };
-    auto failure = exchange(Kind::start, Kind::ready);
-    if (failure == Failure::none) failure = exchange(Kind::task, Kind::result, input);
+    Totals expected;
+    auto failure = link.control(Kind::start, Kind::ready);
+    if (failure == Failure::none) {
+        std::string_view pcm;
+        if (audio) pcm = {reinterpret_cast<const char*>(audio->data()), audio->size() * sizeof(std::int16_t)};
+        failure = speech ? transcribe(link, pcm, expected, response) : revise(link, input, response);
+    }
     if (failure != Failure::none) {
-        if (failure == Failure::cancelled) {
-            send(child.input.value, Kind::cancel, task);
+        // No meio de uma mensagem, só o fechamento do job encerra o filho.
+        if (failure == Failure::cancelled && link.whole) {
+            Link last{child, task, GetTickCount64() + 200, {}};
+            last.send(Kind::cancel);
             WaitForSingleObject(child.process.value, 200);
         }
         return {failure};
     }
     if (retain) return response;
-    // O bruto já está no host. Preservá-lo mesmo se o encerramento falhar.
-    failure = exchange(Kind::release, Kind::shutdown);
+    // O bruto já está no host. Preservá-lo mesmo se o recibo ou o encerramento falhar.
+    failure = speech ? link.control(Kind::receipt, Kind::shutdown, bytes_of(expected))
+                     : link.control(Kind::release, Kind::shutdown);
     DWORD code{};
     const auto now = GetTickCount64();
-    if (failure != Failure::none || now >= deadline ||
-        WaitForSingleObject(child.process.value, static_cast<DWORD>(deadline - now)) != WAIT_OBJECT_0 ||
+    if (failure != Failure::none || now >= link.deadline ||
+        WaitForSingleObject(child.process.value, static_cast<DWORD>(link.deadline - now)) != WAIT_OBJECT_0 ||
         !GetExitCodeProcess(child.process.value, &code) || code != 0)
         response.failure = Failure::shutdown;
     return response;
 }
 
-Response run_worker(Task task, const std::string& input, std::stop_token stop, unsigned timeout_ms) {
+Response run_worker(Task task, const std::string& input, std::stop_token stop, unsigned timeout_ms,
+                    const Audio& audio) {
     Child child;
-    return execute(child, task, input, stop, timeout_ms, false);
+    return execute(child, task, input, stop, timeout_ms, false, audio);
 }
 
 Response Reviewer::run(Task task, const std::string& input, std::stop_token stop, unsigned timeout_ms) {
     if (task.engine != Engine::review) return {Failure::protocol};
     if (!pid()) state_ = std::make_shared<State>();
-    auto response = execute(*state_, task, input, stop, timeout_ms, true);
+    auto response = execute(*state_, task, input, stop, timeout_ms, true, {});
     if (response.failure == Failure::none) state_->last = task;
     else state_.reset();
     return response;

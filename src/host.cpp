@@ -13,7 +13,7 @@ namespace {
 constexpr wchar_t window_class[] = L"Enuncy.Host";
 constexpr UINT callback = WM_APP + 1;
 constexpr UINT shortcut = WM_APP + 2;
-constexpr UINT toggle = 1, quit = 2, startup = 3, pause = 4, unload = 5;
+constexpr UINT toggle = 1, quit = 2, startup = 3, pause = 4, unload = 5, discard = 6;
 
 struct Host {
     Shell shell;
@@ -115,6 +115,7 @@ struct Host {
                          pause, L"Exigir &pausa para confirmar") ||
             !AppendMenuW(popup, flags | (shell.test_profile ? MF_GRAYED : 0) | (settings.startup ? MF_CHECKED : 0),
                          startup, L"&Iniciar com Windows") ||
+            (input.retained() && !AppendMenuW(popup, MF_STRING, discard, L"&Descartar trecho sem texto")) ||
             !AppendMenuW(popup, MF_STRING, unload, L"&Liberar auxiliares") ||
             !AppendMenuW(popup, MF_STRING, quit, L"S&air")) {
             if (popup) DestroyMenu(popup);
@@ -140,6 +141,10 @@ struct Host {
         PostMessageW(icon.hWnd, WM_NULL, 0, 0);
         if (choice == unload) {
             input.unload();
+            update_worker();
+        }
+        if (choice == discard) {
+            input.discard();
             update_worker();
         }
         if (choice == quit) {

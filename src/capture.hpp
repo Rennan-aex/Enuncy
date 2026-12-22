@@ -1,6 +1,7 @@
 #pragma once
 
 #include "audio_converter.hpp"
+#include "worker.hpp"
 
 #include <atomic>
 #include <condition_variable>
@@ -46,11 +47,14 @@ struct CaptureView {
     // Aviso de descontinuidade e posição inicial do primeiro pacote.
     bool initial_warning = false;
     std::uint64_t initial_position = 0;
+    // O trecho atingiu o limite. A fonte fecha e o áudio aceito continua válido.
+    bool limited = false;
 };
 
 struct CaptureLimits {
     std::size_t frames = 3000;
     std::chrono::milliseconds stall{5000};
+    std::size_t samples = segment_limit;
 };
 
 // Uso exclusivo da thread do host. Nenhum comando espera pela fonte.
@@ -68,8 +72,10 @@ public:
     void stop();
     // Fecha a fonte e descarta o áudio.
     void cancel();
-    // Drena a fila, mede e descarta as amostras. Só termina com a fonte fechada.
+    // Drena a fila, mede e guarda até o limite do trecho. Só termina com a fonte fechada.
     const CaptureView& poll();
+    // Entrega uma vez o áudio de uma captura concluída.
+    Audio take() { return std::move(audio_); }
     const CaptureView& view() const { return view_; }
     bool active() const { return run_ != nullptr; }
     // Verdadeiro também enquanto uma captura cancelada ainda fecha a fonte.
@@ -90,6 +96,7 @@ private:
     CaptureLimits limits_;
     std::shared_ptr<Gate> gate_ = std::make_shared<Gate>();
     std::shared_ptr<Run> run_;
+    Audio audio_;
     CaptureView view_;
 };
 } // namespace enuncy

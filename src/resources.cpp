@@ -73,7 +73,8 @@ Margin margin(Memory available, Id ram_mib, Id vram_mib) {
     return Margin::sufficient;
 }
 
-Response Resources::run(Task task, const std::string& text, std::stop_token stop, unsigned timeout) {
+Response Resources::run(Task task, const std::string& text, std::stop_token stop, unsigned timeout,
+                        const Audio& audio) {
     if (stop.stop_requested()) return {Failure::cancelled};
     if (task.engine == Engine::speech || !reviewer_.pid()) {
         const auto free = probe_();
@@ -82,7 +83,7 @@ Response Resources::run(Task task, const std::string& text, std::stop_token stop
         if (!free.ram || *free.ram < 2048 + ram || margin(free, ram, 0) == Margin::insufficient)
             return {Failure::resources};
     }
-    if (task.engine == Engine::speech) return run_worker(task, text, stop, timeout);
+    if (task.engine == Engine::speech) return run_worker(task, text, stop, timeout, audio);
     return reviewer_.run(task, text, stop, timeout);
 }
 
