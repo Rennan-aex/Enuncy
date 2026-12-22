@@ -55,7 +55,8 @@ struct Child {
         std::wstring args;
 #ifdef WORKER_TEST
         if (fixture == L"missing") exe = dir / L"missing-directory" / L"absent.exe";
-        else if (!fixture.empty()) {
+        else if (fixture == L"partial") exe = dir / L"review_barrier.exe";
+        else if (!fixture.empty() && (fixture != L"ignore" || engine == Engine::review)) {
             exe = path;
             args = L" --fixture " + fixture;
         }

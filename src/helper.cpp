@@ -31,9 +31,34 @@ int main() {
             return error();
         std::string text(h.size, '\0');
         if (!read_bytes(in, text.data(), static_cast<DWORD>(h.size))) return error();
-        if constexpr (engine == Engine::speech) text = "teste ";
-        else if (text.back() == ' ') text.back() = '.';
-        if (!send(out, Kind::result, task, text)) return 1;
+        if constexpr (engine == Engine::speech) {
+            if (!send(out, Kind::result, task, "teste ")) return 1;
+        } else {
+            // A parcial fica privada até a última unidade.
+            std::string result;
+            for (char unit : text) {
+                DWORD available{};
+                if (!PeekNamedPipe(in, nullptr, 0, nullptr, &available, nullptr)) return 1;
+                if (available >= sizeof(Header)) {
+                    if (!read_bytes(in, &h, sizeof h) || !h.matches(task) ||
+                        h.kind != Kind::cancel || h.size) return error();
+                    return send(out, Kind::shutdown, task) ? 0 : 1;
+                }
+                result += unit;
+#ifdef REVIEW_BARRIER
+                if (result.size() == 1) {
+                    auto partial = header(Kind::result, task, text.size());
+                    if (!write_bytes(out, &partial, sizeof partial)) return 1;
+                    do {
+                        if (!PeekNamedPipe(in, nullptr, 0, nullptr, &available, nullptr)) return 1;
+                        Sleep(1);
+                    } while (!available);
+                }
+#endif
+            }
+            if (result.back() == ' ') result.back() = '.';
+            if (!send(out, Kind::result, task, result)) return 1;
+        }
         produced = true;
     }
 }

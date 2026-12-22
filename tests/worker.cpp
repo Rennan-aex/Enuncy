@@ -1,6 +1,9 @@
 #include "worker.hpp"
 #include "protocol.hpp"
 #include <map>
+#include "scheduler.hpp"
+#include "host.hpp"
+#include <cstdio>
 
 using namespace enuncy;
 using namespace enuncy::ipc;
@@ -8,8 +11,9 @@ using namespace enuncy::ipc;
 
 namespace enuncy {
 std::wstring fixture;
-HANDLE observed{}, report{};
+HANDLE observed{}, report{}, barrier{};
 std::stop_source cancel;
+int payloads{};
 
 void observe(HANDLE process) {
     if (observed) CloseHandle(observed);
@@ -18,7 +22,8 @@ void observe(HANDLE process) {
 }
 
 void before_payload() {
-    if (fixture == L"cancel") cancel.request_stop();
+    if (barrier && ++payloads == 2) SetEvent(barrier);
+    if (fixture == L"cancel" || fixture == L"partial") cancel.request_stop();
     if (report) {
         const DWORD pid = GetProcessId(observed);
         write_bytes(report, &pid, sizeof pid);
@@ -29,6 +34,25 @@ void before_payload() {
 namespace {
 bool exited() {
     return observed && WaitForSingleObject(observed, 0) == WAIT_OBJECT_0;
+}
+
+constexpr UINT restart = WM_APP + 50;
+UINT WINAPI taskbar(LPCWSTR) { return restart; }
+Scheduler* pending{};
+Session* dictation{};
+Id started{};
+bool responsive{};
+
+BOOL WINAPI notify(DWORD action, PNOTIFYICONDATAW icon) {
+    if (action != NIM_SETVERSION) return TRUE;
+    if (!started) {
+        started = GetTickCount64();
+        dictation->cancel();
+        pending->sync(*dictation);
+        return PostMessageW(icon->hWnd, restart, 0, 0);
+    }
+    responsive = !pending->poll(*dictation) && !exited();
+    return PostMessageW(icon->hWnd, WM_CLOSE, 0, 0);
 }
 
 int faulty(std::wstring mode) {
@@ -54,6 +78,10 @@ int faulty(std::wstring mode) {
         h.size = 0;
     }
     CHECK(write_bytes(out, &h, sizeof h));
+    if (mode == L"ignore") {
+        CHECK(read_bytes(in, &h, sizeof h) && h.kind == Kind::cancel);
+        Sleep(30000);
+    }
     if (mode == L"hang") Sleep(30000);
     if (mode == L"cancel") {
         CHECK(read_bytes(in, &h, sizeof h));
@@ -111,6 +139,47 @@ int wmain(int argc, wchar_t** argv) {
         run_worker(speech, "", {}, 10000);
         return 1;
     }
+    if (mode == L"ignore") {
+        Scheduler scheduler;
+        fixture = mode;
+        barrier = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+        while (!scheduler.poll(session)) Sleep(1);
+        CHECK(WaitForSingleObject(barrier, 3000) == WAIT_OBJECT_0);
+        pending = &scheduler;
+        dictation = &session;
+        auto name = L"Local\\Enuncy.Priority." + std::to_wstring(GetCurrentProcessId());
+        CHECK(run_host({name.c_str(), taskbar, notify}) == 0 && responsive);
+        while (scheduler.busy()) {
+            CHECK(!scheduler.poll(session));
+            Sleep(1);
+        }
+        const auto elapsed = GetTickCount64() - started;
+        std::printf("cancelamento %llu ms\n", elapsed);
+        CHECK(exited() && elapsed >= 170 && elapsed < 2000);
+        CHECK(session.current().suggestion.empty() && session.current().original == "teste ");
+        CloseHandle(barrier);
+        CloseHandle(observed);
+        return 0;
+    }
+    if (mode == L"timing") {
+        Scheduler scheduler;
+        scheduler.sync(session);
+        int count = 0;
+        while (scheduler.busy()) {
+            if (auto done = scheduler.poll(session)) {
+                CHECK(done->response.failure == Failure::none);
+                using namespace std::chrono;
+                std::printf("motor %d fila %lld us execucao %lld us\n", int(done->task.engine),
+                    duration_cast<microseconds>(done->queue).count(),
+                    duration_cast<microseconds>(done->execution).count());
+                ++count;
+            }
+            Sleep(1);
+        }
+        CHECK(count == 2 && exited() && session.current().suggestion == "teste.");
+        CloseHandle(observed);
+        return 0;
+    }
     auto raw = run_worker(speech, "");
     CHECK(raw.failure == Failure::none && raw.text == "teste " && exited());
     CHECK(!session.complete(speech, raw.text));
@@ -125,7 +194,7 @@ int wmain(int argc, wchar_t** argv) {
         CHECK(run_worker(review, std::string(limit + 1, 'x')).failure == Failure::protocol);
     } else {
         const std::map<std::wstring, Failure> expected{
-            {L"missing", Failure::launch}, {L"version", Failure::protocol},
+            {L"partial", Failure::cancelled}, {L"missing", Failure::launch}, {L"version", Failure::protocol},
             {L"truncated", Failure::disconnected}, {L"excess", Failure::protocol},
             {L"disconnect", Failure::disconnected}, {L"hang", Failure::timeout},
             {L"stale", Failure::protocol}, {L"cancel", Failure::cancelled},
@@ -133,7 +202,7 @@ int wmain(int argc, wchar_t** argv) {
         fixture = mode;
         auto result = run_worker(review, raw.text, cancel.get_token(), mode == L"hang" ? 300 : 5000);
         CHECK(result.failure == expected.at(mode) && exited());
-        if (mode == L"cancel") {
+        if (mode == L"cancel" || mode == L"partial") {
             DWORD code{};
             CHECK(GetExitCodeProcess(observed, &code) && code == 0);
         }
