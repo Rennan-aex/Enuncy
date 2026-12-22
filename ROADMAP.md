@@ -38,7 +38,7 @@ O [plano de execução e aceite](docs/plans/b0.md) é a referência para cada en
 - [x] B7 — Processos auxiliares simulados e comunicação local
 - [x] B8 — Prioridade da fala e interrupção de trabalho obsoleto
 - [x] B9 — Recursos, inatividade e recuperação
-- [ ] B10 — Aceite integrado offline e decisão de encerramento
+- [ ] B10 — [Aceite integrado offline e decisão de encerramento](docs/plans/b0.md#b10--aceite-integrado-offline). Manter B aberto até repetir o fluxo em desktop isolado com auditoria por processo. A VRAM de B9 continua inconclusiva.
 
 ## Bloco A · Plano de viabilidade
 
