@@ -214,7 +214,9 @@ def main():
         processes[int(pid)] = phase, name
         rows[phase, name] += 1
         if name.startswith("enuncy"):
-            print(f"  {phase}: {name}, sessões de entrada {sessions}, VRAM {vram} MiB, GPU {float(gpu):.0f}%")
+            print(f"  {phase}: {name}, sessões de entrada {sessions}, VRAM {vram} MiB, GPU "
+                  # O contador do Windows pode devolver lixo quando o processo cai.
+                  f"{format(float(gpu), '.0f') + '%' if float(gpu) < 1000 else 'leitura inválida'}")
     print("processos por fase: " + ", ".join(f"{phase}/{name} {total}" for (phase, name), total in rows.items()))
     idle = not any(name in ("enuncy_speech.exe", "enuncy_review.exe") for _, name in rows)
     print(f"auxiliares fictícios: {'zero' if idle else 'iniciados'}")
