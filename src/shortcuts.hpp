@@ -1,5 +1,6 @@
 #pragma once
-#include "session.hpp"
+#include "worker.hpp"
+#include <future>
 #include "settings.hpp"
 #include "host.hpp"
 
@@ -14,6 +15,9 @@ struct Keys {
 class Shortcuts {
 public:
     explicit Shortcuts(Keys keys = {}) : keys_(keys) {}
+    void use_workers(bool review) { external_ = true; review_ = review; }
+    bool busy() const { return pending_.valid(); }
+    void poll(Id focus);
     void enable(HWND window, const Settings& settings);
     void disable();
     std::optional<Action> mouse(unsigned button, bool ctrl, bool other) const;
@@ -26,6 +30,13 @@ public:
 private:
     void context(bool active);
     void release();
+    void submit();
+    void confirmed();
+    std::future<Response> pending_;
+    std::stop_source stop_;
+    Task running_{};
+    std::string segment_;
+    bool external_ = false, review_ = false, failed_ = false;
     Keys keys_;
     HWND window_{};
     Settings settings_;

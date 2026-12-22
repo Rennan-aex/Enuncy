@@ -38,6 +38,28 @@ int main(int argc, char** argv) {
     input.enable(nullptr, s);
     CHECK(!down(1) && !down(1, true) && !up(1) && !down(2) && !up(2));
     CHECK(!input.mouse(1, true, true) && !keys[4]);
+    if (scenario == "workers") {
+        input.use_workers(true);
+        auto drain = [&] {
+            while (input.busy()) {
+                input.poll(focus);
+                Sleep(5);
+            }
+        };
+        CHECK(down(1, true) && up(1) && down(2) && up(2) && input.busy());
+        drain();
+        CHECK(input.confirmations() == 1 && status(L"Repouso"));
+        CHECK(down(1, true) && up(1) && down(2) && up(2));
+        input.execute(Action::cancel, focus, 101);
+        drain();
+        CHECK(input.confirmations() == 1 && status(L"Repouso"));
+        CHECK(down(1, true) && up(1) && down(2) && up(2));
+        ++focus;
+        drain();
+        CHECK(input.confirmations() == 1 && status(L"Pausa"));
+        input.disable();
+        return 0;
+    }
     if (scenario == "remap") {
         s.shortcuts = {"F8", "Ctrl+Mouse5", "F10", "F11"};
         input.enable(nullptr, s);

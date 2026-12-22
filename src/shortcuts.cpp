@@ -24,6 +24,7 @@ void Shortcuts::release() {
 void Shortcuts::disable() {
     release();
     enabled_ = active_ = conflict_ = false;
+    stop_.request_stop();
     session_.cancel();
 }
 
@@ -71,7 +72,8 @@ void Shortcuts::execute(Action action, Id focus, Id now) {
     if (!enabled_ || (action == Action::start) == active_) return;
     if (action == Action::start) {
         if (!focus) return;
-        session_ = Session(settings_.require_pause);
+        failed_ = false;
+        session_ = Session(settings_.require_pause, review_);
         session_.focus_changed(focus);
         session_.start(now);
         session_.frame(true);
@@ -80,6 +82,7 @@ void Shortcuts::execute(Action action, Id focus, Id now) {
     }
     session_.focus_changed(focus);
     if (action == Action::cancel) {
+        stop_.request_stop();
         session_.cancel();
         context(false);
         return;
@@ -89,24 +92,63 @@ void Shortcuts::execute(Action action, Id focus, Id now) {
     if (action == Action::pause) {
         if (session_.current().phase == Phase::dictating) session_.pause(now);
         else {
+            failed_ = false;
             session_.resume(now);
             session_.frame(true);
         }
     } else if (action == Action::confirm) {
         intent = session_.confirm(now);
     }
-    if (auto task = session_.current().task)
+    if (external_) {
+        if (busy() && running_ != session_.current().task) stop_.request_stop();
+        submit();
+    } else if (auto task = session_.current().task) {
         intent = session_.complete(*task, "teste ");
-    if (intent) {
-        ++confirmations_;
-        context(false);
     }
+    if (intent) confirmed();
+}
+
+void Shortcuts::confirmed() {
+    ++confirmations_;
+    context(false);
+}
+
+void Shortcuts::submit() {
+    if (busy() || !session_.current().task) return;
+    running_ = *session_.current().task;
+    failed_ = false;
+    stop_ = std::stop_source{};
+    try {
+        pending_ = std::async(std::launch::async, run_worker, running_,
+            running_.engine == Engine::review ? segment_ : std::string{}, stop_.get_token(), 5000u);
+    } catch (const std::system_error&) {
+        failed_ = true;
+        session_.complete(running_, std::nullopt);
+    }
+}
+
+void Shortcuts::poll(Id focus) {
+    if (!busy() || pending_.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return;
+    auto response = pending_.get();
+    if (!stop_.stop_requested() && session_.current().task == running_) {
+        session_.focus_changed(focus);
+        failed_ = response.failure != Failure::none;
+        if (failed_) session_.focus_changed(0);
+        if (running_.engine == Engine::speech) segment_ = response.text;
+        else if (failed_) response.text.clear();
+        if (session_.complete(running_, response.text)) confirmed();
+        if (failed_ && session_.current().task)
+            session_.complete(*session_.current().task, std::nullopt);
+    }
+    submit();
 }
 
 const wchar_t* Shortcuts::status() const {
     if (conflict_) return L"Conflito de teclado — atalhos desativados";
     if (!enabled_) return L"Atalhos suspensos";
     if (!active_) return L"Repouso";
+    if (failed_) return L"Falha no auxiliar — retome ou cancele";
+    if (session_.current().task) return L"Processando";
     return session_.current().phase == Phase::dictating ? L"Ditando" : L"Pausa";
 }
 } // namespace enuncy
