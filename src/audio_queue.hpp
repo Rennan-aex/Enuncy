@@ -24,7 +24,8 @@ struct AudioFrame {
 };
 
 enum class AudioStatus {
-    ok, empty, end, closed, stale, full, bad_sequence, bad_time, bad_size
+    ok, empty, end, closed, stale, full, bad_sequence, bad_time, bad_size,
+    bad_format, discontinuity
 };
 
 struct AudioResult {
@@ -41,6 +42,8 @@ public:
     [[nodiscard]] AudioResult offer(Generation id, std::uint64_t sequence,
                                     AudioTime first_sample, std::span<const std::int16_t> samples);
     [[nodiscard]] AudioResult seal(Generation id);
+    // Encerra por falha da fonte. O prefixo aceito continua disponível.
+    [[nodiscard]] AudioResult fail(Generation id, AudioStatus reason);
     // Copia um quadro para processamento fora da trava. Repetir até vazio, fim ou erro.
     [[nodiscard]] AudioResult take(Generation id, AudioFrame& output);
     [[nodiscard]] AudioResult cancel(Generation id);

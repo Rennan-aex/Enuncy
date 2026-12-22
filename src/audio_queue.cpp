@@ -54,6 +54,15 @@ AudioResult AudioQueue::seal(Generation id) {
     return result_;
 }
 
+AudioResult AudioQueue::fail(Generation id, AudioStatus reason) {
+    std::lock_guard lock(mutex_);
+    if (!active_ || id != generation_) return {stale};
+    if (sealed_) return result_.refused ? result_ : AudioResult{closed};
+    sealed_ = true;
+    result_ = {reason, next_};
+    return result_;
+}
+
 AudioResult AudioQueue::take(Generation id, AudioFrame& output) {
     std::lock_guard lock(mutex_);
     if (!active_ || id != generation_) return {stale};
