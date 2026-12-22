@@ -8,6 +8,11 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <numbers>
+#include <random>
+#include <sstream>
 
 using namespace enuncy;
 using namespace measure;
@@ -451,6 +456,311 @@ int times(int repetitions, int packets, int rest_s) {
         name(judge_return(base.dedicated, after.dedicated, 256 * mib, vram.controlled)));
     return 0;
 }
+
+// Partidas com o motor real, só em bancada autorizada.
+
+// Sobe de 16 para 48 kHz por seno cardinal com janela de Hann. O conversor do host desfaz.
+std::vector<float> upsample(std::span<const std::int16_t> audio) {
+    constexpr int reach = 32;
+    std::vector<float> result(audio.size() * 3);
+    for (std::size_t i = 0; i < result.size(); ++i) {
+        const auto center = std::ptrdiff_t(i / 3);
+        if (i % 3 == 0) { result[i] = audio[center] / 32768.f; continue; }
+        double sum = 0;
+        for (auto k = center - reach + 1; k <= center + reach; ++k) {
+            if (k < 0 || k >= std::ssize(audio)) continue;
+            const double x = std::numbers::pi * (double(i) / 3 - double(k));
+            sum += audio[k] * std::sin(x) / x * (0.5 + 0.5 * std::cos(x / reach));
+        }
+        result[i] = float(sum / 32768);
+    }
+    return result;
+}
+
+// Áudio de 48 kHz entregue no ritmo da fala, em pacotes de 10 ms.
+class Player final : public CaptureSource {
+    const std::vector<float>* audio_;
+    std::atomic<bool>& done_;
+    Clock::time_point start_;
+    std::size_t at_ = 0;
+    static constexpr std::size_t packet = 480;
+public:
+    Player(const std::vector<float>& audio, std::atomic<bool>& done) : audio_(&audio), done_(done) {}
+    CaptureError open(SourceFormat& format) override {
+        format = {SampleEncoding::float32, 48000, 1};
+        start_ = Clock::now();
+        return CaptureError::none;
+    }
+    SourceReading read() override {
+        const auto due = start_ + std::chrono::milliseconds(10 * (at_ / packet + 1));
+        if (at_ >= audio_->size() || Clock::now() < due) {
+            done_ = at_ >= audio_->size();
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            return {};
+        }
+        const auto size = (std::min)(packet, audio_->size() - at_);
+        const AudioPacket audio{at_, due - std::chrono::milliseconds(10), size,
+                                std::as_bytes(std::span(*audio_).subspan(at_, size))};
+        at_ += size;
+        return {CaptureError::none, audio};
+    }
+    void close() override {}
+};
+
+// Outro processo com uma thread ocupada, a carga de fundo.
+struct Busy {
+    PROCESS_INFORMATION child{};
+    explicit Busy(bool enabled) {
+        if (!enabled) return;
+        wchar_t path[32768]{};
+        GetModuleFileNameW(nullptr, path, 32768);
+        auto command = L"\"" + std::wstring(path) + L"\" --busy";
+        STARTUPINFOW startup{sizeof startup};
+        CreateProcessW(path, command.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &startup, &child);
+    }
+    ~Busy() {
+        if (!child.hProcess) return;
+        TerminateProcess(child.hProcess, 0);
+        WaitForSingleObject(child.hProcess, 5000);
+        CloseHandle(child.hThread);
+        CloseHandle(child.hProcess);
+    }
+};
+// Encerra sozinho se a bancada morrer.
+int spin() {
+    const auto end = Clock::now() + std::chrono::minutes(5);
+    while (Clock::now() < end) for (volatile int i = 0; i < 1000000;) i = i + 1;
+    return 0;
+}
+
+struct Clip {
+    std::string name;
+    std::size_t samples;
+    std::vector<float> audio;
+    std::vector<std::string> words;
+    std::string expected;
+};
+std::vector<std::string> split(const std::string& text) {
+    std::istringstream input(text);
+    return {std::istream_iterator<std::string>(input), {}};
+}
+std::string load_file(const std::filesystem::path& path) {
+    std::ifstream file(path, std::ios::binary);
+    return {std::istreambuf_iterator<char>(file), {}};
+}
+
+struct Peaks { Id resident = 0, committed = 0, dedicated = 0, shared = 0; bool vram = false; };
+using Rows = std::map<std::string, Trial>;
+
+constexpr const char* real_metrics[]{"primeiro quadro", "carga", "primeira prévia", "drenagem", "fila", "inferência",
+    "pausa ao bruto", "inferência ao bruto", "inferência à saída", "pausa à saída"};
+
+// Falso se a partida falhar. Os tempos entram na tabela de qualquer modo.
+bool start_real(int index, const Clip& clip, bool preview, Trial& times, Peaks& peaks, bool& same) {
+    Tracing tracing(index);
+    std::atomic<bool> played = false;
+    std::vector<Received> received;
+    const auto made = pids.size();
+    Response last;
+    bool ok = false;
+    std::optional<Clock::time_point> shown, drained, exit;
+    std::optional<std::chrono::milliseconds> latency;
+    Clock::time_point start, pause;
+    {
+        Shortcuts input{{bind_key, release_key}, [] { return Memory{8192, 8192}; }};
+        input.use_source([&] { return std::make_unique<Player>(clip.audio, played); });
+        input.use_workers(false, true);
+        input.use_preview(preview);
+        input.enable(nullptr, {});
+        input.observe([&](const Scheduler::Completion& done) {
+            received.push_back({Clock::now(), done.queue, done.response.failure, done.response.text});
+        });
+        start = Clock::now();
+        input.execute(Action::start, 42, GetTickCount64());
+        const auto limit = clip.samples / 16 + 15000;
+        const bool fed = until([&] {
+            input.poll(42);
+            // Só vale a prévia em que ao menos metade das palavras está no texto esperado.
+            if (!shown && !input.preview().text().empty()) {
+                const auto words = split(input.preview().text());
+                const auto known = std::count_if(words.begin(), words.end(), [&](const auto& word) {
+                    return std::find(clip.words.begin(), clip.words.end(), word) != clip.words.end(); });
+                if (known * 2 >= std::ssize(words)) shown = Clock::now();
+            }
+            return played && input.capture()->view().samples + 640 >= clip.samples;
+        }, limit);
+        latency = input.capture()->view().latency;
+        pause = Clock::now();
+        input.execute(Action::pause, 42, GetTickCount64());
+        const bool finished = until([&] {
+            input.poll(42);
+            if (!drained && !input.capture()->active()) drained = Clock::now();
+            return !input.busy();
+        }, 90000);
+        ok = fed && finished && received.size() == 1 && received[0].failure == Failure::none &&
+            pids.size() == made + 1 && input.capture()->view().samples == clip.samples;
+        if (!ok) std::printf("partida com falha: áudio %d, fim %d, retornos %zu, motivo %d, processos %zu\n", fed, finished,
+            received.size(), received.empty() ? -1 : int(received[0].failure), pids.size() - made);
+    }
+    for (std::size_t i = made; i < pids.size(); ++i)
+        until([&] { exit = sampler->exited(pids[i]); return exit.has_value(); });
+    const auto ended = tracing.at(&Trace::run_end);
+    const auto got = received.empty() ? std::nullopt : std::optional(received[0].at);
+    const std::optional<double> values[]{
+        latency ? std::optional(double(latency->count())) : std::nullopt,
+        span(tracing.at(&Trace::load_begin), tracing.at(&Trace::load_end)), span(start, shown), span(pause, drained),
+        received.empty() ? std::nullopt : std::optional(std::chrono::duration<double, std::milli>(received[0].queue).count()),
+        span(tracing.at(&Trace::run_begin), ended), ok ? span(pause, got) : std::nullopt, span(ended, got),
+        span(ended, exit), span(pause, exit)};
+    for (std::size_t i = 0; i < std::size(real_metrics); ++i)
+        if (preview || i != 2) times[real_metrics[i]] = {values[i], !ok};
+    for (const auto& sample : sampler->samples())
+        for (std::size_t i = made; i < pids.size(); ++i)
+            if (const auto it = sample.processes.find(pids[i]); it != sample.processes.end()) {
+                const auto& usage = it->second;
+                peaks.resident = (std::max)({peaks.resident, usage.resident.value_or(0), usage.resident_peak.value_or(0)});
+                peaks.committed = (std::max)({peaks.committed, usage.committed.value_or(0), usage.committed_peak.value_or(0)});
+                peaks.dedicated = (std::max)(peaks.dedicated, usage.dedicated.value_or(0));
+                peaks.shared = (std::max)(peaks.shared, usage.shared.value_or(0));
+                peaks.vram |= usage.dedicated.has_value();
+            }
+    auto text = received.empty() ? std::string{} : received[0].text;
+    while (!text.empty() && text.back() == ' ') text.pop_back();
+    same = text == clip.expected;
+    return ok && exit;
+}
+
+// first faz só uma partida cotidiana, para logo após reiniciar. quick encurta o repouso, só para ensaiar a coleta.
+int real(const std::filesystem::path& folder, std::wstring_view mode) {
+    fixture = L"timed";
+    // A coleta completa leva cerca de meia hora por modelo. Suspender a invalidaria.
+    SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED);
+    std::vector<Clip> clips;
+    for (const auto name : {"curto", "cotidiano", "longo"}) {
+        const auto bytes = load_file(folder / (std::string(name) + ".pcm"));
+        std::vector<std::int16_t> audio(bytes.size() / 2);
+        std::memcpy(audio.data(), bytes.data(), audio.size() * 2);
+        const auto text = load_file(folder / (std::string(name) + ".a3"));
+        CHECK(!audio.empty() && !text.empty());
+        clips.push_back({name, audio.size(), upsample(audio), split(text), text});
+    }
+    struct Plan { int clip; bool busy, preview; };
+    std::vector<Plan> plan;
+    if (mode == L"first") plan.push_back({1, false, true});
+    else if (mode == L"quick") plan = {{0, false, true}, {0, true, true}, {1, false, false}};
+    else {
+        for (int repeat = 0; repeat < 3; ++repeat)
+            for (int clip = 0; clip < 3; ++clip)
+                for (const bool busy : {false, true}) plan.push_back({clip, busy, true});
+        // Uma por caso sem prévia, para o acréscimo dela à memória.
+        for (int clip = 0; clip < 3; ++clip) plan.push_back({clip, false, false});
+        std::shuffle(plan.begin(), plan.end(), std::mt19937(4060));
+    }
+    const auto rest = mode == L"quick" ? 3 : 30;
+    Sampler sampling;
+    sampler = &sampling;
+    sampling.watch(GetCurrentProcess());
+    const auto self = GetCurrentProcessId();
+    std::printf("ligado há %llu s\n", GetTickCount64() / 1000);
+    std::this_thread::sleep_for(std::chrono::seconds(2));
+    const auto base = fresh(sampling);
+    const auto host = base.processes.at(self);
+    std::map<std::pair<bool, bool>, Rows> tables;
+    std::map<bool, Peaks> peaks;
+    int failures = 0, different = 0, stopped = 0;
+    for (std::size_t i = 0; i < plan.size(); ++i) {
+        const auto& [which, busy, preview] = plan[i];
+        const auto free = available_memory();
+        if (!free.ram || !free.vram || *free.ram < 5120 || *free.vram < 4096) {
+            std::printf("interrompido: %llu MiB de RAM e %llu MiB de VRAM livres\n", free.ram.value_or(0), free.vram.value_or(0));
+            ++stopped;
+            break;
+        }
+        const auto before = sampling.samples().size();
+        Trial trial;
+        Peaks used;
+        bool same = false;
+        {
+            const Busy load(busy);
+            failures += !start_real(int(i), clips[which], preview, trial, used, same);
+            std::this_thread::sleep_for(std::chrono::seconds(rest));
+        }
+        different += !same;
+        const auto all = sampling.samples();
+        std::optional<Id> ram, dedicated;
+        double pages = 0;
+        for (auto at = before; at < all.size(); ++at) {
+            if (all[at].ram_free) ram = (std::min)(ram.value_or(*all[at].ram_free), *all[at].ram_free);
+            if (all[at].vram_free) dedicated = (std::min)(dedicated.value_or(*all[at].vram_free), *all[at].vram_free);
+            pages = (std::max)(pages, all[at].pages.value_or(0));
+        }
+        auto& most = peaks[preview];
+        most = {(std::max)(most.resident, used.resident), (std::max)(most.committed, used.committed),
+                (std::max)(most.dedicated, used.dedicated), (std::max)(most.shared, used.shared), most.vram || used.vram};
+        std::printf("%2zu %-9s %-7s %-10s texto %s, picos RAM %.0f comp. %.0f VRAM %s comp. GPU %.0f, livres RAM %s VRAM %s, "
+                    "host %s, VRAM do sistema %s, páginas/s %.0f\n    ",
+            i + 1, clips[which].name.c_str(), busy ? "ocupado" : "normal", preview ? "com prévia" : "sem prévia",
+            same ? "igual" : "diferente", double(used.resident) / mib, double(used.committed) / mib,
+            used.vram ? in_mib(used.dedicated).c_str() : "ausente", double(used.shared) / mib, in_mib(ram).c_str(),
+            in_mib(dedicated).c_str(), in_mib(all.back().processes.at(self).resident).c_str(),
+            in_mib(all.back().system.dedicated).c_str(), pages);
+        for (const auto& [metric, value] : trial) std::printf("%s %s; ", metric.c_str(), text(value.ms).c_str());
+        std::printf("\n");
+        std::fflush(stdout);
+        tables[{preview, busy}][clips[which].name + "#" + std::to_string(i)] = trial;
+        if ((ram && *ram < ram_floor * mib) || (dedicated && *dedicated < vram_floor * mib)) {
+            std::printf("interrompido: folga mínima violada\n");
+            ++stopped;
+            break;
+        }
+    }
+    const auto after = fresh(sampling);
+    // Por último, porque o controle ocupa memória do host e usa a GPU.
+    const auto vram = graphics_control(sampling);
+    sampler = nullptr;
+    for (const auto& [key, rows] : tables)
+        for (const auto& clip : clips) {
+            std::vector<const Trial*> chosen;
+            for (const auto& [name, trial] : rows) if (name.starts_with(clip.name + "#")) chosen.push_back(&trial);
+            if (chosen.empty()) continue;
+            std::printf("\n%s, fundo %s, %s\n", clip.name.c_str(), key.second ? "ocupado" : "normal",
+                        key.first ? "com prévia" : "sem prévia");
+            for (const auto metric : real_metrics) {
+                std::vector<Timing> column;
+                for (const auto trial : chosen) if (trial->contains(metric)) column.push_back(trial->at(metric));
+                if (column.empty()) continue;
+                const auto s = summarize(column);
+                std::printf("  %-22s n %zu, falhas %zu, ausentes %zu, mediana %s, p95 %s, máximo %s\n", metric, s.n,
+                    s.failures, s.missing, text(s.median).c_str(), text(s.p95).c_str(), text(s.max).c_str());
+            }
+        }
+    Series ram, dedicated;
+    std::size_t late = 0;
+    const auto all = sampling.samples();
+    for (std::size_t i = 0; i < all.size(); ++i) {
+        ram.push_back(all[i].ram_free);
+        dedicated.push_back(all[i].vram_free);
+        late += i && all[i].at - all[i - 1].at > std::chrono::milliseconds(100);
+    }
+    std::printf("\n");
+    for (const auto& [preview, most] : peaks)
+        std::printf("picos %s: residente %s, comprometida %s, VRAM dedicada %s, compartilhada %s MiB\n",
+            preview ? "com prévia" : "sem prévia", in_mib(most.resident).c_str(), in_mib(most.committed).c_str(),
+            most.vram ? in_mib(most.dedicated).c_str() : "ausente", in_mib(most.shared).c_str());
+    std::printf("controle de VRAM por PID %s\n", vram.controlled ? "positivo" : "ausente");
+    std::printf("folga de RAM %s, folga de VRAM %s\n", name(judge_floor(ram, ram_floor * mib, true)),
+        name(judge_floor(dedicated, vram_floor * mib, vram.controlled)));
+    std::printf("host: residente %s para %s MiB, comprometida %s para %s MiB, retorno de RAM %s. VRAM do sistema %s para %s MiB\n",
+        in_mib(host.resident).c_str(), in_mib(after.processes.at(self).resident).c_str(), in_mib(host.committed).c_str(),
+        in_mib(after.processes.at(self).committed).c_str(),
+        name(judge_return(host.resident, after.processes.at(self).resident, 256 * mib, true)),
+        in_mib(base.system.dedicated).c_str(), in_mib(after.system.dedicated).c_str());
+    std::printf("amostras %zu, maior intervalo %lld ms, acima de 100 ms %zu\n", all.size(),
+        static_cast<long long>(sampling.longest_gap().count()), late);
+    std::printf("partidas com falha %d, textos diferentes da referência %d\n", failures, different);
+    CHECK(!failures && !stopped);
+    return 0;
+}
 } // namespace
 
 int wmain(int argc, wchar_t** argv) {
@@ -458,6 +768,9 @@ int wmain(int argc, wchar_t** argv) {
     CHECK(argc >= 2);
     const std::wstring_view mode = argv[1];
     if (mode == L"--control" && argc == 3) return control(argv[2]);
+    if (mode == L"--busy") return spin();
+    // Pasta com os PCM e o modo: full, first ou quick.
+    if (mode == L"real" && argc == 4) return real(argv[2], argv[3]);
     if (mode == L"summary") return summary();
     if (mode == L"process") return process();
     if (mode == L"graphics") return graphics();

@@ -139,13 +139,23 @@ struct Sampler::State {
 
 Sampler::Sampler(std::chrono::milliseconds interval) : state_(std::make_unique<State>()) {
     thread_ = std::jthread([state = state_.get(), interval](std::stop_token stop) {
+        // Temporizador próprio. A resolução normal, perto de 15 ms, atrasaria as amostras.
+        const auto timer = CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,
+                                                  TIMER_ALL_ACCESS);
+        const auto sleep = [timer](Clock::time_point until) {
+            LARGE_INTEGER due;
+            due.QuadPart = -std::chrono::duration_cast<std::chrono::nanoseconds>(until - Clock::now()).count() / 100;
+            if (due.QuadPart >= 0) return;
+            if (timer && SetWaitableTimer(timer, &due, 0, nullptr, nullptr, FALSE)) WaitForSingleObject(timer, INFINITE);
+            else std::this_thread::sleep_until(until);
+        };
         SYSTEM_INFO machine{};
         GetSystemInfo(&machine);
         Counters counters;
         FILETIME idle{}, kernel{}, user{};
         bool timed = GetSystemTimes(&idle, &kernel, &user);
         for (auto next = Clock::now() + interval; !stop.stop_requested(); next = (std::max)(next + interval, Clock::now())) {
-            std::this_thread::sleep_until(next);
+            sleep(next);
             counters.collect();
             Sample sample{Clock::now()};
             const auto dedicated = counters.read(counters.dedicated), shared = counters.read(counters.shared),
@@ -181,6 +191,8 @@ Sampler::Sampler(std::chrono::milliseconds interval) : state_(std::make_unique<S
                 if (read) {
                     usage.resident = counted.WorkingSetSize;
                     usage.committed = counted.PrivateUsage;
+                    usage.resident_peak = counted.PeakWorkingSetSize;
+                    usage.committed_peak = counted.PeakPagefileUsage;
                 }
                 const auto elapsed = std::chrono::duration<double>(now - process.at).count();
                 if (used && elapsed > 0)
@@ -197,6 +209,7 @@ Sampler::Sampler(std::chrono::milliseconds interval) : state_(std::make_unique<S
             }
             state->samples.push_back(std::move(sample));
         }
+        if (timer) CloseHandle(timer);
     });
 }
 

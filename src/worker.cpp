@@ -70,6 +70,7 @@ struct Child {
         else if (fixture == L"measured") exe = dir / L"speech_measured.exe";
         else if (fixture == L"whisper") exe = dir / L"speech_whisper.exe";
         else if (fixture == L"real") exe = dir / L"enuncy_whisper.exe";
+        else if (fixture == L"timed") exe = dir / L"whisper_measured.exe";
         else if (fixture == L"exact") exe = dir / L"speech_exact.exe";
         else if (!fixture.empty() && (fixture != L"ignore" || engine == Engine::review)) {
             exe = path;
