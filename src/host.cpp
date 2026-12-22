@@ -39,7 +39,7 @@ struct Host {
     bool closing = false;
     bool menu_open = false;
     int result = 0;
-    Shortcuts input{Keys{shell.bind, shell.release}};
+    Shortcuts input{Keys{shell.bind, shell.release}, available_memory, shell.profile};
     Buttons buttons{};
     HWND indicator{};
 

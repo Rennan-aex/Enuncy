@@ -39,7 +39,7 @@ BOOL WINAPI notify(DWORD action, PNOTIFYICONDATAW icon) {
             if (!present) invalid = true;
             PostMessageW(icon->hWnd, WM_ENDSESSION, TRUE, 0);
         } else if (scenario == "capture" || scenario == "indicator" || scenario == "preview" || scenario == "direct" ||
-                   scenario == "resume" || scenario == "blind") {
+                   scenario == "resume" || scenario == "blind" || scenario == "margin") {
             tray = icon->hWnd;
         } else if (scenario == "recreate" && versions == 1) {
             present = false; // Explorer lost the icon.
@@ -62,7 +62,7 @@ FakeDevice device;
 std::atomic<bool> hidden = false;
 std::atomic<int> recording = 0;
 std::atomic<bool> paused = false;
-std::atomic<int> previews = 0;
+std::atomic<int> previews = 0, unavailable = 0;
 std::atomic<bool> resuming = false;
 std::atomic<int> confirmations = 0;
 
@@ -73,6 +73,7 @@ BOOL WINAPI indicate(HWND window, LPCWSTR text) {
     if (hidden) return FALSE;
     if (wcsstr(text, L"MICROFONE") && wcsstr(text, L"Gravando") && wcsstr(text, L"Nível █")) ++recording;
     if (wcsstr(text, L"Gravando") && wcsstr(text, L"\nPrévia: prévia simulada")) ++previews;
+    if (wcsstr(text, L"Gravando") && wcsstr(text, L"\nPrévia indisponível")) ++unavailable;
     // A prévia some ao pausar.
     if (!wcsstr(text, L"Gravando") && wcsstr(text, L"Prévia")) invalid = true;
     paused = wcsstr(text, L"| Pausa |") != nullptr;
@@ -117,6 +118,12 @@ bool drive() {
         if (shown ? !until([] { return previews > 0; }) : !until([] { return device.reads > 400; })) return false;
         press(pause);
         return until([] { return device.closes == 1 && paused; }) && (previews > 0) == shown;
+    }
+    if (scenario == "margin") {
+        // A folga real nunca cobre a prévia deste perfil. A gravação e o texto seguem sem ela.
+        if (!until([] { return unavailable > 0 && device.reads > 400; }) || previews) return false;
+        press(pause);
+        return until([] { return device.closes == 1 && paused; }) && !previews;
     }
     if (scenario == "resume" || scenario == "blind") {
         // A retomada chega enquanto a fonte anterior ainda fecha.
@@ -174,7 +181,7 @@ int main(int argc, char** argv) {
         if (!existing) return 1;
     }
     const bool capture = scenario == "capture" || scenario == "indicator" || scenario == "preview" || scenario == "direct" ||
-        scenario == "resume" || scenario == "blind";
+        scenario == "resume" || scenario == "blind" || scenario == "margin";
     bool driven = true;
     std::thread driver;
     if (capture) {
@@ -187,6 +194,7 @@ int main(int argc, char** argv) {
         shell.release = release_key;
         shell.mouse = false;
         shell.preview = scenario != "direct";
+        if (scenario == "margin") shell.profile.preview.ram = ~enuncy::Id{0};
         driver = std::thread([&] {
             driven = drive();
             PostMessageW(tray, WM_CLOSE, 0, 0);

@@ -43,6 +43,8 @@ public:
     // Cancelamento. O auxiliar será encerrado sem espera.
     void drop();
     bool dropped() const { return drop_.stop_requested(); }
+    // Encerra a prévia do trecho com aviso.
+    void refuse();
     bool failed() const;
     // Atende pedidos até a pausa. Falso se o auxiliar não serve mais para o trecho.
     bool serve(Transcriber& speech);

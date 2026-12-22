@@ -17,8 +17,9 @@ struct Keys {
 
 class Shortcuts {
 public:
-    explicit Shortcuts(Keys keys = {}, Memory (*probe)() = available_memory)
-        : resources_(probe), scheduler_([this](Task task, const std::string& input,
+    explicit Shortcuts(Keys keys = {}, Memory (*probe)() = available_memory,
+                       MemoryProfile profile = simulated_profile)
+        : resources_(probe, profile), scheduler_([this](Task task, const std::string& input,
                                               std::stop_token stop, unsigned timeout,
                                               const Audio& audio) {
             return resources_.run(task, input, stop, timeout, audio);
@@ -60,6 +61,8 @@ public:
     const Preview& preview() const { return preview_; }
     const Draft& draft() const { return session_.current(); }
     bool busy() const { return scheduler_.busy() || (capture_ && capture_->engaged()); }
+    // Recebe cada resultado antes da sessão, só para medir em bancada.
+    void observe(std::function<void(const Scheduler::Completion&)> observer) { observer_ = std::move(observer); }
     void poll(Id focus);
     void enable(HWND window, const Settings& settings);
     void disable();
@@ -110,6 +113,9 @@ private:
     // Avisos desde a última decisão. Um trecho posterior com sucesso não os apaga.
     Failure failure_ = Failure::none;
     bool silent_ = false;
+    // A última revisão foi dispensada por falta de memória.
+    bool waived_ = false;
+    std::function<void(const Scheduler::Completion&)> observer_;
     std::unique_ptr<Capture> capture_;
     CaptureError capture_error_ = CaptureError::none;
     // Instante da pausa pedida, aplicada à sessão após a drenagem.

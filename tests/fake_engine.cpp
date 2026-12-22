@@ -33,6 +33,11 @@ public:
         signal(L"loading");
         if (mode_ == L"late") WaitForSingleObject(event(L"gate"), 30000);
         if (mode_ == L"die") ExitProcess(3);
+        // Pico artificial e carga com duração conhecida.
+        if (const auto size = std::size_t(_wtoi(variable(L"ENUNCY_LOAD_MIB").c_str())) << 20)
+            if (const auto block = VirtualAlloc(nullptr, size, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE))
+                std::memset(block, 1, size);
+        Sleep(_wtoi(variable(L"ENUNCY_LOAD_MS").c_str()));
         if (mode_ == L"load_throw") throw std::runtime_error("load");
         if (mode_ == L"load_alloc") throw std::bad_alloc();
         signal(L"loaded");
@@ -44,6 +49,7 @@ public:
 
     Transcript transcribe(std::span<const std::int16_t> audio, std::span<const Interval> voice) override {
         signal(L"running");
+        Sleep(_wtoi(variable(L"ENUNCY_RUN_MS").c_str()));
         if (mode_ == L"run_memory") return {EngineStatus::memory, "parcial"};
         if (mode_ == L"run_throw") throw std::runtime_error("run");
         if (mode_ == L"blank") return {EngineStatus::ready, " \n"};
@@ -91,4 +97,9 @@ public:
 };
 } // namespace
 
+#ifdef SPEECH_MEASURED
+// measured_engine.cpp registra os instantes em volta deste motor.
+EngineSetup make_target() { return {std::make_unique<FakeEngine>(), Device::gpu}; }
+#else
 EngineSetup enuncy::make_engine() { return {std::make_unique<FakeEngine>(), Device::gpu}; }
+#endif

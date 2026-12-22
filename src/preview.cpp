@@ -78,10 +78,14 @@ bool PreviewFeed::serve(Transcriber& speech) {
         // Sem texto, a prévia anterior continua.
         if (!text.empty() && !pause.stop_requested()) reply_ = PreviewReply{window.key, std::move(text)};
     }
+    refuse();
+    return false;
+}
+
+void PreviewFeed::refuse() {
     std::lock_guard lock(mutex_);
     failed_ = true;
     waiting_.reset();
     reply_.reset();
-    return false;
 }
 } // namespace enuncy

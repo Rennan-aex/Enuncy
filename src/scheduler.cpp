@@ -74,13 +74,15 @@ std::optional<Scheduler::Completion> Scheduler::poll(Session& session, const Aud
         }
         auto& response = done.response;
         const auto task = done.task;
-        if (response.failure != Failure::none) {
+        // Sem margem, a revisão é dispensada e o texto direto segue.
+        const bool waived = task.engine == Engine::review && response.failure == Failure::resources;
+        if (response.failure != Failure::none && !waived) {
             if (session.expects(task)) session.hold(task.draft);
             if (task.engine == Engine::review) response.text.clear();
         }
         done.saved = task.engine == Engine::speech && (response.silent || !response.text.empty()) &&
             session.expects(task);
-        done.intent = session.complete(task, response.text);
+        done.intent = waived ? session.waive(task) : session.complete(task, response.text);
         if (task.engine == Engine::speech) {
             // Pode haver outro trecho pendente. Só a revisão recém-criada entra na fila aqui.
             if (auto next = session.pending(task.draft); next && next->engine == Engine::review) {

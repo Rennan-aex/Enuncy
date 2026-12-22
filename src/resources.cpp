@@ -3,6 +3,7 @@
 #include <wrl/client.h>
 #include <pdh.h>
 #include <pdhmsg.h>
+#include <algorithm>
 #include <vector>
 
 namespace enuncy {
@@ -65,18 +66,53 @@ Memory available_memory() {
     }
 }
 
-Margin margin(Memory available, Id ram_mib, Id vram_mib) {
-    if (!available.ram || !available.vram) return Margin::unknown;
-    if (*available.ram < ram_mib || *available.ram - ram_mib < 2048 ||
-        *available.vram < vram_mib || *available.vram - vram_mib < 1024)
-        return Margin::insufficient;
-    return Margin::sufficient;
+Margin margin(Memory available, std::optional<Id> ram_mib, std::optional<Id> vram_mib) {
+    const auto state = [](std::optional<Id> free, std::optional<Id> need, Id floor) {
+        if (!free || !need) return Margin::unknown;
+        return *free >= floor && *free - floor >= *need ? Margin::sufficient : Margin::insufficient;
+    };
+    const auto ram = state(available.ram, ram_mib, ram_floor);
+    const auto vram = state(available.vram, vram_mib, vram_floor);
+    if (ram == Margin::insufficient || vram == Margin::insufficient) return Margin::insufficient;
+    return ram == vram ? ram : Margin::unknown;
 }
 
-// Simulador CPU. A falta de contador de GPU não impede o teste sem pesos.
-static bool fits(Memory free) {
-    constexpr Id ram = 16;
-    return free.ram && *free.ram >= 2048 + ram && margin(free, ram, 0) != Margin::insufficient;
+Estimate operator+(const Estimate& a, const Estimate& b) {
+    const auto sum = [](std::optional<Id> x, std::optional<Id> y) -> std::optional<Id> {
+        if (!x || !y) return {};
+        return *x + (std::min)(*y, ~Id{0} - *x);
+    };
+    return {sum(a.ram, b.ram), sum(a.vram, b.vram)};
+}
+
+static bool fits(Memory free, const Estimate& need) {
+    // Um motor em CPU não depende do contador de GPU. Os demais ficam indeterminados sem ele.
+    if (need.vram == Id{0} && !free.vram) free.vram = vram_floor;
+    return margin(free, need.ram, need.vram) == Margin::sufficient;
+}
+
+Resources::Claim Resources::claim(const Estimate& need) {
+    // Consulta e promessa são uma só operação. Duas cargas não contam com a mesma folga.
+    std::lock_guard lock(claims_mutex_);
+    if (!fits(probe_(), claimed_ + need)) return {};
+    Claim result(new Estimate(need), [this](Estimate* e) {
+        std::lock_guard guard(claims_mutex_);
+        *claimed_.ram -= *e->ram;
+        *claimed_.vram -= *e->vram;
+        delete e;
+    });
+    claimed_ = claimed_ + need;
+    return result;
+}
+
+Resources::Claim Resources::admit(const Estimate& need) {
+    if (auto ready = claim(need)) return ready;
+    {
+        // Espera uma revisão válida terminar. A obsoleta já foi interrompida pela fila.
+        std::lock_guard lock(reviewer_mutex_);
+        reviewer_.release();
+    }
+    return claim(need);
 }
 
 void Resources::prepare(bool previews) {
@@ -84,18 +120,26 @@ void Resources::prepare(bool previews) {
     std::lock_guard lock(mutex_);
     try {
         if (previews) feed_ = std::make_shared<PreviewFeed>();
-        prepared_ = std::async(std::launch::async, [probe = probe_, feed = feed_, before = std::move(closing_)] {
+        prepared_ = std::async(std::launch::async, [this, feed = feed_, before = closing_] {
             // O anterior libera a memória antes da consulta.
             if (before.valid()) before.wait();
-            Transcriber speech;
+            Prepared ready;
+            if (feed) ready.claim = admit(profile_.speech + profile_.preview);
+            const bool previewing = ready.claim != nullptr;
+            // Sem folga para a prévia, a fala segue no modo direto.
+            if (!previewing) ready.claim = feed ? claim(profile_.speech) : admit(profile_.speech);
             // Sem margem ou sem processo, a pausa tenta de novo e informa o motivo.
-            if (fits(probe())) speech.launch();
-            // A falha da prévia não chega à transcrição. Outro processo assume, sem novas prévias.
-            if (feed && speech && !feed->serve(speech)) {
-                speech = {};
-                if (!feed->dropped() && fits(probe())) speech.launch();
+            if (ready.claim) ready.speech.launch();
+            if (!feed) return ready;
+            if (!previewing) {
+                feed->refuse();
+            } else if (ready.speech && !feed->serve(ready.speech)) {
+                // A falha da prévia não chega à transcrição. Outro processo assume, sem novas prévias.
+                ready.speech = {};
+                ready.claim.reset();
+                if (!feed->dropped() && (ready.claim = claim(profile_.speech))) ready.speech.launch();
             }
-            return speech;
+            return ready;
         });
     } catch (const std::system_error&) {
         // Sem thread disponível, o auxiliar parte na pausa.
@@ -130,10 +174,12 @@ void Resources::discard() {
     if (!prepared_.valid()) return;
     try {
         closing_ = std::async(std::launch::async,
-            [prepared = std::move(prepared_), before = std::move(closing_)]() mutable {
+            [prepared = std::move(prepared_), before = closing_]() mutable {
                 if (before.valid()) before.wait();
+                // Não encadeia os descartes anteriores.
+                before = {};
                 prepared.get();
-            });
+            }).share();
     } catch (const std::system_error&) {
         // Sem thread disponível, o encerramento ocorre aqui.
     }
@@ -142,22 +188,29 @@ void Resources::discard() {
 Response Resources::run(Task task, const std::string& text, std::stop_token stop, unsigned timeout,
                         const Audio& audio) {
     if (stop.stop_requested()) return {Failure::cancelled};
-    if (task.engine == Engine::speech) {
-        std::future<Transcriber> prepared;
-        {
-            std::lock_guard lock(mutex_);
-            prepared = std::move(prepared_);
-            if (feed_) feed_->settle();
-        }
-        // O auxiliar preparado já ocupa a memória que a consulta mediria.
-        if (prepared.valid())
-            if (auto speech = prepared.get()) return speech.run(task, stop, timeout, audio);
+    if (task.engine == Engine::review) {
+        std::lock_guard lock(reviewer_mutex_);
+        Claim loading;
+        // Depois da primeira tarefa, o residente já aparece na consulta.
+        if (!reviewer_.pid() && !(loading = claim(profile_.review))) return {Failure::resources};
+        return reviewer_.run(task, text, stop, timeout);
     }
-    if (task.engine == Engine::speech || !reviewer_.pid()) {
-        if (!fits(probe_())) return {Failure::resources};
+    std::future<Prepared> prepared;
+    std::shared_future<void> closing;
+    {
+        std::lock_guard lock(mutex_);
+        prepared = std::move(prepared_);
+        closing = closing_;
+        if (feed_) feed_->settle();
     }
-    if (task.engine == Engine::speech) return run_worker(task, text, stop, timeout, audio);
-    return reviewer_.run(task, text, stop, timeout);
+    // O auxiliar preparado já ocupa a memória que a consulta mediria.
+    if (prepared.valid())
+        if (auto ready = prepared.get(); ready.speech) return ready.speech.run(task, stop, timeout, audio);
+    // Um auxiliar descartado ainda pode ocupar a memória.
+    if (closing.valid()) closing.wait();
+    const auto held = admit(profile_.speech);
+    if (!held) return {Failure::resources};
+    return run_worker(task, text, stop, timeout, audio);
 }
 
 bool Resources::maintain(Id now, int seconds, bool busy) {
@@ -165,14 +218,20 @@ bool Resources::maintain(Id now, int seconds, bool busy) {
         if (releasing_.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return true;
         releasing_.get();
     }
+    std::unique_lock lock(reviewer_mutex_, std::defer_lock);
+    // Uma carga de fala ainda pode estar dispensando o revisor.
+    if (!busy && !lock.try_lock()) return true;
     const bool loaded = !busy && reviewer_.pid();
     if (idle_.release(now, seconds, busy, loaded)) {
         try {
-            releasing_ = std::async(std::launch::async,
-                [old = std::move(reviewer_)]() mutable { return old.release(); });
+            releasing_ = std::async(std::launch::async, [this] {
+                std::lock_guard guard(reviewer_mutex_);
+                return reviewer_.release();
+            });
             return true;
         } catch (const std::system_error&) {
-            // Sem thread disponível, o destrutor fecha o job privado.
+            // Sem thread disponível, a liberação ocorre aqui.
+            reviewer_.release();
             return false;
         }
     }
