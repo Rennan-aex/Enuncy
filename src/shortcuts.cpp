@@ -1,4 +1,5 @@
 #include "shortcuts.hpp"
+#include <algorithm>
 
 namespace enuncy {
 namespace {
@@ -34,6 +35,13 @@ void Shortcuts::suspend() {
     scheduler_.cancel_all();
     reset_capture();
     session_.interrupt();
+    // O áudio já gravado espera uma nova ação.
+    std::erase_if(pieces_, [](const Piece& p) { return !p.audio; });
+    for (auto& piece : pieces_)
+        if (piece.state == Piece::State::waiting) {
+            piece.state = Piece::State::failed;
+            piece.failure = Failure::cancelled;
+        }
     unload();
 }
 
@@ -114,7 +122,7 @@ void Shortcuts::execute(Action action, Id focus, Id now) {
         if (enabled_) open_source();
         return;
     }
-    session_.focus_changed(focus);
+    aim(focus);
     if (action == Action::cancel) {
         // Interrompe a fila antes do auxiliar preparado, para ela não criar outro.
         session_.cancel();
@@ -128,8 +136,18 @@ void Shortcuts::execute(Action action, Id focus, Id now) {
     if (focus != session_.current().destination) return;
     if (capture_ && session_.current().phase == Phase::dictating) {
         if (action == Action::confirm) {
-            if (!stopping_ && settings_.require_pause) return;
+            // A retomada pedida já conta como gravação. Este comando só desiste dela.
+            if (resume_ || (!stopping_ && settings_.require_pause)) {
+                if (!settings_.require_pause) stay();
+                return;
+            }
             confirm_ = true;
+        } else if (stopping_) {
+            // Depois do limite automático, o comando pode ter sido uma pausa atrasada.
+            if (confirm_ || limited_) return;
+            if (resume_) stay();
+            else if (pieces_.size() + 1 < piece_limit) resume_ = now;
+            return;
         }
         if (!stopping_) {
             stopping_ = now;
@@ -141,22 +159,12 @@ void Shortcuts::execute(Action action, Id focus, Id now) {
     auto intent = std::optional<SimulatedIntent>{};
     if (retained()) {
         // Confirmar agora omitiria o trecho sem texto.
-        if (action != Action::pause || !session_.retry(begin_, end_, whole_)) return;
-        failure_ = Failure::none;
+        if (action == Action::pause)
+            repeat(false, [](const Piece& p) { return p.state == Piece::State::failed; });
+        return;
     } else if (action == Action::pause) {
         if (session_.current().phase == Phase::dictating) session_.pause(now);
-        else {
-            failure_ = Failure::none;
-            silent_ = false;
-            session_.resume(now);
-            if (session_.current().phase == Phase::dictating) {
-                forget();
-                begin_ = now;
-                limited_ = false;
-            }
-            if (!capture_) session_.frame(true);
-            else if (session_.current().phase == Phase::dictating) open_source();
-        }
+        else resume(now);
     } else if (action == Action::confirm) {
         intent = session_.confirm(now);
     }
@@ -164,44 +172,99 @@ void Shortcuts::execute(Action action, Id focus, Id now) {
     if (intent) confirmed();
 }
 
-std::optional<SimulatedIntent> Shortcuts::advance() {
-    if (external_) scheduler_.sync(session_, audio_);
-    else if (auto task = session_.current().task) {
-        audio_.reset();
-        return session_.complete(*task, "teste ");
+void Shortcuts::aim(Id focus) {
+    session_.focus_changed(focus);
+    // Sair do destino revoga também a confirmação que ainda espera a drenagem.
+    if (focus != session_.current().destination) confirm_ = false;
+}
+
+void Shortcuts::resume(Id now, bool seen) {
+    // Uma confirmação pendente já encerrou o ditado. Esc a desfaz.
+    if (session_.current().phase == Phase::pending) return;
+    // Os trechos sem voz já vistos saem ao retomar e não ocupam a fila.
+    if (std::count_if(pieces_.begin(), pieces_.end(), [&](const Piece& p) {
+            return !seen || p.state != Piece::State::silent; }) >= std::ptrdiff_t{piece_limit}) return;
+    if (seen) {
+        failure_ = Failure::none;
+        silent_ = false;
+        std::erase_if(pieces_, [](const Piece& p) { return p.state == Piece::State::silent; });
     }
+    session_.resume(now, seen);
+    if (session_.current().phase != Phase::dictating) return;
+    begin_ = now;
+    limited_ = false;
+    if (capture_) open_source();
+    else session_.frame(true);
+}
+
+std::optional<SimulatedIntent> Shortcuts::advance(Audio audio) {
+    const auto task = session_.current().task;
+    if (!external_) return task ? session_.complete(*task, "teste ") : std::nullopt;
+    if (task && task->engine == Engine::speech &&
+        std::none_of(pieces_.begin(), pieces_.end(), [&](const Piece& p) { return p.task == *task; }))
+        pieces_.push_back({*task, std::move(audio)});
+    scheduler_.sync(session_, current_audio());
     return {};
+}
+
+Audio Shortcuts::current_audio() const {
+    for (const auto& piece : pieces_)
+        if (piece.task == session_.current().task) return piece.audio;
+    return {};
+}
+
+const Shortcuts::Piece* Shortcuts::find(Piece::State state) const {
+    const auto it = std::find_if(pieces_.begin(), pieces_.end(),
+                                 [&](const Piece& p) { return p.state == state; });
+    return it == pieces_.end() ? nullptr : &*it;
+}
+
+template<class Choice>
+void Shortcuts::repeat(bool whole, Choice choice) {
+    for (auto& piece : pieces_) {
+        if (!choice(piece)) continue;
+        const auto& old = piece.task;
+        // A repetição mantém o pedido de dispensar o detector.
+        if (!session_.retry(old.begin_ms, old.end_ms, whole || old.whole)) continue;
+        piece = {*session_.current().task, std::move(piece.audio)};
+        failure_ = Failure::none;
+        silent_ = omitted();
+        advance();
+    }
 }
 
 void Shortcuts::discard() {
     if (!retained() && !omitted()) return;
-    forget();
+    std::erase_if(pieces_, [](const Piece& p) { return p.state != Piece::State::waiting; });
     failure_ = Failure::none;
     silent_ = false;
+}
+
+bool Shortcuts::recoverable() const {
+    return session_.current().phase != Phase::dictating && std::any_of(pieces_.begin(), pieces_.end(), [](const Piece& p) {
+        return p.state == Piece::State::silent || p.failure == Failure::detector;
+    });
 }
 
 void Shortcuts::recover() {
-    if (!enabled_ || !recoverable() || !session_.retry(begin_, end_, true)) return;
-    whole_ = true;
-    if (omitted_) audio_ = std::move(omitted_);
-    failure_ = Failure::none;
-    silent_ = false;
-    advance();
+    if (enabled_) repeat(true, [](const Piece& p) {
+        return p.state == Piece::State::silent || p.failure == Failure::detector;
+    });
 }
 
-void Shortcuts::forget() {
-    audio_.reset();
-    omitted_.reset();
-    whole_ = false;
+void Shortcuts::drop_prepared() {
+    prepare_ = false;
+    if (!scheduler_.speaking()) resources_.discard();
 }
 
 void Shortcuts::reset_capture() {
     if (capture_) capture_->cancel();
     preview_.end();
-    resources_.discard();
+    drop_prepared();
     capture_error_ = CaptureError::none;
     stopping_.reset();
     confirm_ = false;
+    resume_.reset();
 }
 
 void Shortcuts::open_source() {
@@ -211,12 +274,20 @@ void Shortcuts::open_source() {
     if (capture_->view().state == CaptureState::failed) interrupt(capture_->view().error);
     // A captura começa antes da carga.
     else if (external_ && preload_) {
-        resources_.prepare(previews_);
-        if (previews_) preview_.begin(session_.draft(), session_.current().version, begin_);
+        prepare_ = true;
+        prepare();
     }
 }
 
+void Shortcuts::prepare() {
+    if (!prepare_ || scheduler_.speaking()) return;
+    prepare_ = false;
+    resources_.prepare(previews_);
+    if (previews_) preview_.begin(session_.draft(), session_.current().version, begin_);
+}
+
 void Shortcuts::hush() {
+    prepare_ = false;
     preview_.end();
     resources_.settle();
 }
@@ -225,7 +296,8 @@ void Shortcuts::interrupt(CaptureError error) {
     if (session_.current().phase != Phase::dictating) return;
     reset_capture();
     capture_error_ = error;
-    session_.interrupt();
+    // Os trechos anteriores continuam na transcrição.
+    session_.abandon();
 }
 
 void Shortcuts::listen() {
@@ -239,6 +311,7 @@ void Shortcuts::listen() {
         if (!stopping_) stopping_ = begin_ + view.samples * 1000 / sample_rate;
         hush();
     }
+    prepare();
     if (preview_.active()) {
         if (const auto end = preview_.due(view.samples)) {
             const auto begin = *end > preview_window ? *end - preview_window : 0;
@@ -252,20 +325,21 @@ void Shortcuts::listen() {
     } else if (view.state == CaptureState::done && stopping_) {
         const auto paused = *stopping_;
         const bool confirm = confirm_;
+        const auto next = resume_;
         auto audio = capture_->take();
-        // O auxiliar preparado segue para a transcrição.
         stopping_.reset();
         confirm_ = false;
-        session_.pause(paused);
-        // Sem áudio neste trecho, não confirma o texto anterior.
-        if (!session_.current().task) {
-            resources_.discard();
-            return;
+        resume_.reset();
+        if (session_.pause(paused)) {
+            // Um trecho retido exige decisão antes de confirmar.
+            if (confirm && !retained()) session_.confirm(paused);
+            // O auxiliar preparado segue para a transcrição.
+            if (advance(std::move(audio))) confirmed();
+        } else {
+            // Sem áudio neste trecho, não confirma o texto anterior.
+            drop_prepared();
         }
-        audio_ = std::move(audio);
-        end_ = paused;
-        if (confirm) session_.confirm(paused);
-        if (advance()) confirmed();
+        if (next) resume(*next, false);
     }
 }
 
@@ -275,18 +349,26 @@ void Shortcuts::confirmed() {
     context(false);
 }
 
+void Shortcuts::settle(const Scheduler::Completion& done) {
+    if (done.response.failure != Failure::none) failure_ = done.response.failure;
+    if (done.response.silent) silent_ = true;
+    const auto it = std::find_if(pieces_.begin(), pieces_.end(),
+                                 [&](const Piece& p) { return p.task == done.task; });
+    if (it == pieces_.end()) return;
+    if ((done.saved && !done.response.silent) || !it->audio) {
+        pieces_.erase(it);
+        return;
+    }
+    // Uma omissão do detector não pode apagar a fala.
+    it->state = done.saved ? Piece::State::silent : Piece::State::failed;
+    it->failure = done.response.failure;
+}
+
 void Shortcuts::poll(Id focus) {
-    session_.focus_changed(focus);
+    aim(focus);
     listen();
-    if (auto done = scheduler_.poll(session_, audio_)) {
-        if (done->saved) {
-            // Uma omissão do detector não pode apagar a fala.
-            auto audio = std::move(audio_);
-            forget();
-            if (done->response.silent) omitted_ = std::move(audio);
-        }
-        failure_ = done->response.failure;
-        silent_ = done->response.silent;
+    if (auto done = scheduler_.poll(session_, current_audio())) {
+        settle(*done);
         if (done->intent) confirmed();
     }
 }
@@ -297,6 +379,23 @@ const wchar_t* Shortcuts::status() const {
     if (conflict_) return L"Conflito de teclado — atalhos desativados";
     if (!enabled_) return L"Atalhos suspensos";
     if (!active_) return L"Repouso";
+    // O microfone aberto tem precedência sobre avisos de trechos anteriores.
+    if (dictating) {
+        if (!capture_) return L"Ditando";
+        if (resume_) return L"Retomando microfone";
+        if (stopping_) return L"Finalizando captura";
+        if (capture_->view().state == CaptureState::opening) return L"Abrindo microfone";
+        return retained() || silent_ || failure_ != Failure::none ?
+            L"Gravando — confira o trecho anterior" : L"Gravando";
+    }
+    if (const auto* piece = find(Piece::State::failed)) switch (piece->failure) {
+    case Failure::detector: return L"Falha na detecção de fala — repita ou descarte o trecho";
+    case Failure::missing: return L"Motor de fala ausente — repita ou descarte o trecho";
+    case Failure::memory: return L"Motor de fala sem memória — repita ou descarte o trecho";
+    case Failure::device: return L"Placa de vídeo indisponível — repita ou descarte o trecho";
+    case Failure::resources: return L"Sem margem de memória — repita ou descarte o trecho";
+    default: return L"Transcrição interrompida — repita ou descarte o trecho";
+    }
     switch (capture_error_) {
     case CaptureError::none: break;
     case CaptureError::denied: return L"Microfone sem permissão — retome ou cancele";
@@ -309,24 +408,13 @@ const wchar_t* Shortcuts::status() const {
     case CaptureError::indicator: return L"Falha do indicador — microfone fechado";
     case CaptureError::failed: return L"Falha no microfone — retome ou cancele";
     }
-    if (retained() && failure_ == Failure::detector)
-        return L"Falha na detecção de fala — repita ou descarte o trecho";
-    if (retained() && failure_ == Failure::missing)
-        return L"Motor de fala ausente — repita ou descarte o trecho";
-    if (retained() && failure_ == Failure::memory)
-        return L"Motor de fala sem memória — repita ou descarte o trecho";
-    if (retained() && failure_ == Failure::device)
-        return L"Placa de vídeo indisponível — repita ou descarte o trecho";
-    if (retained()) return failure_ == Failure::resources ?
-        L"Sem margem de memória — repita ou descarte o trecho" :
-        L"Transcrição interrompida — repita ou descarte o trecho";
     if (failure_ == Failure::resources) return L"Sem margem de memória — retome ou cancele";
     if (failure_ != Failure::none) return L"Falha no auxiliar — retome ou cancele";
-    if (silent_) return L"Nenhuma fala detectada — retome ou cancele";
-    if (session_.current().task) return limited_ ? L"Limite de dez minutos — processando" : L"Processando";
-    if (!dictating) return limited_ ? L"Limite de dez minutos — confira e retome" : L"Pausa";
-    if (!capture_) return L"Ditando";
-    if (stopping_) return L"Finalizando captura";
-    return capture_->view().state == CaptureState::opening ? L"Abrindo microfone" : L"Gravando";
+    const bool processing = session_.current().task.has_value();
+    if (silent_) return processing ? L"Nenhuma fala detectada em um trecho — processando" :
+        L"Nenhuma fala detectada — retome ou cancele";
+    if (processing && pieces_.size() >= piece_limit) return L"Processando — aguarde para retomar";
+    if (processing) return limited_ ? L"Limite de dez minutos — processando" : L"Processando";
+    return limited_ ? L"Limite de dez minutos — confira e retome" : L"Pausa";
 }
 } // namespace enuncy

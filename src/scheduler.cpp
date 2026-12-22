@@ -13,6 +13,10 @@ bool Scheduler::busy() const {
     return speech_.running || review_.running || !speech_.waiting.empty() || !review_.waiting.empty();
 }
 
+bool Scheduler::speaking() const {
+    return !speech_.waiting.empty() || (speech_.running && !speech_.stop.stop_requested());
+}
+
 void Scheduler::launch(Lane& lane) {
     if (lane.running || lane.waiting.empty()) return;
     auto request = std::move(lane.waiting.front());
@@ -37,10 +41,10 @@ void Scheduler::launch(Lane& lane) {
 void Scheduler::sync(const Session& session, const Audio& audio) {
     for (auto lane : {&speech_, &review_}) {
         std::erase_if(lane->waiting, [&](const Request& r) {
-            return session.pending(r.task.draft) != r.task;
+            return !session.expects(r.task);
         });
         if (lane->running && !lane->stop.stop_requested() &&
-            session.pending(lane->running->draft) != lane->running)
+            !session.expects(*lane->running))
             lane->stop.request_stop();
     }
     if (auto task = session.current().task; task && task->engine == Engine::speech) {
@@ -71,16 +75,17 @@ std::optional<Scheduler::Completion> Scheduler::poll(Session& session, const Aud
         auto& response = done.response;
         const auto task = done.task;
         if (response.failure != Failure::none) {
-            if (session.current().task == task) session.focus_changed(0);
+            if (session.expects(task)) session.hold(task.draft);
             if (task.engine == Engine::review) response.text.clear();
         }
         done.saved = task.engine == Engine::speech && (response.silent || !response.text.empty()) &&
-            session.pending(task.draft) == task;
+            session.expects(task);
         done.intent = session.complete(task, response.text);
         if (task.engine == Engine::speech) {
-            if (auto next = session.pending(task.draft)) {
+            // Pode haver outro trecho pendente. Só a revisão recém-criada entra na fila aqui.
+            if (auto next = session.pending(task.draft); next && next->engine == Engine::review) {
                 if (response.failure == Failure::none)
-                    review_.waiting.push_back({*next, response.text, {}});
+                    review_.waiting.push_back({*next, session.latest(task.draft), {}});
                 else
                     session.complete(*next, std::nullopt);
             }

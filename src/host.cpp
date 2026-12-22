@@ -242,6 +242,8 @@ LRESULT CALLBACK dispatch(HWND window, UINT message, WPARAM w, LPARAM l) {
             return 0;
         }
         if (message == WM_TIMER && w == 1) {
+            // Sem indicador, uma retomada que espera a drenagem não abre a fonte.
+            if (host->input.resuming() && !host->display()) host->input.stay();
             if (host->input.busy()) host->input.poll(reinterpret_cast<Id>(host->shell.foreground()));
             host->update_worker();
             return 0;

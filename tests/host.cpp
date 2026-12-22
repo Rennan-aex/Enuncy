@@ -38,7 +38,8 @@ BOOL WINAPI notify(DWORD action, PNOTIFYICONDATAW icon) {
             SendMessageW(icon->hWnd, WM_ENDSESSION, FALSE, 0);
             if (!present) invalid = true;
             PostMessageW(icon->hWnd, WM_ENDSESSION, TRUE, 0);
-        } else if (scenario == "capture" || scenario == "indicator" || scenario == "preview" || scenario == "direct") {
+        } else if (scenario == "capture" || scenario == "indicator" || scenario == "preview" || scenario == "direct" ||
+                   scenario == "resume" || scenario == "blind") {
             tray = icon->hWnd;
         } else if (scenario == "recreate" && versions == 1) {
             present = false; // Explorer lost the icon.
@@ -62,6 +63,8 @@ std::atomic<bool> hidden = false;
 std::atomic<int> recording = 0;
 std::atomic<bool> paused = false;
 std::atomic<int> previews = 0;
+std::atomic<bool> resuming = false;
+std::atomic<int> confirmations = 0;
 
 HWND WINAPI foreground() { return reinterpret_cast<HWND>(42); }
 BOOL WINAPI bind_key(HWND, int, UINT, UINT) { return TRUE; }
@@ -73,6 +76,8 @@ BOOL WINAPI indicate(HWND window, LPCWSTR text) {
     // A prévia some ao pausar.
     if (!wcsstr(text, L"Gravando") && wcsstr(text, L"Prévia")) invalid = true;
     paused = wcsstr(text, L"| Pausa |") != nullptr;
+    if (wcsstr(text, L"| Retomando microfone |")) resuming = true;
+    if (const auto* count = wcsstr(text, L"Confirmações: ")) confirmations = _wtoi(count + 14);
     return SetWindowTextW(window, text);
 }
 
@@ -113,6 +118,27 @@ bool drive() {
         press(pause);
         return until([] { return device.closes == 1 && paused; }) && (previews > 0) == shown;
     }
+    if (scenario == "resume" || scenario == "blind") {
+        // A retomada chega enquanto a fonte anterior ainda fecha.
+        device.hold_close = true;
+        press(pause);
+        press(pause);
+        if (!until([] { return resuming.load(); }) || device.attempts != 1) return false;
+        if (scenario == "blind") {
+            // Sem indicador, a retomada adiada não abre a fonte.
+            hidden = true;
+            Sleep(100);
+            device.hold_close = false;
+            return until([] { return device.closes == 1; }) && quiet() && device.attempts == 1;
+        }
+        device.hold_close = false;
+        recording = 0;
+        if (!until([] { return device.opens == 2 && recording > 0; }) || device.closes != 1) return false;
+        for (int i = 0; i < 10; ++i) press(confirm);
+        if (!until([] { return confirmations == 1; })) return false;
+        for (int i = 0; i < 10; ++i) press(confirm);
+        return quiet() && device.opens == 2 && confirmations == 1;
+    }
     if (scenario == "indicator") {
         hidden = true;
         if (!until([] { return device.closes == 1; }) || !quiet()) return false;
@@ -147,7 +173,8 @@ int main(int argc, char** argv) {
         existing = CreateMutexW(nullptr, FALSE, shell.instance);
         if (!existing) return 1;
     }
-    const bool capture = scenario == "capture" || scenario == "indicator" || scenario == "preview" || scenario == "direct";
+    const bool capture = scenario == "capture" || scenario == "indicator" || scenario == "preview" || scenario == "direct" ||
+        scenario == "resume" || scenario == "blind";
     bool driven = true;
     std::thread driver;
     if (capture) {

@@ -36,8 +36,10 @@ public:
     ~Scheduler() { cancel_all(); }
     void cancel_all();
     bool busy() const;
+    // Há uma fala válida em fila ou em execução.
+    bool speaking() const;
     // Chamar após cada comando, inclusive antes de trocar de rascunho.
-    // O áudio pertence à fala pendente do rascunho atual.
+    // O áudio pertence à tarefa mais recente do rascunho atual. As anteriores já estão na fila.
     void sync(const Session& session, const Audio& audio = {});
     std::optional<Completion> poll(Session& session, const Audio& audio = {});
 

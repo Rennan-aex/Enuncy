@@ -1,5 +1,6 @@
 #include "session.hpp"
 
+#include <algorithm>
 #include <utility>
 
 namespace enuncy {
@@ -13,7 +14,37 @@ void revoke(Draft& draft) {
         draft.phase = draft.task->engine == Engine::speech ? Phase::paused : Phase::reviewing;
     }
 }
+
+bool waiting(const Draft& draft) {
+    return std::any_of(draft.segments.begin(), draft.segments.end(),
+                       [](const Segment& s) { return s.waiting; });
+}
 } // namespace
+
+void Session::refresh(Draft& draft) {
+    draft.original.clear();
+    draft.editable = draft.base;
+    if (draft.task && draft.task->engine == Engine::speech) draft.task.reset();
+    for (const auto& segment : draft.segments) {
+        draft.original += segment.text;
+        if (segment.shown) draft.editable += segment.text;
+        if (segment.waiting && (!draft.task || draft.task->id < segment.task.id)) draft.task = segment.task;
+    }
+}
+
+bool Session::expects(const Task& task) const {
+    const auto it = drafts_.find(task.draft);
+    if (it == drafts_.end()) return false;
+    const auto& d = it->second;
+    if (task.engine == Engine::review) return d.task == task;
+    return std::any_of(d.segments.begin(), d.segments.end(),
+                       [&](const Segment& s) { return s.waiting && s.task == task; });
+}
+
+std::string Session::latest(Id draft) const {
+    const auto& segments = drafts_.at(draft).segments;
+    return segments.empty() ? std::string{} : segments.back().text;
+}
 
 bool Session::select(Id draft) {
     if (draft == active_) return true;
@@ -32,14 +63,17 @@ void Session::focus_changed(Id destination) {
 void Session::invalidate(Phase next) {
     auto& d = active();
     ++d.version;
-    d.task.reset();
     d.phase = next;
     d.suggestion.clear();
+    // A revisão perde a validade. Os trechos que aguardam transcrição não.
+    d.task.reset();
+    refresh(d);
 }
 
 void Session::start(Id now_ms) {
     if (!focus_ || current().phase != Phase::idle) return;
     active().destination = focus_;
+    active().notice = false;
     invalidate(Phase::dictating);
     begin_ms_ = now_ms;
     voiced_ = false;
@@ -49,47 +83,70 @@ void Session::frame(bool voiced) {
     if (current().phase == Phase::dictating) voiced_ |= voiced;
 }
 
-void Session::pause(Id now_ms) {
+bool Session::pause(Id now_ms) {
     auto& d = active();
-    if (d.phase != Phase::dictating || now_ms < begin_ms_) return;
+    if (d.phase != Phase::dictating || now_ms < begin_ms_) return false;
     d.phase = Phase::paused;
-    if (voiced_) {
-        d.task = Task{next_task_++, active_, d.version, begin_ms_, now_ms, Engine::speech};
-    }
+    if (!voiced_) return false;
+    d.segments.push_back({Task{next_task_++, active_, d.version, begin_ms_, now_ms, Engine::speech}});
+    refresh(d);
+    return true;
 }
 
-void Session::resume(Id now_ms) {
-    const auto& d = current();
-    if (d.phase != Phase::editing && d.phase != Phase::reviewing &&
-        !(d.phase == Phase::paused && !d.task)) return;
+void Session::resume(Id now_ms, bool seen) {
+    const auto phase = current().phase;
+    if (phase != Phase::editing && phase != Phase::reviewing && phase != Phase::paused) return;
     invalidate(Phase::dictating);
+    if (seen) active().notice = false;
     begin_ms_ = now_ms;
     voiced_ = false;
 }
 
 bool Session::retry(Id begin_ms, Id end_ms, bool whole) {
-    if ((current().phase != Phase::editing && current().phase != Phase::paused) || current().task ||
-        end_ms < begin_ms) return false;
+    const auto phase = current().phase;
+    if (phase != Phase::editing && phase != Phase::reviewing && phase != Phase::paused) return false;
+    auto& segments = active().segments;
+    const auto it = std::find_if(segments.begin(), segments.end(), [&](const Segment& s) {
+        return !s.waiting && s.text.empty() && s.task.begin_ms == begin_ms && s.task.end_ms == end_ms;
+    });
+    if (it == segments.end()) return false;
+    // Pedido depois de uma edição, o texto volta também ao editável.
+    *it = {Task{next_task_++, active_, current().version + 1, begin_ms, end_ms, Engine::speech, whole}};
     invalidate(Phase::paused);
-    active().task = Task{next_task_++, active_, current().version, begin_ms, end_ms, Engine::speech, whole};
+    // Repetir é a decisão que o aviso pedia.
+    active().notice = false;
     return true;
 }
 
 void Session::edit(std::string text) {
     const auto phase = current().phase;
     if (phase == Phase::idle || phase == Phase::dictating) return;
+    auto& d = active();
+    d.base = std::move(text);
+    for (auto& segment : d.segments) segment.shown = false;
     invalidate(Phase::editing);
-    active().editable = std::move(text);
+}
+
+void Session::abandon() {
+    if (current().phase == Phase::dictating) invalidate(Phase::editing);
 }
 
 void Session::interrupt() {
-    if (current().phase == Phase::dictating || current().task)
-        invalidate(Phase::editing);
+    if (current().phase != Phase::dictating && !current().task) return;
+    for (auto& segment : active().segments) segment.waiting = false;
+    invalidate(Phase::editing);
+}
+
+void Session::hold(Id draft) {
+    auto& d = drafts_.at(draft);
+    d.notice = true;
+    revoke(d);
 }
 
 void Session::cancel() {
-    if (current().phase != Phase::idle && current().phase != Phase::cancelled)
-        invalidate(Phase::cancelled);
+    if (current().phase == Phase::idle || current().phase == Phase::cancelled) return;
+    std::erase_if(active().segments, [](const Segment& s) { return s.waiting; });
+    invalidate(Phase::cancelled);
 }
 
 std::optional<SimulatedIntent> Session::finish() {
@@ -105,36 +162,51 @@ std::optional<SimulatedIntent> Session::confirm(Id now_ms) {
     auto& d = active();
     if (!focus_ || focus_ != d.destination) return {};
     if (d.phase == Phase::dictating && !require_pause_) {
-        pause(now_ms);
-        if (!d.task) return {};
+        // Sem fala neste trecho, exige outra confirmação.
+        if (!pause(now_ms)) return {};
     }
     if (d.phase != Phase::paused && d.phase != Phase::editing && d.phase != Phase::reviewing)
         return {};
     if (!d.task) return finish();
+    // Com outro trecho ainda em curso, o aviso pode não ter sido visto. Repetir o botão não o dispensa.
+    if (d.notice) return {};
     d.phase = Phase::pending;
     return {};
 }
 
 std::optional<SimulatedIntent> Session::complete(Task task, std::optional<std::string> result) {
-    auto it = drafts_.find(task.draft);
-    if (it == drafts_.end() || it->second.task != task) return {};
-    auto& d = it->second;
+    if (!expects(task)) return {};
+    auto& d = drafts_.at(task.draft);
     const bool pending = d.phase == Phase::pending && task.draft == active_;
-    d.task.reset();
-    d.phase = Phase::editing;
-    if (!result || blank(*result)) return {};
-
-    if (task.engine == Engine::speech) {
-        d.original += *result;
-        d.editable += *result;
-        if (review_) {
-            d.task = Task{next_task_++, task.draft, d.version, task.begin_ms, task.end_ms, Engine::review};
-            d.phase = pending ? Phase::pending : Phase::reviewing;
-            return {};
-        }
-    } else {
+    const bool useful = result && !blank(*result);
+    if (task.engine == Engine::review) {
+        d.task.reset();
+        d.phase = Phase::editing;
         // Só a edição explícita pode adotar uma sugestão.
+        if (!useful) return {};
         d.suggestion = std::move(*result);
+        return pending ? finish() : std::nullopt;
+    }
+
+    auto& segment = *std::find_if(d.segments.begin(), d.segments.end(),
+                                  [&](const Segment& s) { return s.waiting && s.task == task; });
+    segment.waiting = false;
+    if (useful) segment.text = std::move(*result);
+    refresh(d);
+    if (!useful) {
+        d.notice = true;
+        if (d.phase == Phase::pending) d.phase = Phase::paused;
+    }
+    if (d.phase == Phase::dictating || waiting(d)) return {};
+
+    d.phase = Phase::editing;
+    if (!useful) return {};
+    // A revisão cobre o trecho mais recente e só começa com todos os anteriores resolvidos.
+    const auto& last = d.segments.back();
+    if (review_ && last.shown && !last.text.empty()) {
+        d.task = Task{next_task_++, task.draft, d.version, last.task.begin_ms, last.task.end_ms, Engine::review};
+        d.phase = pending ? Phase::pending : Phase::reviewing;
+        return {};
     }
     return pending ? finish() : std::nullopt;
 }
