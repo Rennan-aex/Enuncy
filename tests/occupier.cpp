@@ -7,6 +7,7 @@
 #include <dxgi.h>
 #include <wrl/client.h>
 
+#include <array>
 #include <chrono>
 #include <cstring>
 #include <cwchar>
@@ -36,6 +37,10 @@ struct Card {
     ComPtr<ID3D11Buffer> work, output, scratch;
     ComPtr<ID3D11UnorderedAccessView> view;
     ComPtr<ID3D11Query> done;
+    // Cálculos em curso. Com mais de um na fila, a placa não fica ociosa entre eles.
+    std::array<ComPtr<ID3D11Query>, 3> running;
+    std::size_t next = 0;
+    ComPtr<ID3D11Buffer> seed;
     std::vector<ComPtr<ID3D11Buffer>> blocks;
     UINT rounds = 32;
 
@@ -64,44 +69,66 @@ struct Card {
             FAILED(device->CreateBuffer(&tiny, nullptr, &scratch)) ||
             FAILED(device->CreateUnorderedAccessView(output.Get(), nullptr, &view)) ||
             FAILED(device->CreateQuery(&event, &done))) return false;
+        for (auto& query : running) if (FAILED(device->CreateQuery(&event, &query))) return false;
         context->CSSetShader(program.Get(), nullptr, 0);
         context->CSSetConstantBuffers(0, 1, work.GetAddressOf());
         context->CSSetUnorderedAccessViews(0, 1, view.GetAddressOf(), nullptr);
         return true;
     }
     // Falso se a placa sumir ou não responder em dez segundos.
-    bool finish() {
-        context->End(done.Get());
-        context->Flush();
+    bool wait(ID3D11Query* query) {
         const auto end = Clock::now() + std::chrono::seconds(10);
         for (;;) {
-            const auto state = context->GetData(done.Get(), nullptr, 0, 0);
+            const auto state = context->GetData(query, nullptr, 0, 0);
             if (state == S_OK) return true;
             if (FAILED(state) || Clock::now() > end) return false;
             SwitchToThread();
         }
     }
-    // Um cálculo curto, para não acionar a proteção de travamento do driver.
-    bool compute(LONG& slice_us) {
-        const UINT values[4]{rounds};
-        context->UpdateSubresource(work.Get(), 0, nullptr, values, 0, 0);
-        const auto begin = Clock::now();
+    bool finish() {
+        context->End(done.Get());
+        context->Flush();
+        return wait(done.Get());
+    }
+    void dispatch() {
         context->Dispatch(4096, 1, 1);
-        if (!finish()) return false;
-        const auto us = std::chrono::duration_cast<std::chrono::microseconds>(Clock::now() - begin).count();
-        slice_us = LONG(us);
-        if (us < 4000 && rounds < (1u << 20)) rounds *= 2;
-        else if (us > 100000 && rounds > 32) rounds /= 2;
+        context->End(running[next].Get());
+        context->Flush();
+        next = (next + 1) % running.size();
+    }
+    // Ajusta com a placa livre. Cálculos curtos não acionam a proteção de travamento do driver.
+    bool calibrate(LONG& slice_us) {
+        for (;;) {
+            const UINT values[4]{rounds};
+            context->UpdateSubresource(work.Get(), 0, nullptr, values, 0, 0);
+            const auto begin = Clock::now();
+            for (std::size_t i = 0; i < 8; ++i) context->Dispatch(4096, 1, 1);
+            if (!finish()) return false;
+            slice_us = LONG(std::chrono::duration_cast<std::chrono::microseconds>(Clock::now() - begin).count() / 8);
+            if (slice_us >= 8000 || rounds >= (1u << 20)) break;
+            rounds *= 2;
+        }
+        for (std::size_t i = 0; i < running.size(); ++i) dispatch();
+        return true;
+    }
+    // Espera o cálculo mais antigo e põe outro na fila.
+    bool compute() {
+        if (!wait(running[next].Get())) return false;
+        dispatch();
         return true;
     }
     bool add() {
-        static const std::vector<unsigned char> content(occupier_step * mib, 1);
         const D3D11_BUFFER_DESC desc{occupier_step * mib, D3D11_USAGE_DEFAULT, D3D11_BIND_VERTEX_BUFFER};
-        const D3D11_SUBRESOURCE_DATA data{content.data()};
+        if (!seed) {
+            const std::vector<unsigned char> content(occupier_step * mib, 1);
+            const D3D11_SUBRESOURCE_DATA data{content.data()};
+            if (FAILED(device->CreateBuffer(&desc, &data, &seed))) return false;
+        }
+        // Copiado dentro da placa, sem cópias temporárias em RAM.
         ComPtr<ID3D11Buffer> block;
-        if (FAILED(device->CreateBuffer(&desc, &data, &block))) return false;
+        if (FAILED(device->CreateBuffer(&desc, nullptr, &block))) return false;
+        context->CopyResource(block.Get(), seed.Get());
         blocks.push_back(std::move(block));
-        // Limita as cópias temporárias em RAM.
         return blocks.size() % 8 || finish();
     }
     // Usar cada bloco pede ao Windows que o mantenha na placa, como faria um jogo.
@@ -123,6 +150,7 @@ int run(Occupancy& orders, HANDLE bench, int seconds) {
     if (!card.open()) return occupier_device;
     InterlockedExchange(&orders.ready, 1);
     auto touched = Clock::now();
+    bool calibrated = false;
     while (Clock::now() < end && WaitForSingleObject(bench, 0) == WAIT_TIMEOUT) {
         if (!enough_ram()) return occupier_memory;
         const auto target = std::size_t(max(0, orders.target)) / occupier_step;
@@ -137,9 +165,13 @@ int run(Occupancy& orders, HANDLE bench, int seconds) {
         if (card.blocks.size() == target && busy && !card.touch()) return occupier_device;
         InterlockedExchange(&orders.held, LONG(card.blocks.size()) * occupier_step);
         if (orders.compute) {
-            LONG slice = 0;
-            if (!card.compute(slice)) return occupier_device;
-            InterlockedExchange(&orders.slice, slice);
+            if (!calibrated) {
+                LONG slice = 0;
+                if (!card.calibrate(slice)) return occupier_device;
+                InterlockedExchange(&orders.slice, slice);
+                calibrated = true;
+            }
+            if (!card.compute()) return occupier_device;
             InterlockedIncrement(&orders.dispatches);
             busy = true;
         }

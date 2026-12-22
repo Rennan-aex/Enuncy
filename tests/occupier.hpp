@@ -7,7 +7,7 @@ struct Occupancy {
     // MiB a manter e cálculo contínuo.
     volatile LONG target, compute;
     volatile LONG ready, held, dispatches;
-    // Duração do último cálculo, em microssegundos.
+    // Duração de um cálculo com a placa livre, em microssegundos.
     volatile LONG slice;
 };
 constexpr LONG occupier_step = 16;

@@ -56,6 +56,14 @@ public:
         // O próximo caso parte da placa livre.
         until([&] { Sleep(50); return free_vram().value_or(0) + 128 >= start_; }, 10000);
     }
+    // O ocupante precisa durar até o texto, ou o caso não testou nada.
+    bool lasted() const {
+        if (running()) return true;
+        DWORD code = 0;
+        GetExitCodeProcess(process_.hProcess, &code);
+        std::printf("  o ocupante saiu antes do texto, código %lu\n", code);
+        return false;
+    }
     bool running() const { return process_.hProcess && WaitForSingleObject(process_.hProcess, 0) == WAIT_TIMEOUT; }
     bool ready() const { return until([&] { return !running() || orders_->ready; }, 15000) && running(); }
     void compute(bool on) { InterlockedExchange(&orders_->compute, on); }
@@ -155,6 +163,9 @@ bool resolved(const char* condition, const char* name, Bench& bench, Occupier& o
     const auto& expected = clips.at(name).expected;
     const auto failure = bench.received.back().response.failure;
     migration(condition, name, first);
+    const auto left = available_memory();
+    std::printf("  livres ao fim: %llu MiB de RAM e %llu MiB de VRAM\n", left.ram.value_or(0), left.vram.value_or(0));
+    CHECK(occupier.lasted());
     if (failure == Failure::none) {
         ++texts;
         note(label(condition, name, "pausa ao bruto"), ms(bench.received.back().at - paused));
@@ -211,7 +222,7 @@ bool speaking(const char* condition, const char* name, bool compute) {
         for (const auto& sample : sampler->samples())
             if (const auto it = sample.processes.find(occupier->pid()); it != sample.processes.end() && it->second.gpu)
                 use.push_back({*it->second.gpu});
-        std::printf("  ocupante: %ld cálculos, o último de %.1f ms, GPU mediana %.0f%%\n", occupier->dispatches() - before,
+        std::printf("  ocupante: %ld cálculos, %.1f ms cada com a placa livre, GPU mediana %.0f%%\n", occupier->dispatches() - before,
             occupier->slice() / 1000., summarize(use).median.value_or(-1));
     }
     return true;
@@ -265,8 +276,10 @@ bool below(const char* name) {
     return false;
 }
 
-// Deixa só 256 MiB livres. O auxiliar fica parado enquanto o ocupante enche a placa.
+// O auxiliar fica parado enquanto o ocupante enche a placa. Na inferência, a memória dele já está reservada.
 constexpr Id crowded = 256;
+// O auxiliar pede cerca de 1.900 MiB. Faltar mais que isso leva o ocupante a consumir a RAM de segurança.
+constexpr Id short_load = 1024;
 bool loading(const char* name) {
     const auto first = made();
     Occupier occupier;
@@ -277,7 +290,7 @@ bool loading(const char* name) {
         born = [&](HANDLE process) {
             // A consulta já aprovou a carga.
             const bool stopped = freeze(process, true);
-            const bool full = occupier.fill(crowded);
+            const bool full = occupier.fill(short_load);
             filled = stopped && full && freeze(process, false) ? 1 : -1;
         };
     }
@@ -330,7 +343,7 @@ bool each(const char* condition, const std::function<bool(const char*)>& scenari
 int wmain(int argc, wchar_t** argv) {
     if (argc != 4) return 2;
     const std::wstring_view group = argv[3];
-    const std::array<std::wstring_view, 6> groups{L"free", L"compute", L"limit", L"below", L"load", L"infer"};
+    const std::array<std::wstring_view, 7> groups{L"probe", L"free", L"compute", L"limit", L"below", L"load", L"infer"};
     if (std::find(groups.begin(), groups.end(), group) == groups.end()) return 2;
     engine = argv[1];
     const std::filesystem::path folder = argv[2];
@@ -344,7 +357,9 @@ int wmain(int argc, wchar_t** argv) {
     sampling.watch(GetCurrentProcess());
     // Referências com a placa livre.
     bool ok = references({"curto", "cotidiano", "longo"}, 10);
-    if (group == L"free") ok = ok && each("placa livre", [](const char* n) { return speaking("livre", n, false); }, 1);
+    if (group == L"probe")
+        ok = ok && loading("curto") && loading("cotidiano") && inferring("curto") && speaking("cálculo", "curto", true);
+    else if (group == L"free") ok = ok && each("placa livre", [](const char* n) { return speaking("livre", n, false); }, 1);
     else if (group == L"compute") ok = ok && each("cálculo contínuo", [](const char* n) { return speaking("cálculo", n, true); }, 3);
     else if (group == L"limit") ok = ok && each("no limite", limit, 3);
     else if (group == L"below") ok = ok && each("abaixo do limite", below, 3);
