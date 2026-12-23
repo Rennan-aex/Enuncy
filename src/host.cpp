@@ -62,12 +62,20 @@ struct Host {
         // O título repete o estado em texto, para ferramentas e auditoria. A cena desenha a janela.
         const bool written = describe();
         if (!editor) return written && IsWindowVisible(indicator);
-        return editor->show(composer.compose(input)) && written;
+        auto scene = composer.compose(input);
+        if (shell.staged) shell.staged(scene);
+        return editor->show(scene) && written;
     }
     // Antes de abrir a fonte. Em repouso a janela está escondida e aparece aqui.
     bool reveal() {
         if (!editor || input.situation().active) return display();
         return describe() && editor->show(opening_scene());
+    }
+    // O editor na frente não é um destino. Vale o que o ditado memorizou.
+    Id focus() const {
+        const auto front = shell.foreground();
+        if (!editor || front != editor->window()) return reinterpret_cast<Id>(front);
+        return input.situation().active ? input.draft().destination : reinterpret_cast<Id>(editor->origin());
     }
     bool describe() const {
         wchar_t text[256]{};
@@ -114,10 +122,14 @@ struct Host {
     // Os botões da janela pedem as mesmas ações dos atalhos, com as mesmas regras.
     void obey(Command command, unsigned generation) {
         if (generation != input.generation() || menu_open || !input.situation().active) return;
+        if (command == Command::undo || command == Command::redo) {
+            if (command == Command::undo ? input.undo() : input.redo()) update_worker();
+            return;
+        }
         const auto action = command == Command::confirm ? Action::confirm :
             command == Command::main && input.situation().opening ? Action::cancel : Action::pause;
         if (command == Command::recover) input.recover();
-        else if (allowed(action)) input.execute(action, reinterpret_cast<Id>(shell.foreground()), GetTickCount64());
+        else if (allowed(action)) input.execute(action, focus(), GetTickCount64());
         update_worker();
     }
 
@@ -284,12 +296,19 @@ LRESULT CALLBACK dispatch(HWND window, UINT message, WPARAM w, LPARAM l) {
         if (message == shortcut || message == WM_HOTKEY) {
             if (host->menu_open) return 0;
             const auto focus = host->shell.foreground();
+            if (message == WM_HOTKEY && host->editor && host->input.summoned(w, l)) {
+                if (focus == host->editor->window()) host->editor->leave();
+                else host->editor->enter();
+                return 0;
+            }
             auto action = message == WM_HOTKEY ? host->input.keyboard(w, l) :
                 std::optional<Action>{static_cast<Action>(w & 255)};
             if (message == shortcut && ((w >> 8) != host->input.generation() ||
                 reinterpret_cast<HWND>(l) != focus)) return 0;
+            // Esc fecha primeiro a consulta aberta e só depois cancela.
+            if (action == Action::cancel && host->editor && host->editor->dismiss()) return 0;
             if (action && host->allowed(*action)) {
-                host->input.execute(*action, reinterpret_cast<Id>(focus), GetTickCount64());
+                host->input.execute(*action, host->focus(), GetTickCount64());
                 host->update_worker();
             }
             return 0;
@@ -301,7 +320,7 @@ LRESULT CALLBACK dispatch(HWND window, UINT message, WPARAM w, LPARAM l) {
         if (message == WM_TIMER && w == 1) {
             // Sem indicador, uma retomada que espera a drenagem não abre a fonte.
             if (host->input.resuming() && !host->display()) host->input.stay();
-            if (host->input.busy()) host->input.poll(reinterpret_cast<Id>(host->shell.foreground()));
+            if (host->input.busy()) host->input.poll(host->focus());
             host->update_worker();
             return 0;
         }
@@ -363,6 +382,13 @@ int serve(Host& host, HINSTANCE module) {
             host.look = LookFile(host.shell.look);
             host.editor = std::make_unique<EditorWindow>();
             host.editor->ask = [window](Command command, unsigned generation) { PostMessageW(window, request, static_cast<WPARAM>(command), generation); };
+            host.editor->edit = [&host](Range range, std::wstring_view text, bool typed) {
+                if (!host.input.replace(range, text, typed)) return false;
+                host.update_worker();
+                return true;
+            };
+            host.editor->pick = [&host](Range range) { host.input.select(range); };
+            host.input.use_summon(true);
             host.editor->keep = [&host](const Look& look) { host.remember(look); };
             if (host.editor->create(host.look.current())) host.indicator = host.editor->window();
             else host.close(1);

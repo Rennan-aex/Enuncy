@@ -60,6 +60,8 @@ public:
         auto text = std::to_string(sum.bytes) + " " + std::to_string(sum.digest);
         for (const auto& part : voice)
             text += " [" + std::to_string(part.begin) + "," + std::to_string(part.end) + ")";
+        // Como o motor real, que põe um espaço antes de cada trecho.
+        if (mode_ == L"spoken") text.insert(0, " ");
         return {EngineStatus::ready, text + context_};
     }
 

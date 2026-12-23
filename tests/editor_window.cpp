@@ -37,7 +37,7 @@ bool pictures(const std::wstring& folder, UINT dpi) {
             Look look;
             look.theme = theme;
             look.compact = s.compact;
-            CHECK(editor.create(look, {false, false, dpi}));
+            CHECK(editor.create(look, {false, dpi}));
             const auto shots = editor.still(s.scene, s.history, 1.2);
             CHECK(!shots.empty());
             int index = 0;
@@ -60,7 +60,7 @@ struct Bench {
     std::vector<std::pair<Command, unsigned>> asked;
     std::vector<Look> kept;
     bool ready = false;
-    explicit Bench(Look look = {}, EditorWindow::Options options = {false, false, 96}) {
+    explicit Bench(Look look = {}, EditorWindow::Options options = {false, 96}) {
         ready = editor.create(look, options);
         editor.ask = [this](Command command, unsigned generation) { asked.push_back({command, generation}); };
         editor.keep = [this](const Look& next) { kept.push_back(next); };
@@ -216,7 +216,7 @@ bool layout() {
             if (MulDiv(area.bottom - area.top, 96, dpi) < 372) continue;
             Look look;
             look.width = width;
-            Bench other(look, {false, false, dpi});
+            Bench other(look, {false, dpi});
             CHECK(other.ready && other.open(sample(L"mic").scene));
             RECT client{};
             GetClientRect(other.editor.window(), &client);
@@ -274,7 +274,7 @@ bool theme() {
 
 // Com a placa de vídeo, a camada do texto é refeita quando só o destaque ou a consulta mudam.
 bool marks() {
-    Bench bench({}, {true, false, 96});
+    Bench bench({}, {true, 96});
     CHECK(bench.ready);
     const auto corr = sample(L"corr").scene, consulta = sample(L"consulta").scene;
     auto plain = corr;

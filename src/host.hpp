@@ -8,8 +8,10 @@
 #include "resources.hpp"
 
 #include <filesystem>
+#include <functional>
 
 namespace enuncy {
+struct Scene;
 struct Shell {
     const wchar_t* instance = L"Local\\Enuncy.Host";
     decltype(&RegisterWindowMessageW) register_message = RegisterWindowMessageW;
@@ -29,6 +31,8 @@ struct Shell {
     SpeechSetup speech{};
     // Tema, posição e tamanho da janela do editor. Vazio guarda só em memória.
     std::filesystem::path look{};
+    // Só nos testes, para ver ou completar a cena antes de ela aparecer.
+    std::function<void(Scene&)> staged{};
 };
 
 class Preferences;

@@ -1,12 +1,26 @@
 #include "session.hpp"
 
 #include <algorithm>
+#include <cwchar>
 #include <utility>
 
 namespace enuncy {
 namespace {
 bool blank(const std::string& text) {
     return text.find_first_not_of(" \t\r\n\f\v") == std::string::npos;
+}
+
+// O motor entrega cada trecho com um espaço na frente. No meio do texto, o espaço depende dos vizinhos.
+std::wstring fitted(std::wstring text, const std::wstring& around, Range place) {
+    const auto space = [](wchar_t c) { return c == L' ' || c == L'\n' || c == L'\t'; };
+    // Sem o espaço do motor, o texto já vem como deve entrar.
+    if (text.front() != L' ') return text;
+    if (place.begin == 0 || space(around[place.begin - 1])) text.erase(0, text.find_first_not_of(L' '));
+    if (place.end == around.size()) return text;
+    const auto next = around[place.end];
+    if (space(next)) text.erase(text.find_last_not_of(L' ') + 1);
+    else if (!space(text.back()) && !std::wcschr(L".,;:!?)]}\"”…", next)) text += L' ';
+    return text;
 }
 
 void revoke(Draft& draft) {
@@ -139,8 +153,8 @@ bool Session::changed(bool done) {
     return done;
 }
 
-bool Session::replace(Range range, std::wstring_view text) {
-    return editing() && changed(active().document.replace(range, text));
+bool Session::replace(Range range, std::wstring_view text, bool typed) {
+    return editing() && changed(active().document.replace(range, text, typed));
 }
 
 bool Session::restore(Id highlight) {
@@ -247,7 +261,8 @@ std::optional<SimulatedIntent> Session::complete(Task task, std::optional<std::s
     segment.waiting = false;
     if (useful) {
         segment.text = std::move(*result);
-        segment.shown = d.document.fill(segment.slot, widen(segment.text));
+        const auto place = d.document.reserved(segment.slot);
+        segment.shown = place && d.document.fill(segment.slot, fitted(widen(segment.text), d.document.text(), *place));
         d.document.release(segment.slot);
     }
     refresh(d);

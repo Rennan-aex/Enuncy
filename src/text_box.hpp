@@ -13,6 +13,7 @@
 #include <uiautomation.h>
 #include <wrl/client.h>
 
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -27,8 +28,8 @@ public:
     ~TextBox();
     TextBox(const TextBox&) = delete;
     TextBox& operator=(const TextBox&) = delete;
-    // Sem editable, o controle só mostra. A edição na tela chega em D5.
-    bool create(HWND window, IDWriteFactory* writing, bool editable);
+    // synced é a mensagem enviada à janela quando o texto muda fora de route, como pelo painel de emoji.
+    bool create(HWND window, IDWriteFactory* writing, UINT synced);
     void colors(const TextColors& value);
     void scale(UINT dpi);
     // Área em pixels da janela.
@@ -37,6 +38,12 @@ public:
     // Troca só o trecho diferente. Devolve o que entrou, em posições do texto novo.
     CHARRANGE text(const std::wstring& value);
     const std::wstring& text() const { return text_; }
+    // O que a pessoa mudou desde a última troca, no intervalo do texto anterior. text() passa a incluir a mudança.
+    struct Edit { LONG begin = 0, end = 0; std::wstring text; };
+    std::optional<Edit> take();
+    CHARRANGE selection();
+    // Com reveal, rola até o cursor aparecer.
+    void select(LONG begin, LONG end, bool reveal);
     // Trechos em cor secundária. O restante volta à cor comum.
     void dim(const std::vector<CHARRANGE>& ranges);
     LONG content_height();
@@ -95,7 +102,7 @@ public:
     HRESULT OnTxCharFormatChange(const CHARFORMATW*) override { return S_OK; }
     HRESULT OnTxParaFormatChange(const PARAFORMAT*) override { return S_OK; }
     HRESULT TxGetPropertyBits(DWORD mask, DWORD* bits) override;
-    HRESULT TxNotify(DWORD code, void*) override { if (code == EN_CHANGE) ++changes; return S_OK; }
+    HRESULT TxNotify(DWORD code, void*) override;
     HIMC TxImmGetContext() override { return ImmGetContext(window_); }
     void TxImmReleaseContext(HIMC context) override { ImmReleaseContext(window_, context); }
     HRESULT TxGetSelectionBarWidth(LONG* width) override { *width = 0; return S_OK; }
@@ -120,7 +127,8 @@ private:
 
     HWND window_{};
     UINT dpi_ = 96;
-    bool editable_ = false, focused_ = false, caret_visible_ = false;
+    UINT synced_ = 0;
+    bool focused_ = false, caret_visible_ = false, routing_ = false, writing_text_ = false, edited_ = false;
     TextColors colors_;
     RECT area_{0, 0, 1, 1}, caret_{};
     std::wstring text_;
