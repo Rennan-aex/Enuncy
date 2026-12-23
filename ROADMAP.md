@@ -10,7 +10,7 @@
 
 **Bloco B encerrado com ressalvas.** O [plano da base nativa](docs/plans/b0.md) registra o aceite da bandeja, das preferências locais, da sessão simulada, dos atalhos, dos auxiliares, da prioridade da fala e dos três ciclos de inatividade e recarga. A auditoria offline de B10 cobriu os oito processos do Enuncy no desktop testado. O teto de VRAM por processo de B9 continua inconclusivo. O CI do Windows x64 compila e testa o host e o núcleo em Debug e Release.
 
-**Bloco C encerrado com ressalvas.** O [modo local](README.md#modo-local-com-motor-real-c10) dita com o microfone e o Turbo, sem conexão nem escrita de conteúdo na auditoria, em uma máquina e para uso experimental. A [decisão de C10](docs/plans/c0.md#resultado-de-c107) mantém reprovada a captura no instante exato do botão, que perde de 50 a 72 ms, e registra os itens inconclusivos. O texto exige conferência. O [plano de D0](docs/plans/d0.md) está pronto, e D1 começa só a pedido.
+**Bloco C encerrado com ressalvas.** O [modo local](README.md#modo-local-com-motor-real-c10) dita com o microfone e o Turbo, sem conexão nem escrita de conteúdo na auditoria, em uma máquina e para uso experimental. A [decisão de C10](docs/plans/c0.md#resultado-de-c107) mantém reprovada a captura no instante exato do botão, que perde de 50 a 72 ms, e registra os itens inconclusivos. O texto exige conferência. O [plano de D0](docs/plans/d0.md) está em andamento, com o [visual aprovado](docs/ux/README.md) em D1. D2 começa só a pedido.
 
 Cada bloco começa por uma etapa de planejamento. Em X0, leia os requisitos, defina escolhas, riscos, dependências e testes, e desdobre apenas esse bloco em X1, X2 e quantas entregas pequenas forem necessárias. Registre o plano aqui ou vincule um documento se for extenso. Planejamento termina com critérios verificáveis para X1. Aguarde uma tarefa de implementação para começar X1.
 
@@ -33,9 +33,9 @@ O planejamento de F0 deve começar o bloco por uma etapa de protótipos dos pain
 
 ## Bloco D · Revisão e editor flutuante
 
-O [plano de D0](docs/plans/d0.md) define dez etapas, sete autorizações e a aprovação do visual antes de programar a janela. O texto direto continua como padrão. O revisor real é opcional e não impede encerrar o bloco. Nenhuma etapa foi implementada.
+O [plano de D0](docs/plans/d0.md) define dez etapas, sete autorizações e a aprovação do visual antes de programar a janela. O texto direto continua como padrão. O revisor real é opcional e não impede encerrar o bloco. D1 definiu o [visual Fio](docs/ux/README.md), aprovado pelo titular. Nenhuma janela foi programada.
 
-- [ ] D1 — Protótipos visuais para aprovação
+- [x] D1 — Protótipos visuais para aprovação, com o [Fio escolhido](docs/plans/d0.md#resultado-de-d1)
 - [ ] D2 — Prova técnica da janela
 - [ ] D3 — Modelo de edição e trechos reversíveis
 - [ ] D4 — Janela do editor, após a aprovação de D1
@@ -134,7 +134,7 @@ A v5 parou com 7/30 entradas. Manter o recibo parcial e verificar a distinção 
 
 #### V5 · Revisão com destaques reversíveis
 
-Somente Qwen 4B Q4 integral. Antes da inferência, reutilizar candidatas preservadas, testar destaque por risco e extensão, envio simulado sem interação, restauração individual, desfazer e precedência da edição manual. Exigir restauração exata, silêncio intacto, zero novos críticos nos controles e saldo favorável de edição antes de um único lote curto em pausa. Separar azul, âmbar, alterações discretas e bloqueios. Não descontar erros supondo que o usuário os perceberá.
+Somente Qwen 4B Q4 integral. Antes da inferência, reutilizar candidatas preservadas, testar destaque por risco e extensão, envio simulado sem interação, restauração individual, desfazer e precedência da edição manual. Exigir restauração exata, silêncio intacto, zero novos críticos nos controles e saldo favorável de edição antes de um único lote curto em pausa. Separar azul, laranja, alterações discretas e bloqueios. Não descontar erros supondo que o usuário os perceberá.
 
 Na avaliação, comparar a versão aceita por padrão com o bruto, regras, v3 e v4. Relatar melhorias úteis, regressões, erros sem aviso, volume de destaques, restaurações necessárias, custo de edição e recursos. A restauração simulada não comprova usabilidade. Manter o critério de preferência e zero críticos novos. Parar para análise após o piloto.
 

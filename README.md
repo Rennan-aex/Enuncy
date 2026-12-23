@@ -225,7 +225,7 @@ Mantenha separadas a transcrição original, a revisão e a versão editável. U
 
 ### Conferir e restaurar uma correção
 
-No editor planejado, uma reformulação importante fica sublinhada em azul. Uma mudança que mereça atenção especial, como uma retificação de horário, recebe um sublinhado âmbar e uma indicação textual de risco. Mesmo uma palavra curta pode inverter o sentido. Ajustes simples de espaço e pontuação ficam sem destaque.
+No editor planejado, uma reformulação importante fica sublinhada em azul. Uma mudança que mereça atenção especial, como uma retificação de horário, recebe um sublinhado ondulado laranja e uma indicação textual de risco. Mesmo uma palavra curta pode inverter o sentido. Ajustes simples de espaço e pontuação ficam sem destaque.
 
 Passe o mouse sobre o trecho ou use o teclado para consultar o original. Clique no original para restaurar só aquele trecho. É possível desfazer a restauração. Se você editar um trecho, sua versão prevalece. Ao confirmar o envio, o editor mantém as demais sugestões sem pedir aprovação uma a uma. Passar o mouse, perder o foco ou esperar não envia nada.
 
@@ -233,9 +233,9 @@ O destaque complementa as proteções contra alterações de fatos e respostas a
 
 ## Editor e destinos
 
-O visual do editor será escolhido em [protótipos](docs/plans/d0.md#d1--protótipos-visuais-para-aprovação) antes da programação.
+O [visual do editor](docs/ux/README.md) já foi escolhido em protótipo. A janela real ainda não foi programada.
 
-- Janela compacta, escura, translúcida, com desfoque e crescimento limitado. Arrastável e redimensionável mesmo gravando, sem tomar o foco até a edição. Lembrar tamanho e posição entre sessões, ajustando para monitores disponíveis e escala de tela.
+- Janela compacta, clara ou escura, translúcida, com desfoque e crescimento limitado. Arrastável e redimensionável mesmo gravando, sem tomar o foco até a edição. Lembrar tamanho e posição entre sessões, ajustando para monitores disponíveis e escala de tela.
 - Mostrar estado, duração, nível do áudio, texto, destino e ação antes de confirmar. Permitir somente indicador, prévia progressiva ou correção ao pausar. Nenhuma barra permanente.
 - Vários rascunhos independentes com destino próprio, recuperação do último ditado e histórico local opcional. Desfazer a última inserção externa apenas se for possível confirmar que o texto ainda é o mesmo.
 - Perfis por aplicativo e site. Por padrão, apenas inserir. Permitir copiar, inserir e enviar com Enter ou usar uma combinação personalizada. Por exemplo, configurar envio no Codex e somente inserção no Keep. Sem identificação confiável da aba, evitar envio. Nunca simular Enter se a inserção não foi verificada. Preservar a área de transferência.
