@@ -98,5 +98,5 @@ Feita no Edge, com um roteiro automático e leitura das telas. São 60 verifica�
 - No tema claro, a palavra **Gravando** em vermelho tem de 3,8 a 4,5 e não atinge sempre os 4,5 pedidos para texto. No fio e no cursor, o limite é 3 e passa. Propor a Rennan escurecer só essa palavra.
 - O laranja fica próximo do vermelho da gravação. O ondulado, os ícones e os textos já os distinguem. Conferir na janela real se os dois continuam fáceis de separar.
 - Decidir o tema inicial. A recomendação é seguir o do Windows.
-- O desfoque do Windows e o desenho do sublinhado podem ser diferentes do navegador. A [D2](../plans/d0.md#d2--prova-técnica-da-janela) mede isso.
+- A [D2](../plans/d0.md#resultado-de-d2) mediu a janela real. O fundo aprovado, quase opaco, deixa passar pouco do que está atrás. Os cantos que o Windows oferece são menores que os 18 aprovados, e o sublinhado precisa de desenho próprio. Mostrar a Rennan antes de D4.
 - Narrador, alto contraste do Windows e uso só por teclado precisam ser testados na janela real.
