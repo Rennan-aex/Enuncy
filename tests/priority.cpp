@@ -42,10 +42,14 @@ int main(int argc, char** argv) {
     Session s(false, true);
     Scheduler q(simulate);
     int intents = 0;
+    std::string said;
     auto poll = [&] {
         auto done = q.poll(s);
         if (!done) return false;
-        if (done->intent) ++intents;
+        if (done->intent) {
+            ++intents;
+            said = done->intent->text;
+        }
         std::printf("motor %d fila %lld ns execucao %lld ns\n", int(done->task.engine),
             std::chrono::duration_cast<std::chrono::nanoseconds>(done->queue).count(),
             std::chrono::duration_cast<std::chrono::nanoseconds>(done->execution).count());
@@ -136,7 +140,6 @@ int main(int argc, char** argv) {
         CHECK(s.current().suggestion == "1.");
     }
     if (mode == "edit" || mode == "cancel") {
-        CHECK(!s.confirm(21));
         if (mode == "edit") s.edit("manual");
         else s.cancel();
         q.sync(s);
@@ -159,13 +162,14 @@ int main(int argc, char** argv) {
     CHECK(!s.confirm(40) && !s.confirm(41));
     q.sync(s);
     next();
-    CHECK(s.current().editable == "11" && !intents && !s.complete(old, "late"));
+    // A confirmação sai com a fala, sem esperar uma revisão nova nem a antiga.
+    CHECK(intents == 1 && said == "11" && !s.current().task && !s.complete(old, "late"));
     if (mode == "after") {
         CHECK(reviews == 1);
         release_review.release();
     }
     drain();
     CHECK(stopped == (mode != "before"));
-    CHECK(intents == 1 && speech == 2 && reviews == 2 && !s.confirm(42));
+    CHECK(intents == 1 && speech == 2 && reviews == 1 && !s.confirm(42));
     return 0;
 }

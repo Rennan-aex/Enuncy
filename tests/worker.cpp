@@ -191,7 +191,7 @@ int wmain(int argc, wchar_t** argv) {
         CHECK(!session.complete(review, result.text));
         CHECK(session.current().suggestion == "teste." && session.current().editable == raw.text);
         CHECK(run_worker(review, std::string(limit, 'x')).text.size() == limit);
-        CHECK(run_worker(review, std::string(limit + 1, 'x')).failure == Failure::protocol);
+        CHECK(run_worker(review, std::string(limit + 1, 'x')).failure == Failure::length);
     } else {
         const std::map<std::wstring, Failure> expected{
             {L"partial", Failure::cancelled}, {L"missing", Failure::launch}, {L"version", Failure::protocol},

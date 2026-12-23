@@ -10,7 +10,9 @@ namespace enuncy {
 using Audio = std::shared_ptr<const std::vector<std::int16_t>>;
 enum class Failure { none, launch, protocol, disconnected, timeout, cancelled, engine, shutdown, resources, detector,
     // O motor não existe, ficou sem memória ou carregou fora do dispositivo pedido.
-    missing, memory, device };
+    missing, memory, device,
+    // Só na revisão: texto que não cabe em uma vez e saída que não é uma revisão.
+    length, invalid };
 struct Response {
     Failure failure;
     std::string text{};
@@ -36,9 +38,15 @@ struct PreviewReply {
 };
 
 // Executável na pasta do host e seus argumentos, sem aspas.
-struct SpeechHelper {
-    std::wstring executable = L"enuncy_speech.exe";
+struct Helper {
+    std::wstring executable;
     std::vector<std::wstring> arguments{};
+};
+struct SpeechHelper : Helper {
+    SpeechHelper(std::wstring name = L"enuncy_speech.exe", std::vector<std::wstring> list = {}) : Helper{std::move(name), std::move(list)} {}
+};
+struct ReviewHelper : Helper {
+    ReviewHelper(std::wstring name = L"enuncy_review.exe", std::vector<std::wstring> list = {}) : Helper{std::move(name), std::move(list)} {}
 };
 
 // A fila de revisão tem acesso exclusivo até devolver o resultado ao host.
@@ -49,7 +57,8 @@ public:
     Reviewer() = default;
     Reviewer(Reviewer&&) = default;
     unsigned long pid() const;
-    Response run(Task task, const std::string& input, std::stop_token stop, unsigned timeout_ms);
+    // helper só vale para um processo novo. O residente continua o mesmo.
+    Response run(Task task, const std::string& input, std::stop_token stop, unsigned timeout_ms, const ReviewHelper& helper = {});
     bool release();
 };
 

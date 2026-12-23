@@ -277,12 +277,22 @@ bool Document::revise(const std::vector<Revision>& list) {
     if (list.empty()) return false;
     const Range whole{list.front().range.begin, list.back().range.end};
     std::wstring text;
-    std::vector<Highlight> added;
+    std::vector<Highlight> added, held;
     auto from = whole.begin;
+    // Os destaques entre as mudanças continuam os mesmos, deslocados.
+    const auto hold = [&](std::size_t end) {
+        for (const auto& highlight : highlights_) {
+            if (highlight.range.begin < from || highlight.range.end > end || !touches(whole, highlight.range)) continue;
+            held.push_back(highlight);
+            const auto move = [&](std::size_t p) { return whole.begin + text.size() + p - from; };
+            held.back().range = {move(highlight.range.begin), move(highlight.range.end)};
+        }
+    };
     for (const auto& revision : list) {
         const auto& range = revision.range;
         const auto next = normalized(revision.text);
         if (!next || !valid(range) || range.empty() || range.begin < from || (next->empty() && !revision.reason.empty())) return false;
+        hold(range.begin);
         text.append(text_, from, range.begin - from);
         const auto begin = whole.begin + text.size();
         text += *next;
@@ -291,14 +301,26 @@ bool Document::revise(const std::vector<Revision>& list) {
                              revision.reason, revision.attention});
         from = range.end;
     }
-    for (const auto& highlight : highlights_) if (touches(whole, highlight.range)) return false;
+    if (std::ranges::count_if(highlights_, [&](const Highlight& h) { return touches(whole, h.range); }) != std::ptrdiff_t(held.size())) return false;
     auto slots = slots_;
     for (auto& slot : slots) {
         if (touches(slot.range, whole)) return false;
         slot.range = anchored(slot.range, whole, text.size());
     }
     next_ += added.size();
-    const auto selection = kept(selection_, whole, text.size());
+    added.insert(added.end(), std::make_move_iterator(held.begin()), std::make_move_iterator(held.end()));
+    // O cursor fica na mesma letra. Só dentro de um trecho trocado ele vai para o fim da troca.
+    const auto moved = [&](std::size_t p) {
+        auto now = p;
+        for (const auto& revision : list) {
+            const auto& range = revision.range;
+            if (p <= range.begin) break;
+            const auto size = normalized(revision.text)->size();
+            now = p < range.end ? now - p + range.begin + size : now + size - (range.end - range.begin);
+        }
+        return now;
+    };
+    const Range selection{moved(selection_.begin), moved(selection_.end)};
     commit(whole, std::move(text), selection, std::move(slots), std::move(added));
     return true;
 }

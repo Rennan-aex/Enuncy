@@ -114,10 +114,13 @@ int order() {
     Clock d(true);
     const auto [one, two] = d.two();
     CHECK(!d.s.confirm(d.now) && !d.s.complete(two, "dois ") && d.s.current().phase == Phase::pending);
-    CHECK(!d.s.complete(one, "um ") && d.s.current().phase == Phase::pending);
-    const auto review = *d.s.current().task;
-    CHECK(review.engine == Engine::review && review.begin_ms == two.begin_ms && d.s.latest(1) == "dois ");
-    CHECK(d.s.complete(review, "Dois.")->text == "um dois ");
+    CHECK(d.s.complete(one, "um ")->text == "um dois ");
+    Clock f(true);
+    const auto [before, after] = f.two();
+    CHECK(!f.s.complete(after, "dois ") && !f.s.complete(before, "um ") && f.s.current().phase == Phase::reviewing);
+    const auto review = *f.s.current().task;
+    CHECK(review.engine == Engine::review && review.begin_ms == after.begin_ms && f.s.latest(1) == "dois");
+    CHECK(!f.s.complete(review, "Dois.") && f.s.current().suggestion == "Dois." && f.s.confirm(f.now)->text == "um dois ");
 
     // Três trechos na ordem 3, 1, 2.
     Clock e;
@@ -185,8 +188,7 @@ int drafts() {
     auto wrong = other;
     wrong.draft = 1;
     CHECK(!s.complete(wrong, "x"));
-    CHECK(!s.complete(other, "outro"));
-    const auto intent = s.complete(*s.current().task, "Outro.");
+    const auto intent = s.complete(other, "outro");
     CHECK(intent && intent->draft == 2 && intent->destination == 8 && intent->text == "outro");
     CHECK(s.select(1) && s.current().original == "um dois " && s.current().phase == Phase::reviewing);
 
@@ -199,9 +201,8 @@ int drafts() {
     c.speak();
     const auto third = c.pause();
     CHECK(!s.complete(review, "obsoleta") && s.current().suggestion.empty() && s.expects(third));
-    CHECK(!s.confirm(c.now) && !s.complete(third, "tres "));
-    CHECK(!s.complete(review, "obsoleta") && s.current().phase == Phase::pending);
-    CHECK(s.complete(*s.current().task, "Três.")->text == "um dois tres ");
+    CHECK(!s.confirm(c.now) && !s.complete(review, "obsoleta") && s.current().phase == Phase::pending);
+    CHECK(s.complete(third, "tres ")->text == "um dois tres ");
     return 0;
 }
 

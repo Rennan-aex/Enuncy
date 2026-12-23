@@ -40,6 +40,8 @@ struct Draft {
     std::string original, suggestion, editable;
     // A tarefa pendente mais recente. Outros trechos podem estar em segments.
     std::optional<Task> task;
+    // O trecho em revisão. Só vale para a versão da tarefa.
+    Range reviewed;
     std::vector<Segment> segments;
     // Texto com cursor, histórico, lugares reservados e destaques. editable é a cópia em UTF-8.
     Document document;
@@ -100,7 +102,7 @@ public:
     void forget_closed() { closed_.reset(); }
     // Falso para retorno repetido, cancelado, substituído ou de outra versão.
     bool expects(const Task& task) const;
-    // Texto do último trecho do rascunho, usado na revisão.
+    // Texto do último trecho do rascunho. Durante a revisão, como ele aparece na tela.
     std::string latest(Id draft) const;
     bool select(Id draft);
     void start(Id now_ms);
@@ -134,14 +136,15 @@ public:
     void interrupt();
     // Um erro exige nova confirmação, mesmo com texto aproveitado.
     void hold(Id draft);
+    // Uma revisão em curso não atrasa. Vale o texto que está na tela.
     std::optional<SimulatedIntent> confirm(Id now_ms);
 
     void focus_changed(Id destination);
     void frame(bool voiced);
-    // Encerra uma revisão dispensada. Não é falha e não revoga a confirmação, que nunca usa a sugestão.
-    std::optional<SimulatedIntent> waive(Task review);
-    // Ausência de resultado indica falha do motor.
-    std::optional<SimulatedIntent> complete(Task task, std::optional<std::string> result);
+    // Encerra uma revisão dispensada ou que falhou. O texto direto não muda.
+    void waive(Task review);
+    // Ausência de resultado indica falha do motor. changes vêm do revisor e entram no texto como destaques.
+    std::optional<SimulatedIntent> complete(Task task, std::optional<std::string> result, const std::vector<Revision>& changes = {});
 
 private:
     Draft& active() { return drafts_.at(active_); }

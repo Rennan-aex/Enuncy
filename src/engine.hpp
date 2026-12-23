@@ -4,11 +4,13 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <string_view>
 
 namespace enuncy {
 enum class Device { cpu, gpu };
 // device indica que o motor carregou em outro dispositivo.
-enum class EngineStatus : std::uint64_t { ready, missing, memory, device, failed };
+// length só vale para o revisor: o texto não cabe em uma revisão.
+enum class EngineStatus : std::uint64_t { ready, missing, memory, device, failed, length };
 
 struct Loaded {
     EngineStatus status;
@@ -41,6 +43,19 @@ struct EngineSetup {
 };
 // Definida por quem monta o auxiliar.
 EngineSetup make_engine();
+
+// Revisor de texto, usado por uma thread. stop é consultada durante a carga e entre os tokens.
+// Interrompido, o resultado não tem valor. Uma saída incompleta é falha, nunca texto.
+class ReviewEngine {
+public:
+    virtual ~ReviewEngine() = default;
+    virtual Loaded load(const std::function<bool()>& stop) = 0;
+    virtual Transcript revise(std::string_view text, const std::function<bool()>& stop) = 0;
+};
+// Definida por quem monta o auxiliar de revisão real.
+std::unique_ptr<ReviewEngine> make_reviewer();
+// Carrega na primeira tarefa e recusa um motor fora da GPU. Exceções viram falha.
+Transcript revise(ReviewEngine& engine, bool& loaded, std::string_view text, const std::function<bool()>& stop);
 
 // Recusa um motor carregado fora do dispositivo pedido. Exceções viram falha.
 EngineStatus load(const EngineSetup& setup);

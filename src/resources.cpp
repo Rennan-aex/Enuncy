@@ -191,9 +191,11 @@ Response Resources::run(Task task, const std::string& text, std::stop_token stop
     if (task.engine == Engine::review) {
         std::lock_guard lock(reviewer_mutex_);
         Claim loading;
+        // Um arquivo ausente dispensa a revisão sem abrir processo.
+        if (!reviewer_.pid() && setup_.review.present && !setup_.review.present()) return {Failure::missing};
         // Depois da primeira tarefa, o residente já aparece na consulta.
         if (!reviewer_.pid() && !(loading = claim(profile_.review))) return {Failure::resources};
-        return reviewer_.run(task, text, stop, timeout);
+        return reviewer_.run(task, text, stop, timeout, setup_.review.helper);
     }
     std::future<Prepared> prepared;
     std::shared_future<void> closing;

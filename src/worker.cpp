@@ -62,16 +62,18 @@ struct Child {
         if (process.value) WaitForSingleObject(process.value, 1000);
     }
 
-    bool launch(Engine engine, const SpeechHelper& helper = {}) {
+    bool launch([[maybe_unused]] Engine engine, const Helper& helper) {
         wchar_t path[32768];
         const auto length = GetModuleFileNameW(nullptr, path, 32768);
         if (!length || length >= 32768) return false;
         const auto dir = std::filesystem::path(path).parent_path();
-        auto exe = dir / (engine == Engine::speech ? helper.executable : L"enuncy_review.exe");
+        auto exe = dir / helper.executable;
         std::wstring args;
-        if (engine == Engine::speech) for (const auto& argument : helper.arguments) args += L" " + quoted(argument);
+        for (const auto& argument : helper.arguments) args += L" " + quoted(argument);
 #ifdef WORKER_TEST
-        if (fixture == L"missing") exe = dir / L"missing-directory" / L"absent.exe";
+        // Um auxiliar com argumentos já foi escolhido pelo teste.
+        if (engine == Engine::review && !helper.arguments.empty()) {}
+        else if (fixture == L"missing") exe = dir / L"missing-directory" / L"absent.exe";
         else if (fixture == L"partial") exe = dir / L"review_barrier.exe";
         else if (fixture == L"detect") exe = dir / L"speech_detect.exe";
         else if (fixture == L"engine") exe = dir / L"speech_engine.exe";
@@ -173,6 +175,11 @@ struct Child {
     }
 };
 
+Failure refused(EngineStatus reason) {
+    return reason == EngineStatus::missing ? Failure::missing : reason == EngineStatus::memory ? Failure::memory :
+        reason == EngineStatus::length ? Failure::length : Failure::device;
+}
+
 bool valid_text(const std::string& text) {
     return text.find_first_not_of(" \t\r\n\f\v") != std::string::npos &&
         MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, text.data(),
@@ -228,8 +235,12 @@ struct Link {
 
 Failure revise(Link& link, const std::string& input, Response& response) {
     auto failure = link.send(Kind::task, input);
-    if (failure == Failure::none) failure = link.receive({Kind::result});
+    if (failure == Failure::none) failure = link.receive({Kind::result, Kind::refused});
     if (failure != Failure::none) return failure;
+    if (link.h.kind == Kind::refused) {
+        const auto reason = read_refusal(link.body, true);
+        return reason ? refused(*reason) : Failure::protocol;
+    }
     if (!valid_text(link.body)) return Failure::protocol;
     response.text = std::move(link.body);
     return Failure::none;
@@ -267,9 +278,7 @@ Failure transcribe(Link& link, std::string_view pcm, Totals& expected, Response&
         if (failure != Failure::none) return failure;
         if (link.h.kind == Kind::refused) {
             const auto reason = read_refusal(link.body);
-            if (!reason) return Failure::protocol;
-            return *reason == EngineStatus::missing ? Failure::missing :
-                *reason == EngineStatus::memory ? Failure::memory : Failure::device;
+            return reason ? refused(*reason) : Failure::protocol;
         }
         if (link.h.kind == Kind::undetected)
             return link.body.empty() ? Failure::detector : Failure::protocol;
@@ -328,12 +337,13 @@ bool Reviewer::release() {
 }
 
 static Response execute(Child& child, Task task, const std::string& input, std::stop_token stop,
-                        unsigned timeout_ms, bool retain, const Audio& audio) {
+                        unsigned timeout_ms, bool retain, const Audio& audio, const Helper& helper) {
     const bool speech = task.engine == Engine::speech;
-    if (input.size() > limit || speech != input.empty() ||
+    if (speech != input.empty() ||
         (audio && (!speech || audio->size() > segment_limit))) return {Failure::protocol};
+    if (input.size() > limit) return {Failure::length};
     if (stop.stop_requested()) return {Failure::cancelled};
-    if (!child.process.value && !child.launch(task.engine)) return {Failure::launch};
+    if (!child.process.value && !child.launch(task.engine, helper)) return {Failure::launch};
     Link link{child, task, GetTickCount64() + timeout_ms, stop};
     Response response{Failure::none};
     Totals expected;
@@ -370,7 +380,8 @@ static Response execute(Child& child, Task task, const std::string& input, std::
 Response run_worker(Task task, const std::string& input, std::stop_token stop, unsigned timeout_ms,
                     const Audio& audio) {
     Child child;
-    return execute(child, task, input, stop, timeout_ms, false, audio);
+    const Helper helper = task.engine == Engine::speech ? static_cast<Helper>(SpeechHelper{}) : ReviewHelper{};
+    return execute(child, task, input, stop, timeout_ms, false, audio, helper);
 }
 
 struct Transcriber::State : Child {};
@@ -429,13 +440,13 @@ Failure Transcriber::preview(const PreviewWindow& window, std::stop_token pause,
 Response Transcriber::run(Task task, std::stop_token stop, unsigned timeout_ms, const Audio& audio) {
     const auto state = std::move(state_);
     if (!state || task.engine != Engine::speech) return {Failure::protocol};
-    return execute(*state, task, {}, stop, timeout_ms, false, audio);
+    return execute(*state, task, {}, stop, timeout_ms, false, audio, {});
 }
 
-Response Reviewer::run(Task task, const std::string& input, std::stop_token stop, unsigned timeout_ms) {
+Response Reviewer::run(Task task, const std::string& input, std::stop_token stop, unsigned timeout_ms, const ReviewHelper& helper) {
     if (task.engine != Engine::review) return {Failure::protocol};
     if (!pid()) state_ = std::make_shared<State>();
-    auto response = execute(*state_, task, input, stop, timeout_ms, true, {});
+    auto response = execute(*state_, task, input, stop, timeout_ms, true, {}, helper);
     if (response.failure == Failure::none) state_->last = task;
     else state_.reset();
     return response;

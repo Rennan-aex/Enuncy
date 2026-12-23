@@ -1,7 +1,6 @@
 #include "whisper_engine.hpp"
 
 #include <windows.h>
-#include <shellapi.h>
 #include <algorithm>
 #include <cmath>
 #include <mutex>
@@ -38,20 +37,12 @@ struct Listening {
     ~Listening() { notes = nullptr; }
 };
 
-std::string utf8(const fs::path& path) {
-    const auto text = path.u8string();
-    return {text.begin(), text.end()};
-}
-
 // Funções resolvidas em execução. O pacote não traz biblioteca de importação.
 // O pedido do host prevalece por inteiro sobre o ambiente. Incompleto, indica motor ausente.
 WhisperSetup requested() {
-    int count = 0;
-    const std::unique_ptr<LPWSTR, decltype(&LocalFree)> arguments(CommandLineToArgvW(GetCommandLineW(), &count), LocalFree);
-    if (!arguments) return {};
-    const auto values = arguments.get();
-    if (count < 2 || std::wstring_view(values[1]) != engine_option) return whisper_setup();
-    return count == 4 ? whisper_setup(values[2], values[3]) : WhisperSetup{};
+    const auto request = engine_request();
+    if (!request) return whisper_setup();
+    return request->size() == 2 ? whisper_setup((*request)[0], (*request)[1]) : WhisperSetup{};
 }
 
 struct Library {
@@ -89,33 +80,9 @@ private:
     EngineStatus open() {
         if (!present(setup)) return EngineStatus::missing;
 
-        // Só a pasta do motor e a do sistema. Nem a pasta atual nem o PATH participam.
-        if (!SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32 | LOAD_LIBRARY_SEARCH_USER_DIRS))
-            return EngineStatus::failed;
-        std::vector<HMODULE> modules;
-        for (const auto& file : setup.files.libraries) {
-            const auto full = path(file);
-            // O motor também carrega bibliotecas por conta própria.
-            if (!AddDllDirectory(full.parent_path().c_str())) return EngineStatus::failed;
-            const auto module = LoadLibraryExW(full.c_str(), nullptr,
-                LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
-            if (!module) {
-                const auto error = GetLastError();
-                return error == ERROR_NOT_ENOUGH_MEMORY || error == ERROR_COMMITMENT_LIMIT ? EngineStatus::memory
-                                                                                          : EngineStatus::missing;
-            }
-            modules.push_back(module);
-        }
-        const auto find = [&](auto& function, const char* name) {
-            for (const auto module : modules)
-                if (const auto address = GetProcAddress(module, name)) {
-                    function = reinterpret_cast<std::remove_reference_t<decltype(function)>>(
-                        reinterpret_cast<void*>(address));
-                    return true;
-                }
-            return false;
-        };
-#define ENUNCY_FIND(name) find(name, #name)
+        Modules modules;
+        if (const auto opened = modules.open(setup.folder, setup.files.libraries); opened != EngineStatus::ready) return opened;
+#define ENUNCY_FIND(name) modules.find(name, #name)
         const bool complete = ENUNCY_FIND(ggml_log_set) && ENUNCY_FIND(ggml_backend_load) &&
             ENUNCY_FIND(ggml_backend_dev_by_type) && ENUNCY_FIND(whisper_version) && ENUNCY_FIND(whisper_log_set) &&
             ENUNCY_FIND(whisper_context_default_params) && ENUNCY_FIND(whisper_init_from_file_with_params) &&

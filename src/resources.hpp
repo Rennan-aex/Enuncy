@@ -33,6 +33,8 @@ constexpr MemoryProfile simulated_profile{{16, 0}, {0, 0}, {16, 0}};
 // arredondados para cima em múltiplos de 64. Sem revisor medido, a revisão é dispensada.
 constexpr MemoryProfile turbo_profile{{704, 1920}, {64, 0}, {}};
 constexpr MemoryProfile large_profile{{704, 2240}, {64, 0}, {}};
+// llama.cpp b13519 com CUDA e Qwen3-4B-Instruct-2507 Q4_K_M. Picos da A4, arredondados do mesmo modo.
+constexpr Estimate qwen_review{2944, 3200};
 
 // Tudo que muda com o motor. O executável nunca é trocado sem o perfil medido dele.
 struct SpeechSetup {
@@ -40,6 +42,11 @@ struct SpeechSetup {
         : profile(memory), helper(std::move(process)) {}
     MemoryProfile profile;
     SpeechHelper helper;
+    // Revisor. present só existe com um modelo real, pedido por argumento de execução.
+    struct Review {
+        ReviewHelper helper{};
+        std::function<bool()> present{};
+    } review{};
     // Nome do modelo real mostrado à pessoa. Vazio nos auxiliares fictícios.
     std::wstring model{};
     // Consultada antes de cada abertura da fonte. Vazia quando não há o que conferir.

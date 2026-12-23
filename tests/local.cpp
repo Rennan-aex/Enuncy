@@ -161,6 +161,17 @@ struct Folder {
         std::error_code ignored;
         fs::remove_all(root, ignored);
     }
+    // A pasta do revisor é outra, com DLLs e arquivo próprios.
+    void reviewer() const {
+        wchar_t self[32768];
+        GetModuleFileNameW(nullptr, self, 32768);
+        const auto dll = fs::path(self).parent_path() / L"fake_llama.dll";
+        fs::create_directories(root / L"revisor" / L"cuda");
+        for (const auto name : {L"ggml-base.dll", L"llama.dll", L"ggml-cpu-haswell.dll", L"ggml-cuda.dll"})
+            fs::copy_file(dll, root / L"revisor" / L"cuda" / name, fs::copy_options::overwrite_existing);
+        fill(L"revisor/revisor.gguf", 64);
+        SetEnvironmentVariableW(L"ENUNCY_LLAMA_BYTES", std::to_wstring(fs::file_size(dll)).c_str());
+    }
     void fill(const wchar_t* name, std::size_t bytes) const {
         FILE* file{};
         if (_wfopen_s(&file, (root / name).c_str(), L"wb")) return;
@@ -592,13 +603,61 @@ bool isolation() {
     return true;
 }
 
+// O revisor pedido por argumento. A sugestão vira destaque, e a falta dele vira aviso sem mexer no texto.
+bool review() {
+    const auto file = folder->root / L"revisor" / L"revisor.gguf", aside = folder->root / L"guardado";
+    SetEnvironmentVariableW(L"ENUNCY_FAKE", L"rules");
+    const std::wstring said = L"Marque na terça, não, na quinta. Houveram problemas , viu.";
+    const auto hint = [](const wchar_t* text) { return until([&] { return scene().hint == text; }); };
+    fs::rename(file, aside);
+    CHECK(dictate());
+    press(pause);
+    CHECK(paused(L"| Pausa — revisor não encontrado |") && !created(L"review_llama.exe"));
+    const auto direct = transcript();
+    CHECK(direct.starts_with(said) && hint(L"Revisor não encontrado. Vale o texto direto"));
+    press(confirm);
+    CHECK(until([] { return confirmations == 1; }) && until([] { return shows(L"| Repouso |"); }));
+    fs::rename(aside, file);
+    // O motor abre e falha. O auxiliar sai, e a próxima revisão abre outro.
+    SetEnvironmentVariableW(L"ENUNCY_LLAMA", L"broken");
+    CHECK(dictate());
+    press(pause);
+    CHECK(paused(L"| Pausa — a revisão falhou |") && transcript() == direct && hint(L"A revisão falhou. Vale o texto direto"));
+    press(confirm);
+    CHECK(until([] { return confirmations == 2; }) && until([] { return shows(L"| Repouso |"); }));
+    SetEnvironmentVariableW(L"ENUNCY_LLAMA", nullptr);
+    // A mudança reconhecida aparece com cor e motivo. O texto direto volta com restaurar.
+    SetEnvironmentVariableW(L"ENUNCY_LLAMA_ANSWER", L"Marque na quinta. Houve problemas, viu.");
+    CHECK(dictate());
+    press(pause);
+    CHECK(paused() && created(L"review_llama.exe") == 2 && hint(L"Edite à vontade ou volte a falar"));
+    CHECK(until([] { return scene().marks.size() == 2; }) && scene().text.starts_with(L"Marque na quinta. Houve problemas") && transcript().starts_with(said));
+    CHECK(scene().marks[0].reason.starts_with(L"Atenção") && scene().marks[0].attention && !scene().marks[1].attention && confirmations == 2);
+    const auto id = scene().marks[1].id;
+    for (LPARAM generation = 0; generation < 200; ++generation)
+        PostMessageW(tray, WM_APP + 3, static_cast<WPARAM>(Command::restore) | static_cast<WPARAM>(id) << 8, generation);
+    CHECK(until([] { return scene().text.starts_with(L"Marque na quinta. Houveram problemas"); }));
+    press(cancel);
+    CHECK(until([] { return shows(L"| Repouso |"); }));
+    // Com folga só para a fala, o revisor nem abre.
+    const auto opened = created(L"review_llama.exe");
+    vram_left = vram_floor + *turbo_profile.speech.vram;
+    ram_left = ram_floor + *turbo_profile.speech.ram;
+    CHECK(dictate());
+    press(pause);
+    CHECK(paused(L"| Pausa — sem memória para a revisão |") && transcript() == direct && created(L"review_llama.exe") == opened);
+    return true;
+}
+
 bool arguments() {
     wchar_t self[32768];
     GetModuleFileNameW(nullptr, self, 32768);
     const auto program = fs::path(self).parent_path() / L"enuncy.exe";
     for (const auto line : {L"--local", L"--local pasta", L"--local \"\"", L"--local \\pasta", L"--local C:pasta",
                             L"--local C:\\pasta sobra", L"--Local C:\\pasta", L"C:\\pasta --local", L"--local=C:\\pasta",
-                            L"--capture-test C:\\pasta"}) {
+                            L"--capture-test C:\\pasta", L"--review C:\\pasta", L"--local C:\\pasta --review", L"--local C:\\pasta --review pasta",
+                            L"--local pasta --review C:\\pasta", L"--review C:\\pasta --local C:\\pasta",
+                            L"--local C:\\pasta --review C:\\pasta sobra", L"--capture-test --review C:\\pasta"}) {
         auto command = L"\"" + program.wstring() + L"\" " + line;
         STARTUPINFOW startup{sizeof startup};
         PROCESS_INFORMATION child{};
@@ -630,6 +689,7 @@ bool drive() {
     if (scenario == "drafts") return drafts();
     if (scenario == "look") return look();
     if (scenario == "rules") return rules();
+    if (scenario == "review") return review();
     if (scenario == "isolation") return isolation();
     return false;
 }
@@ -652,6 +712,10 @@ int main(int argc, char** argv) {
     shell.mouse = false;
     shell.memory = simulated_free;
     if (scenario != "isolation") shell.speech = local_setup(engine.root, L"speech_whisper.exe");
+    if (scenario == "review") {
+        engine.reviewer();
+        add_reviewer(shell.speech, engine.root / L"revisor", L"review_llama.exe");
+    }
     shell.look = engine.root / L"editor.json";
     shell.staged = stage;
     bool driven = false;

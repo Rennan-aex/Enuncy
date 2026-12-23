@@ -85,13 +85,13 @@ inline std::optional<Totals> read_totals(std::string_view body) {
     return result;
 }
 
-// Só os motivos com tratamento próprio. Falha geral do motor usa error.
-inline std::optional<EngineStatus> read_refusal(std::string_view body) {
+// Só os motivos com tratamento próprio. Falha geral do motor usa error. O tamanho só vale para o revisor.
+inline std::optional<EngineStatus> read_refusal(std::string_view body, bool review = false) {
     EngineStatus reason{};
     if (body.size() != sizeof reason) return {};
     std::memcpy(&reason, body.data(), sizeof reason);
-    if (reason != EngineStatus::missing && reason != EngineStatus::memory && reason != EngineStatus::device)
-        return {};
+    if (reason != EngineStatus::missing && reason != EngineStatus::memory && reason != EngineStatus::device &&
+        !(review && reason == EngineStatus::length)) return {};
     return reason;
 }
 
