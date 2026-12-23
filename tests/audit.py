@@ -1,10 +1,15 @@
 """Auditoria de C10 em cópias Release. Só roda em bancada autorizada.
 
 Uso: python tests/audit.py <pasta do motor> <pasta da voz sintética> [segundos] [--sem-monitor]
+     python tests/audit.py <pasta do motor> <pasta da voz sintética> --vivo|--fisico [--ensaio] [--sem-monitor]
+
+--vivo e --fisico abrem a janela com os passos de tests/live.txt ou tests/physical.txt para a pessoa ditar.
+--ensaio passa os passos sozinho, sem apertar atalho e sem microfone.
 
 O programa e os observadores rodam como usuário comum. Só tests/monitor.ps1 pede elevação.
 A saída traz contagens e caminhos do próprio programa, nunca texto ou áudio.
 """
+import calendar
 import collections
 import hashlib
 import os
@@ -67,6 +72,12 @@ def markers(sounds):
     return found
 
 
+def spoken(script):
+    """Começo e fim de cada frase do roteiro. Achá-las num arquivo indicaria texto gravado."""
+    phrases = re.findall(r"> ([^¶\r\n]+)", script.read_text(encoding="utf-8"))
+    return [part.encode(form) for phrase in phrases for part in {phrase[:20], phrase[-20:]} for form in ("utf-8", "utf-16-le")]
+
+
 def contains(path, wanted):
     """True, False ou None quando o arquivo não pode ser lido."""
     longest = max(map(len, wanted))
@@ -83,6 +94,13 @@ def contains(path, wanted):
     return False
 
 
+def ticks(when):
+    """Hora do evento em unidades de 100 ns desde 1601, como nos horários de processo."""
+    base, _, fraction = when.rstrip("Z").partition(".")
+    seconds = calendar.timegm(time.strptime(base, "%Y-%m-%dT%H:%M:%S")) + 11644473600
+    return seconds * 10_000_000 + int(fraction[:7].ljust(7, "0") or 0)
+
+
 def events(path):
     for line in path.read_text(encoding="utf-8-sig").splitlines():
         if not line.strip():
@@ -93,14 +111,14 @@ def events(path):
         execution = system.find("e:Execution", space)
         data = {item.get("Name"): (item.text or "").strip() for item in event.iterfind("e:EventData/e:Data", space)}
         pid = data.get("ProcessID") or data.get("ProcessId") or (execution.get("ProcessID") if execution is not None else "0")
-        yield int(system.find("e:EventID", space).text), int(pid), data
+        yield int(system.find("e:EventID", space).text), int(pid), data, ticks(system.find("e:TimeCreated", space).get("SystemTime"))
 
 
 def judge_network(path, processes):
     """Só os dois controles podem aparecer, ambos bloqueados."""
     product = {pid for pid, (_, name) in processes.items() if name.startswith("enuncy")}
     blocked, count, broken, strangers = [], collections.Counter(), 0, 0
-    for number, pid, data in events(path):
+    for number, pid, data, _ in events(path):
         if number in (1101, 1102, 1104, 4719):
             broken += 1
             continue
@@ -119,12 +137,17 @@ def judge_network(path, processes):
         and not broken and not strangers
 
 
-def judge_files(path, processes):
+def judge_files(path, processes, lives):
     """Escritas por processo. O cache do driver de vídeo é separado."""
     names, written, changed = {}, collections.Counter(), collections.Counter()
-    total = 0
-    for number, pid, data in events(path):
+    total = reused = 0
+    for number, pid, data, when in events(path):
         if pid not in processes:
+            continue
+        # O PID pode ter sido de outro programa antes ou depois. A margem cobre a ordem dos registros.
+        born, ended = lives[pid]
+        if not born - 1_000_000 <= when <= ended + 1_000_000:
+            reused += 1
             continue
         total += 1
         target = data.get("FileName") or data.get("FilePath") or ""
@@ -148,7 +171,7 @@ def judge_files(path, processes):
         if name.startswith("enuncy") and not re.search(r"\\NVIDIA[^\\]*\\.*cache", target, re.IGNORECASE):
             other.append((name, target, f"evento {number} x{times}"))
     opened = collections.Counter(processes[pid][1] for (pid, _) in names)
-    print(f"escrita: eventos {total}, controles {controls}, cache do driver {dict(cache) or 'zero'}, outras {len(other)}, "
+    print(f"escrita: eventos {total}, de outro programa com o mesmo PID {reused}, controles {controls}, cache do driver {dict(cache) or 'zero'}, outras {len(other)}, "
           f"arquivos abertos {dict(opened)}")
     for name, target, size in other:
         print(f"  {name}: {target} ({size})")
@@ -160,11 +183,15 @@ def judge_files(path, processes):
 def main():
     options = [item for item in sys.argv[1:] if item.startswith("--")]
     values = [item for item in sys.argv[1:] if not item.startswith("--")]
-    if len(values) not in (2, 3) or set(options) - {"--sem-monitor"}:
+    if len(values) not in (2, 3) or set(options) - {"--sem-monitor", "--vivo", "--fisico", "--ensaio"}:
         sys.exit(__doc__)
     engine, sounds = Path(values[0]).resolve(), Path(values[1]).resolve()
     seconds = values[2] if len(values) == 3 else "60"
-    monitored = not options
+    monitored = "--sem-monitor" not in options
+    script = ROOT / ("tests/live.txt" if "--vivo" in options else "tests/physical.txt")
+    dictated = "--vivo" in options or "--fisico" in options
+    if dictated and len(values) == 3 or "--ensaio" in options and not dictated:
+        sys.exit(__doc__)
     channel = uuid.uuid4()
     work = ROOT / f"out/build/auditoria {channel}"
     programs = work / "programas"
@@ -180,6 +207,8 @@ def main():
     made = subprocess.run([programs / "audit_tests.exe", "--dump", sounds, dump]).returncode == 0
     found = made and contains(dump, wanted)
     dump.unlink(missing_ok=True)
+    if dictated:
+        wanted += spoken(script)
     print(f"controle da busca por conteúdo: {'encontrado' if found else 'inválido'}")
     ok &= bool(found)
 
@@ -189,8 +218,8 @@ def main():
     before, closed = snapshot(watched)
     probe.write_bytes(b"controle")
     if monitored:
-        script = ROOT / "tests/monitor.ps1"
-        inner = (f"'-NoProfile','-ExecutionPolicy','Bypass','-File','\"{script}\"','-Canal','{channel}','-Pasta','\"{work}\"'")
+        monitor = ROOT / "tests/monitor.ps1"
+        inner = (f"'-NoProfile','-ExecutionPolicy','Bypass','-File','\"{monitor}\"','-Canal','{channel}','-Pasta','\"{work}\"','-Prazo','2400'")
         asked = subprocess.run(["powershell.exe", "-NoProfile", "-Command",
                                 f"Start-Process powershell.exe -Verb RunAs -WindowStyle Hidden -ArgumentList {inner}"])
         limit = time.monotonic() + 180
@@ -202,15 +231,17 @@ def main():
             print(log.read_text(encoding="utf-8-sig") if log.exists() else "elevação recusada ou sem resposta")
             probe.unlink()
             sys.exit("Monitor indisponível. Rodada anulada.")
-    ran = subprocess.run([programs / "audit_tests.exe", "--audit", work, engine, sounds, seconds,
+    ran = subprocess.run([programs / "audit_tests.exe", *(["--rehearse" if "--ensaio" in options else "--live", work, engine, script, "60"]
+                                                          if dictated else ["--audit", work, engine, sounds, seconds]),
                           *(["--blocked"] if monitored else [])],
                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     print(ran.stdout.decode("utf-8", "replace").strip())
     ok &= ran.returncode == 0
-    processes, rows = {}, collections.Counter()
+    processes, lives, rows = {}, {}, collections.Counter()
     listing = work / "processos.txt"
     for line in listing.read_text(encoding="utf-8").splitlines() if listing.exists() else []:
-        phase, pid, name, sessions, vram, gpu = line.split("\t")
+        phase, pid, name, sessions, vram, gpu, born, ended = line.split("\t")
+        lives[int(pid)] = int(born), int(ended)
         processes[int(pid)] = phase, name
         rows[phase, name] += 1
         if name.startswith("enuncy"):
@@ -232,8 +263,9 @@ def main():
         print(log.strip())
         ok &= log.count("restaurado: sim") == 2 and "restaurado: nao" not in log and "monitor: concluido" in log
         ok &= "relatorios de falha do Windows: 0" in log and "erro provocado: recebido" in log and re.search(r"eventos perdidos: 0\s", log) is not None
-        for judge, name in ((judge_network, "rede.xml"), (judge_files, "arquivos.xml")):
-            ok &= (work / name).exists() and judge(work / name, processes)
+        network, files = work / "rede.xml", work / "arquivos.xml"
+        ok &= network.exists() and judge_network(network, processes)
+        ok &= files.exists() and judge_files(files, processes, lives)
     after, _ = snapshot(watched)
     probe.unlink()
     fresh = [path for path, state in after.items() if before.get(path) != state and path != probe]

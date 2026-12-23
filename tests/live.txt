@@ -1,0 +1,11 @@
+espera	60	Deixe tudo parado por 60 segundos. Não aperte nada e não fale nada importante.¶¶O microfone fica fechado. O próximo passo aparece sozinho.
+navegar	0	Com o ponteiro sobre esta janela, aperte Mouse 4 uma vez e Mouse 5 uma vez, sem Ctrl.¶¶Fora do ditado, eles devem continuar sendo botões comuns. O indicador deve continuar em Repouso.
+leitura	0	Primeira sessão. Ctrl + Mouse 4, leia, Mouse 4, confira e Mouse 5 para confirmar.¶¶> A biblioteca do bairro abre aos sábados de manhã.
+leitura	0	Segunda sessão, logo em seguida. Ctrl + Mouse 4, leia, Mouse 4, confira e Mouse 5.¶¶> Não esqueça de fechar o portão quando sair.
+leitura	0	Ctrl + Mouse 4, leia, Mouse 4, confira e Mouse 5.¶¶> O pacote pesa dois quilos e chega na terça-feira.
+leitura	0	Ctrl + Mouse 4, leia, Mouse 4, confira e Mouse 5.¶¶> Se a loja estiver fechada, volte antes das seis.
+leitura	0	Retomada. Ctrl + Mouse 4, leia a primeira parte, Mouse 4, logo depois Mouse 4 de novo, leia a segunda parte, Mouse 4. Confira a ordem e confirme com Mouse 5.¶¶> O gato dormiu na cadeira¶> e acordou só depois do almoço.
+teste	0	Silêncio. Ctrl + Mouse 4, fique 10 segundos calado e aperte Mouse 4.¶¶Não deve aparecer texto. Aperte Esc para encerrar. Sem confirmar.
+teste	0	Ruído. Ctrl + Mouse 4, faça 10 segundos de ruído sem falar, como mexer em papel ou bater na mesa, sem usar o teclado, e aperte Mouse 4.¶¶Não deve aparecer texto. Aperte Esc para encerrar. Sem confirmar.
+queda	0	Queda do motor, provocada por esta janela. Ctrl + Mouse 4, leia e Mouse 4. Deve aparecer Transcrição interrompida.¶¶Aperte Mouse 4 para repetir, sem falar de novo. O texto deve aparecer. Confirme com Mouse 5.¶¶> A torneira da cozinha parou de pingar ontem.
+teste	0	Cancelar. Ctrl + Mouse 4, fale qualquer frase desta lista e aperte Esc.¶¶O texto deve sumir, o contador não deve subir e o indicador deve voltar a Repouso.
