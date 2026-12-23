@@ -13,6 +13,9 @@ constexpr unsigned speech_timeout(std::size_t samples) {
     return 45000 + static_cast<unsigned>(samples / (sample_rate / 200));
 }
 
+// Provisório. D9 mede a carga fria e textos longos. Nada espera por uma revisão, então o prazo só limita um motor travado.
+constexpr unsigned review_timeout = 60000;
+
 // Apenas a thread do host modifica filas e sessão.
 class Scheduler {
     using Clock = std::chrono::steady_clock;
@@ -27,6 +30,8 @@ public:
         Task task;
         Response response;
         Clock::duration queue, execution;
+        // O que o filtro aceitou da sugestão, em posições do texto enviado ao revisor.
+        std::vector<Revision> changes{};
         // O bruto entrou no rascunho ou o detector não encontrou voz.
         bool saved = false;
         std::optional<SimulatedIntent> intent{};

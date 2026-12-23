@@ -21,7 +21,9 @@ struct Keys {
 struct Situation {
     // Há um ditado aberto, mesmo com os atalhos suspensos pelo Windows.
     bool active = false, conflict = false;
-    bool opening = false, stopping = false, limited = false, silent = false, waived = false;
+    bool opening = false, stopping = false, limited = false, silent = false;
+    // Por que a última revisão não veio.
+    Failure waived = Failure::none;
     CaptureError capture = CaptureError::none;
     Failure failure = Failure::none;
     // Fala retida sem texto, em milissegundos.
@@ -171,8 +173,8 @@ private:
     struct Signs {
         Failure failure = Failure::none;
         bool silent = false;
-        // A última revisão foi dispensada por falta de memória.
-        bool waived = false;
+        // Por que a última revisão não veio. Nunca é falha do ditado.
+        Failure waived = Failure::none;
         bool limited = false;
         CaptureError capture = CaptureError::none;
     };

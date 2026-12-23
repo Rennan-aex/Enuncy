@@ -16,11 +16,13 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     // Só estes dois modos ligam a fonte real. O microfone só abre com o atalho.
     const bool capture = argc == 2 && std::wstring_view{argv[1]} == L"--capture-test";
     // Único caminho que une o microfone ao motor real. Exige a pasta do motor a cada execução.
-    const bool local = argc == 3 && std::wstring_view{argv[1]} == L"--local";
-    const std::filesystem::path folder = local ? argv[2] : L"";
+    // O revisor real é outro pedido explícito, com a pasta dele.
+    const bool review = argc == 5 && std::wstring_view{argv[3]} == L"--review";
+    const bool local = (argc == 3 || review) && std::wstring_view{argv[1]} == L"--local";
+    const std::filesystem::path folder = local ? argv[2] : L"", reviewer = local && review ? argv[4] : L"";
     LocalFree(argv);
     if (local) {
-        if (!folder.is_absolute()) return 2;
+        if (!folder.is_absolute() || (review && !reviewer.is_absolute())) return 2;
         // Uma falha não pode levar áudio ou texto da memória para um relatório do Windows.
         SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX);
         if (FAILED(WerSetFlags(WER_FAULT_REPORTING_FLAG_NOHEAP))) return 1;
@@ -28,6 +30,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         shell.test_profile = true;
         shell.source = enuncy::wasapi_source;
         shell.speech = enuncy::local_setup(folder);
+        if (review) enuncy::add_reviewer(shell.speech, reviewer);
         shell.look = enuncy::user_profile().directory / L"editor.json";
         return enuncy::run_host(shell);
     }

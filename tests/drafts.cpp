@@ -210,9 +210,10 @@ bool review() {
             intent = s.confirm(500);
             CHECK(intent && !s.complete(late, "SUGESTÃO"));
         } else {
+            // Mouse 5 não espera a revisão. Vale o texto que estava na tela.
+            intent = s.confirm(500);
+            CHECK(intent && !s.expects(late) && !s.complete(late, "SUGESTÃO"));
             for (int i = 0; i < 10; ++i) CHECK(!s.confirm(500));
-            CHECK(s.current().phase == Phase::pending);
-            intent = s.complete(late, "SUGESTÃO");
         }
         CHECK(intent && intent->text == (edited ? "frase direto" : "texto direto") && intent->destination == 7);
         CHECK(s.closed() && s.closed()->confirmed && s.closed()->draft.suggestion.empty() && !s.closed()->draft.task);

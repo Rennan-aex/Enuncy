@@ -1,7 +1,7 @@
 #include "detection.hpp"
 #include "protocol.hpp"
-#ifndef REVIEW_HELPER
 #include <cstdio>
+#ifndef REVIEW_HELPER
 #include <future>
 #include <thread>
 #endif
@@ -14,15 +14,52 @@ bool accepted(const Header& h, const Task& task) {
     return h.matches(task) && h.kind == Kind::start && !h.size && h.id && h.end >= h.begin;
 }
 
+// O host só escreve durante o trabalho para interromper. Um canal quebrado também interrompe.
+bool interrupted(HANDLE in) {
+    DWORD available{};
+    return !PeekNamedPipe(in, nullptr, 0, nullptr, &available, nullptr) || available;
+}
+
+// Falha geral usa error. As demais levam o motivo.
+int refuse(HANDLE out, const Task& task, EngineStatus reason) {
+    if (reason == EngineStatus::failed) send(out, Kind::error, task);
+    else send(out, Kind::refused, task, bytes_of(reason));
+    return 1;
+}
+
 #ifdef REVIEW_HELPER
 constexpr auto engine = Engine::review;
 
+#ifdef REVIEW_ENGINE
+// O modelo carrega na primeira tarefa e continua residente até a liberação.
+Transcript produce(HANDLE in, HANDLE, const Task&, const std::string& text) {
+    static const auto reviewer = make_reviewer();
+    static bool loaded = false;
+    return revise(*reviewer, loaded, text, [in] { return interrupted(in); });
+}
+#else
+// Revisor fictício. A parcial fica privada até a última unidade.
+Transcript produce(HANDLE in, [[maybe_unused]] HANDLE out, [[maybe_unused]] const Task& task, const std::string& text) {
+    std::string result;
+    for (char unit : text) {
+        if (interrupted(in)) return {EngineStatus::ready};
+        result += unit;
+#ifdef REVIEW_BARRIER
+        if (result.size() == 1) {
+            auto partial = header(Kind::result, task, text.size());
+            if (!write_bytes(out, &partial, sizeof partial)) return {EngineStatus::failed};
+            while (!interrupted(in)) Sleep(1);
+        }
+#endif
+    }
+    if (result.back() == ' ') result.back() = '.';
+    return {EngineStatus::ready, result};
+}
+#endif
+
 int serve(HANDLE in, HANDLE out, Task task) {
     Header h{};
-    auto error = [&] {
-        send(out, Kind::error, task);
-        return 1;
-    };
+    auto error = [&] { return refuse(out, task, EngineStatus::failed); };
     bool produced = false;
     for (;;) {
         if (!read_bytes(in, &h, sizeof h)) return error();
@@ -38,30 +75,13 @@ int serve(HANDLE in, HANDLE out, Task task) {
         if (produced || h.kind != Kind::task || !h.size) return error();
         std::string text(h.size, '\0');
         if (!read_bytes(in, text.data(), static_cast<DWORD>(h.size))) return error();
-        // A parcial fica privada até a última unidade.
-        std::string result;
-        for (char unit : text) {
-            DWORD available{};
-            if (!PeekNamedPipe(in, nullptr, 0, nullptr, &available, nullptr)) return 1;
-            if (available >= sizeof(Header)) {
-                if (!read_bytes(in, &h, sizeof h) || !h.matches(task) ||
-                    h.kind != Kind::cancel || h.size) return error();
-                return send(out, Kind::shutdown, task) ? 0 : 1;
-            }
-            result += unit;
-#ifdef REVIEW_BARRIER
-            if (result.size() == 1) {
-                auto partial = header(Kind::result, task, text.size());
-                if (!write_bytes(out, &partial, sizeof partial)) return 1;
-                do {
-                    if (!PeekNamedPipe(in, nullptr, 0, nullptr, &available, nullptr)) return 1;
-                    Sleep(1);
-                } while (!available);
-            }
-#endif
+        const auto made = produce(in, out, task, text);
+        if (interrupted(in)) {
+            if (!read_bytes(in, &h, sizeof h) || !h.matches(task) || h.kind != Kind::cancel || h.size) return error();
+            return send(out, Kind::shutdown, task) ? 0 : 1;
         }
-        if (result.back() == ' ') result.back() = '.';
-        if (!send(out, Kind::result, task, result)) return 1;
+        if (made.status != EngineStatus::ready) return refuse(out, task, made.status);
+        if (made.text.empty() || !send(out, Kind::result, task, made.text)) return error();
         produced = true;
     }
 }
@@ -184,11 +204,7 @@ bool glimpse(HANDLE in, HANDLE out, Header h, Loader& loader) {
     if (loader.status.wait_for(std::chrono::seconds(0)) == std::future_status::ready &&
         loader.status.get() == EngineStatus::ready) {
         const auto detection = detect(window.audio, make_detector());
-        // O host só escreve durante a inferência para interromper.
-        const auto stop = [in] {
-            DWORD available{};
-            return !PeekNamedPipe(in, nullptr, 0, nullptr, &available, nullptr) || available;
-        };
+        const auto stop = [in] { return interrupted(in); };
         if (detection.voice == Voice::present) {
             loader.previewed = true;
             result = preview(*loader.setup->engine, window.audio, detection.intervals, stop);
@@ -216,12 +232,7 @@ int serve(HANDLE in, HANDLE out, Task task, Loader loader) {
         body.resize(h.size);
         return !h.size || read_bytes(in, body.data(), static_cast<DWORD>(h.size));
     };
-    // Falha geral usa error. As demais levam o motivo.
-    auto refuse = [&](EngineStatus reason) {
-        if (reason == EngineStatus::failed) return error();
-        send(out, Kind::refused, task, bytes_of(reason));
-        return 1;
-    };
+    auto refuse = [&](EngineStatus reason) { return ::refuse(out, task, reason); };
     bool loaded = false;
     // Só libera o motor e sai após o recibo dos mesmos totais.
     auto conclude = [&](const Totals& sent) {
@@ -286,7 +297,7 @@ int main() {
     const auto in = GetStdHandle(STD_INPUT_HANDLE);
     auto out = GetStdHandle(STD_OUTPUT_HANDLE);
     if (GetFileType(in) != FILE_TYPE_PIPE || GetFileType(out) != FILE_TYPE_PIPE) return 1;
-#ifdef SPEECH_WHISPER
+#if defined(SPEECH_WHISPER) || defined(REVIEW_ENGINE)
     // O canal fica só com o auxiliar. Uma mensagem impressa pelo motor corromperia o protocolo.
     HANDLE channel{};
     const auto self = GetCurrentProcess();

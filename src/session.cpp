@@ -24,10 +24,18 @@ std::wstring fitted(std::wstring text, const std::wstring& around, Range place) 
     return text;
 }
 
+// Onde o trecho aparece, se for uma vez só.
+std::optional<Range> sole(const std::wstring& text, std::wstring part) {
+    const auto blank = L" \t\r\n";
+    part.erase(part.find_last_not_of(blank) + 1);
+    part.erase(0, part.find_first_not_of(blank));
+    const auto at = text.find(part);
+    if (part.empty() || at == text.npos || text.find(part, at + 1) != text.npos) return {};
+    return Range{at, at + part.size()};
+}
+
 void revoke(Draft& draft) {
-    if (draft.phase == Phase::pending) {
-        draft.phase = draft.task->engine == Engine::speech ? Phase::paused : Phase::reviewing;
-    }
+    if (draft.phase == Phase::pending) draft.phase = Phase::paused;
 }
 
 bool waiting(const Draft& draft) {
@@ -56,7 +64,10 @@ bool Session::expects(const Task& task) const {
 }
 
 std::string Session::latest(Id draft) const {
-    const auto& segments = drafts_.at(draft).segments;
+    const auto& d = drafts_.at(draft);
+    if (d.task && d.task->engine == Engine::review)
+        return narrow(d.document.text().substr(d.reviewed.begin, d.reviewed.end - d.reviewed.begin));
+    const auto& segments = d.segments;
     return segments.empty() ? std::string{} : segments.back().text;
 }
 
@@ -316,39 +327,46 @@ std::optional<SimulatedIntent> Session::confirm(Id now_ms) {
     }
     if (d.phase != Phase::paused && d.phase != Phase::editing && d.phase != Phase::reviewing)
         return {};
-    if (!d.task) return finish();
+    if (!d.task || d.task->engine == Engine::review) return finish();
     // Com outro trecho ainda em curso, o aviso pode não ter sido visto. Repetir o botão não o dispensa.
     if (d.notice) return {};
     d.phase = Phase::pending;
     return {};
 }
 
-std::optional<SimulatedIntent> Session::waive(Task review) {
-    if (review.engine != Engine::review || !expects(review)) return {};
+void Session::waive(Task review) {
+    if (review.engine != Engine::review || !expects(review)) return;
     auto& d = drafts_.at(review.draft);
-    const bool pending = d.phase == Phase::pending && review.draft == active_;
     d.task.reset();
     d.phase = Phase::editing;
-    return pending ? finish() : std::nullopt;
 }
 
-std::optional<SimulatedIntent> Session::complete(Task task, std::optional<std::string> result) {
+std::optional<SimulatedIntent> Session::complete(Task task, std::optional<std::string> result, const std::vector<Revision>& changes) {
     if (!expects(task)) return {};
     auto& d = drafts_.at(task.draft);
     const bool pending = d.phase == Phase::pending && task.draft == active_;
     const bool useful = result && !blank(*result);
     if (task.engine == Engine::review) {
-        d.task.reset();
-        d.phase = Phase::editing;
-        // Só a edição explícita pode adotar uma sugestão.
+        waive(task);
         if (!useful) return {};
         d.suggestion = std::move(*result);
-        return pending ? finish() : std::nullopt;
+        // Uma edição teria trocado a tarefa, então o trecho está onde estava.
+        auto list = changes;
+        for (auto& change : list) change.range = {change.range.begin + d.reviewed.begin, change.range.end + d.reviewed.begin};
+        // Um destaque das regras locais já espera decisão e fica como está.
+        std::erase_if(list, [&](const Revision& r) {
+            return std::ranges::any_of(d.document.highlights(), [&](const Highlight& h) { return h.range.begin < r.range.end && r.range.begin < h.range.end; });
+        });
+        if (!d.document.revise(list)) return {};
+        ++d.version;
+        refresh(d);
+        return {};
     }
 
     auto& segment = *std::find_if(d.segments.begin(), d.segments.end(),
                                   [&](const Segment& s) { return s.waiting && s.task == task; });
     segment.waiting = false;
+    std::optional<Range> shown;
     if (useful) {
         segment.text = std::move(*result);
         const auto place = d.document.reserved(segment.slot);
@@ -357,6 +375,7 @@ std::optional<SimulatedIntent> Session::complete(Task task, std::optional<std::s
         // Quem já confirmou não veria a mudança, então vale o texto direto.
         if (rules_ && segment.shown && !pending)
             d.document.revise(local_rules(d.document.text(), {place->begin, d.document.text().size() - after}));
+        if (segment.shown) shown = {place->begin, d.document.text().size() - after};
         d.document.release(segment.slot);
     }
     refresh(d);
@@ -370,9 +389,14 @@ std::optional<SimulatedIntent> Session::complete(Task task, std::optional<std::s
     if (!useful) return {};
     // A revisão cobre o trecho mais recente e só começa com todos os anteriores resolvidos.
     const auto& last = d.segments.back();
-    if (review_ && last.shown && !last.text.empty()) {
+    // Quem já confirmou leva o texto direto, sem revisão.
+    if (review_ && !pending && last.shown && !last.text.empty()) {
+        // Um trecho anterior repetido chega depois do último, que então é procurado no texto.
+        if (&last != &segment) shown = sole(d.document.text(), widen(last.text));
+        if (!shown) return {};
+        d.reviewed = *shown;
         d.task = Task{next_task_++, task.draft, d.version, last.task.begin_ms, last.task.end_ms, Engine::review};
-        d.phase = pending ? Phase::pending : Phase::reviewing;
+        d.phase = Phase::reviewing;
         return {};
     }
     return pending ? finish() : std::nullopt;

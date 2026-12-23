@@ -211,12 +211,15 @@ int review() {
     session.frame(true);
     session.pause(1);
     const auto speech = *session.current().task;
-    CHECK(!session.waive(speech) && session.expects(speech));
+    session.waive(speech);
+    CHECK(session.expects(speech));
     session.complete(speech, "um ");
     auto old = *session.current().task;
     ++old.id;
-    CHECK(!session.waive(old) && session.current().phase == Phase::reviewing);
-    CHECK(!session.waive(*session.current().task) && session.current().phase == Phase::editing);
+    session.waive(old);
+    CHECK(session.current().phase == Phase::reviewing);
+    session.waive(*session.current().task);
+    CHECK(session.current().phase == Phase::editing);
     CHECK(session.confirm(2)->text == "um ");
     return 0;
 }

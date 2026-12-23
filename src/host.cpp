@@ -501,8 +501,8 @@ int serve(Host& host, HINSTANCE module) {
             if (!host.indicator) host.close(1);
         }
         if (!host.closing && (host.shell.test_profile || (host.preferences && host.preferences->writable()))) {
-            // O texto direto é o resultado do modo local. Não há revisor real.
-            host.input.use_workers(host.shell.test_profile && !host.local(), host.shell.source != nullptr);
+            // No modo local, só revisa com o modelo pedido por argumento. O fictício mudaria o texto de verdade.
+            host.input.use_workers(host.shell.test_profile && (!host.local() || host.shell.speech.review.present), host.shell.source != nullptr);
             // Sem a janela do editor não há como reabrir, então nada é guardado.
             host.input.use_drafts(host.editor != nullptr);
             if (host.editor) host.input.use_rules(host.editor->look().review);

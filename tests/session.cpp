@@ -54,14 +54,11 @@ void flow() {
     CHECK(!s.confirm(sim.clock));
     const auto second = s.current().task.value();
     CHECK(!s.confirm(sim.clock) && s.current().phase == Phase::pending);
-    CHECK(!s.complete(second, " dois"));
-    CHECK(s.current().original == "um dois" && s.current().editable == "1 dois");
-    auto review = s.current().task.value();
-    CHECK(!s.confirm(sim.clock));
+    // Quem já confirmou leva o texto direto, sem abrir uma revisão.
     sim.clock += 5000;
-    auto intent = s.complete(review, "Dois.");
+    auto intent = s.complete(second, " dois");
     CHECK(intent && intent->text == "1 dois" && intent->destination == 10);
-    CHECK(!s.complete(review, "duplicada") && !s.confirm(sim.clock));
+    CHECK(!s.current().task && !s.complete(second, "duplicada") && !s.confirm(sim.clock));
     CHECK(s.current().phase == Phase::idle);
 }
 
@@ -89,7 +86,7 @@ void cancel() {
     auto& s = sim.session;
     CHECK(!s.complete(sim.dictate(), "original"));
     auto review = s.current().task.value();
-    CHECK(!s.confirm(sim.clock) && s.current().phase == Phase::pending);
+    CHECK(review.engine == Engine::review && s.current().phase == Phase::reviewing);
     s.cancel();
     CHECK(!s.complete(review, "tarde") && !s.confirm(sim.clock));
     CHECK(s.current().phase == Phase::cancelled && s.current().editable == "original");
@@ -109,7 +106,7 @@ void failure() {
     CHECK(!s.confirm(sim.clock) && !s.current().task && !s.confirm(sim.clock));
     s.resume(sim.clock);
     sim.frames();
-    CHECK(!s.confirm(sim.clock));
+    s.pause(sim.clock);
     CHECK(!s.complete(s.current().task.value(), "bruto"));
     CHECK(!s.complete(s.current().task.value(), std::nullopt));
     CHECK(s.current().editable == "bruto" && s.current().phase == Phase::editing);
@@ -179,7 +176,7 @@ void stale() {
     s.pause(sim.clock);
     CHECK(!s.complete(s.current().task.value(), " nova"));
     auto latest = s.current().task.value();
-    CHECK(!s.confirm(sim.clock));
+    CHECK(latest.engine == Engine::review && s.current().phase == Phase::reviewing);
     s.edit("manual");
     CHECK(!s.complete(latest, "obsoleta") && !s.complete(review, "antiga"));
     CHECK(s.current().suggestion.empty() && s.current().original == "base nova");

@@ -68,7 +68,7 @@ public:
     std::optional<std::uint64_t> suggest(Range range, std::wstring_view original, std::wstring_view suggestion,
                                          std::wstring_view reason = {}, bool attention = false);
     // Aplica tudo em um só passo de desfazer. Recusa por inteiro se algo for inválido, estiver fora de ordem
-    // ou se houver destaque ou ditado pendente entre a primeira e a última mudança.
+    // se tocar em um destaque ou se houver ditado pendente entre a primeira e a última mudança.
     bool revise(const std::vector<Revision>& list);
     bool restore(std::uint64_t highlight);
 

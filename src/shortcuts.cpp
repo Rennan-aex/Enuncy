@@ -392,7 +392,7 @@ void Shortcuts::resume(Id now, bool seen) {
     }
     session_.resume(now, seen);
     if (session_.current().phase != Phase::dictating) return;
-    signs().waived = false;
+    signs().waived = Failure::none;
     begin_ = now;
     signs().limited = false;
     if (capture_) open_source();
@@ -562,8 +562,11 @@ void Shortcuts::settle(const Scheduler::Completion& done) {
     // O rascunho pode ter sido confirmado agora ou não ser o atual.
     if (!session_.drafts().contains(done.task.draft)) return;
     auto& signs = signs_[done.task.draft];
-    signs.waived = done.task.engine == Engine::review && done.response.failure == Failure::resources;
-    if (signs.waived) return;
+    signs.waived = Failure::none;
+    if (done.task.engine == Engine::review) {
+        signs.waived = done.response.failure;
+        return;
+    }
     if (done.response.failure != Failure::none) signs.failure = done.response.failure;
     if (done.response.silent) signs.silent = true;
     const auto it = std::find_if(pieces_.begin(), pieces_.end(),
@@ -653,6 +656,12 @@ const wchar_t* Shortcuts::status() const {
     if (processing && pieces_.size() >= piece_limit) return L"Processando — aguarde para retomar";
     if (processing) return signs().limited ? L"Limite de dez minutos — processando" : L"Processando";
     if (signs().limited) return L"Limite de dez minutos — confira e retome";
-    return signs().waived ? L"Pausa — sem memória para a revisão" : L"Pausa";
+    switch (signs().waived) {
+    case Failure::none: return L"Pausa";
+    case Failure::resources: case Failure::memory: return L"Pausa — sem memória para a revisão";
+    case Failure::missing: return L"Pausa — revisor não encontrado";
+    case Failure::length: return L"Pausa — trecho longo demais para revisar";
+    default: return L"Pausa — a revisão falhou";
+    }
 }
 } // namespace enuncy

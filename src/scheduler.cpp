@@ -1,4 +1,5 @@
 #include "scheduler.hpp"
+#include "review.hpp"
 #include <algorithm>
 
 namespace enuncy {
@@ -27,11 +28,16 @@ void Scheduler::launch(Lane& lane) {
         lane.result = std::async(std::launch::async,
             [worker = worker_, request = std::move(request), stop = lane.stop.get_token()] {
                 const auto start = Clock::now();
-                const auto timeout = request.task.engine == Engine::review ? 5000 :
-                    speech_timeout(request.audio ? request.audio->size() : 0);
+                const bool review = request.task.engine == Engine::review;
+                const auto timeout = review ? review_timeout : speech_timeout(request.audio ? request.audio->size() : 0);
                 auto response = worker(request.task, request.input, stop, timeout, request.audio);
+                std::vector<Revision> changes;
+                if (review && response.failure == Failure::none) {
+                    if (auto accepted = review_changes(widen(request.input), widen(response.text))) changes = std::move(*accepted);
+                    else response.failure = Failure::invalid;
+                }
                 return Completion{request.task, std::move(response), start - request.queued,
-                                  Clock::now() - start};
+                                  Clock::now() - start, std::move(changes)};
             });
     } catch (const std::system_error&) {
         // poll converte a ausência de future em falha de partida.
@@ -65,7 +71,7 @@ std::optional<Scheduler::Completion> Scheduler::poll(Session& session, const Aud
         if (result.valid() && result.wait_for(Clock::duration::zero()) != std::future_status::ready)
             continue;
         auto done = result.valid() ? result.get() :
-            Completion{*lane->running, {Failure::launch}, {}, {}};
+            Completion{*lane->running, {Failure::launch}, {}, {}, {}};
         lane->running.reset();
         // IDs podem se repetir após substituir a sessão inteira.
         if (lane->stop.stop_requested()) {
@@ -74,22 +80,21 @@ std::optional<Scheduler::Completion> Scheduler::poll(Session& session, const Aud
         }
         auto& response = done.response;
         const auto task = done.task;
-        // Sem margem, a revisão é dispensada e o texto direto segue.
-        const bool waived = task.engine == Engine::review && response.failure == Failure::resources;
-        if (response.failure != Failure::none && !waived) {
-            if (session.expects(task)) session.hold(task.draft);
-            if (task.engine == Engine::review) response.text.clear();
-        }
+        // Sem revisão, por qualquer motivo, o texto direto segue como está.
+        const bool waived = task.engine == Engine::review && response.failure != Failure::none;
+        if (waived) response.text.clear();
+        else if (response.failure != Failure::none && session.expects(task)) session.hold(task.draft);
         done.saved = task.engine == Engine::speech && (response.silent || !response.text.empty()) &&
             session.expects(task);
-        done.intent = waived ? session.waive(task) : session.complete(task, response.text);
+        if (waived) session.waive(task);
+        else done.intent = session.complete(task, response.text, done.changes);
         if (task.engine == Engine::speech) {
             // Pode haver outro trecho pendente. Só a revisão recém-criada entra na fila aqui.
             if (auto next = session.pending(task.draft); next && next->engine == Engine::review) {
                 if (response.failure == Failure::none)
                     review_.waiting.push_back({*next, session.latest(task.draft), {}});
                 else
-                    session.complete(*next, std::nullopt);
+                    session.waive(*next);
             }
         }
         sync(session);

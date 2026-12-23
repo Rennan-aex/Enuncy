@@ -66,6 +66,16 @@ Card retained_card(const Situation& now) {
     return {L"Um trecho não foi transcrito", (seconds == 1 ? L"Falta 1 segundo" : L"Faltam " + std::to_wstring(seconds) + L" segundos") +
         L" da sua fala." + reason + L" O áudio ainda está na memória.", L"Repetir trecho", Command::retry};
 }
+// O texto direto continua pronto. O aviso não pede nada à pessoa.
+const wchar_t* unrevised(Failure why) {
+    switch (why) {
+    case Failure::none: return L"Edite à vontade ou volte a falar";
+    case Failure::resources: case Failure::memory: return L"Sem memória para revisar. Vale o texto direto";
+    case Failure::missing: return L"Revisor não encontrado. Vale o texto direto";
+    case Failure::length: return L"Trecho longo demais para revisar. Vale o texto direto";
+    default: return L"A revisão falhou. Vale o texto direto";
+    }
+}
 } // namespace
 
 Range to_document(const Scene& scene, Range shown) {
@@ -301,7 +311,7 @@ Scene Composer::compose(Shortcuts& input) {
         scene.hint = L"O texto direto já está pronto";
     } else if (kept_text) {
         scene.mood = Mood::paused;
-        scene.hint = now.limited ? L"Limite de dez minutos. Confira e retome" : L"Edite à vontade ou volte a falar";
+        scene.hint = now.limited ? L"Limite de dez minutos. Confira e retome" : unrevised(now.waived);
     } else {
         scene.hint = L"Mouse 4 para falar";
     }

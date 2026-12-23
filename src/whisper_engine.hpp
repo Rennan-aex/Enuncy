@@ -1,16 +1,7 @@
 #pragma once
-#include "engine.hpp"
-
-#include <filesystem>
-#include <string_view>
-#include <vector>
+#include "engine_files.hpp"
 
 namespace enuncy {
-// Arquivo relativo à pasta do motor. Os hashes são conferidos antes da sessão, por scripts/check_engine.py.
-struct EngineFile {
-    const wchar_t* name;
-    std::uintmax_t bytes;
-};
 // O conjunto fixado. Outra build pode mudar as estruturas dos cabeçalhos.
 struct EngineFiles {
     const char* version;
@@ -28,8 +19,8 @@ struct WhisperSetup {
 // Só a bancada usa a primeira, que lê o ambiente. A segunda ignora o ambiente e segue A6.
 WhisperSetup whisper_setup();
 WhisperSetup whisper_setup(const std::filesystem::path& folder, std::wstring_view model);
-// Pasta absoluta com cada arquivo no tamanho esperado. Não abre nenhum deles.
-bool present(const WhisperSetup& setup);
-// Argumento que leva a pasta e o modelo do host ao auxiliar.
-constexpr wchar_t engine_option[] = L"--engine";
+// Só confere os arquivos. Não abre nenhum deles.
+inline bool present(const WhisperSetup& setup) {
+    return intact(setup.folder, setup.files.libraries) && intact(setup.folder, {setup.files.model, setup.files.detector});
+}
 } // namespace enuncy

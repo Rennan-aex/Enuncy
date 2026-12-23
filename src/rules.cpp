@@ -1,8 +1,5 @@
 #include "rules.hpp"
-
-#define NOMINMAX
-#define WIN32_LEAN_AND_MEAN
-#include <windows.h>
+#include "letters.hpp"
 
 #include <algorithm>
 #include <array>
@@ -11,24 +8,10 @@ namespace enuncy {
 namespace {
 using View = std::wstring_view;
 
-// \w do Python: letra ou número de qualquer alfabeto, e o sublinhado. A tabela do Windows não tem frações,
-// nem algumas letras raras de alfabetos que o português não usa, que ficam fora da comparação.
-bool word(View text, std::size_t at) {
-    if (at >= text.size()) return false;
-    const auto c = text[at];
-    if (c < 128) return (c >= L'a' && c <= L'z') || (c >= L'A' && c <= L'Z') || (c >= L'0' && c <= L'9') || c == L'_';
-    if (c >= 0xBC && c <= 0xBE) return true;
-    WORD type = 0;
-    GetStringTypeW(CT_CTYPE1, &c, 1, &type);
-    return (type & (C1_ALPHA | C1_DIGIT)) != 0;
-}
+bool word(View text, std::size_t at) { return at < text.size() && is_word(text[at]); }
 bool edge(View text, std::size_t at) { return (at > 0 && word(text, at - 1)) != word(text, at); }
 
-// \s do Python.
-bool space(wchar_t c) {
-    return (c >= 9 && c <= 13) || (c >= 0x1C && c <= 0x20) || c == 0x85 || c == 0xA0 || c == 0x1680 ||
-        (c >= 0x2000 && c <= 0x200A) || c == 0x2028 || c == 0x2029 || c == 0x202F || c == 0x205F || c == 0x3000;
-}
+bool space(wchar_t c) { return is_space(c); }
 // Sem diferença entre maiúscula e minúscula, só para as letras que as regras usam.
 wchar_t fold(wchar_t c) {
     if ((c >= L'A' && c <= L'Z') || (c >= 0xC0 && c <= 0xDE && c != 0xD7)) return c + 32;
