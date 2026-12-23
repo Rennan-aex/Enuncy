@@ -25,6 +25,8 @@ struct Look {
     std::optional<std::array<int, 2>> anchor{};
     // Largura e altura do texto, em pixels a 100%. Altura zero acompanha o texto.
     int width = 660, height = 0;
+    // Regras locais ligadas. Fica no mesmo arquivo porque o botão é da janela.
+    bool review = false;
     bool operator==(const Look&) const = default;
 };
 // Caminho vazio mantém tudo em memória. Um arquivo que não se entende não é substituído.

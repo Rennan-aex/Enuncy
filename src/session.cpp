@@ -1,4 +1,5 @@
 #include "session.hpp"
+#include "rules.hpp"
 
 #include <algorithm>
 #include <cwchar>
@@ -251,10 +252,11 @@ bool Session::redo() { return editing() && changed(active().document.redo()); }
 
 bool Session::select_text(Range range) { return active().document.select(range); }
 
-std::optional<Id> Session::suggest(Range range, std::wstring_view original, std::wstring_view suggestion) {
+std::optional<Id> Session::suggest(Range range, std::wstring_view original, std::wstring_view suggestion,
+                                   std::wstring_view reason, bool attention) {
     auto& d = active();
     if (!editing() || d.phase == Phase::pending || d.phase == Phase::cancelled) return {};
-    const auto id = d.document.suggest(range, original, suggestion);
+    const auto id = d.document.suggest(range, original, suggestion, reason, attention);
     if (id) {
         ++d.version;
         refresh(d);
@@ -350,7 +352,11 @@ std::optional<SimulatedIntent> Session::complete(Task task, std::optional<std::s
     if (useful) {
         segment.text = std::move(*result);
         const auto place = d.document.reserved(segment.slot);
+        const auto after = place ? d.document.text().size() - place->end : 0;
         segment.shown = place && d.document.fill(segment.slot, fitted(widen(segment.text), d.document.text(), *place));
+        // Quem já confirmou não veria a mudança, então vale o texto direto.
+        if (rules_ && segment.shown && !pending)
+            d.document.revise(local_rules(d.document.text(), {place->begin, d.document.text().size() - after}));
         d.document.release(segment.slot);
     }
     refresh(d);

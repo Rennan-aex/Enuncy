@@ -13,9 +13,9 @@ namespace enuncy {
 enum class Mood { idle, opening, recording, transcribing, reviewing, paused, error, done };
 enum class Glyph { none, mic, pause, check, cross, copy, undo, redo, plus, layers, mini, spark, warn, down, flag, star, book, calendar, voice };
 // O que a pessoa pede pelos botões que já funcionam. O host decide se vale.
-enum class Command : unsigned { none, main, confirm, retry, recover, undo, redo,
-    // Os de baixo levam também qual rascunho ou qual ditado encerrado.
-    add, open, drop, reopen };
+enum class Command : unsigned { none, main, confirm, retry, recover, undo, redo, rules,
+    // Os de baixo levam também qual rascunho, qual ditado encerrado ou qual destaque.
+    add, open, drop, reopen, restore };
 
 struct Card {
     std::wstring title, body, button;
@@ -25,6 +25,9 @@ struct Card {
 struct Underline {
     Range range;
     bool attention = false;
+    // Para consultar e restaurar.
+    Id id = 0;
+    std::wstring reason{}, original{};
     bool operator==(const Underline&) const = default;
 };
 struct DraftEntry {
@@ -75,7 +78,7 @@ struct Scene {
     // Milissegundos até a janela sair sozinha. Zero mantém.
     unsigned fleeting = 0;
 
-    // Aparência já aprovada, ligada pelas etapas seguintes.
+    // Regras locais ligadas.
     bool review = false;
     // Revisão, desfazer, refazer, copiar, novo rascunho e rascunhos. Desligados até funcionarem.
     std::array<bool, 6> tools{};

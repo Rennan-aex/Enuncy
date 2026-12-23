@@ -154,7 +154,10 @@ std::optional<Look> decode_look(View input) {
         if (std::ranges::any_of(at, [](int v) { return v < -100000 || v > 100000; })) return {};
         look.anchor = at;
     }
-    if (fields.size() != (look.anchor ? 7u : 5u)) return {};
+    // Ausente nos arquivos anteriores e em quem nunca ligou.
+    const bool review = fields.contains("review");
+    if (review && !boolean(fields, "review", look.review)) return {};
+    if (fields.size() != (look.anchor ? 7u : 5u) + review) return {};
     return look;
 }
 
@@ -162,6 +165,7 @@ std::string encode(const Look& look) {
     auto text = std::format(R"({{"version":1,"theme":{},"compact":{},"width":{},"height":{})",
         theme_names[static_cast<int>(look.theme)], look.compact, look.width, look.height);
     if (look.anchor) text += std::format(R"(,"x":{},"y":{})", (*look.anchor)[0], (*look.anchor)[1]);
+    if (look.review) text += R"(,"review":true)";
     return text + "}\n";
 }
 

@@ -23,7 +23,18 @@ struct Highlight {
     std::uint64_t id = 0;
     Range range;
     std::wstring original, suggestion;
+    // Por que mudou, em texto curto. attention pede conferência e aparece em laranja. O resto é azul.
+    std::wstring reason{};
+    bool attention = false;
     bool operator==(const Highlight&) const = default;
+};
+
+// Uma mudança proposta para um intervalo. Sem motivo, é um ajuste simples e não deixa destaque.
+struct Revision {
+    Range range;
+    std::wstring text, reason{};
+    bool attention = false;
+    bool operator==(const Revision&) const = default;
 };
 
 // O texto editável de um rascunho. Toda quebra de linha vira \n, que ocupa uma posição.
@@ -54,7 +65,11 @@ public:
     bool fill(std::uint64_t slot, std::wstring_view text);
 
     // Recusa se o texto do intervalo não for mais o original ou se houver destaque ou ditado pendente dentro dele.
-    std::optional<std::uint64_t> suggest(Range range, std::wstring_view original, std::wstring_view suggestion);
+    std::optional<std::uint64_t> suggest(Range range, std::wstring_view original, std::wstring_view suggestion,
+                                         std::wstring_view reason = {}, bool attention = false);
+    // Aplica tudo em um só passo de desfazer. Recusa por inteiro se algo for inválido, estiver fora de ordem
+    // ou se houver destaque ou ditado pendente entre a primeira e a última mudança.
+    bool revise(const std::vector<Revision>& list);
     bool restore(std::uint64_t highlight);
 
     bool undo();

@@ -175,6 +175,7 @@ struct Host {
         else if (command == Command::add) input.add_draft(focus());
         else if (command == Command::open) input.open_draft(id);
         else if (command == Command::drop) input.drop_draft(id);
+        else if (command == Command::restore) input.restore(id);
         update_worker();
         explain_refusal();
     }
@@ -184,6 +185,17 @@ struct Host {
         if (generation != input.generation() || menu_open || !input.situation().active) return;
         if (command == Command::undo || command == Command::redo) {
             if (command == Command::undo ? input.undo() : input.redo()) update_worker();
+            return;
+        }
+        if (command == Command::rules) {
+            if (!editor || !input.rules()) return;
+            const bool on = !input.rules().value_or(false);
+            input.use_rules(on);
+            editor->review(on);
+            failed = false;
+            remember(editor->look());
+            update_worker();
+            editor->tell(on ? L"Revisão ligada para a próxima fala" : L"Revisão desligada. Vale o texto direto");
             return;
         }
         const auto action = command == Command::confirm ? Action::confirm :
@@ -493,6 +505,7 @@ int serve(Host& host, HINSTANCE module) {
             host.input.use_workers(host.shell.test_profile && !host.local(), host.shell.source != nullptr);
             // Sem a janela do editor não há como reabrir, então nada é guardado.
             host.input.use_drafts(host.editor != nullptr);
+            if (host.editor) host.input.use_rules(host.editor->look().review);
             if (host.shell.source) host.input.use_source(host.shell.source);
             host.input.use_preview(host.shell.preview);
             receiver = &host;

@@ -12,14 +12,17 @@
 namespace enuncy {
 namespace {
 constexpr wchar_t window_class[] = L"Enuncy.Editor", bubble_class[] = L"Enuncy.Aviso";
-constexpr UINT_PTR frame_timer = 0xE001, offer_timer = 0xE002;
+constexpr UINT_PTR frame_timer = 0xE001, offer_timer = 0xE002, consult_timer = 0xE003;
 // O texto mudou fora das teclas. E o pedido de um leitor de tela, com a chave do botão.
 constexpr UINT synced = WM_APP + 1, invoked = WM_APP + 2;
 // Aviso curto do protótipo: entra e sai em 0,35 s e fica 2,4 s. O ícone volta antes.
 constexpr double toast_move = .35, toast_stay = 2.4, tick_stay = 1.3;
 // O aviso com Reabrir fica 6 s. A lista se abre em 0,4 s e a troca de rascunho leva 0,34 s, como no protótipo.
 constexpr double offer_stay = 6, fold_time = .4, turn_time = .34;
+// O mouse tem 0,32 s para ir do destaque ao balão, como no protótipo.
+constexpr UINT consult_stay = 320;
 const std::wstring copied_text = L"Texto copiado";
+constexpr wchar_t restore_text[] = L"Restaurar o original";
 constexpr float side = 52, top = 52, wave_height = 74, bottom_height = 58, edge = 8;
 constexpr Type status_type{Face::text, 14}, strong_type{Face::strong, 14}, button_type{Face::strong, 15}, keys_type{Face::keys, 13},
     hint_type{Face::text, 13}, title_type{Face::strong, 15, 22.5f}, detail_type{Face::text, 14, 21}, reason_type{Face::text, 13, 19.5f},
@@ -62,6 +65,7 @@ double ease_out(double x) { return curve(x, 0, 0, .58, 1); }
 float toward(float value, float goal, float rate, double seconds) {
     return goal + (value - goal) * static_cast<float>(std::pow(1 - rate, seconds * 60));
 }
+std::wstring corrections(std::size_t count) { return count == 1 ? L"1 correção" : std::to_wstring(count) + L" correções"; }
 bool blank(wchar_t c) { return c == L' ' || c == L'\n'; }
 Box pixels(const RECT& r) {
     return {static_cast<float>(r.left), static_cast<float>(r.top), static_cast<float>(r.right - r.left), static_cast<float>(r.bottom - r.top)};
@@ -270,8 +274,9 @@ HRESULT EditorButton::GetPropertyValue(PROPERTYID id, VARIANT* value) {
     if (id == UIA_IsEnabledPropertyId || id == UIA_IsKeyboardFocusablePropertyId) flag(found->enabled);
     if (id == UIA_HasKeyboardFocusPropertyId) flag(owner->at_ == key_ && ::GetFocus() == owner->window_);
     if (id == UIA_AcceleratorKeyPropertyId) {
-        const auto* keys = found->part == EditorWindow::Part::main ? L"Mouse 4, Ctrl+Espaço" : found->part == EditorWindow::Part::confirm ? L"Mouse 5, Ctrl+Enter" :
+        const wchar_t* keys = found->part == EditorWindow::Part::main ? L"Mouse 4, Ctrl+Espaço" : found->part == EditorWindow::Part::confirm ? L"Mouse 5, Ctrl+Enter" :
             found->part != EditorWindow::Part::tool ? nullptr : found->index == 1 ? L"Ctrl+Z" : found->index == 2 ? L"Ctrl+Y" : nullptr;
+        if (found->part == EditorWindow::Part::next) keys = L"Alt+Seta para baixo";
         if (keys) { value->vt = VT_BSTR; value->bstrVal = SysAllocString(keys); }
     }
     return S_OK;
@@ -289,16 +294,6 @@ HRESULT EditorButton::GetRuntimeId(SAFEARRAY** value) {
     for (LONG i = 0; *value && i < 2; ++i) SafeArrayPutElement(*value, &i, const_cast<int*>(&parts[i]));
     return *value ? S_OK : E_OUTOFMEMORY;
 }
-HRESULT EditorButton::get_BoundingRectangle(UiaRect* value) {
-    *value = {};
-    if (const auto* found = hit()) {
-        const auto s = root_->owner()->unit();
-        POINT p{};
-        ClientToScreen(root_->owner()->window(), &p);
-        *value = {p.x + found->box.x * s, p.y + found->box.y * s, found->box.w * s, found->box.h * s};
-    }
-    return S_OK;
-}
 HRESULT EditorButton::SetFocus() {
     const auto* found = hit();
     if (!found || !found->enabled) return UIA_E_ELEMENTNOTENABLED;
@@ -314,7 +309,7 @@ HRESULT EditorButton::Invoke() {
     return S_OK;
 }
 
-// Nota embaixo da janela, consulta da correção e aviso curto. Só o aviso com botão recebe cliques.
+// Nota embaixo da janela, consulta da correção e aviso curto. Só recebe cliques quem tem botão.
 struct EditorWindow::Bubble {
     explicit Bubble(Kit& kit) : surface(kit) {}
     ~Bubble() { if (window) DestroyWindow(window); }
@@ -329,6 +324,14 @@ struct EditorWindow::Bubble {
             return live && PtInRect(&self->solid, p) ? HTCLIENT : HTTRANSPARENT;
         }
         if (message == WM_MOUSEACTIVATE) return MA_NOACTIVATE;
+        if (live && self->near_by && (message == WM_MOUSEMOVE || message == WM_MOUSELEAVE)) {
+            if (message == WM_MOUSEMOVE) {
+                TRACKMOUSEEVENT event{sizeof(event), TME_LEAVE, window, 0};
+                TrackMouseEvent(&event);
+            }
+            self->near_by(message == WM_MOUSEMOVE);
+            return 0;
+        }
         if (live && (message == WM_LBUTTONDOWN || message == WM_LBUTTONUP || message == WM_SETCURSOR)) {
             POINT p{GET_X_LPARAM(l), GET_Y_LPARAM(l)};
             if (message == WM_SETCURSOR) { GetCursorPos(&p); ScreenToClient(window, &p); }
@@ -353,12 +356,33 @@ struct EditorWindow::Bubble {
     Surface surface;
     // Recebe o apertar e o soltar, e se foi sobre o botão. Definido antes de criar a janela.
     std::function<void(bool, bool)> button;
+    // O mouse está sobre o balão ou saiu dele.
+    std::function<void(bool)> near_by;
     // Corpo do aviso e botão, em pixels da janela dele.
     RECT solid{}, press{};
     // Em pixels da tela, com a margem da sombra.
     RECT rect{};
     std::function<void(ID2D1DeviceContext*)> paint;
 };
+
+HRESULT EditorButton::get_BoundingRectangle(UiaRect* value) {
+    *value = {};
+    if (const auto* found = hit()) {
+        const auto s = root_->owner()->unit();
+        POINT p{};
+        if (found->part == EditorWindow::Part::restore) {
+            const auto& bubble = root_->owner()->consult_;
+            if (!bubble) return S_OK;
+            const auto& r = bubble->press;
+            ClientToScreen(bubble->window, &p);
+            *value = {double(p.x + r.left), double(p.y + r.top), double(r.right - r.left), double(r.bottom - r.top)};
+            return S_OK;
+        }
+        ClientToScreen(root_->owner()->window(), &p);
+        *value = {p.x + found->box.x * s, p.y + found->box.y * s, found->box.w * s, found->box.h * s};
+    }
+    return S_OK;
+}
 
 EditorWindow::EditorWindow() = default;
 EditorWindow::~EditorWindow() {
@@ -529,7 +553,9 @@ void EditorWindow::measure() {
     at += view_;
     if (corrected) {
         const auto count = scene_.marks.size();
-        made.corrections = {44, at, 40 + kit_.width(count == 1 ? L"1 correção" : std::to_wstring(count) + L" correções", status_type), 34};
+        made.corrections = {44, at, 40 + kit_.width(corrections(count), status_type), 34};
+        hits.push_back({made.corrections, Part::next, !live() && scene_.mood != Mood::done, 0});
+        if (scene_.consult && asked_) hits.push_back({{}, Part::restore, scene_.editable, 0});
         at += 34;
     }
     if (card) {
@@ -643,6 +669,7 @@ void EditorWindow::adopt(const Scene& scene, bool moving) {
     // O que entra encostado em um trecho secundário herda a cor dele.
     const bool toned = written || (changed && !dim.empty()) || !std::equal(dim.begin(), dim.end(), dimmed_.begin(), dimmed_.end(), equal);
     // Destaque e consulta ficam na mesma camada do texto, que só é refeita quando algo muda.
+    if (!asked_) linger(false);
     if (scene.marks != scene_.marks || scene.consult != scene_.consult) stale_ = true;
     scene_ = scene;
     if (changed) spot_.reset();
@@ -705,6 +732,7 @@ bool EditorWindow::show(const Scene& given) {
     offer(scene);
     if (!scene.consult || scene.consult != closed_) closed_.reset();
     else scene.consult.reset();
+    answer(scene);
     const bool visible = IsWindowVisible(window_) != FALSE;
     // O ditado acabou. As teclas voltam ao programa de antes, mesmo com a despedida na tela.
     if (scene.rest || scene.fleeting) leave();
@@ -761,6 +789,10 @@ void EditorWindow::hide() {
     copied_.reset();
     said_.clear();
     closed_.reset();
+    asked_.reset();
+    returning_.reset();
+    hovered_.reset();
+    linger(false);
     if (grip_) { grip_ = 0; ReleaseCapture(); }
     leave();
     at_.reset();
@@ -887,16 +919,18 @@ void EditorWindow::paint(ID2D1DeviceContext* target, double time) {
         paint_top(pen);
         if (layout_.corrections) {
             const auto& box = layout_.corrections;
+            if (over_ && over_->part == Part::next) pen.fill(box, tint(palette_.button), 8);
             pen.icon(Glyph::spark, box.x + 8, box.y + 9, 16, tint(palette_.blue));
             const auto count = scene_.marks.size();
-            pen.text(count == 1 ? L"1 correção" : std::to_wstring(count) + L" correções", {box.x + 32, box.y, 200, box.h}, status_type, tint(palette_.ink));
+            pen.text(corrections(count), {box.x + 32, box.y, 200, box.h}, status_type, tint(palette_.ink));
         }
         if (layout_.card) paint_card(pen);
         paint_wave(pen, time);
         paint_bottom(pen);
         paint_drafts(pen, time);
     }
-    if (const auto* found = GetFocus() == window_ ? chosen() : nullptr) {
+    // O botão de restaurar fica no balão, que desenha o próprio contorno.
+    if (const auto* found = GetFocus() == window_ ? chosen() : nullptr; found && found->part != Part::restore) {
         // Contorno de 2, afastado 2 do botão.
         const auto& b = found->box;
         const float round = found->part == Part::main || found->part == Part::confirm ? 15.f : found->part == Part::card ? 12.f : 11.f;
@@ -1066,6 +1100,7 @@ float EditorWindow::unfolded(double time) const {
 }
 void EditorWindow::fold(bool open) {
     if (panel_ == open) return;
+    if (open) consult({});
     panel_ = open;
     folded_ = now();
     // Um botão da lista que deixou de existir não pode continuar com o foco.
@@ -1341,6 +1376,13 @@ void EditorWindow::bubbles(bool visible) {
         }
         if (!bubble) {
             bubble = std::make_unique<Bubble>(kit_);
+            if (&bubble == &consult_) {
+                bubble->button = [this](bool down, bool over) {
+                    if (down) { held_ = over; return; }
+                    if (std::exchange(held_, false) && over) restore();
+                };
+                bubble->near_by = [this](bool near_by) { linger(!near_by); };
+            }
             if (!bubble->create(window_, options_.screen)) { bubble.reset(); return; }
         }
         const LONG w = std::lround(width * s), h = std::lround(height * s), m = std::lround(margin * s), g = std::lround(gap * s);
@@ -1398,7 +1440,7 @@ void EditorWindow::bubbles(bool visible) {
     LONG x = 0, under = 0, over = 0;
     if (consulted) {
         const auto& consult = *scene_.consult;
-        button = kit_.width(L"Restaurar o original", strong_type) + 28;
+        button = kit_.width(restore_text, strong_type) + 28;
         inner = std::min(414 - 16 - button, std::max(21 + kit_.width(consult.reason, hint_type), kit_.width(consult.original, original_type) + 1));
         width = 16 + inner + 16 + button + 10;
         height = 10 + 19.5f + kit_.height(consult.original, original_type, inner) + 10;
@@ -1421,8 +1463,18 @@ void EditorWindow::bubbles(bool visible) {
         pen.paragraph(consult->original, {16, 29.5f, inner, height}, original_type, ink, true);
         const Box box{width - 10 - button, (height - 40) / 2, button, 40};
         pen.fill(box, tint(palette_.inverted), 8);
-        pen.text(L"Restaurar o original", box, strong_type, tint(palette_.inverse), true);
+        pen.text(restore_text, box, strong_type, tint(palette_.inverse), true);
+        if (const auto* found = GetFocus() == window_ ? chosen() : nullptr; found && found->part == Part::restore)
+            pen.target()->DrawRoundedRectangle({{box.x - 3, box.y - 3, box.x + box.w + 3, box.y + box.h + 3}, 10, 10}, pen.brush(ink).Get(), 2);
     });
+    if (consulted && consult_) {
+        // Posições dentro do balão, com a margem da sombra.
+        const auto spot = [&](float left, float up, float w, float h) {
+            return RECT{std::lround((40 + left) * s), std::lround((40 + up) * s), std::lround((40 + left + w) * s), std::lround((40 + up + h) * s)};
+        };
+        consult_->solid = spot(0, 0, width, height);
+        consult_->press = spot(width - 10 - button, (height - 40) / 2, button, 40);
+    }
 }
 
 std::vector<EditorWindow::Shot> EditorWindow::still(const Scene& scene, std::vector<float> history, double time) {
@@ -1461,9 +1513,98 @@ const EditorWindow::Hit* EditorWindow::hit(POINT point) const {
     const bool covered = layout_.panel && layout_.panel.contains(x, y);
     for (const auto& h : layout_.hits) {
         const bool draft = h.part == Part::open || h.part == Part::drop;
-        if ((draft || !covered) && h.box.contains(x, y)) return &h;
+        if ((draft || !covered) && h.part != Part::restore && h.box.contains(x, y)) return &h;
     }
     return nullptr;
+}
+
+std::optional<Id> EditorWindow::marked(POINT point) {
+    const float x = point.x / unit(), y = (point.y - shift_) / unit();
+    if (compact() || live() || scene_.fleeting || layout_.panel.contains(x, y) || !layout_.scroll.contains(x, y)) return {};
+    if (scene_.marks.empty()) return {};
+    box_.look();
+    const float across = static_cast<float>(point.x), down = static_cast<float>(point.y - shift_), s = unit();
+    for (const auto& mark : scene_.marks)
+        for (const auto& [left, right, base] : box_.pieces(static_cast<LONG>(mark.range.begin), static_cast<LONG>(mark.range.end)))
+            if (mark.id && across >= left && across < right && down >= base - 21.6f * s && down < base + 10 * s) return mark.id;
+    return {};
+}
+void EditorWindow::linger(bool on) {
+    if (on == lingering_) return;
+    lingering_ = on;
+    if (on) SetTimer(window_, consult_timer, consult_stay, nullptr);
+    else KillTimer(window_, consult_timer);
+}
+// Completa a cena com o destaque em consulta, enquanto ele existir.
+void EditorWindow::answer(Scene& scene) {
+    const auto find = [&](std::optional<Id> id) {
+        return std::find_if(scene.marks.begin(), scene.marks.end(), [&](const Underline& m) { return id && m.id == *id; });
+    };
+    if (returning_ && find(returning_) == scene.marks.end()) {
+        returning_.reset();
+        root_->tell(L"Original restaurado. Ctrl+Z desfaz");
+    }
+    if (!asked_) return;
+    const auto mark = find(asked_);
+    if (mark == scene.marks.end() || scene.mood == Mood::recording || scene.mood == Mood::opening || scene.fleeting || scene.rest) {
+        asked_.reset();
+        keyed_ = false;
+        return;
+    }
+    scene.consult = Consult{static_cast<std::size_t>(mark - scene.marks.begin()), mark->reason, mark->original};
+}
+void EditorWindow::consult(std::optional<Id> id, bool keys) {
+    linger(false);
+    if (asked_ == id && keyed_ == keys) return;
+    asked_ = id;
+    keyed_ = id && keys;
+    held_ = false;
+    returning_.reset();
+    auto scene = scene_;
+    scene.consult.reset();
+    answer(scene);
+    adopt(scene, true);
+    bubbles(IsWindowVisible(window_) != FALSE);
+    InvalidateRect(window_, nullptr, FALSE);
+}
+void EditorWindow::next(bool back) {
+    const auto& marks = scene_.marks;
+    if (marks.empty() || compact() || live()) return;
+    const auto now = std::find_if(marks.begin(), marks.end(), [&](const Underline& m) { return asked_ && m.id == *asked_; }) - marks.begin();
+    const auto size = static_cast<std::ptrdiff_t>(marks.size());
+    const auto at = now == size ? (back ? size - 1 : 0) : (now + (back ? size - 1 : 1)) % size;
+    const auto mark = marks[at];
+    POINTL point{};
+    box_.send(EM_POSFROMCHAR, reinterpret_cast<WPARAM>(&point), static_cast<LPARAM>(mark.range.begin));
+    const auto& area = box_.area();
+    const auto line = std::lround(32 * unit());
+    if (point.y < area.top || point.y + line > area.bottom) box_.scroll(box_.scroll() + point.y - area.top - std::lround(40 * unit()));
+    consult(mark.id, true);
+    root_->tell((std::to_wstring(at + 1) + L" de " + std::to_wstring(size) + L". " + mark.reason + L". No texto: " +
+        scene_.text.substr(mark.range.begin, mark.range.end - mark.range.begin) + L". Você falou: " + mark.original).c_str());
+}
+void EditorWindow::restore() {
+    if (!asked_ || !scene_.editable || !manage) return;
+    returning_ = asked_;
+    manage(Command::restore, *asked_, scene_.generation);
+}
+HWND EditorWindow::consultation(POINT* button) const {
+    if (!consult_ || !IsWindowVisible(consult_->window)) return nullptr;
+    const auto& r = consult_->press;
+    if (button) *button = {(r.left + r.right) / 2, (r.top + r.bottom) / 2};
+    return consult_->window;
+}
+POINT EditorWindow::middle(std::size_t mark) {
+    if (mark >= scene_.marks.size()) return {-1, -1};
+    const auto& range = scene_.marks[mark].range;
+    box_.look();
+    const auto pieces = box_.pieces(static_cast<LONG>(range.begin), static_cast<LONG>(range.end));
+    if (pieces.empty()) return {-1, -1};
+    return {std::lround((pieces[0].left + pieces[0].right) / 2), std::lround(pieces[0].base - 6 * unit()) + shift_};
+}
+POINT EditorWindow::counter() const {
+    const auto& box = layout_.corrections;
+    return {std::lround((box.x + box.w / 2) * unit()), std::lround((box.y + box.h / 2) * unit())};
 }
 
 POINT EditorWindow::middle(Command command, std::size_t draft) const {
@@ -1505,6 +1646,14 @@ void EditorWindow::hover(POINT point, bool inside) {
             if (at < static_cast<LONG>(scene_.text.size())) spot_ = word((at + .5f) / scene_.text.size());
         }
     }
+    // Apontar um destaque mostra o original. Sair dele dá tempo de chegar ao balão.
+    // Com o mouse parado, nada abre nem troca, mesmo que o texto ande embaixo dele.
+    if (!selecting_ && !grip_ && (!inside || point.x != pointed_.x || point.y != pointed_.y)) {
+        const auto mark = inside && !over_ ? marked(point) : std::nullopt;
+        if (std::exchange(hovered_, mark) != mark && mark) consult(mark);
+        if (asked_ && !keyed_) linger(mark != asked_);
+        pointed_ = point;
+    }
     const auto after = over_ ? static_cast<int>(over_->part) * 16 + over_->index : -1;
     const bool lit = old.has_value() != spot_.has_value() || (old && spot_ && old->begin != spot_->begin);
     if (lit) {
@@ -1523,6 +1672,7 @@ void EditorWindow::hover(POINT point, bool inside) {
 }
 
 void EditorWindow::toggle() {
+    consult({});
     look_.compact = !look_.compact;
     panel_ = false;
     over_.reset();
@@ -1554,8 +1704,11 @@ void EditorWindow::press(const Hit found) {
     case Part::confirm: send(Command::confirm); break;
     case Part::card: if (scene_.card) send(scene_.card->command); break;
     case Part::mini: case Part::alert: toggle(); break;
+    case Part::next: next(false); break;
+    case Part::restore: restore(); break;
     case Part::tool:
-        if (found.index == 1) send(Command::undo);
+        if (found.index == 0) send(Command::rules);
+        else if (found.index == 1) send(Command::undo);
         else if (found.index == 2) send(Command::redo);
         else if (found.index == 3) copy({0, scene_.text.size()});
         else if (found.index == 4) { fold(false); if (manage) manage(Command::add, 0, scene_.generation); }
@@ -1607,6 +1760,7 @@ bool EditorWindow::dismiss() {
         fold(false);
         return true;
     }
+    if (asked_) { consult({}); return true; }
     closed_ = std::exchange(scene_.consult, std::nullopt);
     stale_ = true;
     bubbles(IsWindowVisible(window_) != FALSE);
@@ -1626,10 +1780,13 @@ void EditorWindow::settle() {
             box_.select(static_cast<LONG>(scene_.selection.begin), static_cast<LONG>(scene_.selection.end), true);
             stale_ = true;
         }
+        // Quem voltou a escrever saiu da consulta, e o próximo Enter é do texto.
+        if (keyed_) consult({});
     }
     const auto at = box_.selection();
     if (const Range now{static_cast<std::size_t>(at.cpMin), static_cast<std::size_t>(at.cpMax)}; now != scene_.selection) {
         scene_.selection = now;
+        if (keyed_) consult({});
         if (pick) pick(to_document(scene_, now));
     }
     settling_ = false;
@@ -1742,7 +1899,9 @@ std::wstring EditorWindow::name(const Hit& hit) const {
         return (index == scene_.draft ? L"Rascunho aberto: " : L"Abrir rascunho: ") + entry.title + (entry.place.empty() ? L"" : L", " + entry.place);
     }
     case Part::card: return scene_.card ? scene_.card->button : L"";
-    case Part::tool: return tools[hit.index];
+    case Part::tool: return tools[hit.index] + std::wstring(hit.index || !hit.enabled ? L"" : scene_.review ? L", ligada" : L", desligada");
+    case Part::next: return corrections(scene_.marks.size()) + L". Ir para a próxima";
+    case Part::restore: return restore_text;
     default: return L"";
     }
 }
@@ -1799,6 +1958,7 @@ bool EditorWindow::command(WPARAM key) {
     };
     const auto cut = [&] { if (scene_.editable && !at_ && !compact() && copy(selected())) put(L"", false); };
     const auto paste = [&] { if (scene_.editable && !at_ && !compact()) if (const auto value = paste_text(window_)) put(*value, false); };
+    if (keyed_ && (key == VK_LEFT || key == VK_RIGHT || key == VK_UP || key == VK_DOWN || key == VK_HOME || key == VK_END || key == VK_PRIOR || key == VK_NEXT)) consult({});
     if (key == VK_TAB && !control) { step(shift); return true; }
     // Com a tecla de cancelar em uso, o Esc nem chega aqui. O host pergunta por dismiss antes.
     if (key == VK_ESCAPE) { dismiss(); return true; }
@@ -1830,7 +1990,12 @@ bool EditorWindow::command(WPARAM key) {
     if (compact()) return true;
     if (shift && key == VK_INSERT) { paste(); return true; }
     if (shift && key == VK_DELETE) { cut(); return true; }
-    if (key == VK_RETURN) { put(L"\n", true); return true; }
+    if (key == VK_RETURN) {
+        // Só a consulta aberta pelo teclado recebe o Enter. O mouse parado em um destaque não muda nada.
+        if (asked_ && keyed_) restore();
+        else put(L"\n", true);
+        return true;
+    }
     return !scene_.editable && (key == VK_BACK || key == VK_DELETE);
 }
 
@@ -1957,6 +2122,7 @@ LRESULT EditorWindow::handle(UINT message, WPARAM w, LPARAM l) {
             settle();
         } else if (layout_.scroll.contains(x, y)) {
             slide(1e18);
+            if (keyed_) consult({});
             enter();
             selecting_ = true;
             box_.send(message, w, l);
@@ -2023,6 +2189,7 @@ LRESULT EditorWindow::handle(UINT message, WPARAM w, LPARAM l) {
     }
     case WM_MOUSEWHEEL:
         if (compact()) return 0;
+        consult({});
         box_.scroll(box_.scroll() - MulDiv(GET_WHEEL_DELTA_WPARAM(w), std::lround(96 * unit()), WHEEL_DELTA));
         InvalidateRect(window_, nullptr, FALSE);
         return 0;
@@ -2055,6 +2222,7 @@ LRESULT EditorWindow::handle(UINT message, WPARAM w, LPARAM l) {
         animate();
         return 0;
     case WM_KILLFOCUS:
+        if (keyed_) consult({});
         box_.send(message, w, l);
         box_.focus(false);
         InvalidateRect(window_, nullptr, FALSE);
@@ -2102,10 +2270,20 @@ LRESULT EditorWindow::handle(UINT message, WPARAM w, LPARAM l) {
             SetTimer(window_, offer_timer, still_now ? 60 : 15, nullptr);
             return 0;
         }
+        if (w == consult_timer) {
+            linger(false);
+            if (!keyed_) consult({});
+            return 0;
+        }
         [[fallthrough]];
     case WM_KEYDOWN: case WM_KEYUP: case WM_CHAR: case WM_DEADCHAR: case WM_SYSKEYDOWN: case WM_SYSKEYUP: case WM_SYSCHAR:
     case WM_UNICHAR: case WM_IME_STARTCOMPOSITION: case WM_IME_COMPOSITION: case WM_IME_ENDCOMPOSITION: case WM_IME_NOTIFY: case WM_IME_CHAR:
     case WM_IME_REQUEST: case WM_IME_SETCONTEXT: case WM_IME_SELECT: {
+        // As setas do teclado numérico, com Alt, escrevem um caractere pelo código.
+        if (message == WM_SYSKEYDOWN && (w == VK_DOWN || w == VK_UP) && (HIWORD(l) & KF_EXTENDED) && !scene_.marks.empty() && !compact()) {
+            next(w == VK_UP);
+            return 0;
+        }
         if (message == WM_KEYDOWN) {
             received = Clock::now();
             if (command(w)) {

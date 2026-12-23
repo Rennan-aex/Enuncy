@@ -1,4 +1,4 @@
-// Roteiro de D4 a D6 na tela em uso. Só roda com autorização e a pessoa avisada, porque abre janelas, move o mouse e digita.
+// Roteiro de D4 a D7 na tela em uso. Só roda com autorização e a pessoa avisada, porque abre janelas, move o mouse e digita.
 // Não usa microfone. A parte "editar" apaga o que a pessoa tinha copiado. Se outra janela ficar na frente, para sem digitar nela.
 // Um painel próprio cobre o fundo, para que as imagens nunca mostrem o que está aberto no computador.
 #include "clipboard.hpp"
@@ -15,6 +15,12 @@
 using namespace enuncy;
 #define CHECK(expr) do { if (!(expr)) { \
     std::printf("falha na linha %d: %s\n", __LINE__, #expr); return false; } } while (false)
+
+namespace enuncy {
+std::wstring fixture;
+void observe(HANDLE) {}
+void before_payload() {}
+}
 
 namespace {
 using Clock = std::chrono::steady_clock;
@@ -430,6 +436,111 @@ bool drafting() {
     ui([&] { bench->input.disable(); bench->show(); });
     return true;
 }
+// Regras e destaques: consultar e restaurar com o mouse sem tirar o foco do outro programa, e depois pelo teclado.
+bool correcting() {
+    const auto window = editor->window();
+    const auto outside = GetAncestor(field, GA_ROOT);
+    const std::wstring direct = L"Marque na terça, não, na quinta. Houveram problemas , viu.", ruled = L"Marque na quinta. Houve problemas, viu.";
+    const auto at = [&](POINT p) { const auto r = frame(window); return POINT{r.left + p.x, r.top + p.y}; };
+    const auto draft = [&] { std::wstring text; ui([&] { text = bench->kept() == bench->shown() ? bench->kept() : L"divergiu"; }); return text; };
+    const auto marks = [&] { std::size_t n = 0; ui([&] { n = bench->input.draft().document.highlights().size(); }); return n; };
+    const auto open = [&](POINT* button = nullptr) { HWND shown{}; ui([&] { shown = editor->consultation(button); }); return shown; };
+    const auto say = [&](Action action) {
+        bool good = false;
+        ui([&] {
+            good = bench->speak(action);
+            bench->press(Action::pause);
+            good = good && bench->wait([&] { return !bench->input.busy() && bench->input.editable(); });
+        });
+        Sleep(700);
+        return good;
+    };
+    // Aponta para o trecho e devolve o centro do botão do balão, na tela.
+    const auto point = [&](std::size_t mark) {
+        POINT p{};
+        ui([&] { p = editor->middle(mark); });
+        const auto r = frame(window);
+        move({r.left + 6, r.bottom - 6});
+        move(at(p));
+        Sleep(350);
+        POINT button{};
+        const auto bubble = open(&button);
+        if (bubble) ClientToScreen(bubble, &button);
+        return bubble ? button : POINT{-1, -1};
+    };
+    CHECK(front(outside) && letters(outside, "antes "));
+    ui([&] { editor->theme(Theme::light); });
+    CHECK(say(Action::start) && draft() == ruled && marks() == 2 && front(outside));
+    const auto button_at = point(0);
+    CHECK(button_at.x > 0 && draft() == ruled && front(outside));
+    capture(L"d7-consulta-light");
+    // Esperar em cima não muda nada, e as teclas continuam no outro programa.
+    CHECK(letters(outside, "durante ") && draft() == ruled && marks() == 2);
+    // Do trecho até o botão, o balão continua aberto.
+    POINT from{};
+    ui([&] { from = editor->middle(std::size_t{0}); });
+    from = at(from);
+    for (int i = 1; i <= 12; ++i) move({from.x + (button_at.x - from.x) * i / 12, from.y + (button_at.y - from.y) * i / 12});
+    CHECK(open() && GetAncestor(WindowFromPoint(button_at), GA_ROOT) == open());
+    button(true);
+    button(false);
+    Sleep(400);
+    CHECK(draft() == L"Marque na terça, não, na quinta. Houve problemas, viu." && marks() == 1 && front(outside) && !editor->activations);
+    ui([&] { bench->input.undo(); bench->show(); });
+    CHECK(draft() == ruled && marks() == 2);
+    // Fora do trecho e do balão, a consulta sai sozinha.
+    ui([&] { editor->theme(Theme::dark); });
+    CHECK(point(1).x > 0);
+    capture(L"d7-consulta-dark");
+    const auto r = frame(window);
+    move({r.left + 6, r.bottom - 6});
+    CHECK(until([&] { return !open(); }, 1500) && draft() == ruled && front(outside));
+    std::printf("mouse: consultar, esperar, restaurar e sair, sem tomar o foco\n");
+
+    // Pelo teclado, depois de entrar no texto.
+    ui([&] { editor->enter(); });
+    CHECK(until([&] { return front(window); }, 1000));
+    // As setas separadas do teclado numérico levam a marca de tecla estendida.
+    const auto arrow = [&](WORD code) {
+        for (const DWORD up : {DWORD{0}, DWORD{KEYEVENTF_KEYUP}}) {
+            INPUT input{};
+            input.type = INPUT_KEYBOARD;
+            input.ki.wVk = code;
+            input.ki.wScan = static_cast<WORD>(MapVirtualKeyW(code, MAPVK_VK_TO_VSC));
+            input.ki.dwFlags = KEYEVENTF_EXTENDEDKEY | up;
+            SendInput(1, &input, sizeof(input));
+        }
+        Sleep(80);
+    };
+    const auto tap = [&](WORD code) { if (!front(window)) return false; key(code, true); key(code, false); Sleep(120); return true; };
+    key(VK_MENU, true);
+    arrow(VK_DOWN);
+    arrow(VK_DOWN);
+    key(VK_MENU, false);
+    Sleep(150);
+    CHECK(front(window) && open() && draft() == ruled);
+    capture(L"d7-teclado-dark");
+    CHECK(tap(VK_RETURN) && draft() == L"Marque na quinta. Houveram problemas, viu." && marks() == 1);
+    chord(VK_CONTROL, 'Z');
+    CHECK(draft() == ruled && marks() == 2);
+    chord(VK_CONTROL, 'Z');
+    CHECK(draft() == direct && marks() == 0);
+    chord(VK_CONTROL, 'Y');
+    CHECK(draft() == ruled && marks() == 2);
+    key(VK_MENU, true);
+    arrow(VK_UP);
+    key(VK_MENU, false);
+    CHECK(open() && tap(VK_ESCAPE) && !open() && draft() == ruled);
+    std::printf("teclado: Alt com setas, Enter, Ctrl+Z, Ctrl+Y e Esc\n");
+
+    // Desligada, a fala seguinte entra como foi dita.
+    ui([&] { bench->input.use_rules(false); editor->review(false); bench->show(); });
+    CHECK(say(Action::pause) && draft() == ruled + L" " + direct && marks() == 2);
+    CHECK(!bench->input.confirmations());
+    std::printf("desligada: texto idêntico ao direto\n");
+    ui([&] { bench->input.disable(); bench->show(); });
+    return true;
+}
 } // namespace
 
 int live(const std::wstring& part, const std::wstring& folder) {
@@ -465,7 +576,12 @@ int live(const std::wstring& part, const std::wstring& folder) {
         look.theme = Theme::light;
         // Meio da janela no mesmo ponto das imagens do protótipo.
         look.anchor = std::array{stage_x + 100 + 400, stage_y + 40 + 20};
-        desk::Desk whole(false, EditorWindow::Options{}, look, part == L"rascunhos");
+        if (part == L"regras") {
+            fixture = L"engine";
+            SetEnvironmentVariableW(L"ENUNCY_ENGINE", L"rules");
+        }
+        desk::Desk whole(part == L"regras", EditorWindow::Options{}, look, part == L"rascunhos" || part == L"regras");
+        if (part == L"regras") whole.input.use_rules(true);
         bench = &whole;
         editor = &whole.editor;
         if (whole.ready) {
@@ -474,7 +590,7 @@ int live(const std::wstring& part, const std::wstring& folder) {
                 const POINT p{(r.left + r.right) / 2, (r.top + r.bottom) / 2};
                 if (ours(p)) { move(p); button(true); button(false); }
                 if (until([&] { return front(outside); }, 1000))
-                    passed = part == L"digitar" ? typing() : part == L"editar" ? editing() : part == L"rascunhos" ? drafting() : opening() && states() && pull();
+                    passed = part == L"digitar" ? typing() : part == L"editar" ? editing() : part == L"rascunhos" ? drafting() : part == L"regras" ? correcting() : opening() && states() && pull();
                 else std::printf("o campo não veio para a frente\n");
                 PostMessageW(hub, WM_NULL, 0, 0);
                 ui([] { PostQuitMessage(0); });

@@ -254,7 +254,7 @@ bool Document::fill(std::uint64_t slot, std::wstring_view text) {
 }
 
 std::optional<std::uint64_t> Document::suggest(Range range, std::wstring_view original,
-                                               std::wstring_view suggestion) {
+                                               std::wstring_view suggestion, std::wstring_view reason, bool attention) {
     const auto before = normalized(original);
     auto after = normalized(suggestion);
     if (!before || !after || before->empty() || after->empty() || *before == *after || !valid(range) ||
@@ -267,10 +267,40 @@ std::optional<std::uint64_t> Document::suggest(Range range, std::wstring_view or
         slot.range = anchored(slot.range, range, after->size());
     }
     const auto id = next_++;
-    Highlight added{id, {range.begin, range.begin + after->size()}, *before, *after};
+    Highlight added{id, {range.begin, range.begin + after->size()}, *before, *after, std::wstring(reason), attention};
     const auto selection = kept(selection_, range, after->size());
     commit(range, std::move(*after), selection, std::move(slots), {std::move(added)});
     return id;
+}
+
+bool Document::revise(const std::vector<Revision>& list) {
+    if (list.empty()) return false;
+    const Range whole{list.front().range.begin, list.back().range.end};
+    std::wstring text;
+    std::vector<Highlight> added;
+    auto from = whole.begin;
+    for (const auto& revision : list) {
+        const auto& range = revision.range;
+        const auto next = normalized(revision.text);
+        if (!next || !valid(range) || range.empty() || range.begin < from || (next->empty() && !revision.reason.empty())) return false;
+        text.append(text_, from, range.begin - from);
+        const auto begin = whole.begin + text.size();
+        text += *next;
+        if (!revision.reason.empty())
+            added.push_back({next_ + added.size(), {begin, begin + next->size()}, text_.substr(range.begin, range.end - range.begin), *next,
+                             revision.reason, revision.attention});
+        from = range.end;
+    }
+    for (const auto& highlight : highlights_) if (touches(whole, highlight.range)) return false;
+    auto slots = slots_;
+    for (auto& slot : slots) {
+        if (touches(slot.range, whole)) return false;
+        slot.range = anchored(slot.range, whole, text.size());
+    }
+    next_ += added.size();
+    const auto selection = kept(selection_, whole, text.size());
+    commit(whole, std::move(text), selection, std::move(slots), std::move(added));
+    return true;
 }
 
 bool Document::restore(std::uint64_t highlight) {

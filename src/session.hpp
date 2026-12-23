@@ -69,6 +69,8 @@ public:
     explicit Session(bool require_pause, bool review = false, bool keep = false)
         : require_pause_(require_pause), review_(review), keep_(keep) {}
     void require_pause(bool value) { require_pause_ = value; }
+    // Regras locais sobre cada fala que chegar daqui em diante. O texto direto continua em original e no desfazer.
+    void use_rules(bool value) { rules_ = value; }
 
     const Draft& current() const { return drafts_.at(active_); }
     Id draft() const { return active_; }
@@ -118,7 +120,8 @@ public:
     // O próximo ditado entra aqui. Não muda o texto nem a confirmação.
     bool select_text(Range range);
     // Mostra uma sugestão no texto atual. Recusada depois do pedido de confirmação.
-    std::optional<Id> suggest(Range range, std::wstring_view original, std::wstring_view suggestion);
+    std::optional<Id> suggest(Range range, std::wstring_view original, std::wstring_view suggestion,
+                              std::wstring_view reason = {}, bool attention = false);
     // Não espera os trechos anteriores, que continuam válidos.
     // seen indica que a pessoa já podia ver os avisos anteriores.
     void resume(Id now_ms, bool seen = true);
@@ -150,7 +153,7 @@ private:
     static void stop(Draft& draft);
     void close(Draft draft, bool confirmed);
 
-    bool require_pause_, review_, keep_;
+    bool require_pause_, review_, keep_, rules_ = false;
     std::optional<Closed> closed_;
     Id closings_ = 0, serials_ = 0, next_draft_ = 2;
     std::map<Id, Draft> drafts_{{1, Draft{}}};

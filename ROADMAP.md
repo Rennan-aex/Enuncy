@@ -33,7 +33,7 @@ O planejamento de F0 deve começar o bloco por uma etapa de protótipos dos pain
 
 ## Bloco D · Revisão e editor flutuante
 
-O [plano de D0](docs/plans/d0.md) define dez etapas, sete autorizações e a aprovação do visual antes de programar a janela. O texto direto continua como padrão. O revisor real é opcional e não impede encerrar o bloco. D1 definiu o [visual Fio](docs/ux/README.md), aprovado pelo titular. D2 [aprovou o Rich Edit](docs/plans/d0.md#resultado-de-d2) em uma prova fora do produto. D3 entregou o [modelo de edição](docs/plans/d0.md#resultado-de-d3) no núcleo, sem tela. D4 pôs a [janela do editor](docs/plans/d0.md#resultado-de-d4) no modo local. D5 ligou a [edição, a retomada no cursor e a cópia](docs/plans/d0.md#resultado-de-d5). D6 trouxe os [rascunhos e a reabertura do último ditado](docs/plans/d0.md#resultado-de-d6), só em memória.
+O [plano de D0](docs/plans/d0.md) define dez etapas, sete autorizações e a aprovação do visual antes de programar a janela. O texto direto continua como padrão. O revisor real é opcional e não impede encerrar o bloco. D1 definiu o [visual Fio](docs/ux/README.md), aprovado pelo titular. D2 [aprovou o Rich Edit](docs/plans/d0.md#resultado-de-d2) em uma prova fora do produto. D3 entregou o [modelo de edição](docs/plans/d0.md#resultado-de-d3) no núcleo, sem tela. D4 pôs a [janela do editor](docs/plans/d0.md#resultado-de-d4) no modo local. D5 ligou a [edição, a retomada no cursor e a cópia](docs/plans/d0.md#resultado-de-d5). D6 trouxe os [rascunhos e a reabertura do último ditado](docs/plans/d0.md#resultado-de-d6), só em memória. D7 ligou as [regras locais e os destaques](docs/plans/d0.md#resultado-de-d7), desligados por padrão.
 
 - [x] D1 — Protótipos visuais para aprovação, com o [Fio escolhido](docs/plans/d0.md#resultado-de-d1)
 - [x] D2 — Prova técnica da janela, com o [Rich Edit aprovado](docs/plans/d0.md#resultado-de-d2)
@@ -41,7 +41,7 @@ O [plano de D0](docs/plans/d0.md) define dez etapas, sete autorizações e a apr
 - [x] D4 — Janela do editor, [no modo local](docs/plans/d0.md#resultado-de-d4)
 - [x] D5 — [Editar, retomar e copiar](docs/plans/d0.md#resultado-de-d5)
 - [x] D6 — [Rascunhos, confirmação e recuperação](docs/plans/d0.md#resultado-de-d6), só em memória
-- [ ] D7 — Regras locais e destaques na tela
+- [x] D7 — [Regras locais e destaques na tela](docs/plans/d0.md#resultado-de-d7), desligados por padrão
 - [ ] D8 — Revisor real opcional
 - [ ] D9 — Recursos e fidelidade com o revisor
 - [ ] D10 — Aceite do bloco
