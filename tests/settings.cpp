@@ -25,6 +25,35 @@ bool verify(std::string_view scenario, const Profile& profile, HKEY key) {
     next.shortcuts[0] = "F9";
     next.idle_seconds = -1;
 
+    // Tema, posição e tamanho da janela do editor, em arquivo separado.
+    if (scenario == "look") {
+        const auto file = profile.directory / "editor.json";
+        CHECK(LookFile(file).current() == Look{} && !fs::exists(file));
+        Look look;
+        look.theme = Theme::dark;
+        look.compact = true;
+        look.anchor = std::array{-1200, 40};
+        look.width = 720;
+        look.height = 300;
+        LookFile kept(file);
+        CHECK(kept.save(look) && kept.current() == look && LookFile(file).current() == look && !fs::exists(path));
+        const auto good = read_bytes(file);
+        look.anchor.reset();
+        look.theme = Theme::light;
+        look.height = 0;
+        CHECK(kept.save(look) && LookFile(file).current() == look);
+        for (const auto width : {379, 901}) { auto bad = look; bad.width = width; CHECK(!kept.save(bad) && LookFile(file).current() == look); }
+        // Um arquivo que não se entende fica como está, e a janela usa o padrão.
+        for (const auto& bad : {""s, good.substr(0, good.size() / 2), good + "!", std::string(good).replace(11, 1, "2"),
+                                std::string(good).replace(good.find("dark"), 4, "azul"), std::string(good).insert(1, R"("unknown":0,)")}) {
+            std::ofstream(file, std::ios::binary) << bad;
+            LookFile guarded(file);
+            CHECK(guarded.current() == Look{} && !guarded.save(look) && read_bytes(file) == bad);
+        }
+        LookFile memory;
+        CHECK(memory.save(look) && memory.current() == look);
+        return true;
+    }
     if (scenario == "legacy") {
         auto old = R"({"suspended":true, "version":1})"s;
         std::ofstream(path) << old;

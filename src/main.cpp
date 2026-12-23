@@ -28,6 +28,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         shell.test_profile = true;
         shell.source = enuncy::wasapi_source;
         shell.speech = enuncy::local_setup(folder);
+        shell.look = enuncy::user_profile().directory / L"editor.json";
         return enuncy::run_host(shell);
     }
     if (shortcuts || capture) {

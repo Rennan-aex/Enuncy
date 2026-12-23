@@ -1,0 +1,1457 @@
+#include "editor_window.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <cwctype>
+#include <d2d1effects.h>
+#include <dwmapi.h>
+#include <shellscalingapi.h>
+#include <windowsx.h>
+
+namespace enuncy {
+namespace {
+constexpr wchar_t window_class[] = L"Enuncy.Editor", bubble_class[] = L"Enuncy.Aviso";
+constexpr UINT_PTR frame_timer = 0xE001;
+constexpr float side = 52, top = 52, wave_height = 74, bottom_height = 58, edge = 8;
+constexpr Type status_type{Face::text, 14}, strong_type{Face::strong, 14}, button_type{Face::strong, 15}, keys_type{Face::keys, 13},
+    hint_type{Face::text, 13}, title_type{Face::strong, 15, 22.5f}, detail_type{Face::text, 14, 21}, reason_type{Face::text, 13, 19.5f},
+    original_type{Face::text, 16, 24};
+
+const wchar_t* label(Mood mood) {
+    switch (mood) {
+    case Mood::opening: return L"Abrindo microfone";
+    case Mood::recording: return L"Gravando";
+    case Mood::transcribing: return L"Transcrevendo";
+    case Mood::reviewing: return L"Revisando";
+    case Mood::paused: return L"Pausado";
+    case Mood::error: return L"Atenção";
+    case Mood::done: return L"Confirmado";
+    default: return L"Pronto";
+    }
+}
+const wchar_t* action(Mood mood) {
+    return mood == Mood::recording ? L"Pausar" : mood == Mood::opening ? L"Cancelar" : mood == Mood::idle ? L"Ditar" : L"Retomar";
+}
+Glyph action_glyph(Mood mood) {
+    return mood == Mood::recording ? Glyph::pause : mood == Mood::opening ? Glyph::cross : Glyph::mic;
+}
+
+// Curvas do CSS usadas no protótipo, com x resolvido por bisseção.
+double curve(double x, double x1, double y1, double x2, double y2) {
+    if (x <= 0) return 0;
+    if (x >= 1) return 1;
+    const auto along = [](double t, double a, double b) { return 3 * (1 - t) * (1 - t) * t * a + 3 * (1 - t) * t * t * b + t * t * t; };
+    double low = 0, high = 1;
+    for (int i = 0; i < 30; ++i) {
+        const double middle = (low + high) / 2;
+        (along(middle, x1, x2) < x ? low : high) = middle;
+    }
+    return along(low, y1, y2);
+}
+double spring(double x) { return curve(x, .2, 1, .3, 1); }
+double ease_out(double x) { return curve(x, 0, 0, .58, 1); }
+// O protótipo aproxima os valores a cada quadro, a 60 por segundo.
+float toward(float value, float goal, float rate, double seconds) {
+    return goal + (value - goal) * static_cast<float>(std::pow(1 - rate, seconds * 60));
+}
+bool blank(wchar_t c) { return c == L' ' || c == L'\n'; }
+Box pixels(const RECT& r) {
+    return {static_cast<float>(r.left), static_cast<float>(r.top), static_cast<float>(r.right - r.left), static_cast<float>(r.bottom - r.top)};
+}
+D2D1_MATRIX_3X2_F scaled(float s, float y = 0) { return D2D1::Matrix3x2F(s, 0, 0, s, 0, y); }
+
+ComPtr<ID2D1LinearGradientBrush> gradient(ID2D1RenderTarget* target, D2D1_POINT_2F from, D2D1_POINT_2F to,
+                                          std::initializer_list<D2D1_GRADIENT_STOP> stops) {
+    ComPtr<ID2D1GradientStopCollection> list;
+    ComPtr<ID2D1LinearGradientBrush> brush;
+    if (SUCCEEDED(target->CreateGradientStopCollection(stops.begin(), static_cast<UINT32>(stops.size()), &list)))
+        target->CreateLinearGradientBrush(D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES{from, to}, list.Get(), &brush);
+    return brush;
+}
+} // namespace
+
+// Moldura para leitores de tela, com o texto do controle dentro.
+class EditorRoot : public IRawElementProviderSimple, public IRawElementProviderFragment, public IRawElementProviderFragmentRoot,
+                   public IRawElementProviderWindowlessSite {
+public:
+    explicit EditorRoot(HWND window) : window_(window) {}
+    void child(IRawElementProviderSimple* value) { if (value) value->QueryInterface(IID_PPV_ARGS(&child_)); }
+    void detach() { child_.Reset(); }
+    void name(const wchar_t* state) {
+        name_ = std::wstring(L"Enuncy, ") + state;
+        // O leitor de tela anuncia a troca de estado mesmo sem foco na janela.
+        if (!UiaClientsAreListening()) return;
+        const auto text = SysAllocString(state), activity = SysAllocString(L"Enuncy.Estado");
+        UiaRaiseNotificationEvent(this, NotificationKind_Other, NotificationProcessing_MostRecent, text, activity);
+        SysFreeString(text);
+        SysFreeString(activity);
+    }
+    ULONG STDMETHODCALLTYPE AddRef() override { return InterlockedIncrement(&count_); }
+    ULONG STDMETHODCALLTYPE Release() override {
+        const auto left = InterlockedDecrement(&count_);
+        if (!left) delete this;
+        return left;
+    }
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID id, void** out) override {
+        *out = nullptr;
+        if (id == __uuidof(IUnknown) || id == __uuidof(IRawElementProviderSimple)) *out = static_cast<IRawElementProviderSimple*>(this);
+        else if (id == __uuidof(IRawElementProviderFragment)) *out = static_cast<IRawElementProviderFragment*>(this);
+        else if (id == __uuidof(IRawElementProviderFragmentRoot)) *out = static_cast<IRawElementProviderFragmentRoot*>(this);
+        else if (id == __uuidof(IRawElementProviderWindowlessSite)) *out = static_cast<IRawElementProviderWindowlessSite*>(this);
+        else return E_NOINTERFACE;
+        AddRef();
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE get_ProviderOptions(ProviderOptions* value) override {
+        *value = static_cast<ProviderOptions>(ProviderOptions_ServerSideProvider | ProviderOptions_UseComThreading);
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE GetPatternProvider(PATTERNID, IUnknown** value) override { *value = nullptr; return S_OK; }
+    HRESULT STDMETHODCALLTYPE GetPropertyValue(PROPERTYID id, VARIANT* value) override {
+        VariantInit(value);
+        if (id == UIA_NamePropertyId) { value->vt = VT_BSTR; value->bstrVal = SysAllocString(name_.c_str()); }
+        if (id == UIA_ControlTypePropertyId) { value->vt = VT_I4; value->lVal = UIA_WindowControlTypeId; }
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE get_HostRawElementProvider(IRawElementProviderSimple** value) override {
+        return UiaHostProviderFromHwnd(window_, value);
+    }
+    HRESULT STDMETHODCALLTYPE Navigate(NavigateDirection direction, IRawElementProviderFragment** value) override {
+        *value = nullptr;
+        if (direction == NavigateDirection_FirstChild || direction == NavigateDirection_LastChild) child_.CopyTo(value);
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE GetRuntimeId(SAFEARRAY** value) override { *value = nullptr; return S_OK; }
+    HRESULT STDMETHODCALLTYPE get_BoundingRectangle(UiaRect* value) override { *value = {}; return S_OK; }
+    HRESULT STDMETHODCALLTYPE GetEmbeddedFragmentRoots(SAFEARRAY** value) override { *value = nullptr; return S_OK; }
+    HRESULT STDMETHODCALLTYPE SetFocus() override { return S_OK; }
+    HRESULT STDMETHODCALLTYPE get_FragmentRoot(IRawElementProviderFragmentRoot** value) override { *value = this; AddRef(); return S_OK; }
+    HRESULT STDMETHODCALLTYPE ElementProviderFromPoint(double, double, IRawElementProviderFragment** value) override { return child_.CopyTo(value); }
+    HRESULT STDMETHODCALLTYPE GetFocus(IRawElementProviderFragment** value) override { return child_.CopyTo(value); }
+    HRESULT STDMETHODCALLTYPE GetAdjacentFragment(NavigateDirection direction, IRawElementProviderFragment** value) override {
+        *value = nullptr;
+        if (direction == NavigateDirection_Parent) { *value = this; AddRef(); }
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE GetRuntimeIdPrefix(SAFEARRAY** value) override {
+        const int parts[]{UiaAppendRuntimeId, 1};
+        *value = SafeArrayCreateVector(VT_I4, 0, 2);
+        for (LONG i = 0; *value && i < 2; ++i) SafeArrayPutElement(*value, &i, const_cast<int*>(&parts[i]));
+        return *value ? S_OK : E_OUTOFMEMORY;
+    }
+
+private:
+    virtual ~EditorRoot() = default;
+    LONG count_ = 1;
+    HWND window_;
+    std::wstring name_ = L"Enuncy, editor";
+    ComPtr<IRawElementProviderFragment> child_;
+};
+
+// Nota embaixo da janela e consulta da correção. Só a aparência, sem receber cliques.
+struct EditorWindow::Bubble {
+    explicit Bubble(Kit& kit) : surface(kit) {}
+    ~Bubble() { if (window) DestroyWindow(window); }
+    static LRESULT CALLBACK route(HWND window, UINT message, WPARAM w, LPARAM l) {
+        if (message == WM_NCHITTEST) return HTTRANSPARENT;
+        if (message == WM_MOUSEACTIVATE) return MA_NOACTIVATE;
+        return DefWindowProcW(window, message, w, l);
+    }
+    bool create(HWND owner, bool screen) {
+        WNDCLASSW wc{};
+        wc.lpfnWndProc = route;
+        wc.hInstance = GetModuleHandleW(nullptr);
+        wc.lpszClassName = bubble_class;
+        RegisterClassW(&wc);
+        window = CreateWindowExW(WS_EX_TOPMOST | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TRANSPARENT | (screen ? WS_EX_NOREDIRECTIONBITMAP : 0),
+            bubble_class, L"", WS_POPUP, 0, 0, 1, 1, owner, nullptr, wc.hInstance, nullptr);
+        return window && (!screen || surface.create(window));
+    }
+    HWND window{};
+    Surface surface;
+    // Em pixels da tela, com a margem da sombra.
+    RECT rect{};
+    std::function<void(ID2D1DeviceContext*)> paint;
+};
+
+EditorWindow::EditorWindow() = default;
+EditorWindow::~EditorWindow() {
+    note_.reset();
+    consult_.reset();
+    if (window_) DestroyWindow(window_);
+    if (root_) { root_->detach(); root_->Release(); }
+}
+
+double EditorWindow::now() const { return std::chrono::duration<double>(Clock::now().time_since_epoch()).count(); }
+
+bool EditorWindow::create(const Look& look, Options options) {
+    look_ = look;
+    options_ = options;
+    WNDCLASSW wc{};
+    wc.style = CS_DBLCLKS;
+    wc.lpfnWndProc = route;
+    wc.hInstance = GetModuleHandleW(nullptr);
+    wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+    wc.lpszClassName = window_class;
+    RegisterClassW(&wc);
+    window_ = CreateWindowExW(WS_EX_TOPMOST | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | (options.screen ? WS_EX_NOREDIRECTIONBITMAP : 0),
+        window_class, L"Enuncy", WS_POPUP | WS_THICKFRAME, 0, 0, 1, 1, nullptr, nullptr, wc.hInstance, this);
+    if (!window_ || !kit_.create() || !box_.create(window_, kit_.writing(), options.typing)) return false;
+    root_ = new EditorRoot(window_);
+    root_->child(box_.provider(root_));
+    motion_ = windows_motion();
+    recolor();
+    // O primeiro ditado não pode esperar a placa de vídeo, então tudo fica pronto aqui.
+    return !options.screen || surface_.create(window_);
+}
+
+void EditorWindow::backdrop() {
+    const DWORD round = DWMWCP_ROUND;
+    DwmSetWindowAttribute(window_, DWMWA_WINDOW_CORNER_PREFERENCE, &round, sizeof(round));
+    const BOOL night = GetRValue(palette_.back) < 128;
+    DwmSetWindowAttribute(window_, DWMWA_USE_IMMERSIVE_DARK_MODE, &night, sizeof(night));
+    const bool wanted = !palette_.contrast && windows_transparency();
+    const DWORD type = wanted ? DWMSBT_TRANSIENTWINDOW : DWMSBT_NONE;
+    const MARGINS margins{-1, -1, -1, -1};
+    DwmExtendFrameIntoClientArea(window_, &margins);
+    translucent_ = SUCCEEDED(DwmSetWindowAttribute(window_, DWMWA_SYSTEMBACKDROP_TYPE, &type, sizeof(type))) && wanted;
+}
+void EditorWindow::recolor() {
+    palette_ = choose_palette(look_.theme);
+    box_.colors({palette_.back, palette_.ink, palette_.dim, palette_.selection, palette_.selected, palette_.live});
+    backdrop();
+    stale_ = true;
+    words_.clear();
+}
+void EditorWindow::theme(Theme value) {
+    look_.theme = value;
+    refresh();
+}
+// Escala, cores ou monitores mudaram.
+void EditorWindow::refresh() {
+    motion_ = windows_motion();
+    recolor();
+    adopt(scene_, false);
+}
+void EditorWindow::scale(UINT dpi) {
+    options_.dpi = dpi;
+    adopt(scene_, false);
+}
+
+RECT EditorWindow::work() const {
+    HMONITOR monitor{};
+    if (look_.anchor) monitor = MonitorFromPoint({(*look_.anchor)[0], (*look_.anchor)[1]}, MONITOR_DEFAULTTONEAREST);
+    // Sem posição lembrada, vale o monitor em que a pessoa está trabalhando.
+    else if (IsWindowVisible(window_)) monitor = MonitorFromWindow(window_, MONITOR_DEFAULTTONEAREST);
+    else if (const auto front = GetForegroundWindow()) monitor = MonitorFromWindow(front, MONITOR_DEFAULTTOPRIMARY);
+    else monitor = MonitorFromPoint({}, MONITOR_DEFAULTTOPRIMARY);
+    MONITORINFO info{sizeof(info), {}, {}, 0};
+    if (!GetMonitorInfoW(monitor, &info)) SystemParametersInfoW(SPI_GETWORKAREA, 0, &info.rcWork, 0);
+    return info.rcWork;
+}
+
+void EditorWindow::measure() {
+    const auto area = work();
+    UINT x = 96, y = 96;
+    const POINT centre{(area.left + area.right) / 2, (area.top + area.bottom) / 2};
+    if (options_.dpi) x = options_.dpi;
+    else GetDpiForMonitor(MonitorFromPoint(centre, MONITOR_DEFAULTTONEAREST), MDT_EFFECTIVE_DPI, &x, &y);
+    if (x != dpi_) {
+        dpi_ = x;
+        box_.scale(x);
+        stale_ = true;
+    }
+    const float s = unit(), room = (area.right - area.left) / s - 24;
+    Layout made;
+    auto& hits = made.hits;
+    const bool error = scene_.mood == Mood::error, card = scene_.card.has_value();
+    const bool text = !scene_.text.empty();
+    const bool running = scene_.mood == Mood::recording || scene_.mood == Mood::opening;
+    const bool act = scene_.mood != Mood::done && !(scene_.card && scene_.card->command == Command::none);
+    const bool confirm = (text || scene_.mood == Mood::recording) && scene_.mood != Mood::done && scene_.mood != Mood::opening;
+    if (compact()) {
+        const bool noted = scene_.note && !running && !error;
+        made.width = error ? 424.f : noted ? 430.f : 380.f;
+        made.height = 56;
+        const float right = made.width - 136;
+        made.wave = {0, 0, right, 56};
+        if (error) {
+            made.alert = {6, 6, 44, 44};
+            made.wave = {50, 0, right - 50, 56};
+            hits.push_back({made.alert, Part::alert, true, 0});
+        } else if (noted) {
+            made.note = {0, 0, right, 56};
+            made.wave = {};
+        } else if (scene_.left) {
+            made.count = {18, 0, 40, 56};
+            made.wave = {50, 0, right - 50, 56};
+        }
+        made.main = {right, 7, 42, 42};
+        made.confirm = {right + 46, 7, 42, 42};
+        made.expand = {right + 92, 11, 36, 34};
+        hits.push_back({made.main, Part::main, act, 0});
+        hits.push_back({made.confirm, Part::confirm, confirm, 0});
+        hits.push_back({made.expand, Part::mini, true, 0});
+        layout_ = std::move(made);
+        return;
+    }
+    made.width = std::max(380.f, std::min(static_cast<float>(std::clamp(look_.width, 380, 900)), room));
+    for (int i = 0; i < 7; ++i) {
+        made.tools[i] = {made.width - 278 + i * 38, 9, 36, 34};
+        if (i < 6) hits.push_back({made.tools[i], Part::tool, scene_.tools[i], i});
+        else hits.push_back({made.tools[i], Part::mini, true, i});
+    }
+    made.status = {side, 0, made.width - 278 - side - 8, top};
+
+    // Tudo menos o texto. O texto fica com o que sobra da tela, até o limite.
+    float card_height = 0, card_width = made.width - 60, button = 0;
+    if (card) {
+        if (!scene_.card->button.empty()) button = kit_.width(scene_.card->button, strong_type) + 28;
+        const float inner = card_width - 14 - 20 - 12 - 14 - (button ? button + 12 : 0);
+        card_height = 24 + 22.5f + kit_.height(scene_.card->body, detail_type, inner);
+    }
+    const bool corrected = !scene_.marks.empty();
+    made.rest = top + (corrected ? 34 : 0) + (card ? card_height + 12 : 0) + wave_height + bottom_height;
+    const float cap = std::max(84.f, std::min(look_.height ? static_cast<float>(look_.height) : 250.f, (area.bottom - area.top) / s - 16 - made.rest));
+    // O controle desenha a linha 2 px abaixo do meio da entrelinha.
+    RECT inner{std::lround(side * s), std::lround((top - 2) * s), std::lround((made.width - 50) * s), 0};
+    inner.bottom = inner.top + std::lround(view_ * s);
+    box_.area(inner);
+    const float content = text || options_.typing ? box_.content_height() / s + 10 : 42;
+    view_ = std::clamp(content, std::min(look_.height ? static_cast<float>(look_.height) : 72.f, cap), cap);
+    inner.bottom = inner.top + std::lround(view_ * s);
+    box_.area(inner);
+    float at = top;
+    made.scroll = {side - 6, at, made.width - 50, view_};
+    at += view_;
+    if (corrected) {
+        const auto count = scene_.marks.size();
+        made.corrections = {44, at, 40 + kit_.width(count == 1 ? L"1 correção" : std::to_wstring(count) + L" correções", status_type), 34};
+        at += 34;
+    }
+    if (card) {
+        made.card = {40, at + 2, card_width, card_height};
+        if (button) {
+            made.card_button = {40 + card_width - 14 - button, made.card.y + (card_height - 38) / 2, button, 38};
+            hits.push_back({made.card_button, Part::card, scene_.card->command != Command::none, 0});
+        }
+        at += card_height + 12;
+    }
+    made.wave = {0, at, made.width, wave_height};
+    at += wave_height;
+    made.bottom = {0, at, made.width, bottom_height};
+    // Na largura mínima, os nomes das teclas saem para os botões caberem.
+    const float main = 62 + kit_.width(action(scene_.mood), button_type), ok = 62 + kit_.width(L"Confirmar", button_type);
+    const float key4 = 10 + kit_.width(L"Mouse 4", keys_type), key5 = 10 + kit_.width(L"Mouse 5", keys_type);
+    made.keys = main + key4 + ok + key5 + 8 + 14 + 24 <= made.width;
+    const float wide_ok = ok + (made.keys ? key5 : 0), wide_main = main + (made.keys ? key4 : 0);
+    made.confirm = {made.width - 14 - wide_ok, at, wide_ok, 44};
+    made.main = {made.confirm.x - 8 - wide_main, at, wide_main, 44};
+    made.hint = {24, at + 4.2f, made.main.x - 8 - 24, 35.1f};
+    hits.push_back({made.main, Part::main, act, 0});
+    hits.push_back({made.confirm, Part::confirm, confirm, 0});
+    made.height = at + bottom_height;
+    if (scene_.panel) made.panel = {0, 56, 320, 12 + scene_.drafts.size() * 56.f - 2};
+    layout_ = std::move(made);
+}
+
+RECT EditorWindow::destined() const {
+    const auto area = work();
+    const float s = unit();
+    const LONG width = std::lround(layout_.width * s), height = std::lround(layout_.height * s);
+    const LONG centre = look_.anchor ? (*look_.anchor)[0] : (area.left + area.right) / 2;
+    const LONG high = look_.anchor ? (*look_.anchor)[1] : area.top + std::lround((area.bottom - area.top) * .09);
+    // Sempre inteira na área de trabalho. A posição lembrada continua guardada, para quando o monitor voltar.
+    const LONG x = std::max(area.left, std::min(centre - width / 2, area.right - width));
+    const LONG y = std::max(area.top, std::min(high, area.bottom - height));
+    return {x, y, x + width, y + height};
+}
+void EditorWindow::place(const RECT& r) {
+    // O conteúdo fica parado enquanto a borda de cima se move.
+    shift_ = to_.top - r.top;
+    RECT now{};
+    GetWindowRect(window_, &now);
+    if (!EqualRect(&now, &r)) SetWindowPos(window_, nullptr, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOZORDER | SWP_NOACTIVATE);
+}
+void EditorWindow::arrange(bool moving) {
+    measure();
+    const auto next = destined();
+    const bool visible = IsWindowVisible(window_) != FALSE;
+    if (sliding_ && moving && EqualRect(&next, &to_)) return;
+    if (moving && motion_ && !frozen_) {
+        if (visible && EqualRect(&next, &to_)) return;
+        if (visible) GetWindowRect(window_, &from_);
+        else {
+            const LONG middle = (next.top + next.bottom) / 2;
+            from_ = {next.left, middle - 4, next.right, middle + 4};
+        }
+        // Abrir leva 0,6 s, mudar de modo 0,5 s e acompanhar o texto 0,38 s.
+        pace_ = !visible ? .6 : next.right - next.left != to_.right - to_.left ? .5 : .38;
+        to_ = next;
+        sliding_ = now();
+        place(from_);
+        return;
+    }
+    sliding_.reset();
+    to_ = next;
+    place(to_);
+}
+void EditorWindow::slide(double time) {
+    if (!sliding_) return;
+    const double part = (time - *sliding_) / pace_;
+    if (part >= 1) {
+        sliding_.reset();
+        place(to_);
+        return;
+    }
+    const double k = spring(part);
+    const auto mix = [&](LONG a, LONG b) { return std::lround(a + (b - a) * k); };
+    place({mix(from_.left, to_.left), mix(from_.top, to_.top), mix(from_.right, to_.right), mix(from_.bottom, to_.bottom)});
+}
+
+void EditorWindow::adopt(const Scene& scene, bool moving) {
+    const bool visible = IsWindowVisible(window_) != FALSE;
+    const auto time = now();
+    if (scene.dictation && scene.dictation != scene_.dictation && !frozen_) {
+        history_.clear();
+        settle_ = 0;
+    }
+    if (scene.mood != scene_.mood || !visible) root_->name(label(scene.mood));
+    const bool written = scene.text != scene_.text || box_.text() != scene.text;
+    const bool toned = written || words_.empty() || (scene.mood == Mood::transcribing) != (scene_.mood == Mood::transcribing);
+    scene_ = scene;
+    if (written && !options_.typing) {
+        const auto fresh = box_.text(scene.text);
+        std::erase_if(arrivals_, [&](const Arrival& a) { return a.end > fresh.cpMin; });
+        // Só a prévia chega animada. O texto final toma o lugar dela sem chamar atenção.
+        if (scene.mood == Mood::recording && motion_ && visible && !frozen_) {
+            double start = time;
+            for (const auto& part : scene.provisional) {
+                auto i = std::max<std::size_t>(part.begin, fresh.cpMin);
+                const auto end = std::min<std::size_t>(part.end, fresh.cpMax);
+                while (i < end) {
+                    if (blank(scene.text[i])) { ++i; continue; }
+                    auto stop = i;
+                    while (stop < end && !blank(scene.text[stop])) ++stop;
+                    arrivals_.push_back({static_cast<LONG>(i), static_cast<LONG>(stop), start});
+                    start = std::min(start + .045, time + .6);
+                    i = stop;
+                }
+            }
+        }
+        stale_ = true;
+        spot_.reset();
+    }
+    if (toned) {
+        std::vector<CHARRANGE> dim;
+        if (scene.mood == Mood::transcribing)
+            for (const auto& part : scene.provisional) dim.push_back({static_cast<LONG>(part.begin), static_cast<LONG>(part.end)});
+        box_.dim(dim);
+        const auto count = count_words(scene.text);
+        words_ = count == 1 ? L"1 palavra" : std::to_wstring(count) + L" palavras";
+        stale_ = true;
+    }
+    arrange(moving);
+    if (written && !options_.typing) {
+        // O fim da prévia fica à vista enquanto a pessoa fala.
+        if (live() && !scene.provisional.empty() && !compact()) {
+            const auto edge_at = static_cast<WPARAM>(scene.provisional.back().end);
+            POINTL point{};
+            box_.send(EM_POSFROMCHAR, reinterpret_cast<WPARAM>(&point), static_cast<LPARAM>(edge_at));
+            const auto& area = box_.area();
+            const auto line = std::lround(42 * unit());
+            if (point.y + line > area.bottom) box_.scroll(box_.scroll() + point.y + line - area.bottom);
+            else if (point.y < area.top) box_.scroll(box_.scroll() + point.y - area.top);
+        }
+    }
+    stale_ = stale_ || box_.dirty;
+}
+
+bool EditorWindow::show(const Scene& scene) {
+    if (!window_) return false;
+    const bool visible = IsWindowVisible(window_) != FALSE;
+    if (scene.rest) {
+        // A despedida termina sozinha.
+        if (visible && !leave_) hide();
+        dismissed_.reset();
+        return true;
+    }
+    if (dismissed_ && *dismissed_ == scene) return true;
+    dismissed_.reset();
+    auto calm = scene;
+    calm.level = scene_.level;
+    const bool same = visible && calm == scene_;
+    scene_.level = scene.level;
+    if (!visible) {
+        if (broken_ || options_.screen) {
+            // A placa de vídeo pode ter sido trocada ou reiniciada em repouso.
+            if (broken_ && !surface_.create(window_)) return false;
+            broken_ = false;
+        }
+        history_.clear();
+        settle_ = swing_ = level_ = warm_ = stroke_ = lift_ = 0;
+        ticked_ = sampled_ = now();
+    }
+    if (!same) {
+        if (!scene.fleeting) leave_.reset();
+        else if (!visible || scene.fleeting != scene_.fleeting) leave_ = now() + scene.fleeting / 1000.;
+        adopt(scene, true);
+        if (!visible) {
+            ShowWindow(window_, SW_SHOWNOACTIVATE);
+            SetWindowPos(window_, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        }
+        bubbles(true);
+        InvalidateRect(window_, nullptr, FALSE);
+    }
+    animate();
+    return IsWindowVisible(window_) && !broken_;
+}
+
+void EditorWindow::hide() {
+    if (!window_) return;
+    leave_.reset();
+    sliding_.reset();
+    arrivals_.clear();
+    over_.reset();
+    down_.reset();
+    spot_.reset();
+    inside_ = tip_ = false;
+    if (grip_) { grip_ = 0; ReleaseCapture(); }
+    ShowWindow(window_, SW_HIDE);
+    bubbles(false);
+    if (timer_) KillTimer(window_, frame_timer);
+    timer_ = false;
+    scene_ = {};
+    history_.clear();
+    words_.clear();
+    if (!options_.typing) box_.text(L"");
+    layer_.Reset();
+    // Na próxima abertura, o quadro antigo não pode aparecer por um instante.
+    if (options_.screen && !broken_)
+        for (int i = 0; i < 3; ++i) surface_.present(1, 1, [](ID2D1DeviceContext* target) { target->Clear(D2D1_COLOR_F{}); });
+}
+
+bool EditorWindow::restless() const {
+    if (leave_ || sliding_ || !arrivals_.empty() || live() || scene_.mood == Mood::transcribing || scene_.mood == Mood::reviewing) return true;
+    const auto close_to = [](float a, float b) { return std::abs(a - b) < .004f; };
+    const bool main = over_ && over_->part == Part::main && over_->enabled, ok = over_ && over_->part == Part::confirm && over_->enabled;
+    return !close_to(settle_, history_.size() > 4 ? 1.f : 0.f) || !close_to(swing_, 0) || !close_to(warm_, inside_ ? 1.f : 0.f) ||
+        !close_to(stroke_, main ? 1.f : 0.f) || !close_to(lift_, ok ? 1.f : 0.f);
+}
+void EditorWindow::animate() {
+    if (timer_ || !IsWindowVisible(window_) || !restless()) return;
+    ticked_ = now();
+    timer_ = SetTimer(window_, frame_timer, 15, nullptr) != 0;
+}
+void EditorWindow::tick() {
+    const double time = now(), passed = std::clamp(time - ticked_, 0., .25);
+    ticked_ = time;
+    if (leave_ && time >= *leave_ && !inside_) {
+        const auto gone = scene_;
+        hide();
+        dismissed_ = gone;
+        return;
+    }
+    const bool recording = scene_.mood == Mood::recording;
+    const float voice = recording ? scene_.level : 0;
+    level_ = toward(level_, voice, voice > level_ ? .45f : .16f, passed);
+    if (recording) {
+        // O fio usa o relógio e não o número de quadros, para a linha do tempo não encurtar se a tela atrasar.
+        for (int most = 40; time - sampled_ >= .05 && most; --most) {
+            history_.push_back(level_);
+            sampled_ += .05;
+        }
+        if (time - sampled_ >= .05) sampled_ = time;
+    } else {
+        sampled_ = time;
+    }
+    const bool main = recording || (over_ && over_->part == Part::main && over_->enabled);
+    const bool ok = over_ && over_->part == Part::confirm && over_->enabled;
+    if (motion_) {
+        settle_ = toward(settle_, live() || history_.size() <= 4 ? 0.f : 1.f, .09f, passed);
+        swing_ = toward(swing_, recording ? .05f + level_ : scene_.mood == Mood::opening ? .05f : 0.f, .25f, passed);
+        warm_ = toward(warm_, inside_ ? 1.f : 0.f, .15f, passed);
+        stroke_ = toward(stroke_, main ? 1.f : 0.f, .18f, passed);
+        lift_ = toward(lift_, ok ? 1.f : 0.f, .25f, passed);
+    } else {
+        settle_ = live() || history_.size() <= 4 ? 0.f : 1.f;
+        swing_ = recording ? .05f + level_ : scene_.mood == Mood::opening ? .05f : 0.f;
+        warm_ = inside_ ? 1.f : 0.f;
+        stroke_ = main ? 1.f : 0.f;
+        lift_ = ok ? 1.f : 0.f;
+    }
+    slide(time);
+    const auto before = arrivals_.size();
+    std::erase_if(arrivals_, [&](const Arrival& a) { return time - a.start > 1.1; });
+    if (before) stale_ = true;
+    present();
+    if (!restless()) {
+        KillTimer(window_, frame_timer);
+        timer_ = false;
+    }
+}
+
+bool EditorWindow::present() {
+    if (!options_.screen || !IsWindowVisible(window_)) return true;
+    RECT client{};
+    GetClientRect(window_, &client);
+    const auto width = static_cast<UINT>(std::max(1L, client.right)), height = static_cast<UINT>(std::max(1L, client.bottom));
+    const int edits = box_.changes;
+    const auto draw = [&] { return surface_.present(width, height, [&](ID2D1DeviceContext* target) { paint(target, now()); }); };
+    if (!draw()) {
+        layer_.Reset();
+        owner_ = nullptr;
+        // A placa de vídeo pode ter reiniciado. Sem quadro novo, a pessoa não vê o estado do microfone.
+        broken_ = !surface_.create(window_) || !draw();
+    }
+    ++frames;
+    painted = edits;
+    shown = Clock::now();
+    return !broken_;
+}
+
+void EditorWindow::paint(ID2D1DeviceContext* target, double time) {
+    target->SetAntialiasMode(D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
+    // Fundo translúcido não aceita suavização colorida das letras.
+    target->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
+    target->SetTransform(D2D1::Matrix3x2F::Identity());
+    target->Clear(tint(palette_.back, translucent_ || frozen_ ? palette_.opacity : 1));
+    Pen pen(kit_, target);
+    const auto base = scaled(unit(), static_cast<float>(shift_));
+    target->SetTransform(base);
+    if (compact()) {
+        paint_compact(pen);
+        paint_wave(pen, time);
+    } else {
+        paint_text(target, time);
+        target->SetTransform(base);
+        paint_top(pen);
+        if (layout_.corrections) {
+            const auto& box = layout_.corrections;
+            pen.icon(Glyph::spark, box.x + 8, box.y + 9, 16, tint(palette_.blue));
+            const auto count = scene_.marks.size();
+            pen.text(count == 1 ? L"1 correção" : std::to_wstring(count) + L" correções", {box.x + 32, box.y, 200, box.h}, status_type, tint(palette_.ink));
+        }
+        if (layout_.card) paint_card(pen);
+        paint_wave(pen, time);
+        paint_bottom(pen);
+        paint_drafts(pen);
+    }
+    if (palette_.contrast) {
+        const auto ink = pen.brush(tint(palette_.ink));
+        target->DrawRectangle({1, 1, layout_.width - 1, layout_.height - 1}, ink.Get(), 2);
+    }
+}
+
+void EditorWindow::paint_top(Pen& pen) {
+    const auto& p = palette_;
+    const auto mood = scene_.mood;
+    const auto state = mood == Mood::recording ? p.recording : mood == Mood::opening || mood == Mood::error ? p.attention : p.ink;
+    float x = layout_.status.x;
+    const float end = layout_.status.x + layout_.status.w;
+    x += pen.text(label(mood), {x, 0, end - x, top}, strong_type, tint(state)) + 10;
+    wchar_t clock[32]{};
+    swprintf_s(clock, L"%u:%02u", scene_.seconds / 60, scene_.seconds % 60);
+    // Sem espaço, sai primeiro a contagem de palavras e depois o tempo. O aviso do limite fica.
+    const auto last = scene_.left ? L"restam " + std::to_wstring(*scene_.left) + L" s" : words_;
+    const float timed = kit_.width(clock, status_type), counted = kit_.width(last, scene_.left ? strong_type : status_type);
+    if (x + timed <= end && !(scene_.left && x + timed + 10 + counted > end)) {
+        pen.text(clock, {x, 0, timed + 2, top}, status_type, tint(p.dim));
+        x += timed + 10;
+    }
+    if (x + counted <= end) pen.text(last, {x, 0, counted + 2, top}, scene_.left ? strong_type : status_type, tint(scene_.left ? p.attention : p.dim));
+
+    constexpr Glyph glyphs[]{Glyph::spark, Glyph::undo, Glyph::redo, Glyph::copy, Glyph::plus, Glyph::layers, Glyph::mini};
+    const float shown_at = .75f + .25f * warm_;
+    for (int i = 0; i < 7; ++i) {
+        const auto& box = layout_.tools[i];
+        const bool on = i == 6 || scene_.tools[i], over = on && over_ && over_->index == i && (over_->part == Part::tool || over_->part == Part::mini);
+        const float opacity = on ? shown_at : shown_at * .4f;
+        if (over) pen.fill(box, tint(p.button), 8);
+        const auto color = tint(i == 0 && scene_.review ? p.blue : over ? p.ink : p.dim, opacity);
+        pen.icon(glyphs[i], box.x + 8, box.y + 7, 20, color);
+        if (i == 0 && !scene_.review) {
+            const float cx = box.x + 18, cy = box.y + 17, half = 12 * .7071f;
+            pen.line(cx - half, cy - half, cx + half, cy + half, color, 1.8f);
+        }
+    }
+}
+
+void EditorWindow::paint_card(Pen& pen) {
+    const auto& p = palette_;
+    const auto& box = layout_.card;
+    pen.fill(box, tint(p.button), 12);
+    if (p.contrast) pen.target()->DrawRoundedRectangle({box.rect(), 12, 12}, pen.brush(tint(p.ink)).Get(), 1);
+    pen.icon(Glyph::warn, box.x + 14, box.y + box.h / 2 - 10, 20, tint(p.attention));
+    const float x = box.x + 46, right = layout_.card_button ? layout_.card_button.x - 12 : box.x + box.w - 14;
+    pen.text(scene_.card->title, {x, box.y + 12, right - x, 22.5f}, {Face::bold, 15}, tint(p.ink));
+    pen.paragraph(scene_.card->body, {x, box.y + 34.5f, right - x, 100}, detail_type, tint(p.dim));
+    if (layout_.card_button) {
+        pen.fill(layout_.card_button, tint(p.inverse), 9);
+        pen.text(scene_.card->button, layout_.card_button, strong_type, tint(p.inverted), true);
+    }
+}
+
+void EditorWindow::paint_wave(Pen& pen, double time) {
+    const auto& box = layout_.wave;
+    if (!box) return;
+    auto* target = pen.target();
+    const auto& p = palette_;
+    const float middle = box.y + box.h / 2, half = box.h / 2;
+    const double t = motion_ || frozen_ ? std::fmod(time, 3600.) : 0;
+    const bool recorded = history_.size() > 4;
+    if (settle_ < .98f) {
+        // Corda que vibra com a voz.
+        const auto color = scene_.mood == Mood::recording ? p.live : p.line;
+        for (int q = 2; q >= 0; --q) {
+            ComPtr<ID2D1PathGeometry> path;
+            ComPtr<ID2D1GeometrySink> sink;
+            if (FAILED(kit_.drawing()->CreatePathGeometry(&path)) || FAILED(path->Open(&sink))) return;
+            for (float x = 0; x <= box.w + 2.9f; x += 3) {
+                const double u = std::min(x, box.w) / box.w, bow = std::sin(3.14159265 * u);
+                const auto y = static_cast<float>(middle + bow * swing_ * (half - 5) *
+                    (std::sin(u * 3.14159265 * (3 + q * 2) + t * (9 + q * 3)) * .62 + std::sin(u * 3.14159265 * (9 + q * 4) - t * (14 + q * 2)) * .38) * (1 - q * .28));
+                const D2D1_POINT_2F at{box.x + std::min(x, box.w), y};
+                if (x == 0) sink->BeginFigure(at, D2D1_FIGURE_BEGIN_HOLLOW);
+                else sink->AddLine(at);
+            }
+            sink->EndFigure(D2D1_FIGURE_END_OPEN);
+            sink->Close();
+            constexpr float strength[]{1, .4f, .2f};
+            target->DrawGeometry(path.Get(), pen.brush(tint(color, (1 - settle_) * strength[q])).Get(), q ? 1.5f : 2.5f);
+        }
+    }
+    if (settle_ > .02f && recorded) {
+        // Linha do tempo da fala.
+        const float pad = 24;
+        const int count = std::max(1, static_cast<int>((box.w - pad * 2) / 4));
+        const auto calm = pen.brush(tint(p.ink, settle_ * .42f)), lit = pen.brush(tint(p.live, settle_));
+        const double sweep = std::fmod(t * .7, 1.3) - .15;
+        for (int i = 0; i < count; ++i) {
+            const double u = double(i) / count;
+            const auto first = static_cast<std::size_t>(u * history_.size());
+            const auto last = std::max(first + 1, static_cast<std::size_t>(double(i + 1) / count * history_.size()));
+            float value = 0;
+            for (auto j = first; j < last && j < history_.size(); ++j) value = std::max(value, history_[j]);
+            const double span = spot_ ? std::max(.012, spot_->length * .8) : 1, away = spot_ ? (u - spot_->at) / span : 0;
+            const auto close_to = spot_ ? static_cast<float>(std::exp(-away * away)) : 0.f;
+            const float y = std::max(1.f, value * (half - 12) * settle_ * (1 + close_to * .35f));
+            const bool bright = close_to > .35f || (scene_.mood == Mood::transcribing && std::abs(u - sweep) < .05);
+            const float x = box.x + pad + i * 4;
+            target->DrawLine({x, middle - y}, {x, middle + y}, (bright ? lit : calm).Get(), 2, kit_.round());
+        }
+    }
+    if (spot_ && tip_ && !compact()) {
+        const auto said = scene_.text.substr(spot_->begin, spot_->end - spot_->begin);
+        const float width = kit_.width(said, hint_type) + 18, x = 24 + spot_->at * (box.w - 48);
+        const Box tip{std::clamp(x - width / 2, 4.f, std::max(4.f, box.w - width - 4)), box.y - 25.5f, width, 25.5f};
+        pen.fill(tip, tint(p.inverse), 6);
+        pen.text(said, tip, hint_type, tint(p.inverted), true);
+    }
+}
+
+void EditorWindow::paint_bottom(Pen& pen) {
+    const auto& p = palette_;
+    const auto enabled = [&](Part part) {
+        return std::any_of(layout_.hits.begin(), layout_.hits.end(), [&](const Hit& h) { return h.part == part && h.enabled; });
+    };
+    if (layout_.hint.w > 90) {
+        const auto& box = layout_.hint;
+        pen.text(scene_.hint, {box.x, box.y, box.w, 17.55f}, hint_type, tint(p.dim));
+        pen.text(scene_.place.empty() ? L"O texto ainda não é inserido" : L"Destino: " + scene_.place, {box.x, box.y + 17.55f, box.w, 17.55f}, hint_type, tint(p.dim));
+    }
+    const auto button = [&](Box box, Glyph glyph, const wchar_t* name, const wchar_t* key, COLORREF back, COLORREF ink, float opacity) {
+        if (opacity < 1) pen.fade(box, opacity);
+        pen.fill(box, tint(back), 12);
+        if (p.contrast) pen.target()->DrawRoundedRectangle({box.rect(), 12, 12}, pen.brush(tint(p.ink)).Get(), 1);
+        pen.icon(glyph, box.x + 16, box.y + 12, 20, tint(ink));
+        const float used = pen.text(name, {box.x + 46, box.y, box.w - 46, box.h}, button_type, tint(ink));
+        if (layout_.keys) pen.text(key, {box.x + 56 + used, box.y, 80, box.h}, keys_type, tint(ink, .78f));
+        if (opacity < 1) pen.solid();
+    };
+    const auto squeeze = [&](Part part, const Box& box) {
+        D2D1_MATRIX_3X2_F before{};
+        pen.target()->GetTransform(&before);
+        if (down_ && down_->part == part)
+            pen.target()->SetTransform(D2D1::Matrix3x2F::Scale(.96f, .96f, {box.x + box.w / 2, box.y + box.h / 2}) * *D2D1::Matrix3x2F::ReinterpretBaseType(&before));
+        return before;
+    };
+    const float main_opacity = enabled(Part::main) ? 1 : .4f, ok_opacity = enabled(Part::confirm) ? 1 : .4f;
+    auto before = squeeze(Part::main, layout_.main);
+    button(layout_.main, action_glyph(scene_.mood), action(scene_.mood), L"Mouse 4", p.button, p.ink, main_opacity);
+    if (const float drawn = frozen_ ? (scene_.mood == Mood::recording ? 1.f : 0.f) : stroke_; drawn > .01f)
+        pen.fill({layout_.main.x + 14, layout_.main.y + 35, (layout_.main.w - 28) * drawn, 2}, tint(p.live));
+    pen.target()->SetTransform(before);
+    before = squeeze(Part::confirm, layout_.confirm);
+    auto ok = layout_.confirm;
+    if (lift_ > .01f) {
+        ok.y -= 2 * lift_;
+        pen.shadow(ok, 12, 0, 6, 16, tint(0, .22f * lift_));
+    }
+    button(ok, Glyph::check, L"Confirmar", L"Mouse 5", p.inverse, p.inverted, ok_opacity);
+    pen.target()->SetTransform(before);
+}
+
+void EditorWindow::paint_drafts(Pen& pen) {
+    const auto& p = palette_;
+    const auto count = std::max<std::size_t>(1, scene_.drafts.size());
+    const auto dash = [&](std::size_t i, float middle) {
+        if (i == scene_.draft) pen.fill({12, middle - 1.5f, 20, 3}, tint(p.live), 1.5f);
+        else pen.fill({16, middle - 1.5f, 12, 3}, tint(p.dim, .6f), 1.5f);
+    };
+    if (!layout_.panel) {
+        for (std::size_t i = 0; i < count; ++i) dash(i, 67 + i * 24.f);
+        return;
+    }
+    auto* target = pen.target();
+    const auto& box = layout_.panel;
+    // Só os cantos da direita são redondos. A lista nasce da borda da janela.
+    target->PushAxisAlignedClip({0, 0, layout_.width, layout_.height}, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
+    const Box body{box.x - 14, box.y, box.w + 14, box.h};
+    pen.shadow(body, 14, 12, 10, 34, {10 / 255.f, 20 / 255.f, 40 / 255.f, .22f});
+    pen.fill(body, tint(p.solid), 14);
+    if (p.contrast) target->DrawRoundedRectangle({body.rect(), 14, 14}, pen.brush(tint(p.ink)).Get(), 1);
+    for (std::size_t i = 0; i < scene_.drafts.size(); ++i) {
+        const float y = box.y + 6 + i * 56.f;
+        dash(i, y + 27);
+        pen.text(scene_.drafts[i].title, {46, y + 6.75f, 215, 21}, strong_type, tint(p.ink));
+        pen.text(scene_.drafts[i].place, {46, y + 27.75f, 215, 19.5f}, hint_type, tint(p.dim));
+        pen.icon(Glyph::cross, 292, y + 17, 20, tint(p.dim));
+    }
+    target->PopAxisAlignedClip();
+}
+
+void EditorWindow::paint_compact(Pen& pen) {
+    const auto& p = palette_;
+    if (layout_.alert) {
+        if (over_ && over_->part == Part::alert) pen.fill(layout_.alert, tint(p.button), 10);
+        pen.icon(Glyph::warn, layout_.alert.x + 12, layout_.alert.y + 12, 20, tint(p.attention));
+    }
+    if (layout_.count) pen.text(std::to_wstring(*scene_.left) + L" s", layout_.count, strong_type, tint(p.attention));
+    if (layout_.note) {
+        pen.icon(scene_.note->glyph, 18, 18, 20, tint(p.live));
+        pen.text(scene_.note->title, {48, 0, layout_.note.w - 52, 56}, button_type, tint(p.ink));
+    }
+    for (const auto& h : layout_.hits) {
+        if (!h.enabled) pen.fade(h.box, .4f);
+        const bool over = over_ && over_->part == h.part && h.enabled;
+        if (h.part == Part::main) {
+            pen.fill(h.box, tint(p.button), 12);
+            pen.icon(action_glyph(scene_.mood), h.box.x + 11, h.box.y + 11, 20, tint(p.ink));
+        } else if (h.part == Part::confirm) {
+            pen.fill(h.box, tint(p.inverse), 12);
+            pen.icon(Glyph::check, h.box.x + 11, h.box.y + 11, 20, tint(p.inverted));
+        } else if (h.part == Part::mini) {
+            if (over) pen.fill(h.box, tint(p.button), 8);
+            pen.icon(Glyph::down, h.box.x + 8, h.box.y + 7, 20, tint(over ? p.ink : p.dim));
+        }
+        if (p.contrast) pen.target()->DrawRoundedRectangle({h.box.rect(), 8, 8}, pen.brush(tint(p.ink)).Get(), 1);
+        if (!h.enabled) pen.solid();
+    }
+}
+
+// O texto fica em uma camada que só é refeita quando muda. A corda não paga o custo dele a cada quadro.
+void EditorWindow::paint_layer(ID2D1DeviceContext* target, double time) {
+    const float s = unit();
+    const D2D1_SIZE_U size{static_cast<UINT>(std::lround(layout_.width * s)), static_cast<UINT>(std::lround((layout_.scroll.y + layout_.scroll.h) * s))};
+    if (layer_ && owner_ == target) {
+        const auto old = layer_->GetPixelSize();
+        if (old.width != size.width || old.height != size.height) layer_.Reset();
+    }
+    if (!layer_ || owner_ != target) {
+        layer_.Reset();
+        const D2D1_SIZE_F wide{static_cast<float>(size.width), static_cast<float>(size.height)};
+        const D2D1_PIXEL_FORMAT format{DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED};
+        if (FAILED(target->CreateCompatibleRenderTarget(&wide, &size, &format, D2D1_COMPATIBLE_RENDER_TARGET_OPTIONS_NONE, &layer_))) return;
+        owner_ = target;
+        stale_ = true;
+    }
+    if (!stale_ && !box_.dirty) return;
+    layer_->BeginDraw();
+    layer_->Clear(D2D1_COLOR_F{});
+    const auto& area = box_.area();
+    layer_->PushAxisAlignedClip({area.left - 4 * s, static_cast<float>(area.top), area.right + 4 * s, static_cast<float>(area.bottom)}, D2D1_ANTIALIAS_MODE_ALIASED);
+    if (scene_.text.empty() && !options_.typing) {
+        Pen pen(kit_, layer_.Get());
+        layer_->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
+        layer_->SetTransform(scaled(s));
+        pen.text(L"Comece a falar", {side, top, 300, 32}, {Face::text, 20}, tint(palette_.dim));
+        layer_->SetTransform(D2D1::Matrix3x2F::Identity());
+        box_.dirty = false;
+    } else {
+        box_.look();
+        // Realces ficam atrás das letras.
+        Pen pen(kit_, layer_.Get());
+        const auto glow = [&](LONG begin, LONG end, COLORREF color) {
+            for (const auto& piece : box_.pieces(begin, end))
+                pen.fill({piece.left, piece.base - 21.6f * s, piece.right - piece.left, 26.6f * s}, tint(color), 4 * s);
+        };
+        if (scene_.consult && scene_.consult->mark < scene_.marks.size()) {
+            const auto& range = scene_.marks[scene_.consult->mark].range;
+            glow(static_cast<LONG>(range.begin), static_cast<LONG>(range.end), palette_.selection);
+        }
+        if (spot_) glow(spot_->begin, spot_->end, palette_.voice);
+        box_.draw(layer_.Get());
+        paint_marks(layer_.Get());
+        int letters = 0;
+        for (const auto& arrival : arrivals_) paint_arrival(layer_.Get(), arrival, time, letters);
+    }
+    layer_->PopAxisAlignedClip();
+    layer_->EndDraw();
+    stale_ = false;
+}
+
+void EditorWindow::paint_marks(ID2D1RenderTarget* layer) {
+    const float s = unit();
+    Pen pen(kit_, layer);
+    for (const auto& mark : scene_.marks) {
+        for (const auto& [left, right, base] : box_.pieces(static_cast<LONG>(mark.range.begin), static_cast<LONG>(mark.range.end))) {
+            if (!mark.attention) {
+                pen.fill({left, base + 4 * s, right - left, 2 * s}, tint(palette_.blue));
+                continue;
+            }
+            // Mesma onda do protótipo: 11 de comprimento e 3 de altura para cada lado.
+            const float y = base + 8.6f * s, half = 5.5f * s;
+            ComPtr<ID2D1PathGeometry> path;
+            ComPtr<ID2D1GeometrySink> sink;
+            if (FAILED(kit_.drawing()->CreatePathGeometry(&path)) || FAILED(path->Open(&sink))) continue;
+            sink->BeginFigure({left, y}, D2D1_FIGURE_BEGIN_HOLLOW);
+            for (float x = left; x < right; x += 2 * half) {
+                sink->AddQuadraticBezier({{x + half / 2, y + half}, {x + half, y}});
+                sink->AddQuadraticBezier({{x + 1.5f * half, y - half}, {x + 2 * half, y}});
+            }
+            sink->EndFigure(D2D1_FIGURE_END_OPEN);
+            sink->Close();
+            layer->PushAxisAlignedClip({left, y - 5 * s, right, y + 5 * s}, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
+            layer->DrawGeometry(path.Get(), pen.brush(tint(palette_.attention)).Get(), 1.5f * s);
+            layer->PopAxisAlignedClip();
+        }
+    }
+}
+
+// Palavra que chega: as letras se juntam da direita para a esquerda, perdem o desfoque e o vermelho.
+void EditorWindow::paint_arrival(ID2D1RenderTarget* layer, const Arrival& arrival, double time, int& letters) {
+    const float s = unit();
+    const double age = time - arrival.start, part = ease_out(age / .5);
+    Pen pen(kit_, layer);
+    for (const auto& [left, right, base] : box_.pieces(arrival.begin, arrival.end)) {
+        if (age < .5) {
+            layer->PushAxisAlignedClip({left, base - 24 * s, right, base + 8 * s}, D2D1_ANTIALIAS_MODE_ALIASED);
+            layer->Clear(D2D1_COLOR_F{});
+            layer->PopAxisAlignedClip();
+        }
+        if (age < 0) continue;
+        if (age < .5) {
+            float x = left;
+            const Type type{Face::text, 20 * s};
+            const float opening = static_cast<float>(.12 * 20 * s * (1 - part));
+            for (LONG i = arrival.begin; i < arrival.end; ++i) {
+                LONG stop = i + 1;
+                if (IS_HIGH_SURROGATE(scene_.text[i]) && stop < arrival.end) ++stop;
+                const auto letter = scene_.text.substr(i, stop - i);
+                const float width = kit_.width(letter, type);
+                const auto sigma = static_cast<float>((3 + (i - arrival.begin) * 1.1) * (1 - part)) * s;
+                const auto color = blend(palette_.live, palette_.ink, static_cast<float>(part), static_cast<float>(part));
+                const auto made = kit_.layout(letter, type);
+                DWRITE_LINE_METRICS line{};
+                UINT32 count = 0;
+                if (!made || FAILED(made->GetLineMetrics(&line, 1, &count))) break;
+                ComPtr<ID2D1DeviceContext> context;
+                ComPtr<ID2D1BitmapRenderTarget> stamp;
+                ComPtr<ID2D1Bitmap> bitmap;
+                ComPtr<ID2D1Effect> blur;
+                // Muitas letras de uma vez chegam sem desfoque, para não atrasar o quadro.
+                if (sigma > .3f && ++letters <= 90 && SUCCEEDED(layer->QueryInterface(IID_PPV_ARGS(&context))) &&
+                    SUCCEEDED(layer->CreateCompatibleRenderTarget({width + 4 * s, 36 * s}, &stamp))) {
+                    stamp->BeginDraw();
+                    stamp->Clear(D2D1_COLOR_F{});
+                    stamp->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
+                    ComPtr<ID2D1SolidColorBrush> ink;
+                    stamp->CreateSolidColorBrush(color, &ink);
+                    stamp->DrawTextLayout({2 * s, 24 * s - line.baseline}, made.Get(), ink.Get());
+                    if (SUCCEEDED(stamp->EndDraw()) && SUCCEEDED(stamp->GetBitmap(&bitmap)) && SUCCEEDED(context->CreateEffect(CLSID_D2D1GaussianBlur, &blur))) {
+                        blur->SetInput(0, bitmap.Get());
+                        blur->SetValue(D2D1_GAUSSIANBLUR_PROP_STANDARD_DEVIATION, sigma);
+                        context->DrawImage(blur.Get(), D2D1_POINT_2F{x - 2 * s, base - 24 * s});
+                    }
+                } else {
+                    layer->DrawTextLayout({x, base - line.baseline}, made.Get(), pen.brush(color).Get());
+                }
+                x += width + opening;
+                i = stop - 1;
+            }
+        }
+        if (age < 1.1) {
+            const double run = age / 1.1;
+            const auto grown = static_cast<float>(run < .4 ? ease_out(run / .4) : 1 - ease_out((run - .4) / .6));
+            const float wide = (right - left) * grown;
+            pen.fill({run < .4 ? left : right - wide, base + 4 * s, wide, 2 * s}, tint(palette_.live));
+        }
+    }
+}
+
+void EditorWindow::paint_text(ID2D1DeviceContext* target, double time) {
+    paint_layer(target, time);
+    ComPtr<ID2D1Bitmap> bitmap;
+    if (!layer_ || FAILED(layer_->GetBitmap(&bitmap))) return;
+    const float s = unit(), offset = static_cast<float>(shift_);
+    const auto& area = box_.area();
+    const auto size = layer_->GetSize();
+    const D2D1_RECT_F source{0, static_cast<float>(area.top), size.width, static_cast<float>(area.bottom)};
+    const D2D1_RECT_F place{source.left, source.top + offset, source.right, source.bottom + offset};
+    target->SetTransform(D2D1::Matrix3x2F::Identity());
+
+    const float view = static_cast<float>(area.bottom - area.top);
+    const float content = box_.content_height() + 10 * s, at = static_cast<float>(box_.scroll());
+    const bool more = content > view + 2 * s;
+    if (more) {
+        const float above = at > 4 * s ? 20 * s / view : 0, below = at + view < content - 4 * s ? 28 * s / view : 0;
+        const auto fade = gradient(target, {0, place.top}, {0, place.bottom}, {{0, {0, 0, 0, above ? 0.f : 1.f}}, {above, {0, 0, 0, 1}},
+            {1 - below, {0, 0, 0, 1}}, {1, {0, 0, 0, below ? 0.f : 1.f}}});
+        target->PushLayer(D2D1_LAYER_PARAMETERS1{place, nullptr, D2D1_ANTIALIAS_MODE_ALIASED, D2D1::Matrix3x2F::Identity(), 1, fade.Get(), D2D1_LAYER_OPTIONS1_NONE}, nullptr);
+    }
+    if (scene_.mood == Mood::reviewing && (motion_ || frozen_) && !palette_.contrast) {
+        // Um brilho percorre o texto, porque o trabalho é nele.
+        const double turn = frozen_ ? .5 : 1.09 - 1.18 * std::fmod(time / 1.7, 1.);
+        const float w = static_cast<float>(area.right - area.left), h = view, sine = .9848f, cosine = .1736f;
+        const float wide = 2.6f * w, reach = (wide * sine + h * cosine) / 2;
+        const float cx = area.left - 1.6f * w * static_cast<float>(turn) + wide / 2, cy = place.top + h / 2;
+        const auto shine = gradient(target, {cx - reach * sine, cy - reach * cosine}, {cx + reach * sine, cy + reach * cosine},
+            {{.36f, tint(palette_.ink)}, {.47f, tint(palette_.live)}, {.53f, tint(palette_.live)}, {.64f, tint(palette_.ink)}});
+        target->SetAntialiasMode(D2D1_ANTIALIAS_MODE_ALIASED);
+        target->FillOpacityMask(bitmap.Get(), shine.Get(), D2D1_OPACITY_MASK_CONTENT_GRAPHICS, place, source);
+        target->SetAntialiasMode(D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
+    } else {
+        target->DrawBitmap(bitmap.Get(), place, 1, D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR, source);
+    }
+    if (more) {
+        target->PopLayer();
+        Pen pen(kit_, target);
+        const float length = std::max(24 * s, view * view / content), run = (view - length) * std::min(1.f, at / std::max(1.f, content - view));
+        const float x = (layout_.scroll.x + layout_.scroll.w - 8) * s;
+        pen.fill({x, place.top + run, 5 * s, length}, tint(palette_.dim, .7f), 2.5f * s);
+    }
+}
+
+void EditorWindow::bubbles(bool visible) {
+    const float s = unit();
+    const auto area = work();
+    const auto prepare = [&](std::unique_ptr<Bubble>& bubble, bool wanted, float width, float height, float margin, LONG x, LONG below, LONG above, float gap, auto paint) {
+        if (!visible || !wanted) {
+            if (bubble) ShowWindow(bubble->window, SW_HIDE);
+            return;
+        }
+        if (!bubble) {
+            bubble = std::make_unique<Bubble>(kit_);
+            if (!bubble->create(window_, options_.screen)) { bubble.reset(); return; }
+        }
+        const LONG w = std::lround(width * s), h = std::lround(height * s), m = std::lround(margin * s), g = std::lround(gap * s);
+        x = std::max(area.left, std::min(x, area.right - w));
+        // Sem espaço embaixo, vai para cima.
+        const LONG y = below + g + h <= area.bottom ? below + g : std::max(area.top, above - g - h);
+        bubble->rect = {x - m, y - m, x + w + m, y + h + m};
+        bubble->paint = [this, paint, margin](ID2D1DeviceContext* target) {
+            target->Clear(D2D1_COLOR_F{});
+            target->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
+            target->SetTransform(D2D1::Matrix3x2F(unit(), 0, 0, unit(), margin * unit(), margin * unit()));
+            Pen pen(kit_, target);
+            paint(pen);
+        };
+        if (frozen_) return;
+        const auto& r = bubble->rect;
+        SetWindowPos(bubble->window, HWND_TOPMOST, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        if (options_.screen) bubble->surface.present(r.right - r.left, r.bottom - r.top, bubble->paint);
+    };
+    const bool noted = scene_.note && !compact();
+    float note_width = 0;
+    if (noted) {
+        const auto& note = *scene_.note;
+        note_width = 68 + std::max(kit_.width(note.title, button_type), kit_.width(note.detail, hint_type)) +
+            (note.button.empty() ? 0 : 22 + kit_.width(note.button, button_type));
+    }
+    prepare(note_, noted, note_width, 66, 0, to_.left, to_.bottom, to_.top, 12, [this, note = scene_.note, note_width](Pen& pen) {
+        const auto ink = tint(palette_.inverted);
+        pen.fill({0, 0, note_width, 66}, tint(palette_.inverse), 14);
+        pen.icon(note->glyph, 16, 22, 20, ink);
+        pen.text(note->title, {50, 11, note_width, 22.5f}, button_type, ink);
+        pen.text(note->detail, {50, 33.5f, note_width, 19.5f}, hint_type, tint(palette_.inverted, .82f));
+        if (!note->button.empty()) {
+            const float wide = kit_.width(note->button, button_type), x = note_width - 18 - wide;
+            pen.text(note->button, {x, 12, wide + 2, 40}, button_type, ink);
+            pen.fill({x, 41, wide, 1}, ink);
+        }
+        pen.fill({16, 64, note_width - 34, 2}, tint(palette_.live));
+    });
+
+    const bool consulted = scene_.consult && !compact() && scene_.consult->mark < scene_.marks.size();
+    float width = 0, height = 0, inner = 0, button = 0;
+    LONG x = 0, under = 0, over = 0;
+    if (consulted) {
+        const auto& consult = *scene_.consult;
+        button = kit_.width(L"Restaurar o original", strong_type) + 28;
+        inner = std::min(414 - 16 - button, std::max(21 + kit_.width(consult.reason, hint_type), kit_.width(consult.original, original_type) + 1));
+        width = 16 + inner + 16 + button + 10;
+        height = 10 + 19.5f + kit_.height(consult.original, original_type, inner) + 10;
+        box_.look();
+        const auto& range = scene_.marks[consult.mark].range;
+        const auto found = box_.pieces(static_cast<LONG>(range.begin), static_cast<LONG>(range.end));
+        if (!found.empty()) {
+            const auto& first = found.front();
+            x = to_.left + std::lround((first.left + first.right) / 2 - width * s / 2);
+            under = to_.top + std::lround(first.base + 5 * s);
+            over = to_.top + std::lround(first.base - 21.6f * s);
+        }
+    }
+    prepare(consult_, consulted, width, height, 40, x, under, over, 10, [this, consult = scene_.consult, width, height, inner, button](Pen& pen) {
+        const auto ink = tint(palette_.inverted);
+        pen.shadow({0, 0, width, height}, 12, 0, 12, 34, tint(0, .3f));
+        pen.fill({0, 0, width, height}, tint(palette_.inverse), 12);
+        pen.icon(scene_.marks[consult->mark].attention ? Glyph::warn : Glyph::spark, 16, 12.25f, 15, ink);
+        pen.text(consult->reason, {37, 10, inner, 19.5f}, hint_type, ink);
+        pen.paragraph(consult->original, {16, 29.5f, inner, height}, original_type, ink, true);
+        const Box box{width - 10 - button, (height - 40) / 2, button, 40};
+        pen.fill(box, tint(palette_.inverted), 8);
+        pen.text(L"Restaurar o original", box, strong_type, tint(palette_.inverse), true);
+    });
+}
+
+std::vector<EditorWindow::Shot> EditorWindow::still(const Scene& scene, std::vector<float> history, double time) {
+    frozen_ = true;
+    history_ = std::move(history);
+    settle_ = scene.mood == Mood::recording || scene.mood == Mood::opening || history_.size() <= 4 ? 0.f : 1.f;
+    level_ = scene.level;
+    swing_ = scene.mood == Mood::recording ? .05f + level_ : scene.mood == Mood::opening ? .05f : 0.f;
+    adopt(scene, false);
+    bubbles(true);
+    std::vector<Shot> shots(1);
+    shots[0].at = {to_.left, to_.top};
+    const auto draw = [&](Surface& surface, const RECT& r, Image& image, auto paint) { return surface.picture(r.right - r.left, r.bottom - r.top, image, paint); };
+    if (!draw(surface_, to_, shots[0].image, [&](ID2D1DeviceContext* target) { paint(target, time); })) shots.clear();
+    for (const auto& [bubble, wanted] : {std::pair(note_.get(), scene.note && !compact()), std::pair(consult_.get(), scene.consult.has_value())}) {
+        if (!bubble || !wanted || shots.empty()) continue;
+        Shot shot{{}, {bubble->rect.left, bubble->rect.top}};
+        if (draw(bubble->surface, bubble->rect, shot.image, bubble->paint)) shots.push_back(std::move(shot));
+    }
+    layer_.Reset();
+    owner_ = nullptr;
+    frozen_ = false;
+    return shots;
+}
+POINT EditorWindow::middle(Command command) const {
+    const auto part = command == Command::main ? Part::main : command == Command::confirm ? Part::confirm : command == Command::none ? Part::mini : Part::card;
+    POINT point{-1, -1};
+    for (const auto& h : layout_.hits)
+        if (h.part == part) point = {std::lround((h.box.x + h.box.w / 2) * unit()), std::lround((h.box.y + h.box.h / 2) * unit())};
+    return point;
+}
+
+const EditorWindow::Hit* EditorWindow::hit(POINT point) const {
+    const float x = point.x / unit(), y = (point.y - shift_) / unit();
+    for (const auto& h : layout_.hits) if (h.box.contains(x, y)) return &h;
+    return nullptr;
+}
+
+// Liga um ponto da linha do tempo à palavra. É uma estimativa pela posição no texto, como no protótipo.
+std::optional<EditorWindow::Spot> EditorWindow::word(float ratio) const {
+    const auto& text = scene_.text;
+    const auto total = static_cast<LONG>(text.size());
+    if (!total) return {};
+    LONG at = std::clamp(static_cast<LONG>(ratio * total), 0L, total - 1);
+    while (at > 0 && blank(text[at])) --at;
+    if (blank(text[at])) return {};
+    LONG begin = at, end = at;
+    while (begin > 0 && !blank(text[begin - 1])) --begin;
+    while (end < total && !blank(text[end])) ++end;
+    return Spot{begin, end, (begin + end) / 2.f / total, static_cast<float>(end - begin) / total};
+}
+void EditorWindow::hover(POINT point, bool inside) {
+    const auto before = over_ ? static_cast<int>(over_->part) * 16 + over_->index : -1;
+    const auto old = spot_;
+    inside_ = inside;
+    over_.reset();
+    spot_.reset();
+    tip_ = false;
+    if (inside) {
+        if (const auto* found = hit(point); found && found->enabled) over_ = *found;
+        const float x = point.x / unit(), y = (point.y - shift_) / unit();
+        const bool settled = !live() && scene_.mood != Mood::transcribing && history_.size() > 4 && !compact();
+        if (settled && !over_ && layout_.wave.contains(x, y)) {
+            spot_ = word(std::clamp((x - 24) / (layout_.wave.w - 48), 0.f, 1.f));
+            tip_ = spot_.has_value();
+        } else if (settled && !over_ && layout_.scroll.contains(x, y) && !options_.typing) {
+            const auto at = box_.character({point.x, point.y - shift_});
+            if (at < static_cast<LONG>(scene_.text.size())) spot_ = word((at + .5f) / scene_.text.size());
+        }
+    }
+    const auto after = over_ ? static_cast<int>(over_->part) * 16 + over_->index : -1;
+    const bool lit = old.has_value() != spot_.has_value() || (old && spot_ && old->begin != spot_->begin);
+    if (lit) {
+        stale_ = true;
+        if (tip_) {
+            // A palavra apontada fica à vista.
+            POINTL place_at{};
+            box_.send(EM_POSFROMCHAR, reinterpret_cast<WPARAM>(&place_at), spot_->begin);
+            const auto& area = box_.area();
+            const auto line = std::lround(32 * unit());
+            if (place_at.y < area.top || place_at.y + line > area.bottom) box_.scroll(box_.scroll() + place_at.y - area.top - std::lround(40 * unit()));
+        }
+    }
+    if (lit || before != after) InvalidateRect(window_, nullptr, FALSE);
+    animate();
+}
+
+void EditorWindow::toggle() {
+    look_.compact = !look_.compact;
+    over_.reset();
+    spot_.reset();
+    stale_ = true;
+    adopt(scene_, true);
+    bubbles(true);
+    InvalidateRect(window_, nullptr, FALSE);
+    animate();
+    if (keep) keep(look_);
+}
+void EditorWindow::press(const Hit& found) {
+    const auto send = [&](Command command) { if (ask && command != Command::none) ask(command, scene_.generation); };
+    switch (found.part) {
+    case Part::main: send(Command::main); break;
+    case Part::confirm: send(Command::confirm); break;
+    case Part::card: if (scene_.card) send(scene_.card->command); break;
+    case Part::mini: case Part::alert: toggle(); break;
+    default: break;
+    }
+}
+
+// O laço modal do Windows ativaria a janela. Arrastar e redimensionar são próprios.
+void EditorWindow::pull(int x, int y) {
+    const float s = unit();
+    const LONG middle = (start_.left + start_.right) / 2;
+    if (grip_ == HTCAPTION) {
+        look_.anchor = std::array<int, 2>{middle + x, start_.top + y};
+    } else {
+        const float width = (start_.right - start_.left) / s;
+        const bool left = grip_ == HTLEFT || grip_ == HTBOTTOMLEFT, right = grip_ == HTRIGHT || grip_ == HTBOTTOMRIGHT;
+        if (left || right) {
+            look_.width = std::clamp(static_cast<int>(std::lround(width + (left ? -x : x) / s)), 380, 900);
+            const auto grown = std::lround((look_.width - width) * s / 2);
+            look_.anchor = std::array<int, 2>{middle + (left ? -grown : grown), start_.top};
+        }
+        if (grip_ != HTLEFT && grip_ != HTRIGHT) {
+            const float text = (start_.bottom - start_.top) / s - layout_.rest;
+            look_.height = std::clamp(static_cast<int>(std::lround(text + y / s)), 72, 560);
+            if (!look_.anchor) look_.anchor = std::array<int, 2>{middle, start_.top};
+        }
+    }
+    stale_ = true;
+    arrange(false);
+    bubbles(true);
+    InvalidateRect(window_, nullptr, FALSE);
+}
+
+LRESULT CALLBACK EditorWindow::route(HWND window, UINT message, WPARAM w, LPARAM l) {
+    if (message == WM_NCCREATE)
+        SetWindowLongPtrW(window, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(reinterpret_cast<CREATESTRUCTW*>(l)->lpCreateParams));
+    auto* self = reinterpret_cast<EditorWindow*>(GetWindowLongPtrW(window, GWLP_USERDATA));
+    if (!self) return DefWindowProcW(window, message, w, l);
+    if (message == WM_NCDESTROY) {
+        self->window_ = nullptr;
+        SetWindowLongPtrW(window, GWLP_USERDATA, 0);
+        return DefWindowProcW(window, message, w, l);
+    }
+    if (!self->window_) self->window_ = window;
+    return self->handle(message, w, l);
+}
+
+LRESULT EditorWindow::handle(UINT message, WPARAM w, LPARAM l) {
+    const auto standard = [&] { return DefWindowProcW(window_, message, w, l); };
+    if (message == WM_NCCALCSIZE) return w ? 0 : standard();
+    if (message == WM_GETMINMAXINFO) {
+        // A abertura começa como um fio. O limite do Windows impediria.
+        auto* limits = reinterpret_cast<MINMAXINFO*>(l);
+        limits->ptMinTrackSize = {1, 1};
+        limits->ptMaxTrackSize = {8000, 8000};
+        return 0;
+    }
+    if (!root_) return standard();
+    const auto client = [&](bool screen) {
+        POINT p{GET_X_LPARAM(l), GET_Y_LPARAM(l)};
+        if (screen) ScreenToClient(window_, &p);
+        return p;
+    };
+    const auto track = [&](DWORD flags) {
+        TRACKMOUSEEVENT event{sizeof(event), TME_LEAVE | flags, window_, 0};
+        TrackMouseEvent(&event);
+    };
+    switch (message) {
+    case WM_NCACTIVATE:
+        // Sem isto o Windows troca o fundo translúcido por cor sólida quando a janela está inativa.
+        return DefWindowProcW(window_, message, TRUE, -1);
+    case WM_ACTIVATE:
+        if (LOWORD(w) != WA_INACTIVE) ++activations;
+        return standard();
+    case WM_MOUSEACTIVATE:
+        return MA_NOACTIVATE;
+    case WM_NCHITTEST: {
+        const auto p = client(true);
+        if (hit(p)) return HTCLIENT;
+        RECT r{};
+        GetClientRect(window_, &r);
+        const int border = std::lround(edge * unit());
+        if (!compact()) {
+            const bool left = p.x < border, right = p.x >= r.right - border, low = p.y >= r.bottom - border;
+            if (low) return left ? HTBOTTOMLEFT : right ? HTBOTTOMRIGHT : HTBOTTOM;
+            if (left) return HTLEFT;
+            if (right) return HTRIGHT;
+        }
+        const float x = p.x / unit(), y = (p.y - shift_) / unit();
+        if (!compact() && (layout_.wave.contains(x, y) || layout_.scroll.contains(x, y))) return HTCLIENT;
+        return HTCAPTION;
+    }
+    case WM_NCLBUTTONDOWN:
+        if (w != HTCAPTION && w != HTLEFT && w != HTRIGHT && w != HTBOTTOM && w != HTBOTTOMLEFT && w != HTBOTTOMRIGHT) return standard();
+        slide(1e18);
+        grip_ = w;
+        before_ = look_;
+        GetCursorPos(&grab_);
+        GetWindowRect(window_, &start_);
+        SetCapture(window_);
+        return 0;
+    case WM_NCLBUTTONDBLCLK: case WM_NCRBUTTONDOWN: case WM_NCRBUTTONUP:
+        return 0;
+    case WM_NCMOUSEMOVE:
+        track(TME_NONCLIENT);
+        hover(client(true), true);
+        return standard();
+    case WM_LBUTTONDOWN: case WM_LBUTTONDBLCLK: {
+        const auto p = client(false);
+        if (const auto* found = hit(p)) {
+            if (found->enabled) {
+                down_ = *found;
+                SetCapture(window_);
+                InvalidateRect(window_, nullptr, FALSE);
+            }
+            return 0;
+        }
+        if (!options_.typing) return 0;
+        // Só em bancada, até D5.
+        if (GetForegroundWindow() != window_) SetForegroundWindow(window_);
+        SetFocus(window_);
+        return box_.send(message, w, l);
+    }
+    case WM_MOUSEMOVE:
+        if (grip_) {
+            POINT p{};
+            GetCursorPos(&p);
+            if (p.x != grab_.x || p.y != grab_.y || !(look_ == before_)) pull(p.x - grab_.x, p.y - grab_.y);
+            return 0;
+        }
+        track(0);
+        hover(client(false), true);
+        return options_.typing && !down_ ? box_.send(message, w, l) : 0;
+    case WM_LBUTTONUP:
+        if (grip_) {
+            ReleaseCapture();
+            return 0;
+        }
+        if (down_) {
+            const auto chosen = *down_;
+            const auto* found = hit(client(false));
+            ReleaseCapture();
+            if (found && found->part == chosen.part && found->index == chosen.index && found->enabled) press(chosen);
+            return 0;
+        }
+        return options_.typing ? box_.send(message, w, l) : 0;
+    case WM_CAPTURECHANGED:
+        if (grip_) {
+            grip_ = 0;
+            if (!(look_ == before_) && keep) keep(look_);
+        }
+        if (down_) {
+            down_.reset();
+            InvalidateRect(window_, nullptr, FALSE);
+        }
+        return 0;
+    case WM_MOUSELEAVE: case WM_NCMOUSELEAVE: {
+        POINT p{};
+        RECT r{};
+        GetCursorPos(&p);
+        GetWindowRect(window_, &r);
+        const bool still_in = PtInRect(&r, p) && WindowFromPoint(p) == window_;
+        ScreenToClient(window_, &p);
+        hover(p, still_in);
+        return 0;
+    }
+    case WM_MOUSEWHEEL:
+        if (compact()) return 0;
+        box_.scroll(box_.scroll() - MulDiv(GET_WHEEL_DELTA_WPARAM(w), std::lround(96 * unit()), WHEEL_DELTA));
+        InvalidateRect(window_, nullptr, FALSE);
+        return 0;
+    case WM_SETCURSOR:
+        if (LOWORD(l) == HTCLIENT) {
+            POINT p{};
+            GetCursorPos(&p);
+            ScreenToClient(window_, &p);
+            const auto* found = hit(p);
+            SetCursor(LoadCursorW(nullptr, found && found->enabled ? IDC_HAND : IDC_ARROW));
+            return TRUE;
+        }
+        return standard();
+    case WM_DPICHANGED: case WM_DISPLAYCHANGE: case WM_SYSCOLORCHANGE: case WM_SETTINGCHANGE: case WM_THEMECHANGED: case WM_DWMCOMPOSITIONCHANGED:
+        // Uma janela parada não recebe WM_DPICHANGED. As outras mensagens também conferem a escala.
+        // Durante o arrasto, a troca de monitor já é medida a cada passo.
+        if (!grip_) {
+            refresh();
+            bubbles(IsWindowVisible(window_) != FALSE);
+        }
+        InvalidateRect(window_, nullptr, FALSE);
+        return message == WM_DPICHANGED ? 0 : standard();
+    case WM_GETOBJECT:
+        if (static_cast<long>(l) == UiaRootObjectId) return UiaReturnRawElementProvider(window_, w, l, root_);
+        return standard();
+    case WM_SETFOCUS:
+        box_.focus(true);
+        box_.send(message, w, l);
+        return 0;
+    case WM_KILLFOCUS:
+        box_.send(message, w, l);
+        box_.focus(false);
+        return 0;
+    case WM_ERASEBKGND: return 1;
+    case WM_PAINT: {
+        PAINTSTRUCT area{};
+        BeginPaint(window_, &area);
+        EndPaint(window_, &area);
+        present();
+        return 0;
+    }
+    case WM_CLOSE: return 0;
+    case WM_DESTROY:
+        UiaReturnRawElementProvider(window_, 0, 0, nullptr);
+        return 0;
+    case WM_TIMER:
+        if (w == frame_timer) {
+            tick();
+            return 0;
+        }
+        [[fallthrough]];
+    case WM_KEYDOWN: case WM_KEYUP: case WM_CHAR: case WM_DEADCHAR: case WM_SYSKEYDOWN: case WM_SYSKEYUP: case WM_SYSCHAR:
+    case WM_UNICHAR: case WM_IME_STARTCOMPOSITION: case WM_IME_COMPOSITION: case WM_IME_ENDCOMPOSITION: case WM_IME_NOTIFY: case WM_IME_CHAR:
+    case WM_IME_REQUEST: case WM_IME_SETCONTEXT: case WM_IME_SELECT: {
+        if (!options_.typing) return standard();
+        if (message == WM_KEYDOWN) received = Clock::now();
+        LRESULT result = 0;
+        const int edits = box_.changes;
+        const bool used = box_.route(message, w, l, result);
+        if (box_.changes != edits) {
+            measure();
+            if (const auto next = destined(); !EqualRect(&next, &to_)) arrange(true);
+            animate();
+        }
+        if (box_.dirty) InvalidateRect(window_, nullptr, FALSE);
+        return used ? result : standard();
+    }
+    default:
+        return standard();
+    }
+}
+} // namespace enuncy

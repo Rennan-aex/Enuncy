@@ -1,5 +1,6 @@
 #include "host.hpp"
 #include "core.hpp"
+#include "editor_window.hpp"
 #include "settings.hpp"
 #include "shortcuts.hpp"
 #include <algorithm>
@@ -13,7 +14,10 @@ namespace {
 constexpr wchar_t window_class[] = L"Enuncy.Host";
 constexpr UINT callback = WM_APP + 1;
 constexpr UINT shortcut = WM_APP + 2;
+// Botão da janela do editor. wParam traz o pedido e lParam a geração da cena.
+constexpr UINT request = WM_APP + 3;
 constexpr UINT toggle = 1, quit = 2, startup = 3, pause = 4, unload = 5, discard = 6, recover = 7, preview = 8;
+constexpr UINT themes = 9;
 
 // O fim do texto, que é a parte mais recente. breaks conserva as quebras de linha.
 std::wstring tail(std::string_view text, std::size_t longest, bool breaks) {
@@ -44,13 +48,28 @@ struct Host {
     Shortcuts input{Keys{shell.bind, shell.release}, shell.memory, shell.speech};
     Buttons buttons{};
     HWND indicator{};
+    // Só no modo local. Nos testes sem motor real, o indicador simples continua.
+    std::unique_ptr<EditorWindow> editor{};
+    Composer composer{};
+    LookFile look{};
 
     bool local() const { return !shell.speech.model.empty(); }
     std::wstring title() const { return L"Enuncy LOCAL | " + shell.speech.model + L" | nada é enviado"; }
 
     // Falso quando o usuário pode não estar vendo o estado do microfone.
-    bool display() const {
+    bool display() {
         if (!indicator) return !shell.source;
+        // O título repete o estado em texto, para ferramentas e auditoria. A cena desenha a janela.
+        const bool written = describe();
+        if (!editor) return written && IsWindowVisible(indicator);
+        return editor->show(composer.compose(input)) && written;
+    }
+    // Antes de abrir a fonte. Em repouso a janela está escondida e aparece aqui.
+    bool reveal() {
+        if (!editor || input.situation().active) return display();
+        return describe() && editor->show(opening_scene());
+    }
+    bool describe() const {
         wchar_t text[256]{};
         if (const auto* capture = input.capture()) {
             const auto& view = capture->view();
@@ -69,11 +88,11 @@ struct Host {
             else if (!glimpse.text().empty()) shown += L"\nPrévia: " + tail(glimpse.text(), 240, false);
             // Só no modo local o texto vem da fala.
             if (local()) if (const auto said = input.transcript(); !said.empty()) shown += L"\n\n" + tail(said, 600, true);
-            return shell.indicate(indicator, shown.c_str()) && IsWindowVisible(indicator);
+            return shell.indicate(indicator, shown.c_str());
         } else {
             swprintf_s(text, L"Enuncy TESTE | %s | Confirmações: %u", input.status(), input.confirmations());
         }
-        return shell.indicate(indicator, text) && IsWindowVisible(indicator);
+        return shell.indicate(indicator, text);
     }
 
     void update_worker() {
@@ -83,11 +102,23 @@ struct Host {
         if (!display() && shell.source) input.interrupt(CaptureError::indicator);
     }
 
-    bool allowed(Action action) const {
+    bool allowed(Action action) {
         // Não abre o microfone sem indicador. Pausar e cancelar continuam disponíveis.
         const auto* capture = input.capture();
         const bool opens = action == Action::start || action == Action::pause;
-        return !capture || capture->active() || !opens || display();
+        return !capture || capture->active() || !opens || reveal();
+    }
+
+    void remember(const Look& next) { if (!look.save(next)) failed = true; }
+
+    // Os botões da janela pedem as mesmas ações dos atalhos, com as mesmas regras.
+    void obey(Command command, unsigned generation) {
+        if (generation != input.generation() || menu_open || !input.situation().active) return;
+        const auto action = command == Command::confirm ? Action::confirm :
+            command == Command::main && input.situation().opening ? Action::cancel : Action::pause;
+        if (command == Command::recover) input.recover();
+        else if (allowed(action)) input.execute(action, reinterpret_cast<Id>(shell.foreground()), GetTickCount64());
+        update_worker();
     }
 
     void configure(const Settings& next) {
@@ -125,6 +156,15 @@ struct Host {
         const UINT flags = busy || blocked ? MF_GRAYED : MF_STRING;
         const bool suspended = settings.suspended;
         const auto popup = CreatePopupMenu();
+        // Pertence ao menu e é destruído com ele.
+        HMENU theme = editor ? CreatePopupMenu() : nullptr;
+        if (theme) {
+            AppendMenuW(theme, MF_STRING, themes, L"Seguir o &Windows");
+            AppendMenuW(theme, MF_STRING, themes + 1, L"&Claro");
+            AppendMenuW(theme, MF_STRING, themes + 2, L"&Escuro");
+            const auto chosen = themes + static_cast<UINT>(editor->look().theme);
+            CheckMenuRadioItem(theme, themes, themes + 2, chosen, MF_BYCOMMAND);
+        }
         if (!popup ||
             !AppendMenuW(popup, MF_GRAYED, 0, local() ? title().c_str() : shell.source ?
                 L"Enuncy — teste local com microfone, sem envio" : L"Enuncy — teste sem áudio ou envio") ||
@@ -139,9 +179,10 @@ struct Host {
                          pause, L"Exigir &pausa para confirmar") ||
             (shell.source && !AppendMenuW(popup, MF_STRING | (shell.preview ? MF_CHECKED : 0),
                                           preview, L"&Mostrar prévia durante a fala")) ||
+            (theme && !AppendMenuW(popup, MF_POPUP, reinterpret_cast<UINT_PTR>(theme), L"&Tema")) ||
             !AppendMenuW(popup, flags | (shell.test_profile ? MF_GRAYED : 0) | (settings.startup ? MF_CHECKED : 0),
                          startup, L"&Iniciar com Windows") ||
-            (input.recoverable() && !AppendMenuW(popup, MF_STRING, recover, L"&Transcrever trecho sem detector de fala")) ||
+            (input.recoverable() && !AppendMenuW(popup, MF_STRING, recover, L"Transcrever trecho sem &detector de fala")) ||
             ((input.retained() || input.omitted()) && !AppendMenuW(popup, MF_STRING, discard, L"&Descartar trecho sem texto")) ||
             !AppendMenuW(popup, MF_STRING, unload, L"&Liberar auxiliares") ||
             !AppendMenuW(popup, MF_STRING, quit, L"S&air")) {
@@ -181,6 +222,11 @@ struct Host {
         if (choice == preview) {
             shell.preview = !shell.preview;
             input.use_preview(shell.preview);
+        }
+        if (editor && choice >= static_cast<BOOL>(themes) && choice <= static_cast<BOOL>(themes + 2)) {
+            editor->theme(static_cast<Theme>(choice - themes));
+            failed = false;
+            remember(editor->look());
         }
         if (choice == quit) {
             close(0);
@@ -248,6 +294,10 @@ LRESULT CALLBACK dispatch(HWND window, UINT message, WPARAM w, LPARAM l) {
             }
             return 0;
         }
+        if (message == request) {
+            host->obey(static_cast<Command>(w), static_cast<unsigned>(l));
+            return 0;
+        }
         if (message == WM_TIMER && w == 1) {
             // Sem indicador, uma retomada que espera a drenagem não abre a fonte.
             if (host->input.resuming() && !host->display()) host->input.stay();
@@ -309,11 +359,18 @@ int serve(Host& host, HINSTANCE module) {
     wcscpy_s(icon.szTip, L"Enuncy");
     HHOOK hook{};
     if (icon.hIcon && host.install()) {
-        if (host.shell.test_profile) {
+        if (host.shell.test_profile && host.local()) {
+            host.look = LookFile(host.shell.look);
+            host.editor = std::make_unique<EditorWindow>();
+            host.editor->ask = [window](Command command, unsigned generation) { PostMessageW(window, request, static_cast<WPARAM>(command), generation); };
+            host.editor->keep = [&host](const Look& look) { host.remember(look); };
+            if (host.editor->create(host.look.current())) host.indicator = host.editor->window();
+            else host.close(1);
+        } else if (host.shell.test_profile) {
             host.indicator = CreateWindowExW(WS_EX_TOPMOST | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW,
-                L"STATIC", L"", WS_POPUP | WS_VISIBLE | WS_BORDER | (host.local() ? SS_LEFT : SS_CENTER) |
+                L"STATIC", L"", WS_POPUP | WS_VISIBLE | WS_BORDER | SS_CENTER |
                     (host.shell.source ? SS_NOPREFIX : SS_CENTERIMAGE),
-                20, 20, host.shell.source ? 900 : 500, host.local() ? 220 : host.shell.source ? 84 : 44, nullptr, nullptr, module, nullptr);
+                20, 20, host.shell.source ? 900 : 500, host.shell.source ? 84 : 44, nullptr, nullptr, module, nullptr);
             if (!host.indicator) host.close(1);
         }
         if (!host.closing && (host.shell.test_profile || (host.preferences && host.preferences->writable()))) {
@@ -344,7 +401,8 @@ int serve(Host& host, HINSTANCE module) {
     receiver = nullptr;
     if (hook) UnhookWindowsHookEx(hook);
     host.input.disable();
-    if (host.indicator) DestroyWindow(host.indicator);
+    if (host.editor) host.editor.reset();
+    else if (host.indicator) DestroyWindow(host.indicator);
     host.shell.notify(NIM_DELETE, &icon);
     DestroyWindow(window);
     return host.result;
@@ -356,6 +414,8 @@ int run_host(Shell shell, Preferences* preferences) {
     if (!lock) return 1;
     int result = 0;
     if (GetLastError() != ERROR_ALREADY_EXISTS) {
+        // A janela do editor segue a escala de cada monitor. Vale para as janelas criadas daqui em diante.
+        const auto before = shell.speech.model.empty() ? nullptr : SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
         Host host{shell, shell.register_message(L"TaskbarCreated")};
         host.preferences = preferences;
         if (preferences) host.settings = preferences->current();
@@ -372,6 +432,7 @@ int run_host(Shell shell, Preferences* preferences) {
             core.stop();
             UnregisterClassW(window_class, wc.hInstance);
         }
+        if (before) SetThreadDpiAwarenessContext(before);
     }
     CloseHandle(lock);
     return result;

@@ -20,6 +20,7 @@ A voz é um fio. Durante a gravação ele vibra como uma corda. Na pausa, assent
 | Linha em repouso | `#dfe2e7` | `#34373c` |
 | Botão e aviso | `#f0f2f5` | `#2a2d31` |
 | Voz, gravação e chegada do texto | `#e0361f` | `#ff6a52` |
+| Só a palavra **Gravando** | `#c2182b` | `#ff6a52` |
 | Reformulação, foco e revisão ligada | `#0b63d8` | `#78b0ff` |
 | **Atenção, em laranja** | `#be4100` | `#ff9d52` |
 | Seleção e trecho consultado | `#cfe1fb` | `#1f447a` |
@@ -34,7 +35,7 @@ Em pixels a 100% de escala.
 
 | Item | Valor |
 | --- | --- |
-| Janela | 660 de largura, cantos de 18, desfoque de 28 atrás |
+| Janela | 660 de largura, cantos, sombra e desfoque do Windows. O protótipo usa 18 e 28 |
 | Redimensionar | De 380 a 900 de largura. O texto cresce até 250 de altura e depois rola |
 | Texto | Segoe UI Variable, 20, entrelinha de 1,6 |
 | Topo e dicas | 14 e 13 |
@@ -70,7 +71,7 @@ Com as animações desligadas no Windows, tudo aparece direto no estado final.
 | Correções | Contador que leva à próxima. Consulta com o original e restauração | Só ao abrir |
 | Erro | Cartão com o que houve, o que fazer e um botão. O texto continua visível | Cresce e mostra o triângulo à esquerda. Clicar abre o aviso. O cartão nunca aparece aqui |
 | Rascunhos | Traços na lateral esquerda, que se abrem em lista | Só ao abrir |
-| Tempo acabando | **restam 30 s** no lugar da contagem de palavras | A definir em D4 |
+| Tempo acabando | **restam 30 s** no lugar da contagem de palavras | **30 s** em laranja, à esquerda do fio |
 | Conquista, texto inserido e palavra aprendida | Nota escura embaixo da janela, com um fio vermelho | O texto ocupa o lugar do fio por alguns segundos |
 | Comando de voz | Nota curta embaixo da janela, também durante a gravação | Não interrompe o fio |
 
@@ -91,12 +92,19 @@ Feita no Edge, com um roteiro automático e leitura das telas. São 60 verifica�
 | Texto secundário | 5,2 | 6,1 |
 | Azul | 4,7 | 6,2 |
 | Laranja | 4,5 | 6,7 |
-| Vermelho | **3,8** | 4,9 |
+| Vermelho | **3,8** no fio e no cursor, 5,2 na palavra **Gravando** | 4,9 |
 
-**Pendências para D4**
+**Decisões de 23/12/2026, antes da D4**
 
-- No tema claro, a palavra **Gravando** em vermelho tem de 3,8 a 4,5 e não atinge sempre os 4,5 pedidos para texto. No fio e no cursor, o limite é 3 e passa. Propor a Rennan escurecer só essa palavra.
-- O laranja fica próximo do vermelho da gravação. O ondulado, os ícones e os textos já os distinguem. Conferir na janela real se os dois continuam fáceis de separar.
-- Decidir o tema inicial. A recomendação é seguir o do Windows.
-- A [D2](../plans/d0.md#resultado-de-d2) mediu a janela real. O fundo aprovado, quase opaco, deixa passar pouco do que está atrás. Os cantos que o Windows oferece são menores que os 18 aprovados, e o sublinhado precisa de desenho próprio. Mostrar a Rennan antes de D4.
-- Narrador, alto contraste do Windows e uso só por teclado precisam ser testados na janela real.
+Rennan aprovou os seis pontos em aberto. Onde divergem do protótipo, valem estes.
+
+1. No tema claro, só a palavra **Gravando** escurece para `#c2182b`. O fio, o cursor e o resto não mudam.
+2. O laranja da atenção continua o mesmo.
+3. O tema inicial segue o do Windows. A pessoa também pode fixar claro ou escuro pelo botão direito no ícone da bandeja, sem mudar o tema do computador. Não há botão para isso na janela.
+4. Os cantos, a sombra e o desfoque são os do Windows.
+5. O fundo continua 93% opaco no claro e 92% no escuro.
+6. No modo pequeno, o tempo acabando aparece em laranja à esquerda do fio.
+
+**Pendências**
+
+- Narrador e uso só por teclado precisam de uma pessoa na janela real, em D5 e D10.
