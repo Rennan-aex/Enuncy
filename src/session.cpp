@@ -23,11 +23,10 @@ bool waiting(const Draft& draft) {
 
 void Session::refresh(Draft& draft) {
     draft.original.clear();
-    draft.editable = draft.base;
+    draft.editable = narrow(draft.document.text());
     if (draft.task && draft.task->engine == Engine::speech) draft.task.reset();
     for (const auto& segment : draft.segments) {
         draft.original += segment.text;
-        if (segment.shown) draft.editable += segment.text;
         if (segment.waiting && (!draft.task || draft.task->id < segment.task.id)) draft.task = segment.task;
     }
 }
@@ -75,6 +74,7 @@ void Session::start(Id now_ms) {
     active().destination = focus_;
     active().notice = false;
     invalidate(Phase::dictating);
+    slot_ = active().document.reserve();
     begin_ms_ = now_ms;
     voiced_ = false;
 }
@@ -87,8 +87,13 @@ bool Session::pause(Id now_ms) {
     auto& d = active();
     if (d.phase != Phase::dictating || now_ms < begin_ms_) return false;
     d.phase = Phase::paused;
-    if (!voiced_) return false;
-    d.segments.push_back({Task{next_task_++, active_, d.version, begin_ms_, now_ms, Engine::speech}});
+    if (!voiced_) {
+        d.document.release(slot_);
+        return false;
+    }
+    Segment segment{Task{next_task_++, active_, d.version, begin_ms_, now_ms, Engine::speech}};
+    segment.slot = slot_;
+    d.segments.push_back(std::move(segment));
     refresh(d);
     return true;
 }
@@ -98,6 +103,7 @@ void Session::resume(Id now_ms, bool seen) {
     if (phase != Phase::editing && phase != Phase::reviewing && phase != Phase::paused) return;
     invalidate(Phase::dictating);
     if (seen) active().notice = false;
+    slot_ = active().document.reserve();
     begin_ms_ = now_ms;
     voiced_ = false;
 }
@@ -111,7 +117,9 @@ bool Session::retry(Id begin_ms, Id end_ms, bool whole) {
     });
     if (it == segments.end()) return false;
     // Pedido depois de uma edição, o texto volta também ao editável.
-    *it = {Task{next_task_++, active_, current().version + 1, begin_ms, end_ms, Engine::speech, whole}};
+    it->task = Task{next_task_++, active_, current().version + 1, begin_ms, end_ms, Engine::speech, whole};
+    it->waiting = true;
+    active().document.reopen(it->slot);
     invalidate(Phase::paused);
     // Repetir é a decisão que o aviso pedia.
     active().notice = false;
@@ -119,20 +127,52 @@ bool Session::retry(Id begin_ms, Id end_ms, bool whole) {
 }
 
 void Session::edit(std::string text) {
-    const auto phase = current().phase;
-    if (phase == Phase::idle || phase == Phase::dictating) return;
+    if (!editing()) return;
     auto& d = active();
-    d.base = std::move(text);
+    d.document.rewrite(widen(text));
     for (auto& segment : d.segments) segment.shown = false;
     invalidate(Phase::editing);
 }
 
+bool Session::changed(bool done) {
+    if (done) invalidate(Phase::editing);
+    return done;
+}
+
+bool Session::replace(Range range, std::wstring_view text) {
+    return editing() && changed(active().document.replace(range, text));
+}
+
+bool Session::restore(Id highlight) {
+    return editing() && changed(active().document.restore(highlight));
+}
+
+bool Session::undo() { return editing() && changed(active().document.undo()); }
+
+bool Session::redo() { return editing() && changed(active().document.redo()); }
+
+bool Session::select_text(Range range) { return active().document.select(range); }
+
+std::optional<Id> Session::suggest(Range range, std::wstring_view original, std::wstring_view suggestion) {
+    auto& d = active();
+    if (!editing() || d.phase == Phase::pending || d.phase == Phase::cancelled) return {};
+    const auto id = d.document.suggest(range, original, suggestion);
+    if (id) {
+        ++d.version;
+        refresh(d);
+    }
+    return id;
+}
+
 void Session::abandon() {
-    if (current().phase == Phase::dictating) invalidate(Phase::editing);
+    if (current().phase != Phase::dictating) return;
+    active().document.release(slot_);
+    invalidate(Phase::editing);
 }
 
 void Session::interrupt() {
     if (current().phase != Phase::dictating && !current().task) return;
+    if (current().phase == Phase::dictating) active().document.release(slot_);
     for (auto& segment : active().segments) segment.waiting = false;
     invalidate(Phase::editing);
 }
@@ -145,7 +185,12 @@ void Session::hold(Id draft) {
 
 void Session::cancel() {
     if (current().phase == Phase::idle || current().phase == Phase::cancelled) return;
-    std::erase_if(active().segments, [](const Segment& s) { return s.waiting; });
+    auto& d = active();
+    if (d.phase == Phase::dictating) d.document.release(slot_);
+    std::erase_if(d.segments, [&](const Segment& s) {
+        if (s.waiting) d.document.release(s.slot);
+        return s.waiting;
+    });
     invalidate(Phase::cancelled);
 }
 
@@ -200,7 +245,11 @@ std::optional<SimulatedIntent> Session::complete(Task task, std::optional<std::s
     auto& segment = *std::find_if(d.segments.begin(), d.segments.end(),
                                   [&](const Segment& s) { return s.waiting && s.task == task; });
     segment.waiting = false;
-    if (useful) segment.text = std::move(*result);
+    if (useful) {
+        segment.text = std::move(*result);
+        segment.shown = d.document.fill(segment.slot, widen(segment.text));
+        d.document.release(segment.slot);
+    }
     refresh(d);
     if (!useful) {
         d.notice = true;

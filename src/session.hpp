@@ -1,5 +1,7 @@
 #pragma once
 
+#include "document.hpp"
+
 #include <cstdint>
 #include <map>
 #include <optional>
@@ -25,8 +27,10 @@ struct Segment {
     Task task;
     std::string text{};
     bool waiting = true;
-    // Falso depois de uma edição, que substitui o que já existia no texto editável.
-    bool shown = true;
+    // Verdadeiro quando o texto entrou no editável e nenhuma troca integral veio depois.
+    bool shown = false;
+    // Lugar em que foi ditado. Continua reservado depois de uma falha, para repetir.
+    Id slot = 0;
 };
 
 struct Draft {
@@ -37,8 +41,8 @@ struct Draft {
     // A tarefa pendente mais recente. Outros trechos podem estar em segments.
     std::optional<Task> task;
     std::vector<Segment> segments;
-    // Última edição. Só trechos posteriores a ela entram depois deste texto.
-    std::string base;
+    // Texto com cursor, histórico, lugares reservados e destaques. editable é a cópia em UTF-8.
+    Document document;
     // Um trecho falhou ou veio sem fala desde a última decisão. Impede confirmar enquanto houver espera.
     bool notice = false;
 };
@@ -65,7 +69,17 @@ public:
     void start(Id now_ms);
     // Verdadeiro se o trecho tem fala e aguarda transcrição.
     bool pause(Id now_ms);
+    // Substitui o texto inteiro. Trechos pendentes entram só no original.
     void edit(std::string text);
+    // Edições por intervalo. Trechos pendentes conservam o lugar. Recusadas durante a gravação.
+    bool replace(Range range, std::wstring_view text);
+    bool restore(Id highlight);
+    bool undo();
+    bool redo();
+    // O próximo ditado entra aqui. Não muda o texto nem a confirmação.
+    bool select_text(Range range);
+    // Mostra uma sugestão no texto atual. Recusada depois do pedido de confirmação.
+    std::optional<Id> suggest(Range range, std::wstring_view original, std::wstring_view suggestion);
     // Não espera os trechos anteriores, que continuam válidos.
     // seen indica que a pessoa já podia ver os avisos anteriores.
     void resume(Id now_ms, bool seen = true);
@@ -90,6 +104,8 @@ public:
 private:
     Draft& active() { return drafts_.at(active_); }
     void invalidate(Phase next);
+    bool editing() const { return current().phase != Phase::idle && current().phase != Phase::dictating; }
+    bool changed(bool done);
     static void refresh(Draft& draft);
     std::optional<SimulatedIntent> finish();
 
@@ -99,6 +115,8 @@ private:
     Id focus_ = 0;
     Id next_task_ = 1;
     Id begin_ms_ = 0;
+    // Lugar do trecho em gravação.
+    Id slot_ = 0;
     bool voiced_ = false;
 };
 } // namespace enuncy
