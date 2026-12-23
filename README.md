@@ -233,6 +233,8 @@ O destaque complementa as proteções contra alterações de fatos e respostas a
 
 ## Editor e destinos
 
+O visual do editor será escolhido em [protótipos](docs/plans/d0.md#d1--protótipos-visuais-para-aprovação) antes da programação.
+
 - Janela compacta, escura, translúcida, com desfoque e crescimento limitado. Arrastável e redimensionável mesmo gravando, sem tomar o foco até a edição. Lembrar tamanho e posição entre sessões, ajustando para monitores disponíveis e escala de tela.
 - Mostrar estado, duração, nível do áudio, texto, destino e ação antes de confirmar. Permitir somente indicador, prévia progressiva ou correção ao pausar. Nenhuma barra permanente.
 - Vários rascunhos independentes com destino próprio, recuperação do último ditado e histórico local opcional. Desfazer a última inserção externa apenas se for possível confirmar que o texto ainda é o mesmo.

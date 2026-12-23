@@ -10,7 +10,7 @@
 
 **Bloco B encerrado com ressalvas.** O [plano da base nativa](docs/plans/b0.md) registra o aceite da bandeja, das preferências locais, da sessão simulada, dos atalhos, dos auxiliares, da prioridade da fala e dos três ciclos de inatividade e recarga. A auditoria offline de B10 cobriu os oito processos do Enuncy no desktop testado. O teto de VRAM por processo de B9 continua inconclusivo. O CI do Windows x64 compila e testa o host e o núcleo em Debug e Release.
 
-**Bloco C encerrado com ressalvas.** O [modo local](README.md#modo-local-com-motor-real-c10) dita com o microfone e o Turbo, sem conexão nem escrita de conteúdo na auditoria, em uma máquina e para uso experimental. A [decisão de C10](docs/plans/c0.md#resultado-de-c107) mantém reprovada a captura no instante exato do botão, que perde de 50 a 72 ms, e registra os itens inconclusivos. O texto exige conferência. O próximo passo é planejar D0, quando for pedido.
+**Bloco C encerrado com ressalvas.** O [modo local](README.md#modo-local-com-motor-real-c10) dita com o microfone e o Turbo, sem conexão nem escrita de conteúdo na auditoria, em uma máquina e para uso experimental. A [decisão de C10](docs/plans/c0.md#resultado-de-c107) mantém reprovada a captura no instante exato do botão, que perde de 50 a 72 ms, e registra os itens inconclusivos. O texto exige conferência. O [plano de D0](docs/plans/d0.md) está pronto, e D1 começa só a pedido.
 
 Cada bloco começa por uma etapa de planejamento. Em X0, leia os requisitos, defina escolhas, riscos, dependências e testes, e desdobre apenas esse bloco em X1, X2 e quantas entregas pequenas forem necessárias. Registre o plano aqui ou vincule um documento se for extenso. Planejamento termina com critérios verificáveis para X1. Aguarde uma tarefa de implementação para começar X1.
 
@@ -19,13 +19,32 @@ Cada bloco começa por uma etapa de planejamento. Em X0, leia os requisitos, def
 | [x] A0 | Viabilidade local e arquitetura | Comparação reproduzível de transcrição e revisão em PT-BR, latência fria e quente, memória, licenças e decisão de stack |
 | [x] B0 | [Base nativa do Windows](docs/plans/b0.md) | Compilação reproduzível, CI de código, bandeja, configurações, atalhos e ciclo de vida |
 | [x] C0 | [Captura e ditado local](docs/plans/c0.md) | Áudio desde o primeiro instante, detecção de fala, transcrição progressiva, pausa, retomada e descarregamento |
-| [ ] D0 | Revisão e editor flutuante | Revisão fiel, edição protegida, seleção, rascunhos, posição persistente, confirmação direta e [destaques reversíveis](README.md#conferir-e-restaurar-uma-correção) por mouse e teclado |
+| [x] D0 | [Revisão e editor flutuante](docs/plans/d0.md) | Visual aprovado em protótipo, revisão fiel, edição protegida, seleção, rascunhos, posição persistente, confirmação direta e [destaques reversíveis](README.md#conferir-e-restaurar-uma-correção) por mouse e teclado |
 | [ ] E0 | Destinos e perfis | Inserção verificada, envio por perfil, recuperação, proteção da área de transferência e comandos de voz |
-| [ ] F0 | Personalização e aprendizado | Painéis completos, dicionário adaptativo, controles de privacidade, importação e exportação |
+| [ ] F0 | Personalização e aprendizado | Visual dos painéis [aprovado em protótipo](#bloco-f--etapa-visual-prevista), painéis completos, dicionário adaptativo, controles de privacidade, importação e exportação |
 | [ ] G0 | Estatísticas e conquistas | Contadores sem duplicação, marcos, teste de digitação e estimativas locais |
 | [ ] H0 | Estabilização e distribuição | Testes de acessibilidade, desempenho, privacidade, instalação offline, atualização e documentação de compilação |
 
 Atualize o progresso na própria entrega, distinguindo plano pronto de bloco implementado. Na retomada, confirme o merge no GitHub antes de assumir que uma etapa entrou na main.
+
+## Bloco F · Etapa visual prevista
+
+O planejamento de F0 deve começar o bloco por uma etapa de protótipos dos painéis, como a [D1](docs/plans/d0.md#d1--protótipos-visuais-para-aprovação) faz para o editor. Cobrir os [painéis previstos](README.md#personalização-sem-editar-código), o dicionário e o menu da bandeja, seguindo o visual aprovado em D. Nenhum painel é programado antes da aprovação do titular.
+
+## Bloco D · Revisão e editor flutuante
+
+O [plano de D0](docs/plans/d0.md) define dez etapas, sete autorizações e a aprovação do visual antes de programar a janela. O texto direto continua como padrão. O revisor real é opcional e não impede encerrar o bloco. Nenhuma etapa foi implementada.
+
+- [ ] D1 — Protótipos visuais para aprovação
+- [ ] D2 — Prova técnica da janela
+- [ ] D3 — Modelo de edição e trechos reversíveis
+- [ ] D4 — Janela do editor, após a aprovação de D1
+- [ ] D5 — Editar, retomar e copiar
+- [ ] D6 — Rascunhos, confirmação e recuperação
+- [ ] D7 — Regras locais e destaques na tela
+- [ ] D8 — Revisor real opcional
+- [ ] D9 — Recursos e fidelidade com o revisor
+- [ ] D10 — Aceite do bloco
 
 ## Bloco C · Captura e ditado local
 
