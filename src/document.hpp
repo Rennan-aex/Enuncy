@@ -1,0 +1,95 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace enuncy {
+std::wstring widen(std::string_view text);
+std::string narrow(std::wstring_view text);
+
+// Posições em unidades UTF-16. O fim não faz parte do intervalo.
+struct Range {
+    std::size_t begin = 0, end = 0;
+    bool empty() const { return begin == end; }
+    bool operator==(const Range&) const = default;
+};
+
+// Um trecho que mostra a sugestão e guarda o original para restaurar.
+struct Highlight {
+    std::uint64_t id = 0;
+    Range range;
+    std::wstring original, suggestion;
+    bool operator==(const Highlight&) const = default;
+};
+
+// O texto editável de um rascunho. Toda quebra de linha vira \n, que ocupa uma posição.
+// Operações com intervalo inválido, par substituto partido ou UTF-16 malformado não mudam nada.
+class Document {
+public:
+    const std::wstring& text() const { return text_; }
+    Range selection() const { return selection_; }
+    // Em ordem de posição, sem sobreposição.
+    const std::vector<Highlight>& highlights() const { return highlights_; }
+    bool can_undo() const { return !done_.empty(); }
+    bool can_redo() const { return !undone_.empty(); }
+
+    bool select(Range range);
+    // Edição da pessoa. Um destaque tocado por dentro deixa de existir.
+    bool replace(Range range, std::wstring_view text);
+    // Troca tudo. Os lugares reservados vão para o fim e ficam fechados até reopen.
+    bool rewrite(std::wstring_view text);
+
+    // Guarda o cursor ou a seleção para um ditado cujo texto ainda não chegou.
+    // Se a seleção guardada for editada antes, nada mais é substituído e só o ponto continua valendo.
+    std::uint64_t reserve();
+    std::optional<Range> reserved(std::uint64_t slot) const;
+    void reopen(std::uint64_t slot);
+    void release(std::uint64_t slot);
+    // Falso se nada entrou. Texto vazio conserva o lugar e a seleção.
+    bool fill(std::uint64_t slot, std::wstring_view text);
+
+    // Recusa se o texto do intervalo não for mais o original ou se houver destaque ou ditado pendente dentro dele.
+    std::optional<std::uint64_t> suggest(Range range, std::wstring_view original, std::wstring_view suggestion);
+    bool restore(std::uint64_t highlight);
+
+    bool undo();
+    bool redo();
+
+private:
+    // Em ordem de posição. Na mesma posição, a ordem é a da fala.
+    struct Slot {
+        std::uint64_t id = 0;
+        Range range;
+        bool closed = false;
+    };
+    // O que um lado da mudança tem de próprio. O texto fora do intervalo é igual nos dois.
+    struct Side {
+        std::wstring text;
+        std::vector<Highlight> highlights;
+        std::vector<Slot> slots;
+        Range selection;
+    };
+    struct Change {
+        std::size_t begin = 0;
+        Side before, after;
+    };
+
+    bool valid(Range range) const;
+    std::vector<Slot>::iterator find(std::uint64_t slot);
+    void commit(Range range, std::wstring text, Range selection, std::vector<Slot> slots,
+                std::vector<Highlight> added = {});
+    std::vector<Highlight> splice(Range range, const std::wstring& text);
+    void exchange(std::size_t begin, Side& from, const Side& to);
+
+    std::wstring text_;
+    Range selection_;
+    std::vector<Highlight> highlights_;
+    std::vector<Slot> slots_;
+    std::vector<Change> done_, undone_;
+    std::uint64_t next_ = 1;
+};
+} // namespace enuncy
