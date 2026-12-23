@@ -134,7 +134,7 @@ A v5 parou com 7/30 entradas. Manter o recibo parcial e verificar a distinção 
 
 #### V5 · Revisão com destaques reversíveis
 
-Somente Qwen 4B Q4 integral. Antes da inferência, reutilizar candidatas preservadas, testar destaque por risco e extensão, envio simulado sem interação, restauração individual, desfazer e precedência da edição manual. Exigir restauração exata, silêncio intacto, zero novos críticos nos controles e saldo favorável de edição antes de um único lote curto em pausa. Separar azul, violeta, alterações discretas e bloqueios. Não descontar erros supondo que o usuário os perceberá.
+Somente Qwen 4B Q4 integral. Antes da inferência, reutilizar candidatas preservadas, testar destaque por risco e extensão, envio simulado sem interação, restauração individual, desfazer e precedência da edição manual. Exigir restauração exata, silêncio intacto, zero novos críticos nos controles e saldo favorável de edição antes de um único lote curto em pausa. Separar azul, laranja, alterações discretas e bloqueios. Não descontar erros supondo que o usuário os perceberá.
 
 Na avaliação, comparar a versão aceita por padrão com o bruto, regras, v3 e v4. Relatar melhorias úteis, regressões, erros sem aviso, volume de destaques, restaurações necessárias, custo de edição e recursos. A restauração simulada não comprova usabilidade. Manter o critério de preferência e zero críticos novos. Parar para análise após o piloto.
 

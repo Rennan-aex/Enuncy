@@ -28,8 +28,8 @@ svg{width:20px;height:20px;display:block}i{font-style:normal;display:block}[hidd
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 @media(forced-colors:active){#win,#pop{border:1px solid CanvasText}button{border:1px solid ButtonText}}
 :root{--dw:660px;--spring:cubic-bezier(.2,1,.3,1);--focus:#0b63d8}
-:root[data-theme=light]{--solid:#fff;--bg:rgba(255,255,255,.93);--ink:#15171b;--dim:#5c636e;--line:#dfe2e7;--btn:#f0f2f5;--azul:#0b63d8;--atencao:#7038d8;--sel:#cfe1fb;--caret:#e0361f;--live:#e0361f;--hl:#ffd9d2;--inv:#15171b;--invt:#fff}
-:root[data-theme=dark]{--solid:#1f2124;--bg:rgba(20,21,23,.92);--ink:#f3f3f1;--dim:#a8acb3;--line:#34373c;--btn:#2a2d31;--azul:#78b0ff;--atencao:#b99cff;--sel:#1f447a;--caret:#ff6a52;--live:#ff6a52;--hl:#6a2a20;--inv:#f3f3f1;--invt:#15171b;--focus:#78b0ff}
+:root[data-theme=light]{--solid:#fff;--bg:rgba(255,255,255,.93);--ink:#15171b;--dim:#5c636e;--line:#dfe2e7;--btn:#f0f2f5;--azul:#0b63d8;--atencao:#be4100;--sel:#cfe1fb;--caret:#e0361f;--live:#e0361f;--hl:#ffd9d2;--inv:#15171b;--invt:#fff}
+:root[data-theme=dark]{--solid:#1f2124;--bg:rgba(20,21,23,.92);--ink:#f3f3f1;--dim:#a8acb3;--line:#34373c;--btn:#2a2d31;--azul:#78b0ff;--atencao:#ff9d52;--sel:#1f447a;--caret:#ff6a52;--live:#ff6a52;--hl:#6a2a20;--inv:#f3f3f1;--invt:#15171b;--focus:#78b0ff}
 #win{color:var(--ink);background:var(--bg);backdrop-filter:blur(28px) saturate(140%);border-radius:18px;box-shadow:0 24px 70px rgba(10,20,40,.32),0 0 0 1px rgba(120,130,145,.22);view-transition-name:win;animation:born .6s var(--spring);transition:width .5s var(--spring);padding-left:46px}
 @keyframes born{from{opacity:0;clip-path:inset(49% 0 49% 0 round 18px)}to{clip-path:inset(-90px -40px -90px -40px round 18px)}}
 .top{display:flex;align-items:center;gap:14px;height:52px;padding:0 14px 0 6px;font-size:14px;color:var(--dim)}.st{margin-right:auto;display:flex;gap:10px;color:var(--dim)}.st b{color:var(--ink);font-weight:600}[data-s=rec] .st b{color:var(--live)}[data-s=err] .st b,[data-s=opening] .st b{color:var(--atencao)}

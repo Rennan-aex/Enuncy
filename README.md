@@ -225,7 +225,7 @@ Mantenha separadas a transcrição original, a revisão e a versão editável. U
 
 ### Conferir e restaurar uma correção
 
-No editor planejado, uma reformulação importante fica sublinhada em azul. Uma mudança que mereça atenção especial, como uma retificação de horário, recebe um sublinhado ondulado violeta e uma indicação textual de risco. Mesmo uma palavra curta pode inverter o sentido. Ajustes simples de espaço e pontuação ficam sem destaque.
+No editor planejado, uma reformulação importante fica sublinhada em azul. Uma mudança que mereça atenção especial, como uma retificação de horário, recebe um sublinhado ondulado laranja e uma indicação textual de risco. Mesmo uma palavra curta pode inverter o sentido. Ajustes simples de espaço e pontuação ficam sem destaque.
 
 Passe o mouse sobre o trecho ou use o teclado para consultar o original. Clique no original para restaurar só aquele trecho. É possível desfazer a restauração. Se você editar um trecho, sua versão prevalece. Ao confirmar o envio, o editor mantém as demais sugestões sem pedir aprovação uma a uma. Passar o mouse, perder o foco ou esperar não envia nada.
 

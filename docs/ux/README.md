@@ -21,12 +21,12 @@ A voz é um fio. Durante a gravação ele vibra como uma corda. Na pausa, assent
 | Botão e aviso | `#f0f2f5` | `#2a2d31` |
 | Voz, gravação e chegada do texto | `#e0361f` | `#ff6a52` |
 | Reformulação, foco e revisão ligada | `#0b63d8` | `#78b0ff` |
-| **Atenção, em violeta** | `#7038d8` | `#b99cff` |
+| **Atenção, em laranja** | `#be4100` | `#ff9d52` |
 | Seleção e trecho consultado | `#cfe1fb` | `#1f447a` |
 | Palavra ligada à linha do tempo | `#ffd9d2` | `#6a2a20` |
 | Confirmar, consulta e notas | `#15171b` com texto branco | `#f3f3f1` com texto `#15171b` |
 
-O violeta substitui o âmbar previsto antes, inclusive nos erros, na espera do microfone e no tempo acabando. Foi a cor recomendada na segunda rodada, e Rennan mandou seguir com ela sem apontar outra.
+O laranja substitui o âmbar previsto antes, inclusive nos erros, na espera do microfone e no tempo acabando. Foi a cor escolhida por Rennan entre seis opções.
 
 ## Medidas
 
@@ -64,7 +64,7 @@ Com as animações desligadas no Windows, tudo aparece direto no estado final.
 
 | Situação | Janela grande | Modo pequeno |
 | --- | --- | --- |
-| Abrindo | **Abrindo microfone** em violeta e a dica de esperar **Gravando** | Fio quase parado |
+| Abrindo | **Abrindo microfone** em laranja e a dica de esperar **Gravando** | Fio quase parado |
 | Gravando | Estado em vermelho, tempo, palavras e corda | Corda, pausar e confirmar |
 | Pausado | Texto editável, linha do tempo, destino e atalhos | Linha do tempo |
 | Correções | Contador que leva à próxima. Consulta com o original e restauração | Só ao abrir |
@@ -90,12 +90,13 @@ Feita no Edge, com um roteiro automático e leitura das telas. São 60 verifica�
 | Texto | 15,3 | 12,4 |
 | Texto secundário | 5,2 | 6,1 |
 | Azul | 4,7 | 6,2 |
-| Violeta | 5,5 | 6,1 |
+| Laranja | 4,5 | 6,7 |
 | Vermelho | **3,8** | 4,9 |
 
 **Pendências para D4**
 
 - No tema claro, a palavra **Gravando** em vermelho tem de 3,8 a 4,5 e não atinge sempre os 4,5 pedidos para texto. No fio e no cursor, o limite é 3 e passa. Propor a Rennan escurecer só essa palavra.
+- O laranja fica próximo do vermelho da gravação. O ondulado, os ícones e os textos já os distinguem. Conferir na janela real se os dois continuam fáceis de separar.
 - Decidir o tema inicial. A recomendação é seguir o do Windows.
 - O desfoque do Windows e o desenho do sublinhado podem ser diferentes do navegador. A [D2](../plans/d0.md#d2--prova-técnica-da-janela) mede isso.
 - Narrador, alto contraste do Windows e uso só por teclado precisam ser testados na janela real.
