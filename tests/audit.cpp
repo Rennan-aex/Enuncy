@@ -471,15 +471,15 @@ private:
         }
         return true;
     }
-    // Derruba o próximo motor, uma vez, quando o passo pede.
-    void drop(std::size_t& checked) {
+    // Derruba o motor durante a transcrição, uma vez, quando o passo pede.
+    void drop() {
         const auto seen = jobs_.seen();
-        for (; checked < seen.size(); ++checked) {
-            if (!drop_ || !seen[checked].image.ends_with(L"\\enuncy_whisper.exe")) continue;
-            Sleep(300);
-            const auto process = OpenProcess(PROCESS_TERMINATE, FALSE, seen[checked].pid);
+        for (auto it = seen.rbegin(); it != seen.rend(); ++it) {
+            if (!it->image.ends_with(L"\\enuncy_whisper.exe") || WaitForSingleObject(it->handle, 0) != WAIT_TIMEOUT) continue;
+            const auto process = OpenProcess(PROCESS_TERMINATE, FALSE, it->pid);
             if (process && TerminateProcess(process, 91)) { drop_ = false; ++dropped_; }
             if (process) CloseHandle(process);
+            return;
         }
     }
     void run(std::stop_token stop) {
@@ -487,7 +487,6 @@ private:
         {
             ComPtr<IMMDeviceEnumerator> all;
             CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, IID_PPV_ARGS(&all));
-            std::size_t checked = 0;
             bool was = false, unseen = false, hidden = false;
             unsigned last = 0;
             auto previous = Clock::now(), agreed = previous, closed = previous;
@@ -532,7 +531,7 @@ private:
                     was = ours;
                 }
                 previous = now;
-                drop(checked);
+                if (drop_ && seen->state.starts_with(L"Processando")) drop();
             }
         }
         CoUninitialize();
@@ -553,6 +552,7 @@ struct Guide {
     std::vector<Step> steps;
     std::size_t at = 0;
     std::vector<std::string> answers;
+    std::vector<int> changes;
     int edits = 0, browsed = 0;
     Clock::time_point since = Clock::now();
 };
@@ -588,6 +588,7 @@ void answer(int index) {
     auto& g = *guide;
     if (g.at == g.steps.size()) return;
     g.answers.push_back((g.steps[g.at].kind == "leitura" ? reading : working)[index]);
+    g.changes.push_back(g.edits);
     ++g.at;
     present();
 }
@@ -672,7 +673,8 @@ bool live(Jobs& jobs, const std::filesystem::path& program, const std::wstring& 
     const auto code = jobs.finish(process, 10000);
 
     const auto t = watcher.tally();
-    for (std::size_t i = 0; i < g.answers.size(); ++i) std::printf("passo %zu (%s): %s\n", i + 1, g.steps[i].kind.c_str(), g.answers[i].c_str());
+    for (std::size_t i = 0; i < g.answers.size(); ++i) std::printf("passo %zu (%s): %s, alterações no campo %d\n", i + 1,
+        g.steps[i].kind.c_str(), g.answers[i].c_str(), g.changes[i] - (i ? g.changes[i - 1] : 0));
     std::printf("passos respondidos %zu de %zu, botões comuns recebidos %d, confirmações %u, motor derrubado %d\n", g.answers.size(), g.steps.size(),
         g.browsed, t.confirmations, watcher.dropped());
     std::printf("microfone: aberturas %d, sem Mouse 4 antes %d, aberto %.1f s, aberto sem indicador %d, indicador sem sessão %d, "
@@ -713,6 +715,14 @@ bool controls(Jobs& jobs, Ears& ears, const std::filesystem::path& output, const
         !blocked ? "não testada" : network == DWORD{0} ? "recusada" : "inválida", write == DWORD{0} ? "feita" : "inválida", ears.count(pid), inputs);
     CHECK((!blocked || network == DWORD{0}) && write == DWORD{0} && inputs > 0 && sessions == DWORD(inputs) && heard);
     return true;
+}
+
+// Criação e saída em unidades de 100 ns. O Windows reaproveita PIDs, então só vale evento desse intervalo.
+std::string lifetime(HANDLE process) {
+    FILETIME created{}, ended{}, kernel{}, user{};
+    if (!GetProcessTimes(process, &created, &ended, &kernel, &user)) return "0\t0";
+    const auto value = [](FILETIME time) { return std::to_string(ULARGE_INTEGER{{time.dwLowDateTime, time.dwHighDateTime}}.QuadPart); };
+    return value(created) + '\t' + value(ended);
 }
 
 bool audit(const std::filesystem::path& output, const std::wstring& folder, const std::wstring& sounds, int seconds, bool blocked, bool dictated,
@@ -763,7 +773,7 @@ bool audit(const std::filesystem::path& output, const std::wstring& folder, cons
             }
         const auto name = std::filesystem::path(process.image).filename().string();
         list << process.phase << '\t' << process.pid << '\t' << name << '\t' << ears.count(process.pid) << '\t' << dedicated / mib << '\t'
-             << gpu << '\n';
+             << gpu << '\t' << lifetime(process.handle) << '\n';
         if (name == "enuncy.exe") ok = ok && !dedicated && gpu == 0;
         // O motor derrubado na carga pode não ter chegado à placa.
         if (name == "enuncy_whisper.exe") ok = ok && (dictated || dedicated), used = used || dedicated;
