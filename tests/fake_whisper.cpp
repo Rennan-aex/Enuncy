@@ -87,6 +87,7 @@ int whisper_full(whisper_context* context, whisper_full_params p, const float* s
         text += " fim";
         return 0;
     }
+    if (mode(L"rules")) { text = " Marque na terça, não, na quinta. Houveram problemas , viu."; return 0; }
     if (mode(L"utf8")) { text = "texto \xC3"; return 0; }
     if (p.abort_callback && mode(L"slow"))
         for (int i = 0; i < 500; ++i) {

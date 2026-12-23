@@ -55,7 +55,8 @@ struct Desk {
         ready = editor.create(look, options);
         editor.ask = [this](Command command, unsigned) {
             asked.push_back(command);
-            if (command == Command::undo) input.undo();
+            if (command == Command::rules) { input.use_rules(!*input.rules()); editor.review(*input.rules()); }
+            else if (command == Command::undo) input.undo();
             else if (command == Command::redo) input.redo();
             else press(command == Command::confirm ? Action::confirm : Action::pause);
             show();
@@ -71,6 +72,7 @@ struct Desk {
                 if (id == input.closed()) input.reopen();
             } else if (generation != input.generation()) return;
             else if (command == Command::add) input.add_draft(focus);
+            else if (command == Command::restore) input.restore(id);
             else if (command == Command::open) input.open_draft(id);
             else input.drop_draft(id);
             show();

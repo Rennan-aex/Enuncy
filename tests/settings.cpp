@@ -43,9 +43,14 @@ bool verify(std::string_view scenario, const Profile& profile, HKEY key) {
         look.height = 0;
         CHECK(kept.save(look) && LookFile(file).current() == look);
         for (const auto width : {379, 901}) { auto bad = look; bad.width = width; CHECK(!kept.save(bad) && LookFile(file).current() == look); }
+        // A revisão ligada fica guardada. Quem nunca ligou continua com o arquivo de antes, e um arquivo antigo vale.
+        CHECK(!LookFile(file).current().review && read_bytes(file).find("review") == std::string::npos);
+        look.review = true;
+        CHECK(kept.save(look) && LookFile(file).current() == look && read_bytes(file).find(R"("review":true)") != std::string::npos);
+        look.review = false;
         // Um arquivo que não se entende fica como está, e a janela usa o padrão.
         for (const auto& bad : {""s, good.substr(0, good.size() / 2), good + "!", std::string(good).replace(11, 1, "2"),
-                                std::string(good).replace(good.find("dark"), 4, "azul"), std::string(good).insert(1, R"("unknown":0,)")}) {
+                                std::string(good).replace(good.find("dark"), 4, "azul"), std::string(good).insert(1, R"("unknown":0,)"), std::string(good).insert(1, R"("review":1,)")}) {
             std::ofstream(file, std::ios::binary) << bad;
             LookFile guarded(file);
             CHECK(guarded.current() == Look{} && !guarded.save(look) && read_bytes(file) == bad);

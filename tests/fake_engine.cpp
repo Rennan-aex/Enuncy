@@ -55,6 +55,8 @@ public:
         if (mode_ == L"blank") return {EngineStatus::ready, " \n"};
         if (mode_ == L"utf8") return {EngineStatus::ready, "texto \xC3"};
         if (mode_ == L"large") return {EngineStatus::ready, std::string(ipc::text_limit + 1, 'x')};
+        // O que as regras locais mudam.
+        if (mode_ == L"rules") return {EngineStatus::ready, " Marque na terça, não, na quinta. Houveram problemas , viu."};
         const auto sum = ipc::totals({reinterpret_cast<const char*>(audio.data()), audio.size_bytes()},
                                      ipc::block_bytes);
         auto text = std::to_string(sum.bytes) + " " + std::to_string(sum.digest);

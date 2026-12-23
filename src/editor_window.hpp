@@ -37,7 +37,7 @@ public:
     const Look& look() const { return look_; }
     // Pedido de um botão, com a geração da cena mostrada.
     std::function<void(Command, unsigned)> ask;
-    // Pedido sobre um rascunho, com o ID dele, ou sobre o ditado encerrado, com o número dele.
+    // Pedido sobre um rascunho ou um destaque, com o ID dele, ou sobre o ditado encerrado, com o número dele.
     std::function<void(Command, Id, unsigned)> manage;
     // Edição da pessoa, em posições do rascunho. Quem atende mostra a cena nova antes de voltar.
     // Falso desfaz a mudança na tela.
@@ -51,6 +51,8 @@ public:
     // Esconde e apaga o texto da tela e da memória da janela.
     void hide();
     void theme(Theme value);
+    // Lembra se as regras locais estão ligadas. Quem liga é o host.
+    void review(bool value) { look_.review = value; }
     // Leva o foco ao texto, por pedido explícito, e lembra a janela que estava na frente.
     void enter();
     // Devolve o foco à janela lembrada, se ela ainda existir e o editor estiver na frente.
@@ -68,6 +70,12 @@ public:
     // Botão de um rascunho na lista, ou de um traço na lateral.
     POINT middle(Command command, std::size_t draft) const;
     bool listing() const { return !compact() && (scene_.panel || panel_); }
+    // O destaque em consulta e o balão dele, com o botão de restaurar em posições do balão.
+    std::optional<Id> consulting() const { return asked_; }
+    HWND consultation(POINT* button = nullptr) const;
+    // Um ponto do destaque, em posições da janela.
+    POINT middle(std::size_t mark);
+    POINT counter() const;
     // Aviso com Reabrir. Nulo quando não está à vista.
     HWND farewell() const;
     const std::vector<float>& history() const { return history_; }
@@ -83,7 +91,7 @@ private:
     using Clock = std::chrono::steady_clock;
     friend class EditorRoot;
     friend class EditorButton;
-    enum class Part { none, main, confirm, mini, card, alert, tool, open, drop };
+    enum class Part { none, main, confirm, mini, card, alert, tool, open, drop, next, restore };
     struct Hit { Box box; Part part; bool enabled; int index; int key() const { return static_cast<int>(part) * 16 + index; } };
     // Na ordem da tela, os botões do topo e os rascunhos vêm antes do texto.
     static bool above(Part part) { return part == Part::tool || part == Part::mini || part == Part::open || part == Part::drop; }
@@ -144,6 +152,14 @@ private:
     void bubbles(bool visible);
 
     const Hit* hit(POINT point) const;
+    // Consulta do original. Só mostra. Aberta pelo teclado, fica até uma tecla, e aberta pelo mouse, até ele sair.
+    void consult(std::optional<Id> id, bool keys = false);
+    void answer(Scene& scene);
+    std::optional<Id> marked(POINT point);
+    void next(bool back);
+    // Pede a volta ao original em consulta.
+    void restore();
+    void linger(bool on);
     void hover(POINT point, bool inside);
     std::optional<Spot> word(float ratio) const;
     void press(Hit hit);
@@ -229,6 +245,9 @@ private:
     // Primeira metade de um emoji digitado.
     wchar_t half_ = 0;
     std::optional<Consult> closed_;
+    std::optional<Id> asked_, returning_, hovered_;
+    POINT pointed_{-1, -1};
+    bool keyed_ = false, lingering_ = false, held_ = false;
     std::vector<CHARRANGE> dimmed_;
     std::optional<double> copied_;
     std::vector<std::pair<int, std::wstring>> told_;

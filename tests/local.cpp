@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <filesystem>
+#include <fstream>
 #include <map>
 
 using namespace enuncy;
@@ -517,6 +518,62 @@ bool drafts() {
     return true;
 }
 
+// As regras pelo programa inteiro: desligadas por padrão, ligadas pela janela e lembradas no arquivo dela, sem o texto.
+bool rules() {
+    SetEnvironmentVariableW(L"ENUNCY_FAKE", L"rules");
+    const std::wstring direct = L"Marque na terça, não, na quinta. Houveram problemas , viu.", ruled = L"Marque na quinta. Houve problemas, viu.";
+    const auto file = folder->root / L"editor.json";
+    const auto ask = [](Command command, Id id = 0) {
+        for (LPARAM generation = 0; generation < 200; ++generation)
+            PostMessageW(tray, WM_APP + 3, static_cast<WPARAM>(command) | static_cast<WPARAM>(id) << 8, generation);
+    };
+    const auto shown = [](const std::wstring& text) {
+        return until([&] { const auto now = scene(); return now.editable && now.provisional.empty() && now.text.substr(0, now.text.find_last_not_of(L' ') + 1) == text; });
+    };
+    CHECK(dictate());
+    CHECK(!scene().review && scene().tools[0]);
+    press(pause);
+    CHECK(paused() && shown(direct) && scene().marks.empty() && !fs::exists(file));
+    // Um pedido por vez. Cada um inverte a opção.
+    LPARAM current = scene().generation;
+    PostMessageW(tray, WM_APP + 3, static_cast<WPARAM>(Command::rules), current - 1);
+    CHECK(quiet() && !scene().review);
+    PostMessageW(tray, WM_APP + 3, static_cast<WPARAM>(Command::rules), current);
+    CHECK(until([] { return scene().review; }) && until([&] { return LookFile(file).current().review; }) && shown(direct));
+    press(cancel);
+    CHECK(until([] { return shows(L"| Repouso |"); }));
+
+    CHECK(dictate());
+    press(pause);
+    CHECK(paused() && shown(ruled) && scene().marks.size() == 2);
+    const auto marks = scene().marks;
+    CHECK(marks[0].attention && marks[0].reason.starts_with(L"Atenção") && !marks[1].attention && marks[1].original == L"Houveram" && !confirmations);
+    // O texto direto continua inteiro para quem lê o título da janela.
+    CHECK(transcript().starts_with(direct));
+    ask(Command::restore, marks[0].id + 50);
+    CHECK(quiet() && scene().text.starts_with(ruled));
+    ask(Command::restore, marks[0].id);
+    CHECK(shown(L"Marque na terça, não, na quinta. Houve problemas, viu.") && scene().marks.size() == 1);
+    PostMessageW(tray, WM_APP + 3, static_cast<WPARAM>(Command::undo), scene().generation);
+    CHECK(shown(ruled) && scene().marks == marks);
+    press(confirm);
+    CHECK(until([] { return confirmations == 1; }));
+    // Só a escolha vai para o disco.
+    std::ifstream saved(file);
+    const std::string content(std::istreambuf_iterator<char>(saved), {});
+    CHECK(content.find("quinta") == content.npos && content.find("problemas") == content.npos && content.size() < 200);
+    // Confirmar durante a gravação leva o texto direto.
+    CHECK(dictate());
+    press(confirm);
+    CHECK(until([] { return confirmations == 2; }) && until([] { return !visible(); }, 5000));
+    const auto last_seen = [] {
+        std::lock_guard lock(text_mutex);
+        return parting.text;
+    }();
+    CHECK(last_seen.starts_with(direct));
+    return true;
+}
+
 bool idle() {
     PostMessageW(tray, WM_APP + 1, 0, MAKELPARAM(NIN_SELECT, 1));
     Sleep(100);
@@ -572,6 +629,7 @@ bool drive() {
     if (scenario == "edit") return edit();
     if (scenario == "drafts") return drafts();
     if (scenario == "look") return look();
+    if (scenario == "rules") return rules();
     if (scenario == "isolation") return isolation();
     return false;
 }

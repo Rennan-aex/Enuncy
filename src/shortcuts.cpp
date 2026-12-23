@@ -58,7 +58,7 @@ void Shortcuts::halt() {
 
 void Shortcuts::use_drafts(bool enabled) {
     keep_ = enabled;
-    session_ = Session(settings_.require_pause, review_, enabled);
+    renew();
 }
 
 void Shortcuts::prune() {
@@ -285,7 +285,7 @@ void Shortcuts::execute(Action action, Id focus, Id now) {
         forget();
         confirmed_.clear();
         begin_ = now;
-        if (!keep_) session_ = Session(settings_.require_pause, review_);
+        if (!keep_) renew();
         // Depois de desligar os atalhos, o rascunho aberto continua guardado.
         else session_.vacate();
         session_.focus_changed(focus);

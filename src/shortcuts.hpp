@@ -88,11 +88,17 @@ public:
     void use_preview(bool enabled) { previews_ = enabled; }
     // Só para exibição. Vazia fora da gravação e nunca entra no rascunho.
     const Preview& preview() const { return preview_; }
+    // Oferece as regras locais e diz se estão ligadas. Valem para as falas cujo texto ainda não chegou.
+    void use_rules(bool enabled) { rules_ = enabled; session_.use_rules(enabled); }
+    // Vazio se não forem oferecidas.
+    std::optional<bool> rules() const { return rules_; }
     // Edições da janela. Falso se o rascunho não aceita mudança agora, como durante a gravação.
     bool editable() const;
     bool replace(Range range, std::wstring_view text, bool typed) { return editable() && session_.replace(range, text, typed); }
     bool undo() { return editable() && session_.undo(); }
     bool redo() { return editable() && session_.redo(); }
+    // Volta ao que a pessoa falou em um destaque.
+    bool restore(Id highlight) { return editable() && session_.restore(highlight); }
     // O próximo ditado entra aqui. Vale também durante a gravação, sem mover o trecho em curso.
     bool select(Range range) { return active_ && session_.select_text(range); }
     std::optional<Range> dictating_at() const { return session_.dictating_at(); }
@@ -148,6 +154,10 @@ public:
     unsigned generation() const { return generation_; }
 
 private:
+    void renew() {
+        session_ = Session(settings_.require_pause, review_, keep_);
+        session_.use_rules(rules_.value_or(false));
+    }
     // Trecho gravado cujo texto ainda não entrou no rascunho.
     struct Piece {
         enum class State { waiting, failed, silent };
@@ -227,6 +237,7 @@ private:
     Signs shelf_signs_;
     Id begin_ = 0;
     bool keep_ = false;
+    std::optional<bool> rules_;
     Refusal refusal_ = Refusal::none;
     Keys keys_;
     HWND window_{};
