@@ -10,7 +10,7 @@ O Enuncy vai transformar fala em texto editável no aplicativo que você já usa
 
 ## Compilar e testar a base B1
 
-O executável abre na bandeja. A experiência de ditado abaixo ainda está planejada.
+O executável abre na bandeja. Um [modo local experimental](#modo-local-com-motor-real-c10) já dita com o microfone e mostra o texto na tela. O restante da experiência descrita abaixo ainda está planejado.
 
 Ambiente testado com Visual Studio 2022 Build Tools 17.14.47, MSVC 14.44.35207 (cl 19.44.35230), Windows SDK 10.0.26100.0, CMake e CTest 4.3.1 e Ninja 1.13.2. Provisione antes o desenvolvimento desktop em C++, o SDK, CMake (mínimo 3.25) e Ninja. Deixe CMake, CTest e Ninja no PATH. A configuração não baixa dependências.
 
@@ -181,7 +181,7 @@ A compilação também gera `enuncy_whisper.exe`, um [adaptador do whisper.cpp](
 
 ### Modo local com motor real (C10)
 
-`enuncy.exe --local <pasta do motor>` une o microfone ao Whisper Turbo na placa NVIDIA. Quatro [sessões com microfone real](docs/plans/c0.md#resultado-de-c105) funcionaram, inclusive ao desconectar o microfone e suspender o computador, mas uma de vinte e cinco leituras curtas saiu com o sentido trocado. Espere aparecer **Gravando** antes de falar: o que for dito [no instante do botão](docs/plans/c0.md#resultado-de-c106) perde de 50 a 72 ms do começo. **Confira o texto antes de usá-lo.** A retomada passou com o [Turbo real e voz sintética](docs/plans/c0.md#resultado-de-c102), e o texto não mudou com a [placa disputada](docs/plans/c0.md#resultado-de-c103), só demorou mais. As auditorias [sem microfone](docs/plans/c0.md#resultado-de-c104) e [com ele aberto](docs/plans/c0.md#resultado-de-c105) não encontraram conexão nem escrita em arquivo pelo programa e pelo motor. A pasta deve ter caminho absoluto e os arquivos do [conjunto fixado](src/whisper_files.cpp), que o repositório não traz. Confira os hashes antes de cada sessão.
+`enuncy.exe --local <pasta do motor>` une o microfone ao Whisper Turbo na placa NVIDIA. Quatro [sessões com microfone real](docs/plans/c0.md#resultado-de-c105) funcionaram, inclusive ao desconectar o microfone e suspender o computador, mas uma de vinte e cinco leituras curtas saiu com o sentido trocado. Espere aparecer **Gravando** antes de falar: o que for dito [no instante do botão](docs/plans/c0.md#resultado-de-c106) perde de 50 a 72 ms do começo. **Confira o texto antes de usá-lo.** A retomada passou com o [Turbo real e voz sintética](docs/plans/c0.md#resultado-de-c102), e o texto não mudou com a [placa disputada](docs/plans/c0.md#resultado-de-c103), só demorou mais. As auditorias [sem microfone](docs/plans/c0.md#resultado-de-c104) e [com ele aberto](docs/plans/c0.md#resultado-de-c105) não encontraram conexão nem escrita em arquivo pelo programa e pelo motor. A pasta deve ter caminho absoluto e os arquivos do [conjunto fixado](src/whisper_files.cpp), que o repositório não traz. Confira os hashes antes de cada sessão. A [matriz de C10](docs/plans/c0.md#resultado-de-c107) resume o que foi aprovado, reprovado ou ficou inconclusivo.
 
 ~~~powershell
 python scripts/check_engine.py "$env:LOCALAPPDATA\Enuncy-A3"
