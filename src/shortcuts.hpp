@@ -9,7 +9,7 @@
 namespace enuncy {
 enum class Action : unsigned { start, pause, confirm, cancel };
 // Trechos na fila de transcrição antes de recusar outra retomada. Com o que está em gravação,
-// limita o áudio em memória a quatro vezes dez minutos.
+// limita o áudio dos rascunhos a quatro vezes dez minutos. O último ditado encerrado pode guardar outro tanto.
 constexpr std::size_t piece_limit = 3;
 
 struct Keys {
@@ -29,6 +29,19 @@ struct Situation {
     bool retained = false;
     // Início do trecho em gravação.
     Id begin_ms = 0;
+};
+
+// Motivo de um comando sem efeito, para a janela explicar.
+enum class Refusal { none, elsewhere, recording, crowded, waiting, unresolved };
+// Rascunhos abertos ao mesmo tempo. A lista inteira cabe na menor janela.
+constexpr std::size_t draft_limit = 5;
+// Fala mais curta que isto, sem texto nenhum, não substitui o último ditado guardado.
+constexpr std::size_t kept_speech = sample_rate;
+
+struct DraftView {
+    Id id = 0, serial = 0, destination = 0;
+    const Document* document = nullptr;
+    bool current = false, waiting = false, failed = false;
 };
 
 class Shortcuts {
@@ -83,13 +96,38 @@ public:
     // O próximo ditado entra aqui. Vale também durante a gravação, sem mover o trecho em curso.
     bool select(Range range) { return active_ && session_.select_text(range); }
     std::optional<Range> dictating_at() const { return session_.dictating_at(); }
+    // Vários rascunhos e reabertura do último ditado, só em memória. Sem isto, cada ditado substitui o anterior.
+    // Chamar antes de enable.
+    void use_drafts(bool enabled);
+    bool drafting() const { return keep_; }
+    // Os rascunhos com conteúdo e o atual, na ordem em que nasceram.
+    std::vector<DraftView> drafts() const;
+    // Início dos trechos de qualquer rascunho que ainda esperam texto.
+    std::vector<Id> expected() const;
+    bool pristine() const { return session_.pristine(); }
+    // Cada troca muda a geração, para um comando atrasado não valer em outro rascunho.
+    void add_draft(Id focus);
+    void open_draft(Id draft);
+    // Apaga o texto e o áudio, sem volta.
+    void drop_draft(Id draft);
+    // Mostra os rascunhos guardados, sem abrir o microfone.
+    bool open_drafts();
+    // Zero se não houver ditado encerrado guardado.
+    Id closed() const { return keep_ && session_.closed() ? session_.closed()->number : 0; }
+    Id closed_serial() const { return closed() ? session_.closed()->draft.serial : 0; }
+    bool closed_confirmed() const { return closed() && session_.closed()->confirmed; }
+    // Volta como estava, pausado, com o destino, o histórico e a fala sem texto.
+    bool reopen();
+    void forget_closed();
+    bool enabled() const { return enabled_; }
+    Refusal take_refusal() { return std::exchange(refusal_, Refusal::none); }
     // Tecla que leva o foco ao editor, só com ditado aberto. Ocupada por outro programa, o ditado segue sem ela.
     void use_summon(bool enabled) { summon_ = enabled; }
     bool summoned(WPARAM id, LPARAM key) const;
     // Texto direto para leitura, só entre uma pausa e a próxima gravação, confirmação ou saída.
     std::string_view transcript() const {
         const auto phase = session_.current().phase;
-        return phase == Phase::dictating || phase == Phase::idle || phase == Phase::cancelled ?
+        return !active_ || phase == Phase::dictating || phase == Phase::idle || phase == Phase::cancelled ?
             std::string_view{} : session_.current().original;
     }
     const Draft& draft() const { return session_.current(); }
@@ -119,12 +157,38 @@ private:
         State state = State::waiting;
         Failure failure = Failure::none;
     };
+    // Avisos desde a última decisão. Um trecho posterior com sucesso não os apaga.
+    struct Signs {
+        Failure failure = Failure::none;
+        bool silent = false;
+        // A última revisão foi dispensada por falta de memória.
+        bool waived = false;
+        bool limited = false;
+        CaptureError capture = CaptureError::none;
+    };
+    // Cada rascunho tem os próprios avisos.
+    Signs& signs() { return signs_[session_.draft()]; }
+    Signs signs() const {
+        const auto it = signs_.find(session_.draft());
+        return it == signs_.end() ? Signs{} : it->second;
+    }
+    // Só no rascunho atual.
     const Piece* find(Piece::State state) const;
+    bool here(const Piece& piece) const { return piece.task.draft == session_.draft(); }
+    // Guarda como trecho sem texto o que já foi falado na gravação em curso.
+    void salvage();
+    void shelve();
+    // Interrompe tudo e conserva os textos e os áudios.
+    void halt();
+    // Esquece áudio e avisos de rascunhos que não existem mais.
+    void prune();
     void context(bool active);
     void release();
     void confirmed(SimulatedIntent intent);
-    void forget() { pieces_.clear(); }
+    void forget() { std::erase_if(pieces_, [&](const Piece& p) { return here(p); }); signs_.erase(session_.draft()); }
     void aim(Id focus);
+    // Por que não cabe mais um trecho.
+    Refusal full() const;
     // Uma retomada adiada conserva os avisos que surgiram durante a espera.
     void resume(Id now, bool seen = true);
     // Repete os trechos escolhidos, na ordem da fala.
@@ -146,14 +210,9 @@ private:
     bool sleeping_ = false;
     bool external_ = false, review_ = false, preload_ = false, previews_ = false;
     Preview preview_;
-    // Avisos desde a última decisão. Um trecho posterior com sucesso não os apaga.
-    Failure failure_ = Failure::none;
-    bool silent_ = false;
-    // A última revisão foi dispensada por falta de memória.
-    bool waived_ = false;
+    std::map<Id, Signs> signs_;
     std::function<void(const Scheduler::Completion&)> observer_;
     std::unique_ptr<Capture> capture_;
-    CaptureError capture_error_ = CaptureError::none;
     // Instante da pausa pedida, aplicada à sessão após a drenagem.
     std::optional<Id> stopping_;
     bool confirm_ = false;
@@ -163,8 +222,12 @@ private:
     bool prepare_ = false;
     // Na ordem da fala. A cópia do áudio dura até o bruto entrar no rascunho.
     std::vector<Piece> pieces_;
+    // O áudio sem texto do último ditado encerrado.
+    std::vector<Piece> shelf_;
+    Signs shelf_signs_;
     Id begin_ = 0;
-    bool limited_ = false;
+    bool keep_ = false;
+    Refusal refusal_ = Refusal::none;
     Keys keys_;
     HWND window_{};
     Settings settings_;

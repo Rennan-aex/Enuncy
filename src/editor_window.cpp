@@ -12,11 +12,14 @@
 namespace enuncy {
 namespace {
 constexpr wchar_t window_class[] = L"Enuncy.Editor", bubble_class[] = L"Enuncy.Aviso";
-constexpr UINT_PTR frame_timer = 0xE001;
+constexpr UINT_PTR frame_timer = 0xE001, offer_timer = 0xE002;
 // O texto mudou fora das teclas. E o pedido de um leitor de tela, com a chave do botão.
 constexpr UINT synced = WM_APP + 1, invoked = WM_APP + 2;
 // Aviso curto do protótipo: entra e sai em 0,35 s e fica 2,4 s. O ícone volta antes.
 constexpr double toast_move = .35, toast_stay = 2.4, tick_stay = 1.3;
+// O aviso com Reabrir fica 6 s. A lista se abre em 0,4 s e a troca de rascunho leva 0,34 s, como no protótipo.
+constexpr double offer_stay = 6, fold_time = .4, turn_time = .34;
+const std::wstring copied_text = L"Texto copiado";
 constexpr float side = 52, top = 52, wave_height = 74, bottom_height = 58, edge = 8;
 constexpr Type status_type{Face::text, 14}, strong_type{Face::strong, 14}, button_type{Face::strong, 15}, keys_type{Face::keys, 13},
     hint_type{Face::text, 13}, title_type{Face::strong, 15, 22.5f}, detail_type{Face::text, 14, 21}, reason_type{Face::text, 13, 19.5f},
@@ -136,7 +139,7 @@ public:
         if (!owner_) return keys;
         const bool wide = !owner_->compact();
         for (const auto* hit : owner_->stops(true)) {
-            if (wide && std::find(keys.begin(), keys.end(), 0) == keys.end() && hit->part != EditorWindow::Part::tool && hit->part != EditorWindow::Part::mini) keys.push_back(0);
+            if (wide && std::find(keys.begin(), keys.end(), 0) == keys.end() && !EditorWindow::above(hit->part)) keys.push_back(0);
             keys.push_back(hit->key());
         }
         return keys;
@@ -311,13 +314,29 @@ HRESULT EditorButton::Invoke() {
     return S_OK;
 }
 
-// Nota embaixo da janela, consulta da correção e aviso curto. Só a aparência, sem receber cliques.
+// Nota embaixo da janela, consulta da correção e aviso curto. Só o aviso com botão recebe cliques.
 struct EditorWindow::Bubble {
     explicit Bubble(Kit& kit) : surface(kit) {}
     ~Bubble() { if (window) DestroyWindow(window); }
     static LRESULT CALLBACK route(HWND window, UINT message, WPARAM w, LPARAM l) {
-        if (message == WM_NCHITTEST) return HTTRANSPARENT;
+        if (message == WM_NCCREATE)
+            SetWindowLongPtrW(window, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(reinterpret_cast<CREATESTRUCTW*>(l)->lpCreateParams));
+        const auto* self = reinterpret_cast<const Bubble*>(GetWindowLongPtrW(window, GWLP_USERDATA));
+        const bool live = self && self->button;
+        if (message == WM_NCHITTEST) {
+            POINT p{GET_X_LPARAM(l), GET_Y_LPARAM(l)};
+            ScreenToClient(window, &p);
+            return live && PtInRect(&self->solid, p) ? HTCLIENT : HTTRANSPARENT;
+        }
         if (message == WM_MOUSEACTIVATE) return MA_NOACTIVATE;
+        if (live && (message == WM_LBUTTONDOWN || message == WM_LBUTTONUP || message == WM_SETCURSOR)) {
+            POINT p{GET_X_LPARAM(l), GET_Y_LPARAM(l)};
+            if (message == WM_SETCURSOR) { GetCursorPos(&p); ScreenToClient(window, &p); }
+            const bool over = PtInRect(&self->press, p) != FALSE;
+            if (message != WM_SETCURSOR) self->button(message == WM_LBUTTONDOWN, over);
+            else SetCursor(LoadCursorW(nullptr, over ? IDC_HAND : IDC_ARROW));
+            return message == WM_SETCURSOR;
+        }
         return DefWindowProcW(window, message, w, l);
     }
     bool create(HWND owner, bool screen) {
@@ -326,12 +345,16 @@ struct EditorWindow::Bubble {
         wc.hInstance = GetModuleHandleW(nullptr);
         wc.lpszClassName = bubble_class;
         RegisterClassW(&wc);
-        window = CreateWindowExW(WS_EX_TOPMOST | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TRANSPARENT | (screen ? WS_EX_NOREDIRECTIONBITMAP : 0),
-            bubble_class, L"", WS_POPUP, 0, 0, 1, 1, owner, nullptr, wc.hInstance, nullptr);
+        window = CreateWindowExW(WS_EX_TOPMOST | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | (button ? 0 : WS_EX_TRANSPARENT) | (screen ? WS_EX_NOREDIRECTIONBITMAP : 0),
+            bubble_class, L"", WS_POPUP, 0, 0, 1, 1, owner, nullptr, wc.hInstance, this);
         return window && (!screen || surface.create(window));
     }
     HWND window{};
     Surface surface;
+    // Recebe o apertar e o soltar, e se foi sobre o botão. Definido antes de criar a janela.
+    std::function<void(bool, bool)> button;
+    // Corpo do aviso e botão, em pixels da janela dele.
+    RECT solid{}, press{};
     // Em pixels da tela, com a margem da sombra.
     RECT rect{};
     std::function<void(ID2D1DeviceContext*)> paint;
@@ -342,6 +365,7 @@ EditorWindow::~EditorWindow() {
     note_.reset();
     consult_.reset();
     toast_.reset();
+    offer_.reset();
     if (window_) DestroyWindow(window_);
     if (root_) { root_->detach(); root_->Release(); }
 }
@@ -465,6 +489,18 @@ void EditorWindow::measure() {
         if (i < 6) hits.push_back({made.tools[i], Part::tool, scene_.tools[i], i});
         else hits.push_back({made.tools[i], Part::mini, true, i});
     }
+    // Os rascunhos ficam por cima do texto. Fechada a lista, cada traço ainda leva ao dele.
+    const bool list = listing(), still_open = scene_.mood != Mood::done && !scene_.fleeting;
+    if (still_open && scene_.tools[5])
+        for (std::size_t i = 0; i < scene_.drafts.size(); ++i) {
+            const int index = static_cast<int>(i);
+            if (list) {
+                hits.push_back({{0, 62 + i * 56.f, 284, 54}, Part::open, true, index});
+                hits.push_back({{284, 71 + i * 56.f, 36, 36}, Part::drop, !live(), index});
+            } else if (scene_.drafts.size() > 1) {
+                hits.push_back({{0, 56 + i * 24.f, 40, 22}, Part::open, true, index});
+            }
+        }
     made.status = {side, 0, made.width - 278 - side - 8, top};
 
     // Tudo menos o texto. O texto fica com o que sobra da tela, até o limite.
@@ -484,6 +520,8 @@ void EditorWindow::measure() {
     box_.area(inner);
     const float content = text ? box_.content_height() / s + 10 : 42;
     view_ = std::clamp(content, std::min(look_.height ? static_cast<float>(look_.height) : 72.f, cap), cap);
+    // A lista aberta cabe inteira na janela.
+    if (list) view_ = std::max(view_, 56 + 12 + scene_.drafts.size() * 56.f - 2 + 8 - made.rest);
     inner.bottom = inner.top + std::lround(view_ * s);
     box_.area(inner);
     float at = top;
@@ -516,7 +554,7 @@ void EditorWindow::measure() {
     hits.push_back({made.main, Part::main, act, 0});
     hits.push_back({made.confirm, Part::confirm, confirm, 0});
     made.height = at + bottom_height;
-    if (scene_.panel) made.panel = {0, 56, 320, 12 + scene_.drafts.size() * 56.f - 2};
+    if (list) made.panel = {0, 56, 320, 12 + scene_.drafts.size() * 56.f - 2};
     layout_ = std::move(made);
 }
 
@@ -577,9 +615,23 @@ void EditorWindow::slide(double time) {
 void EditorWindow::adopt(const Scene& scene, bool moving) {
     const bool visible = IsWindowVisible(window_) != FALSE;
     const auto time = now();
-    if (scene.dictation && scene.dictation != scene_.dictation && !frozen_) {
+    if (scene.dictation && scene.dictation != timeline_ && !frozen_) {
+        if (timeline_ && !history_.empty()) histories_[timeline_] = std::move(history_);
         history_.clear();
-        settle_ = 0;
+        if (const auto kept = histories_.extract(scene.dictation)) history_ = std::move(kept.mapped());
+        // Trocar de rascunho com a janela aberta desliza o texto. Um ditado novo começa parado.
+        const auto place_of = [](const Scene& s, Id id) {
+            return std::find_if(s.drafts.begin(), s.drafts.end(), [&](const DraftEntry& d) { return d.id == id; }) - s.drafts.begin();
+        };
+        if (visible && motion_ && timeline_ && scene.draft < scene.drafts.size() && scene_.draft < scene_.drafts.size()) {
+            const auto before = place_of(scene, scene_.drafts[scene_.draft].id);
+            turn_ = Turn{time, static_cast<std::ptrdiff_t>(scene.draft) >= before ? 36.f : -36.f};
+        }
+        timeline_ = scene.dictation;
+        settle_ = history_.size() > 4 ? 1.f : 0.f;
+        arrivals_.clear();
+        box_.scroll(0);
+        stale_ = true;
     }
     if (scene.mood != scene_.mood || !visible) root_->name(label(scene.mood));
     // Uma edição feita aqui já está no controle, e só o rascunho mudou.
@@ -648,6 +700,9 @@ void EditorWindow::adopt(const Scene& scene, bool moving) {
 bool EditorWindow::show(const Scene& given) {
     if (!window_) return false;
     auto scene = given;
+    // As linhas do tempo de ditados que saíram da memória saem também.
+    std::erase_if(histories_, [&](const auto& h) { return std::find(scene.alive.begin(), scene.alive.end(), h.first) == scene.alive.end(); });
+    offer(scene);
     if (!scene.consult || scene.consult != closed_) closed_.reset();
     else scene.consult.reset();
     const bool visible = IsWindowVisible(window_) != FALSE;
@@ -672,6 +727,7 @@ bool EditorWindow::show(const Scene& given) {
             broken_ = false;
         }
         history_.clear();
+        timeline_ = 0;
         settle_ = swing_ = level_ = warm_ = stroke_ = lift_ = 0;
         ticked_ = sampled_ = now();
     }
@@ -699,8 +755,11 @@ void EditorWindow::hide() {
     down_.reset();
     spot_.reset();
     inside_ = tip_ = false;
-    selecting_ = false;
+    selecting_ = panel_ = false;
+    folded_ = -1e9;
+    turn_.reset();
     copied_.reset();
+    said_.clear();
     closed_.reset();
     if (grip_) { grip_ = 0; ReleaseCapture(); }
     leave();
@@ -710,6 +769,9 @@ void EditorWindow::hide() {
     if (timer_) KillTimer(window_, frame_timer);
     timer_ = false;
     scene_ = {};
+    // Só o volume da fala, sem texto. Volta com o rascunho e sai quando ele for apagado.
+    if (timeline_ && !history_.empty()) histories_[timeline_] = std::move(history_);
+    timeline_ = 0;
     history_.clear();
     words_.clear();
     dimmed_.clear();
@@ -722,7 +784,7 @@ void EditorWindow::hide() {
 }
 
 bool EditorWindow::restless() const {
-    if (leave_ || copied_ || sliding_ || !arrivals_.empty() || live() || scene_.mood == Mood::transcribing || scene_.mood == Mood::reviewing) return true;
+    if (leave_ || copied_ || turn_ || now() - folded_ < fold_time || sliding_ || !arrivals_.empty() || live() || scene_.mood == Mood::transcribing || scene_.mood == Mood::reviewing) return true;
     const auto close_to = [](float a, float b) { return std::abs(a - b) < .004f; };
     const bool main = over_ && over_->part == Part::main && over_->enabled, ok = over_ && over_->part == Part::confirm && over_->enabled;
     return !close_to(settle_, history_.size() > 4 ? 1.f : 0.f) || !close_to(swing_, 0) || !close_to(warm_, awake() ? 1.f : 0.f) ||
@@ -771,12 +833,14 @@ void EditorWindow::tick() {
         lift_ = ok ? 1.f : 0.f;
     }
     slide(time);
+    if (turn_ && time - turn_->start >= turn_time) turn_.reset();
     const auto before = arrivals_.size();
     std::erase_if(arrivals_, [&](const Arrival& a) { return time - a.start > 1.1; });
     if (before) stale_ = true;
     if (copied_) {
         const double age = time - *copied_;
         if (age > toast_stay + toast_move) copied_.reset();
+        if (!copied_) said_.clear();
         if (!copied_ || age < toast_move + .05 || age > toast_stay) bubbles(true);
     }
     present();
@@ -830,7 +894,7 @@ void EditorWindow::paint(ID2D1DeviceContext* target, double time) {
         if (layout_.card) paint_card(pen);
         paint_wave(pen, time);
         paint_bottom(pen);
-        paint_drafts(pen);
+        paint_drafts(pen, time);
     }
     if (const auto* found = GetFocus() == window_ ? chosen() : nullptr) {
         // Contorno de 2, afastado 2 do botão.
@@ -871,7 +935,7 @@ void EditorWindow::paint_top(Pen& pen) {
         const float opacity = on ? shown_at : shown_at * .4f;
         if (over) pen.fill(box, tint(p.button), 8);
         const auto color = tint(i == 0 && scene_.review ? p.blue : over ? p.ink : p.dim, opacity);
-        const bool done = i == 3 && copied_ && now() - *copied_ < tick_stay;
+        const bool done = i == 3 && copied_ && said_ == copied_text && now() - *copied_ < tick_stay;
         pen.icon(done ? Glyph::check : glyphs[i], box.x + 8, box.y + 7, 20, color);
         if (i == 0 && !scene_.review) {
             const float cx = box.x + 18, cy = box.y + 17, half = 12 * .7071f;
@@ -995,31 +1059,57 @@ void EditorWindow::paint_bottom(Pen& pen) {
     pen.target()->SetTransform(before);
 }
 
-void EditorWindow::paint_drafts(Pen& pen) {
+float EditorWindow::unfolded(double time) const {
+    if (frozen_ || !motion_) return listing() ? 1.f : 0.f;
+    const auto part = static_cast<float>(spring((time - folded_) / fold_time));
+    return listing() ? part : 1 - part;
+}
+void EditorWindow::fold(bool open) {
+    if (panel_ == open) return;
+    panel_ = open;
+    folded_ = now();
+    // Um botão da lista que deixou de existir não pode continuar com o foco.
+    if (IsWindowVisible(window_)) {
+        adopt(scene_, true);
+        InvalidateRect(window_, nullptr, FALSE);
+        animate();
+    }
+}
+void EditorWindow::paint_drafts(Pen& pen, double time) {
     const auto& p = palette_;
     const auto count = std::max<std::size_t>(1, scene_.drafts.size());
     const auto dash = [&](std::size_t i, float middle) {
         if (i == scene_.draft) pen.fill({12, middle - 1.5f, 20, 3}, tint(p.live), 1.5f);
         else pen.fill({16, middle - 1.5f, 12, 3}, tint(p.dim, .6f), 1.5f);
     };
-    if (!layout_.panel) {
+    const float open = unfolded(time);
+    if (open < .01f || scene_.drafts.empty()) {
         for (std::size_t i = 0; i < count; ++i) dash(i, 67 + i * 24.f);
         return;
     }
     auto* target = pen.target();
-    const auto& box = layout_.panel;
+    // Do traço de 46 até a lista de 320, com a altura de cada linha crescendo junto.
+    const float line = 24 + 32 * open;
+    const Box box{0, 56, 46 + 274 * open, 12 + count * line - 2};
+    const auto ink = [&](COLORREF color, float opacity = 1) { return tint(color, opacity * open); };
     // Só os cantos da direita são redondos. A lista nasce da borda da janela.
     target->PushAxisAlignedClip({0, 0, layout_.width, layout_.height}, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
     const Box body{box.x - 14, box.y, box.w + 14, box.h};
-    pen.shadow(body, 14, 12, 10, 34, {10 / 255.f, 20 / 255.f, 40 / 255.f, .22f});
-    pen.fill(body, tint(p.solid), 14);
+    pen.shadow(body, 14, 12, 10, 34, {10 / 255.f, 20 / 255.f, 40 / 255.f, .22f * open});
+    pen.fill(body, ink(p.solid), 14);
     if (p.contrast) target->DrawRoundedRectangle({body.rect(), 14, 14}, pen.brush(tint(p.ink)).Get(), 1);
     for (std::size_t i = 0; i < scene_.drafts.size(); ++i) {
-        const float y = box.y + 6 + i * 56.f;
-        dash(i, y + 27);
-        pen.text(scene_.drafts[i].title, {46, y + 6.75f, 215, 21}, strong_type, tint(p.ink));
-        pen.text(scene_.drafts[i].place, {46, y + 27.75f, 215, 19.5f}, hint_type, tint(p.dim));
-        pen.icon(Glyph::cross, 292, y + 17, 20, tint(p.dim));
+        const float y = box.y + 6 * open + i * line, middle = y + (line - 2) / 2;
+        const bool over = over_ && (over_->part == Part::open || over_->part == Part::drop) && over_->index == static_cast<int>(i);
+        if (over && listing()) pen.fill({0, y, box.w, line - 2}, ink(p.button));
+        dash(i, middle);
+        const auto& entry = scene_.drafts[i];
+        const float lift = entry.place.empty() ? 9.75f : 0;
+        target->PushAxisAlignedClip({0, y, box.w, y + line - 2}, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
+        pen.text(entry.title, {46, middle - 20.25f + lift, 215, 21}, strong_type, ink(p.ink));
+        if (!entry.place.empty()) pen.text(entry.place, {46, middle + .75f, 215, 19.5f}, hint_type, ink(p.dim));
+        if (!live()) pen.icon(Glyph::cross, 292, middle - 10, 20, ink(over && over_->part == Part::drop ? p.ink : p.dim));
+        target->PopAxisAlignedClip();
     }
     target->PopAxisAlignedClip();
 }
@@ -1203,7 +1293,10 @@ void EditorWindow::paint_text(ID2D1DeviceContext* target, double time) {
     const auto& area = box_.area();
     const auto size = layer_->GetSize();
     const D2D1_RECT_F source{0, static_cast<float>(area.top), size.width, static_cast<float>(area.bottom)};
-    const D2D1_RECT_F place{source.left, source.top + offset, source.right, source.bottom + offset};
+    // Ao trocar de rascunho, o texto chega de lado.
+    const float part = turn_ && !frozen_ ? static_cast<float>(curve((time - turn_->start) / turn_time, .2, .9, .3, 1)) : 1.f;
+    const float aside = turn_ ? turn_->from * (1 - part) * s : 0;
+    const D2D1_RECT_F place{source.left + aside, source.top + offset, source.right + aside, source.bottom + offset};
     target->SetTransform(D2D1::Matrix3x2F::Identity());
 
     const float view = static_cast<float>(area.bottom - area.top);
@@ -1227,7 +1320,7 @@ void EditorWindow::paint_text(ID2D1DeviceContext* target, double time) {
         target->FillOpacityMask(bitmap.Get(), shine.Get(), D2D1_OPACITY_MASK_CONTENT_GRAPHICS, place, source);
         target->SetAntialiasMode(D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
     } else {
-        target->DrawBitmap(bitmap.Get(), place, 1, D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR, source);
+        target->DrawBitmap(bitmap.Get(), place, std::clamp(part, 0.f, 1.f), D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR, source);
     }
     if (more) {
         target->PopLayer();
@@ -1267,7 +1360,7 @@ void EditorWindow::bubbles(bool visible) {
         SetWindowPos(bubble->window, HWND_TOPMOST, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOACTIVATE | SWP_SHOWWINDOW);
         if (options_.screen) bubble->surface.present(r.right - r.left, r.bottom - r.top, bubble->paint);
     };
-    const bool told = copied_ && !compact(), noted = scene_.note && !compact() && !told;
+    const bool told = copied_.has_value(), noted = scene_.note && !compact() && !told;
     float note_width = 0;
     if (noted) {
         const auto& note = *scene_.note;
@@ -1288,7 +1381,7 @@ void EditorWindow::bubbles(bool visible) {
         pen.fill({16, 64, note_width - 34, 2}, tint(palette_.live));
     });
 
-    const std::wstring said = L"Texto copiado";
+    const auto said = said_;
     const float room = told ? kit_.width(said, status_type) + 32 : 0;
     prepare(toast_, told, room, 42, 14, to_.right - std::lround((16 + room) * s), to_.bottom, to_.top, 10, [this, said, room](Pen& pen) {
         const double age = copied_ ? now() - *copied_ : 0;
@@ -1364,8 +1457,20 @@ POINT EditorWindow::middle(Command command) const {
 
 const EditorWindow::Hit* EditorWindow::hit(POINT point) const {
     const float x = point.x / unit(), y = (point.y - shift_) / unit();
-    for (const auto& h : layout_.hits) if (h.box.contains(x, y)) return &h;
+    // A lista aberta cobre o que está embaixo dela.
+    const bool covered = layout_.panel && layout_.panel.contains(x, y);
+    for (const auto& h : layout_.hits) {
+        const bool draft = h.part == Part::open || h.part == Part::drop;
+        if ((draft || !covered) && h.box.contains(x, y)) return &h;
+    }
     return nullptr;
+}
+
+POINT EditorWindow::middle(Command command, std::size_t draft) const {
+    const auto part = command == Command::open ? Part::open : Part::drop;
+    for (const auto& h : layout_.hits)
+        if (h.part == part && h.index == static_cast<int>(draft)) return {std::lround((h.box.x + h.box.w / 2) * unit()), std::lround((h.box.y + h.box.h / 2) * unit())};
+    return {-1, -1};
 }
 
 // Liga um ponto da linha do tempo à palavra. É uma estimativa pela posição no texto, como no protótipo.
@@ -1391,7 +1496,7 @@ void EditorWindow::hover(POINT point, bool inside) {
     if (inside) {
         if (const auto* found = hit(point); found && found->enabled) over_ = *found;
         const float x = point.x / unit(), y = (point.y - shift_) / unit();
-        const bool settled = !live() && scene_.mood != Mood::transcribing && history_.size() > 4 && !compact();
+        const bool settled = !layout_.panel.contains(x, y) && !live() && scene_.mood != Mood::transcribing && history_.size() > 4 && !compact();
         if (settled && !over_ && layout_.wave.contains(x, y)) {
             spot_ = word(std::clamp((x - 24) / (layout_.wave.w - 48), 0.f, 1.f));
             tip_ = spot_.has_value();
@@ -1419,6 +1524,7 @@ void EditorWindow::hover(POINT point, bool inside) {
 
 void EditorWindow::toggle() {
     look_.compact = !look_.compact;
+    panel_ = false;
     over_.reset();
     spot_.reset();
     stale_ = true;
@@ -1428,9 +1534,22 @@ void EditorWindow::toggle() {
     animate();
     if (keep) keep(look_);
 }
-void EditorWindow::press(const Hit& found) {
+// Por cópia, porque o pedido pode refazer a lista de botões no meio do caminho.
+void EditorWindow::press(const Hit found) {
     const auto send = [&](Command command) { if (ask && command != Command::none) ask(command, scene_.generation); };
+    const auto send_draft = [&](Command command) {
+        const auto index = static_cast<std::size_t>(found.index);
+        if (manage && index < scene_.drafts.size()) manage(command, scene_.drafts[index].id, scene_.generation);
+    };
+    if (found.part == Part::main || found.part == Part::confirm) fold(false);
     switch (found.part) {
+    case Part::open: {
+        const bool open = listing();
+        send_draft(Command::open);
+        if (open) fold(false);
+        break;
+    }
+    case Part::drop: send_draft(Command::drop); break;
     case Part::main: send(Command::main); break;
     case Part::confirm: send(Command::confirm); break;
     case Part::card: if (scene_.card) send(scene_.card->command); break;
@@ -1439,6 +1558,8 @@ void EditorWindow::press(const Hit& found) {
         if (found.index == 1) send(Command::undo);
         else if (found.index == 2) send(Command::redo);
         else if (found.index == 3) copy({0, scene_.text.size()});
+        else if (found.index == 4) { fold(false); if (manage) manage(Command::add, 0, scene_.generation); }
+        else if (found.index == 5) fold(!panel_);
         break;
     default: break;
     }
@@ -1481,7 +1602,11 @@ void EditorWindow::leave() {
     if (IsWindowVisible(back) && !IsIconic(back) && GetWindowThreadProcessId(back, &process) && process == owner_process_) options_.raise(back);
 }
 bool EditorWindow::dismiss() {
-    if (!scene_.consult) return false;
+    if (!scene_.consult) {
+        if (!panel_ || compact()) return false;
+        fold(false);
+        return true;
+    }
     closed_ = std::exchange(scene_.consult, std::nullopt);
     stale_ = true;
     bubbles(IsWindowVisible(window_) != FALSE);
@@ -1517,12 +1642,80 @@ bool EditorWindow::put(std::wstring_view value, bool typed) {
 }
 bool EditorWindow::copy(Range part) {
     if (!copy_text(window_, excerpt(scene_, part))) return false;
+    tell(copied_text);
+    return true;
+}
+void EditorWindow::tell(const std::wstring& text) {
+    if (!IsWindowVisible(window_)) return;
     copied_ = now();
-    root_->tell(L"Texto copiado");
+    said_ = text;
+    root_->tell(text.c_str());
     bubbles(true);
     InvalidateRect(window_, nullptr, FALSE);
     animate();
-    return true;
+}
+
+HWND EditorWindow::farewell() const { return offer_ && IsWindowVisible(offer_->window) ? offer_->window : nullptr; }
+void EditorWindow::offer(const Scene& scene) {
+    const auto end = [&] {
+        if (!offered_at_) return;
+        offered_at_.reset();
+        pressed_ = false;
+        KillTimer(window_, offer_timer);
+        if (offer_) ShowWindow(offer_->window, SW_HIDE);
+    };
+    if (!scene.closed) return end();
+    if (scene.closed == offered_) return;
+    end();
+    offered_ = scene.closed;
+    farewell_ = scene.farewell;
+    if (!offer_) {
+        offer_ = std::make_unique<Bubble>(kit_);
+        offer_->button = [this](bool down, bool over) {
+            if (down) { pressed_ = over; return; }
+            if (!std::exchange(pressed_, false) || !over || !manage) return;
+            manage(Command::reopen, offered_, 0);
+        };
+        if (!offer_->create(window_, options_.screen)) { offer_.reset(); return; }
+    }
+    // No mesmo lugar do aviso curto, a 16 da borda direita e 10 abaixo da janela, que pode já ter saído.
+    const float s = unit();
+    const float told = kit_.width(farewell_, status_type), again = kit_.width(L"Reabrir", strong_type);
+    room_ = 16 + told + 14 + again + 16;
+    const LONG m = std::lround(14 * s), w = std::lround(room_ * s), h = std::lround(42 * s), g = std::lround(10 * s);
+    const auto area = work();
+    const LONG x = std::max(area.left, std::min(to_.right - std::lround(16 * s) - w, area.right - w));
+    const LONG y = to_.bottom + g + h <= area.bottom ? to_.bottom + g : std::max(area.top, to_.top - g - h);
+    offer_->rect = {x - m, y - m, x + w + m, y + h + m};
+    offer_->solid = {m, m, m + w, m + h};
+    offer_->press = {m + std::lround((16 + told + 7) * s), m, m + w, m + h};
+    offered_at_ = now();
+    root_->tell((farewell_ + L". Dá para reabrir pela bandeja").c_str());
+    paint_offer();
+    SetTimer(window_, offer_timer, 15, nullptr);
+}
+void EditorWindow::paint_offer() {
+    const double age = now() - *offered_at_;
+    const auto in = static_cast<float>(!motion_ ? 1 : spring(age / toast_move) * (1 - spring((age - offer_stay) / toast_move)));
+    const float s = unit();
+    offer_->paint = [this, in, s](ID2D1DeviceContext* target) {
+        target->Clear(D2D1_COLOR_F{});
+        target->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
+        target->SetTransform(D2D1::Matrix3x2F(s, 0, 0, s, 14 * s, 14 * s));
+        Pen pen(kit_, target);
+        const Box box{0, -14 * (1 - in), room_, 42};
+        const auto ink = tint(palette_.inverted);
+        pen.fade(box, in);
+        pen.fill(box, tint(palette_.inverse), 10);
+        const float told = pen.text(farewell_, {16, box.y, room_, 42}, status_type, ink), x = 16 + kit_.width(farewell_, status_type) + 14;
+        (void)told;
+        const float wide = pen.text(L"Reabrir", {x, box.y, room_ - x, 42}, strong_type, ink);
+        pen.fill({x, box.y + 30, wide, 1}, ink);
+        pen.solid();
+    };
+    const auto& r = offer_->rect;
+    SetWindowPos(offer_->window, HWND_TOPMOST, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    if (options_.screen) offer_->surface.present(r.right - r.left, r.bottom - r.top, offer_->paint);
 }
 
 std::vector<const EditorWindow::Hit*> EditorWindow::stops(bool all) const {
@@ -1541,6 +1734,13 @@ std::wstring EditorWindow::name(const Hit& hit) const {
     case Part::confirm: return L"Confirmar";
     case Part::mini: return compact() ? L"Mostrar o texto" : L"Só o indicador";
     case Part::alert: return L"Há um aviso. Abrir para ver";
+    case Part::open: case Part::drop: {
+        const auto index = static_cast<std::size_t>(hit.index);
+        if (index >= scene_.drafts.size()) return L"";
+        const auto& entry = scene_.drafts[index];
+        if (hit.part == Part::drop) return L"Descartar rascunho: " + entry.title;
+        return (index == scene_.draft ? L"Rascunho aberto: " : L"Abrir rascunho: ") + entry.title + (entry.place.empty() ? L"" : L", " + entry.place);
+    }
     case Part::card: return scene_.card ? scene_.card->button : L"";
     case Part::tool: return tools[hit.index];
     default: return L"";
@@ -1549,7 +1749,7 @@ std::wstring EditorWindow::name(const Hit& hit) const {
 void EditorWindow::step(bool back) {
     std::vector<std::optional<int>> order;
     for (const auto* h : stops(false)) {
-        if (!compact() && h->part != Part::tool && h->part != Part::mini && std::find(order.begin(), order.end(), std::nullopt) == order.end()) order.push_back({});
+        if (!compact() && !above(h->part) && std::find(order.begin(), order.end(), std::nullopt) == order.end()) order.push_back({});
         order.push_back(h->key());
     }
     // Com tudo desligado abaixo do texto, ele ainda faz parte da volta.
@@ -1716,7 +1916,7 @@ LRESULT EditorWindow::handle(UINT message, WPARAM w, LPARAM l) {
             if (right) return HTRIGHT;
         }
         const float x = p.x / unit(), y = (p.y - shift_) / unit();
-        if (!compact() && (layout_.wave.contains(x, y) || layout_.scroll.contains(x, y))) return HTCLIENT;
+        if (!compact() && (layout_.wave.contains(x, y) || layout_.scroll.contains(x, y) || layout_.panel.contains(x, y))) return HTCLIENT;
         return HTCAPTION;
     }
     case WM_NCLBUTTONDOWN:
@@ -1746,7 +1946,7 @@ LRESULT EditorWindow::handle(UINT message, WPARAM w, LPARAM l) {
         }
         // Só o clique no texto ou na linha do tempo toma o foco.
         const float x = p.x / unit(), y = (p.y - shift_) / unit();
-        if (compact() || scene_.fleeting || !edit) return 0;
+        if (compact() || scene_.fleeting || !edit || layout_.panel.contains(x, y)) return 0;
         if (layout_.wave.contains(x, y)) {
             // Clicar na linha põe o cursor no fim da palavra apontada.
             hover(p, true);
@@ -1832,7 +2032,7 @@ LRESULT EditorWindow::handle(UINT message, WPARAM w, LPARAM l) {
             GetCursorPos(&p);
             ScreenToClient(window_, &p);
             const auto* found = hit(p);
-            const bool words = !found && !compact() && layout_.scroll.contains(p.x / unit(), (p.y - shift_) / unit());
+            const bool words = !found && !compact() && !layout_.panel.contains(p.x / unit(), (p.y - shift_) / unit()) && layout_.scroll.contains(p.x / unit(), (p.y - shift_) / unit());
             SetCursor(LoadCursorW(nullptr, words ? IDC_IBEAM : found && found->enabled ? IDC_HAND : IDC_ARROW));
             return TRUE;
         }
@@ -1881,6 +2081,25 @@ LRESULT EditorWindow::handle(UINT message, WPARAM w, LPARAM l) {
     case WM_TIMER:
         if (w == frame_timer) {
             tick();
+            return 0;
+        }
+        if (w == offer_timer) {
+            if (!offered_at_) return 0;
+            const double age = now() - *offered_at_;
+            POINT p{};
+            GetCursorPos(&p);
+            // Com o mouse por cima, o aviso espera.
+            if (age > offer_stay - .1 && age < offer_stay + .05 && WindowFromPoint(p) == offer_->window) offered_at_ = now() - offer_stay + .1;
+            else if (age > offer_stay + toast_move) {
+                offered_at_.reset();
+                pressed_ = false;
+                KillTimer(window_, offer_timer);
+                ShowWindow(offer_->window, SW_HIDE);
+                return 0;
+            }
+            const bool still_now = age > toast_move + .05 && age < offer_stay - .1;
+            if (!still_now) paint_offer();
+            SetTimer(window_, offer_timer, still_now ? 60 : 15, nullptr);
             return 0;
         }
         [[fallthrough]];

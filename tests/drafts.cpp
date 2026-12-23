@@ -1,0 +1,597 @@
+// Rascunhos, confirmação e reabertura, em uma área de trabalho própria e com texto fictício.
+// Sem microfone nem motor real. Nada aparece na tela em uso.
+#include "desk.hpp"
+
+#include <algorithm>
+#include <string_view>
+
+using namespace enuncy;
+using desk::Desk;
+using desk::pump;
+#define CHECK(expr) do { if (!(expr)) { \
+    std::printf("falha na linha %d: %s\n", __LINE__, #expr); return false; } } while (false)
+
+namespace enuncy {
+std::wstring fixture;
+void observe(HANDLE) {}
+void before_payload() {}
+}
+
+namespace {
+void engine(const wchar_t* mode, const wchar_t* delay = L"0") {
+    fixture = L"engine";
+    SetEnvironmentVariableW(L"ENUNCY_ENGINE", mode);
+    SetEnvironmentVariableW(L"ENUNCY_RUN_MS", delay);
+}
+// O motor falso devolve a quantidade de bytes que ouviu, então a duração identifica cada fala.
+std::wstring said(int packets) { return std::to_wstring(packets * 320) + L" "; }
+bool has(const std::wstring& text, std::wstring_view part) { return text.find(part) != text.npos; }
+
+struct Rig : Desk {
+    explicit Rig(bool voice = false, const Look& look = {}) : Desk(voice, {false, 96, desk::front, desk::raise}, look, true) {}
+    void ten() { for (int i = 0; i < 10; ++i) press(Action::confirm); }
+    // Uma fala inteira, que segue para a transcrição.
+    bool say(Action action, int packets) {
+        if (!speak(action, packets)) return false;
+        press(Action::pause);
+        return wait([&] { return input.draft().phase != Phase::dictating; });
+    }
+    bool settle() { return wait([&] { return !input.busy(); }); }
+    const Document* text(Id id) const {
+        for (const auto& d : input.drafts()) if (d.id == id) return d.document;
+        return nullptr;
+    }
+    void write(std::wstring_view text) { input.replace({0, kept().size()}, text, false); show(); }
+    void click(HWND window, POINT p) {
+        SendMessageW(window, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(p.x, p.y));
+        SendMessageW(window, WM_LBUTTONUP, 0, MAKELPARAM(p.x, p.y));
+        pump(30);
+    }
+    void click(POINT p) { click(editor.window(), p); }
+    bool open() const { return IsWindowVisible(editor.window()) != FALSE; }
+};
+
+// Destino, versão, histórico e trechos pendentes de cada rascunho. O resultado de um nunca entra no outro.
+bool isolate() {
+    engine(L"", L"400");
+    Rig d(true);
+    CHECK(d.ready && d.say(Action::start, 100));
+    const auto first = d.input.draft().serial;
+    const auto one = d.input.drafts()[0].id;
+    CHECK(d.input.busy() && d.kept().empty() && d.input.drafts()[0].waiting);
+
+    // O segundo nasce em outro programa, enquanto o primeiro transcreve.
+    d.focus = 43;
+    const auto generation = d.input.generation();
+    d.input.add_draft(d.focus);
+    d.show();
+    CHECK(d.input.generation() != generation && d.input.drafts().size() == 2 && d.input.pristine());
+    const auto two = d.input.drafts()[1].id;
+    CHECK(d.input.draft().destination == 43 && d.input.draft().serial != first && !d.input.draft().task);
+    d.write(L"segundo ");
+    const auto version = d.input.draft().version;
+    const auto steps = d.input.draft().document.can_undo();
+    CHECK(steps && d.settle());
+    // O texto chegou ao primeiro. O segundo não mudou em nada.
+    CHECK(has(d.text(one)->text(), said(100)) && d.kept() == L"segundo " && d.input.draft().version == version);
+    CHECK(d.input.draft().original.empty() && d.input.draft().segments.empty() && d.shown() == L"segundo ");
+
+    // Cada um tem a própria fala, também com os dois na fila.
+    CHECK(d.say(Action::pause, 150));
+    d.input.open_draft(one);
+    d.focus = 42;
+    d.show();
+    CHECK(d.input.draft().destination == 42 && d.input.draft().serial == first);
+    CHECK(d.say(Action::pause, 200) && d.settle());
+    const auto a = d.text(one)->text(), b = d.text(two)->text();
+    CHECK(has(a, said(100)) && has(a, said(200)) && !has(a, said(150)) && !has(a, L"segundo"));
+    CHECK(has(b, said(150)) && b.starts_with(L"segundo ") && !has(b, said(100)) && !has(b, said(200)));
+
+    // Desfazer tudo em um não toca no outro. Refazer continua disponível depois de ir e voltar.
+    while (d.input.undo()) {}
+    d.show();
+    CHECK(d.kept().empty() && d.text(two)->text() == b);
+    d.input.open_draft(two);
+    d.show();
+    CHECK(d.kept() == b && d.shown() == b && d.input.draft().document.can_undo() && !d.input.draft().document.can_redo());
+    d.input.open_draft(one);
+    while (d.input.redo()) {}
+    d.show();
+    CHECK(d.kept() == a && d.shown() == a && d.text(two)->text() == b);
+
+    // A posição do cursor também é de cada um.
+    d.input.select({2, 5});
+    d.input.open_draft(two);
+    d.input.select({1, 1});
+    d.input.open_draft(one);
+    CHECK(d.at() == (Range{2, 5}));
+
+    // O comando de voz só vale no destino do rascunho.
+    d.focus = 43;
+    const int opens = d.device.opens;
+    d.press(Action::pause);
+    d.ten();
+    CHECK(d.input.take_refusal() == Refusal::elsewhere && d.device.opens == opens && !d.input.confirmations());
+    CHECK(d.kept() == a);
+    return !d.device.violations;
+}
+
+// Uma falha, um descarte e uma fila cheia em um rascunho não mudam os outros.
+bool queue() {
+    engine(L"run_throw");
+    Rig d(true);
+    CHECK(d.ready && d.say(Action::start, 100) && d.settle());
+    const auto one = d.input.drafts()[0].id;
+    CHECK(d.input.situation().retained && d.input.drafts()[0].failed);
+    d.input.add_draft(42);
+    d.show();
+    CHECK(!d.input.situation().retained && d.input.situation().failure == Failure::none && !d.input.retained());
+    engine(L"", L"300");
+    CHECK(d.say(Action::pause, 150));
+    const auto two = d.input.drafts()[1].id;
+    // Descartado durante a transcrição, o texto dele não aparece em lugar nenhum.
+    d.input.drop_draft(two);
+    d.show();
+    CHECK(d.input.drafts().size() == 1 && d.input.drafts()[0].id == one && d.input.situation().retained && d.settle());
+    CHECK(d.kept().empty() && d.input.situation().retained && d.input.drafts().size() == 1);
+    d.input.add_draft(42);
+    d.write(L"outro");
+    d.ten();
+    CHECK(d.input.confirmations() == 1 && d.input.drafts().size() == 1 && !d.input.situation().active);
+    // O trecho com falha continua no dele e pode ser repetido.
+    CHECK(d.input.open_drafts());
+    d.show();
+    CHECK(d.input.situation().retained);
+    d.press(Action::pause);
+    CHECK(d.settle() && !d.input.situation().retained && has(d.kept(), said(100)) && !has(d.kept(), said(150)));
+    return !d.device.violations;
+}
+
+// Dez toques em Mouse 5 geram uma intenção, só do rascunho à vista.
+bool confirm() {
+    engine(L"", L"300");
+    Rig d(true);
+    CHECK(d.ready && d.say(Action::start, 100));
+    const auto one = d.input.drafts()[0].id;
+    d.input.add_draft(42);
+    CHECK(d.say(Action::pause, 150));
+    const auto two = d.input.drafts()[1].id;
+    // Com o texto ainda por chegar, os dez valem uma vez só, quando ele chegar.
+    d.ten();
+    CHECK(d.input.confirmations() == 0 && d.input.draft().phase == Phase::pending);
+    CHECK(d.wait([&] { return d.input.confirmations() > 0; }) && d.settle());
+    d.ten();
+    CHECK(d.input.confirmations() == 1 && !d.input.situation().active && !d.text(two));
+    CHECK(d.input.drafts().size() == 1 && d.input.drafts()[0].id == one && has(d.text(one)->text(), said(100)));
+    CHECK(d.input.closed_confirmed() && d.input.reopen());
+    d.show();
+    CHECK(has(d.kept(), said(150)) && !has(d.kept(), said(100)));
+
+    // Trocar de rascunho desfaz a confirmação que esperava.
+    CHECK(d.say(Action::pause, 200));
+    d.press(Action::confirm);
+    CHECK(d.input.draft().phase == Phase::pending);
+    d.input.open_draft(one);
+    d.show();
+    CHECK(d.settle() && d.input.confirmations() == 1 && d.input.drafts().size() == 2);
+    // Ir e voltar antes de o texto chegar também desfaz.
+    const auto other = d.input.drafts()[1].id;
+    d.input.open_draft(other);
+    CHECK(d.say(Action::pause, 250));
+    d.press(Action::confirm);
+    CHECK(d.input.draft().phase == Phase::pending);
+    d.input.open_draft(one);
+    d.input.open_draft(other);
+    d.show();
+    CHECK(d.settle() && d.input.confirmations() == 1 && d.input.drafts().size() == 2 && has(d.kept(), said(250)));
+    d.input.open_draft(one);
+    d.show();
+    // Vale o texto que está na tela, com a edição.
+    d.write(L"texto visível");
+    d.ten();
+    CHECK(d.input.confirmations() == 2 && d.input.drafts().size() == 1 && d.shown() == L"texto visível");
+    return !d.device.violations;
+}
+
+// Confirmar durante a revisão usa o texto visível. A sugestão atrasada não entra nem volta depois.
+bool review() {
+    for (const bool edited : {false, true}) {
+        Session s(false, true, true);
+        s.focus_changed(7);
+        s.start(100);
+        s.frame(true);
+        CHECK(s.pause(400) && !s.complete(*s.current().task, "texto direto"));
+        const auto late = *s.current().task;
+        CHECK(late.engine == Engine::review && s.current().phase == Phase::reviewing);
+        std::optional<SimulatedIntent> intent;
+        if (edited) {
+            // A edição já dispensa a revisão, e a confirmação sai na hora.
+            CHECK(s.replace({0, 5}, L"frase"));
+            intent = s.confirm(500);
+            CHECK(intent && !s.complete(late, "SUGESTÃO"));
+        } else {
+            for (int i = 0; i < 10; ++i) CHECK(!s.confirm(500));
+            CHECK(s.current().phase == Phase::pending);
+            intent = s.complete(late, "SUGESTÃO");
+        }
+        CHECK(intent && intent->text == (edited ? "frase direto" : "texto direto") && intent->destination == 7);
+        CHECK(s.closed() && s.closed()->confirmed && s.closed()->draft.suggestion.empty() && !s.closed()->draft.task);
+        CHECK(!s.confirm(600) && !s.complete(late, "SUGESTÃO") && s.reopen());
+        CHECK(s.current().editable == intent->text && s.current().suggestion.empty() && !s.current().task);
+        CHECK(!s.expects(late) && !s.complete(late, "SUGESTÃO") && s.current().editable == intent->text);
+    }
+    return true;
+}
+
+// Cancelar por engano tem volta, com texto, destino, histórico e áudio.
+bool recover() {
+    engine(L"", L"0");
+    Rig d(true);
+    CHECK(d.ready && d.say(Action::start, 100) && d.settle());
+    d.input.replace({d.kept().size(), d.kept().size()}, L"digitado", false);
+    d.show();
+    const auto text = d.kept();
+    const auto serial = d.input.draft().serial;
+    d.press(Action::cancel);
+    CHECK(!d.input.situation().active && d.input.drafts().empty() && d.input.closed() && !d.input.closed_confirmed());
+    const auto closed = d.input.closed();
+    CHECK(d.input.transcript().empty() && d.input.reopen());
+    d.show();
+    CHECK(d.kept() == text && d.shown() == text && d.input.draft().destination == 42 && d.input.draft().serial == serial);
+    CHECK(!d.input.closed() && !d.input.reopen() && d.input.draft().phase == Phase::editing && d.input.undo() && d.kept().size() < text.size());
+    CHECK(d.input.redo() && d.kept() == text);
+
+    // Cancelado durante a transcrição, o áudio espera para ser repetido.
+    engine(L"", L"500");
+    CHECK(d.say(Action::pause, 150) && d.input.busy());
+    d.press(Action::cancel);
+    CHECK(d.settle() && d.input.closed() > closed && d.input.reopen());
+    d.show();
+    CHECK(d.input.situation().retained && d.kept() == text);
+    engine(L"", L"0");
+    d.press(Action::pause);
+    CHECK(d.settle() && has(d.kept(), said(150)) && has(d.kept(), said(100)));
+
+    // Cancelado no meio da fala, o que já foi dito também espera.
+    CHECK(d.speak(Action::pause, 200));
+    d.press(Action::cancel);
+    CHECK(d.settle() && d.device.closed() && d.input.reopen());
+    d.show();
+    CHECK(d.input.situation().retained && d.input.situation().retained_ms >= 1900);
+    d.press(Action::pause);
+    CHECK(d.settle() && !d.input.situation().retained);
+    const auto whole = d.kept();
+    CHECK(d.input.draft().segments.size() == 3);
+
+    // Um toque sem fala nem texto não toma o lugar do último ditado.
+    d.press(Action::cancel);
+    const auto last = d.input.closed();
+    CHECK(d.speak(Action::start, 20));
+    d.press(Action::cancel);
+    CHECK(last && d.input.closed() == last && d.settle());
+    // Outro ditado encerrado substitui o anterior, e só ele volta.
+    CHECK(d.say(Action::start, 120) && d.settle());
+    d.press(Action::confirm);
+    CHECK(d.input.confirmations() == 1 && d.input.closed() > last && d.input.closed_confirmed() && d.input.reopen());
+    d.show();
+    CHECK(has(d.kept(), said(120)) && d.kept() != whole && !d.input.closed());
+    d.ten();
+    CHECK(d.input.confirmations() == 2);
+    return !d.device.violations;
+}
+
+// Descartar apaga de vez. Suspender e desligar conservam.
+bool memory() {
+    engine(L"", L"0");
+    Rig d(true);
+    CHECK(d.ready && d.say(Action::start, 100) && d.settle());
+    const auto one = d.input.drafts()[0].id;
+    d.input.add_draft(42);
+    d.write(L"dois");
+    const auto two = d.input.drafts()[1].id;
+    d.input.drop_draft(two);
+    CHECK(d.input.drafts().size() == 1 && d.input.draft().serial == 1 && !d.input.closed() && !d.input.reopen());
+    d.input.open_draft(two);
+    CHECK(d.input.drafts()[0].current && d.input.drafts()[0].id == one && !d.text(two));
+
+    // Repouso do Windows no meio da fala.
+    CHECK(d.speak(Action::pause, 200));
+    d.input.suspend();
+    d.show();
+    CHECK(d.settle() && !d.input.enabled() && d.device.closed() && d.input.drafts().size() == 1 && has(d.kept(), said(100)));
+    d.input.wake();
+    d.show();
+    // A fala interrompida espera para ser repetida.
+    CHECK(d.input.situation().active && d.input.editable() && d.input.situation().retained_ms >= 1900);
+    d.press(Action::pause);
+    CHECK(d.settle() && !d.input.situation().retained);
+
+    // Desligar e ligar os atalhos guarda tudo, com o microfone fechado.
+    CHECK(d.speak(Action::pause, 200));
+    d.input.disable();
+    d.show();
+    CHECK(d.settle() && d.device.closed() && d.input.drafts().size() == 1 && !d.input.open_drafts() && !d.input.reopen());
+    d.input.enable(nullptr, {});
+    d.show();
+    CHECK(!d.input.situation().active && d.input.open_drafts());
+    d.show();
+    CHECK(has(d.kept(), said(100)) && d.input.situation().retained);
+    d.press(Action::pause);
+    CHECK(d.settle() && !d.input.situation().retained);
+
+    // Apagar o último encerrado, a pedido.
+    d.press(Action::cancel);
+    CHECK(d.input.closed());
+    d.input.forget_closed();
+    d.show();
+    CHECK(!d.input.closed() && !d.input.reopen() && d.input.drafts().empty() && !d.input.open_drafts());
+    CHECK(d.input.draft().document.text().empty() && !d.input.draft().document.can_undo() && d.input.draft().original.empty());
+    return !d.device.violations;
+}
+
+bool limit() {
+    engine(L"", L"0");
+    Rig d(true);
+    CHECK(d.ready && d.say(Action::start, 100) && d.settle());
+    // Um rascunho vazio não se multiplica e pode mudar de destino.
+    d.input.add_draft(43);
+    d.input.add_draft(43);
+    CHECK(d.input.drafts().size() == 2);
+    d.focus = 44;
+    CHECK(d.speak(Action::pause, 20) && d.input.draft().destination == 44);
+
+    // Com o microfone aberto nada troca.
+    const auto one = d.input.drafts()[0].id, two = d.input.drafts()[1].id;
+    d.input.add_draft(42);
+    CHECK(d.input.take_refusal() == Refusal::recording);
+    d.input.open_draft(one);
+    CHECK(d.input.take_refusal() == Refusal::recording);
+    d.input.drop_draft(one);
+    CHECK(d.input.take_refusal() == Refusal::recording && d.input.take_refusal() == Refusal::none);
+    d.input.drop_draft(two);
+    CHECK(d.input.drafts().size() == 2 && d.input.draft().phase == Phase::dictating);
+    d.press(Action::pause);
+    CHECK(d.settle());
+
+    d.focus = 42;
+    while (d.input.drafts().size() < draft_limit) {
+        d.input.add_draft(42);
+        d.write(L"texto " + std::to_wstring(d.input.drafts().size()));
+    }
+    d.input.add_draft(42);
+    CHECK(d.input.take_refusal() == Refusal::crowded && d.input.drafts().size() == draft_limit);
+    // No limite e em repouso, Mouse 4 mostra os rascunhos e não abre o microfone.
+    d.input.disable();
+    d.input.enable(nullptr, {});
+    const int opens = d.device.opens;
+    d.press(Action::start);
+    CHECK(d.input.take_refusal() == Refusal::crowded && d.device.opens == opens && d.input.situation().active);
+    CHECK(d.input.drafts().size() == draft_limit && d.input.draft().phase == Phase::editing);
+    // Reabrir também respeita o limite, sem perder o que estava guardado.
+    d.press(Action::cancel);
+    const auto closed = d.input.closed();
+    CHECK(closed && d.say(Action::start, 100) && d.settle());
+    CHECK(d.input.drafts().size() == draft_limit && !d.input.reopen() && d.input.take_refusal() == Refusal::crowded && d.input.closed() == closed);
+    d.input.drop_draft(d.input.drafts()[0].id);
+    CHECK(d.input.reopen() && !d.input.closed() && d.input.drafts().size() == draft_limit);
+
+    // A fila de áudio é uma só. Três trechos em rascunhos diferentes já a enchem.
+    engine(L"", L"1500");
+    for (std::size_t i = 0; i < piece_limit; ++i) {
+        d.input.open_draft(d.input.drafts()[i].id);
+        d.focus = d.input.draft().destination;
+        CHECK(d.say(Action::pause, 30));
+    }
+    d.input.open_draft(d.input.drafts()[3].id);
+    d.focus = d.input.draft().destination;
+    const int full = d.device.opens;
+    d.press(Action::pause);
+    CHECK(d.input.take_refusal() == Refusal::waiting && d.device.opens == full);
+    // Um ditado novo respeita a mesma fila e mostra os rascunhos.
+    d.ten();
+    CHECK(d.input.confirmations() == 1 && !d.input.situation().active && d.input.drafts().size() == 4);
+    d.press(Action::start);
+    CHECK(d.input.take_refusal() == Refusal::waiting && d.device.opens == full && d.input.situation().active && d.settle());
+    return !d.device.violations;
+}
+
+// Abrir a lista, trocar, criar e descartar com o mouse, sem o clique no texto passar por baixo.
+bool panel() {
+    Rig d;
+    CHECK(d.ready && d.begin(L"primeiro texto"));
+    const auto tool = [&](const wchar_t* name) { return desk::read(d.editor.window(), name); };
+    tool(L"Novo rascunho");
+    CHECK(!d.asked.empty() && d.asked.back() == Command::add && d.input.drafts().size() == 2 && d.kept().empty() && d.shown().empty());
+    // Um rascunho vazio já basta.
+    tool(L"Novo rascunho");
+    CHECK(d.input.drafts().size() == 2);
+    d.input.replace({0, 0}, L"segundo", false);
+    d.show();
+    pump(500);
+    CHECK(d.shown() == L"segundo");
+
+    // Os traços da lateral trocam sem abrir a lista.
+    CHECK(!d.editor.listing());
+    d.click(d.editor.middle(Command::open, 0));
+    pump(500);
+    CHECK(d.shown() == L"primeiro texto" && d.input.drafts()[0].current);
+    CHECK(d.editor.middle(Command::drop, 0).x < 0);
+
+    tool(L"Rascunhos");
+    pump(600);
+    CHECK(d.editor.listing() && d.input.drafts().size() == 2);
+    // Clique na área da lista não chega ao texto, nem no vão entre duas linhas.
+    const auto at = d.at();
+    const auto row = d.editor.middle(Command::open, 1);
+    desk::facing = nullptr;
+    d.click({row.x, row.y - 28});
+    CHECK(d.editor.listing() && desk::facing != d.editor.window() && d.at() == at);
+    d.click({row.x, row.y});
+    CHECK(d.shown() == L"segundo" && !d.editor.listing() && d.kept() == L"segundo");
+    d.click(d.editor.middle(Command::open, 0));
+    CHECK(d.at() == at);
+
+    tool(L"Rascunhos");
+    pump(500);
+    d.click(d.editor.middle(Command::drop, 1));
+    CHECK(d.asked.back() == Command::drop && d.input.drafts().size() == 1 && d.editor.listing() && d.shown() == L"primeiro texto");
+    // Esc fecha a lista primeiro. O ditado continua.
+    CHECK(d.editor.dismiss() && !d.editor.listing() && !d.editor.dismiss() && d.open());
+
+    // Cinco rascunhos cabem na menor janela.
+    while (d.input.drafts().size() < draft_limit) {
+        d.input.add_draft(42);
+        d.input.replace({0, 0}, L"mais um", false);
+        d.show();
+    }
+    tool(L"Rascunhos");
+    pump(700);
+    RECT client{};
+    GetClientRect(d.editor.window(), &client);
+    for (std::size_t i = 0; i < draft_limit; ++i) {
+        const auto open = d.editor.middle(Command::open, i), drop = d.editor.middle(Command::drop, i);
+        CHECK(open.x > 0 && drop.x > open.x && open.y + 27 < client.bottom && (!i || open.y - d.editor.middle(Command::open, i - 1).y >= 50));
+    }
+    // Com o microfone aberto o × não atende e a troca explica por quê.
+    d.press(Action::pause);
+    CHECK(d.input.draft().phase == Phase::dictating);
+    if (!d.editor.listing()) tool(L"Rascunhos");
+    d.click(d.editor.middle(Command::drop, 0));
+    CHECK(d.input.drafts().size() == draft_limit);
+    d.click(d.editor.middle(Command::open, 0));
+    CHECK(d.input.take_refusal() == Refusal::recording && d.input.drafts().back().current);
+    d.press(Action::pause);
+    // Na janela estreita, a lista cobre o botão Retomar. O clique vale para a lista.
+    {
+        Look narrow;
+        narrow.width = 380;
+        Rig tight(false, narrow);
+        CHECK(tight.ready && tight.begin(L"um"));
+        while (tight.input.drafts().size() < draft_limit) {
+            tight.input.add_draft(42);
+            tight.input.replace({0, 0}, L"mais um", false);
+            tight.show();
+        }
+        tight.input.open_draft(tight.input.drafts()[0].id);
+        tight.show();
+        const auto resume = tight.editor.middle(Command::main);
+        desk::read(tight.editor.window(), L"Rascunhos");
+        pump(700);
+        const auto last = tight.editor.middle(Command::open, draft_limit - 1), under = tight.editor.middle(Command::main);
+        CHECK(resume.x > 0 && under.x < 284 && std::abs(under.y - last.y) < 27);
+        tight.click(under);
+        CHECK(tight.input.draft().phase != Phase::dictating && tight.input.drafts().back().current);
+    }
+    // Descartar o último rascunho devolve o repouso.
+    while (!d.input.drafts().empty()) d.input.drop_draft(d.input.draft().serial ? d.input.drafts().back().id : 0);
+    d.show();
+    pump(300);
+    CHECK(!d.input.situation().active && !d.open() && !d.editor.farewell());
+    return true;
+}
+
+// O aviso com Reabrir continua depois que a janela sai, sem tomar o foco.
+bool offer() {
+    const auto front = CreateWindowExW(0, L"EDIT", L"", WS_POPUP | WS_VISIBLE, 0, 0, 200, 40, nullptr, nullptr, nullptr, nullptr);
+    desk::raise(front);
+    Rig d;
+    CHECK(d.ready && d.begin(L"texto que volta"));
+    d.press(Action::cancel);
+    pump(500);
+    const auto notice = d.editor.farewell();
+    CHECK(notice && !d.open() && desk::facing == front && GetFocus() == front);
+    CHECK((GetWindowLongPtrW(notice, GWL_EXSTYLE) & (WS_EX_NOACTIVATE | WS_EX_TRANSPARENT)) == WS_EX_NOACTIVATE);
+    CHECK(SendMessageW(notice, WM_MOUSEACTIVATE, 0, 0) == MA_NOACTIVATE);
+    RECT r{};
+    GetClientRect(notice, &r);
+    // Fora do botão nada acontece. Apertar em um e soltar no outro também não.
+    const POINT words{40, r.bottom / 2}, button{r.right - 50, r.bottom / 2};
+    d.click(notice, words);
+    CHECK(d.asked.empty() || d.asked.back() != Command::reopen);
+    SendMessageW(notice, WM_LBUTTONDOWN, 0, MAKELPARAM(words.x, words.y));
+    SendMessageW(notice, WM_LBUTTONUP, 0, MAKELPARAM(button.x, button.y));
+    CHECK(!d.input.situation().active);
+    d.click(notice, button);
+    CHECK(d.asked.back() == Command::reopen && d.input.situation().active && d.open() && !d.editor.farewell());
+    pump(500);
+    CHECK(d.shown() == L"texto que volta" && desk::facing == front);
+
+    // Confirmar também oferece a volta. Um ditado novo retira a oferta, e ela não reaparece sozinha.
+    d.press(Action::confirm);
+    pump(300);
+    CHECK(d.input.confirmations() == 1 && d.editor.farewell());
+    CHECK(d.input.reopen());
+    d.show();
+    CHECK(!d.editor.farewell());
+    d.press(Action::cancel);
+    pump(200);
+    CHECK(d.editor.farewell());
+    const auto start = GetTickCount64();
+    while (d.editor.farewell() && GetTickCount64() - start < 15000) { d.show(); pump(20); }
+    const auto lasted = GetTickCount64() - start;
+    CHECK(lasted > 4000 && lasted < 12000);
+    d.show();
+    pump(100);
+    // Pela bandeja ainda dá, até haver outro encerrado.
+    CHECK(!d.editor.farewell() && d.input.closed() && d.input.reopen());
+    DestroyWindow(front);
+    return true;
+}
+
+// Tudo pelo teclado e pelo leitor de tela.
+bool access() {
+    Rig d;
+    CHECK(d.ready && d.begin(L"uma frase"));
+    d.editor.enter();
+    const auto ask = [&](const wchar_t* press) { return desk::names(desk::read(d.editor.window(), press)); };
+    auto names = ask(nullptr);
+    CHECK(has(names, L"Novo rascunho|Rascunhos|") && !has(names, L"Descartar"));
+    ask(L"Novo rascunho");
+    d.letters(L"outra");
+    CHECK(d.kept() == L"outra");
+    ask(L"Rascunhos");
+    pump(500);
+    names = ask(nullptr);
+    CHECK(has(names, L"Abrir rascunho: uma frase|") && has(names, L"Descartar rascunho: uma frase|") &&
+          has(names, L"Rascunho aberto: outra|") && has(names, L"Descartar rascunho: outra|"));
+    // Os rascunhos vêm antes do texto, na ordem da tela.
+    CHECK(names.find(L"Rascunho aberto") < names.find(L"Texto do ditado"));
+    // Tab chega a cada um. Espaço abre.
+    bool reached = false;
+    for (int i = 0; i < 20 && !reached; ++i) {
+        d.key(VK_TAB);
+        reached = has(ask(nullptr), L"Abrir rascunho: uma frase<|");
+    }
+    CHECK(reached);
+    d.key(VK_SPACE);
+    pump(500);
+    CHECK(d.kept() == L"uma frase" && !d.editor.listing());
+    // Letras voltam ao texto do rascunho aberto.
+    d.editor.enter();
+    d.key(VK_END, false, true);
+    d.letters(L"!");
+    CHECK(d.kept() == L"uma frase!" && d.input.drafts()[1].document->text() == L"outra");
+    ask(L"Rascunhos");
+    ask(L"Descartar rascunho: outra");
+    CHECK(d.input.drafts().size() == 1);
+    d.editor.enter();
+    d.key(VK_ESCAPE);
+    CHECK(!d.editor.listing() && d.open());
+    return true;
+}
+} // namespace
+
+int wmain(int argc, wchar_t** argv) {
+    SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    setvbuf(stdout, nullptr, _IONBF, 0);
+    SetConsoleOutputCP(CP_UTF8);
+    const std::wstring_view which = argc > 1 ? argv[1] : L"";
+    const auto name = L"Enuncy.D6." + std::to_wstring(GetCurrentProcessId());
+    const auto desktop = CreateDesktopW(name.c_str(), nullptr, nullptr, 0, GENERIC_ALL, nullptr);
+    if (!desktop || !SetThreadDesktop(desktop)) return 1;
+    CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    const bool passed = which == L"isolate" ? isolate() : which == L"queue" ? queue() : which == L"confirm" ? confirm() :
+        which == L"review" ? review() : which == L"recover" ? recover() : which == L"memory" ? memory() :
+        which == L"limit" ? limit() : which == L"panel" ? panel() : which == L"offer" ? offer() : which == L"access" && access();
+    return passed ? 0 : 1;
+}

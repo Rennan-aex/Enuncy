@@ -6,6 +6,7 @@
 #include <atomic>
 #include <chrono>
 #include <functional>
+#include <map>
 #include <memory>
 
 namespace enuncy {
@@ -36,6 +37,8 @@ public:
     const Look& look() const { return look_; }
     // Pedido de um botão, com a geração da cena mostrada.
     std::function<void(Command, unsigned)> ask;
+    // Pedido sobre um rascunho, com o ID dele, ou sobre o ditado encerrado, com o número dele.
+    std::function<void(Command, Id, unsigned)> manage;
     // Edição da pessoa, em posições do rascunho. Quem atende mostra a cena nova antes de voltar.
     // Falso desfaz a mudança na tela.
     std::function<bool(Range, std::wstring_view, bool typed)> edit;
@@ -53,13 +56,21 @@ public:
     // Devolve o foco à janela lembrada, se ela ainda existir e o editor estiver na frente.
     void leave();
     HWND origin() const { return origin_; }
-    // Fecha a consulta aberta. Falso se não havia nenhuma.
+    // Fecha a consulta aberta ou a lista de rascunhos. Falso se não havia nenhuma.
     bool dismiss();
+    // Aviso curto embaixo da janela.
+    void tell(const std::wstring& text);
 
     // Só para testes e bancada.
     std::vector<Shot> still(const Scene& scene, std::vector<float> history, double time);
     TextBox& text() { return box_; }
     POINT middle(Command command) const;
+    // Botão de um rascunho na lista, ou de um traço na lateral.
+    POINT middle(Command command, std::size_t draft) const;
+    bool listing() const { return !compact() && (scene_.panel || panel_); }
+    // Aviso com Reabrir. Nulo quando não está à vista.
+    HWND farewell() const;
+    const std::vector<float>& history() const { return history_; }
 
     void scale(UINT dpi);
     std::atomic<int> activations = 0, frames = 0;
@@ -72,8 +83,10 @@ private:
     using Clock = std::chrono::steady_clock;
     friend class EditorRoot;
     friend class EditorButton;
-    enum class Part { none, main, confirm, mini, card, alert, tool };
+    enum class Part { none, main, confirm, mini, card, alert, tool, open, drop };
     struct Hit { Box box; Part part; bool enabled; int index; int key() const { return static_cast<int>(part) * 16 + index; } };
+    // Na ordem da tela, os botões do topo e os rascunhos vêm antes do texto.
+    static bool above(Part part) { return part == Part::tool || part == Part::mini || part == Part::open || part == Part::drop; }
     struct Layout {
         float width = 0, height = 0;
         Box status, scroll, corrections, card, card_button, wave, bottom, hint, main, confirm, expand, alert, count, note, panel;
@@ -120,14 +133,20 @@ private:
     void paint_card(Pen& pen);
     void paint_wave(Pen& pen, double time);
     void paint_bottom(Pen& pen);
-    void paint_drafts(Pen& pen);
+    void paint_drafts(Pen& pen, double time);
+    // De 0 a 1, quanto da lista já se abriu.
+    float unfolded(double time) const;
+    void fold(bool open);
+    // Aviso de ditado encerrado. Fica fora da janela e continua depois que ela sai.
+    void offer(const Scene& scene);
+    void paint_offer();
     void paint_compact(Pen& pen);
     void bubbles(bool visible);
 
     const Hit* hit(POINT point) const;
     void hover(POINT point, bool inside);
     std::optional<Spot> word(float ratio) const;
-    void press(const Hit& hit);
+    void press(Hit hit);
     void pull(int x, int y);
     void toggle();
 
@@ -163,8 +182,21 @@ private:
     std::optional<double> leave_;
     std::wstring words_;
 
-    // Linha do tempo do ditado em curso, um valor a cada 50 ms de fala.
+    // Linha do tempo do ditado em curso, um valor a cada 50 ms de fala. As dos outros rascunhos esperam em histories_.
     std::vector<float> history_;
+    std::map<std::uint64_t, std::vector<float>> histories_;
+    std::uint64_t timeline_ = 0;
+    bool panel_ = false;
+    double folded_ = -1e9;
+    // Troca de rascunho: de que lado o texto chega e desde quando.
+    struct Turn { double start = 0; float from = 0; };
+    std::optional<Turn> turn_;
+    std::unique_ptr<Bubble> offer_;
+    Id offered_ = 0;
+    std::optional<double> offered_at_;
+    std::wstring farewell_, said_;
+    float room_ = 0;
+    bool pressed_ = false;
     double sampled_ = 0, ticked_ = 0;
     float level_ = 0, settle_ = 0, swing_ = 0, warm_ = 0, stroke_ = 0, lift_ = 0;
     std::vector<Arrival> arrivals_;

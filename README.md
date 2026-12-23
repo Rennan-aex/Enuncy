@@ -46,7 +46,7 @@ Abra `out\build\win-x64-release\enuncy.exe` sem argumentos. Outra abertura na me
 
 Use **Win+B** e as setas para localizar **Enuncy**. Expanda os ícones ocultos se necessário. Pressione **Enter** ou **Shift+F10** para abrir o menu. Confira o estado, use **S** para suspender, **R** para retomar e selecione **Sair** com as setas e **Enter**. **Esc** fecha o menu. A suspensão persiste entre sessões desde B4. Os atalhos controlam uma sessão fictícia. Sem o [teste com microfone](#fonte-de-áudio-e-privacidade-c3) ou o [modo local](#modo-local-com-motor-real-c10), o host não captura áudio.
 
-O alvo adicional `host_tests.exe` simula a bandeja e usa a janela e a fila reais. Execute `ctest --preset win-x64-debug -L "^B3$" --no-tests=error --output-on-failure` e repita com `win-x64-release`. Espere cinco testes B3 e 231 na suíte completa. Veja o [roteiro de desktop](docs/plans/b0.md).
+O alvo adicional `host_tests.exe` simula a bandeja e usa a janela e a fila reais. Execute `ctest --preset win-x64-debug -L "^B3$" --no-tests=error --output-on-failure` e repita com `win-x64-release`. Espere cinco testes B3 e 242 na suíte completa. Veja o [roteiro de desktop](docs/plans/b0.md).
 
 ### Configurações locais (B4)
 
@@ -66,7 +66,7 @@ Se o menu indicar configuração incompatível, feche o programa e guarde uma c�
 
 O núcleo guarda os rascunhos em memória. Cada confirmação válida produz uma intenção em memória, sem inserir texto em outro aplicativo.
 
-Após compilar, execute `ctest --preset win-x64-debug -L "^B5$" --no-tests=error --output-on-failure` e repita em Release. Espere sete cenários B5 e 231 testes por configuração na suíte completa.
+Após compilar, execute `ctest --preset win-x64-debug -L "^B5$" --no-tests=error --output-on-failure` e repita em Release. Espere sete cenários B5 e 242 testes por configuração na suíte completa.
 
 ### Atalhos contextuais (B6)
 
@@ -80,13 +80,13 @@ Veja o [roteiro de teste físico](docs/plans/b0.md#b6--atalhos-contextuais). Nã
 
 Mantenha `enuncy_speech.exe` e `enuncy_review.exe` na pasta de `enuncy.exe`. A simulação padrão usa apenas fala. O perfil `--shortcut-test` também exercita a revisão fictícia. Ao pausar, é possível retomar com Mouse 4 durante a transcrição ou a revisão. Para confirmar, use Mouse 5 e aguarde o fim de **Processando**. Esc cancela. Em caso de falha, o host conserva o texto já recebido em memória. Use Mouse 4 para retomar e pause novamente para outra tentativa.
 
-Execute `ctest --preset win-x64-debug -L "^B7$" --no-tests=error --output-on-failure` e repita em Release. Espere 13 testes B7 e 231 na suíte completa. Veja o [protocolo e os cenários](docs/plans/b0.md#b7--auxiliares-e-comunicação-local).
+Execute `ctest --preset win-x64-debug -L "^B7$" --no-tests=error --output-on-failure` e repita em Release. Espere 13 testes B7 e 242 na suíte completa. Veja o [protocolo e os cenários](docs/plans/b0.md#b7--auxiliares-e-comunicação-local).
 
 ### Prioridade e concorrência (B8)
 
 O ditado adia novas revisões. Retomar invalida a sugestão do trecho anterior e libera a próxima fala para começar mesmo durante o cancelamento. O texto original permanece no rascunho.
 
-Execute `ctest --preset win-x64-debug -L "^B8$" -V` e repita em Release. Espere 11 testes B8 e 231 na suíte completa. Veja as [medidas de fila e execução](docs/plans/b0.md#b8--prioridade-e-concorrência).
+Execute `ctest --preset win-x64-debug -L "^B8$" -V` e repita em Release. Espere 11 testes B8 e 242 na suíte completa. Veja as [medidas de fila e execução](docs/plans/b0.md#b8--prioridade-e-concorrência).
 
 ### Recursos e recuperação (B9)
 
@@ -94,7 +94,7 @@ O auxiliar de fala sai após cada transferência. No perfil em memória `--short
 
 Ao suspender o Windows, o host interrompe a simulação e conserva em memória o texto recebido. Após o retorno, use Mouse 4 para continuar ou Mouse 5 para confirmar explicitamente no destino original. Encerrar o processo descarta o conteúdo.
 
-Execute `ctest --preset win-x64-debug -L "^B9$" --no-tests=error --output-on-failure` e repita em Release. Espere oito testes B9 e 231 no total por configuração. Veja os [ciclos de inatividade e as limitações das medições](docs/plans/b0.md#b9--recursos-inatividade-e-recuperação).
+Execute `ctest --preset win-x64-debug -L "^B9$" --no-tests=error --output-on-failure` e repita em Release. Espere oito testes B9 e 242 no total por configuração. Veja os [ciclos de inatividade e as limitações das medições](docs/plans/b0.md#b9--recursos-inatividade-e-recuperação).
 
 ### Aceite integrado (B10)
 
@@ -102,17 +102,17 @@ O [ensaio final de B10](docs/plans/b0.md#sessões-de-entrada-e-processos-do-job)
 
 ### Fila de áudio em memória (C1)
 
-A [fila do núcleo](src/audio_queue.hpp) recebe apenas dados sintéticos nos testes. O host continua simulado. Execute `ctest --preset win-x64-debug -L "^C1$" --no-tests=error --output-on-failure` e repita em Release. Espere oito [cenários de C1](docs/plans/c0.md#c1--fila-de-áudio-em-memória) e 231 testes na suíte completa.
+A [fila do núcleo](src/audio_queue.hpp) recebe apenas dados sintéticos nos testes. O host continua simulado. Execute `ctest --preset win-x64-debug -L "^C1$" --no-tests=error --output-on-failure` e repita em Release. Espere oito [cenários de C1](docs/plans/c0.md#c1--fila-de-áudio-em-memória) e 242 testes na suíte completa.
 
 ### Conversão e continuidade (C2)
 
-O [conversor](src/audio_converter.hpp) adapta pacotes sintéticos de 44,1 ou 48 kHz, mono ou estéreo, PCM16 ou float, aos quadros de 16 kHz da fila. O host só o utiliza no modo de C3. Execute `ctest --preset win-x64-debug -L "^C2$" --no-tests=error --output-on-failure` e repita em Release. Espere 12 [cenários de C2](docs/plans/c0.md#resultado-de-c2) e 231 testes na suíte completa.
+O [conversor](src/audio_converter.hpp) adapta pacotes sintéticos de 44,1 ou 48 kHz, mono ou estéreo, PCM16 ou float, aos quadros de 16 kHz da fila. O host só o utiliza no modo de C3. Execute `ctest --preset win-x64-debug -L "^C2$" --no-tests=error --output-on-failure` e repita em Release. Espere 12 [cenários de C2](docs/plans/c0.md#resultado-de-c2) e 242 testes na suíte completa.
 
 ### Fonte de áudio e privacidade (C3)
 
-A [captura](src/capture.hpp) liga uma fonte substituível à fila e ao conversor. Os testes usam apenas uma fonte falsa. Execute `ctest --preset win-x64-debug -L "^C3$" --no-tests=error --output-on-failure` e repita em Release. Espere 17 [cenários de C3](docs/plans/c0.md#resultado-de-c3) e 231 testes na suíte completa.
+A [captura](src/capture.hpp) liga uma fonte substituível à fila e ao conversor. Os testes usam apenas uma fonte falsa. Execute `ctest --preset win-x64-debug -L "^C3$" --no-tests=error --output-on-failure` e repita em Release. Espere 17 [cenários de C3](docs/plans/c0.md#resultado-de-c3) e 242 testes na suíte completa.
 
-O microfone real só pode ser aberto com `enuncy.exe --capture-test`, de texto fictício, ou no [modo local](#modo-local-com-motor-real-c10). Abrir o programa ou o menu não liga a entrada. Ctrl+Mouse 4 abre o dispositivo padrão do Windows, Mouse 4 pausa ou retoma e Esc descarta. O indicador mostra estado, tempo, nível e a espera até a primeira amostra. O áudio fica só em memória e segue as regras de C4 abaixo. O texto continua fictício. Um [ensaio curto com microfone real](docs/plans/c0.md#ensaio-com-microfone-real) passou em um dispositivo. Faltam os cenários físicos listados ali.
+O microfone real só pode ser aberto com `enuncy.exe --capture-test`, de texto fictício, ou no [modo local](#modo-local-com-motor-real-c10). Abrir o programa ou o menu não liga a entrada. Ctrl+Mouse 4 abre o dispositivo padrão do Windows, Mouse 4 pausa ou retoma e Esc descarta. No modo local, o que Esc cancela [pode ser reaberto](#rascunhos-confirmar-e-reabrir-d6). O indicador mostra estado, tempo, nível e a espera até a primeira amostra. O áudio fica só em memória e segue as regras de C4 abaixo. O texto continua fictício. Um [ensaio curto com microfone real](docs/plans/c0.md#ensaio-com-microfone-real) passou em um dispositivo. Faltam os cenários físicos listados ali.
 
 Se o Visual Studio estiver em português, uma compilação incremental pode reaproveitar objetos antigos depois de mudar um cabeçalho. Acrescente `--clean-first` a `cmake --build` antes de validar. Veja a [causa](docs/plans/c0.md#resultado-de-c3).
 
@@ -120,11 +120,11 @@ Se o Visual Studio estiver em português, uma compilação incremental pode reap
 
 Ao pausar, o host envia o trecho ao auxiliar por pipes privados, em blocos numerados. O auxiliar confere os totais e devolve um texto fictício em partes. O host guarda o áudio em memória até o texto entrar no rascunho.
 
-Se o auxiliar falhar ou o Windows suspender durante a transcrição, o trecho fica retido. Mouse 4 repete o envio sem reabrir o microfone. **Descartar trecho sem texto**, na bandeja, mantém o restante do rascunho. Esc descarta tudo. Mouse 5 aguarda essa decisão para não omitir o trecho. Sair apaga o áudio.
+Se o auxiliar falhar ou o Windows suspender durante a transcrição, o trecho fica retido. Mouse 4 repete o envio sem reabrir o microfone. **Descartar trecho sem texto**, na bandeja, mantém o restante do rascunho. Esc cancela tudo. Mouse 5 aguarda essa decisão para não omitir o trecho. Sair apaga o áudio.
 
 Cada trecho vai até dez minutos. No limite, o Enuncy fecha o microfone, transcreve o que recebeu e avisa no indicador. O que for falado depois disso não é gravado.
 
-Execute `ctest --preset win-x64-debug -L "^C4$" --no-tests=error --output-on-failure` e repita em Release. Espere 17 [cenários de C4](docs/plans/c0.md#resultado-de-c4) e 231 testes na suíte completa. Todos usam dados sintéticos.
+Execute `ctest --preset win-x64-debug -L "^C4$" --no-tests=error --output-on-failure` e repita em Release. Espere 17 [cenários de C4](docs/plans/c0.md#resultado-de-c4) e 242 testes na suíte completa. Todos usam dados sintéticos.
 
 ### Detecção de fala (C5)
 
@@ -132,7 +132,7 @@ Depois de receber o trecho inteiro, o auxiliar de fala separa voz de silêncio e
 
 Se não houver voz, o indicador mostra **Nenhuma fala detectada**. O trecho é encerrado sem texto e seu áudio fica em memória até a próxima decisão, como descrito em C6. O texto anterior continua no rascunho e só uma nova ação confirma. Se o detector falhar, o indicador mostra **Falha na detecção de fala** e o áudio fica retido para repetir com Mouse 4 ou descartar na bandeja. Silêncio durante a gravação não pausa nem confirma.
 
-Execute `ctest --preset win-x64-debug -L "^C5$" --no-tests=error --output-on-failure` e repita em Release. Espere dez [cenários de C5](docs/plans/c0.md#resultado-de-c5) e 231 testes na suíte completa. O Silero real foi usado nas [medições de C9](docs/plans/c0.md#resultado-de-c92).
+Execute `ctest --preset win-x64-debug -L "^C5$" --no-tests=error --output-on-failure` e repita em Release. Espere dez [cenários de C5](docs/plans/c0.md#resultado-de-c5) e 242 testes na suíte completa. O Silero real foi usado nas [medições de C9](docs/plans/c0.md#resultado-de-c92).
 
 ### Transcrição integral (C6)
 
@@ -142,7 +142,7 @@ Se o motor estiver ausente, sem memória ou fora da placa de vídeo pedida, o in
 
 O detector pode errar. Depois de **Nenhuma fala detectada** ou de uma falha dele, use **Transcrever trecho sem detector de fala**, na bandeja, para enviar o mesmo áudio inteiro ao motor. Confira o texto, porque um motor real pode inventar palavras no silêncio. O áudio sem voz detectada é apagado ao retomar, confirmar, descartar, cancelar ou sair.
 
-Execute `ctest --preset win-x64-debug -L "^C6$" --no-tests=error --output-on-failure` e repita em Release. Espere dez [cenários de C6](docs/plans/c0.md#resultado-de-c6) e 231 testes na suíte completa. O whisper.cpp e os modelos reais foram usados nas [medições de C9](docs/plans/c0.md#resultado-de-c92).
+Execute `ctest --preset win-x64-debug -L "^C6$" --no-tests=error --output-on-failure` e repita em Release. Espere dez [cenários de C6](docs/plans/c0.md#resultado-de-c6) e 242 testes na suíte completa. O whisper.cpp e os modelos reais foram usados nas [medições de C9](docs/plans/c0.md#resultado-de-c92).
 
 ### Prévia progressiva (C7)
 
@@ -150,7 +150,7 @@ No modo com microfone, o indicador mostra uma **Prévia** a cada dois segundos d
 
 Desmarque **Mostrar prévia durante a fala**, na bandeja, para usar o modo direto. A troca vale no próximo trecho e só durante a execução. Se a prévia falhar, o indicador avisa e o trecho segue sem ela. O motor distribuído ainda é fictício e mostra sempre o mesmo texto.
 
-Execute `ctest --preset win-x64-debug -L "^C7$" --no-tests=error --output-on-failure` e repita em Release. Espere 12 [cenários de C7](docs/plans/c0.md#resultado-de-c7) e 231 testes na suíte completa. A prévia com motor real foi medida em [C9](docs/plans/c0.md#resultado-de-c93).
+Execute `ctest --preset win-x64-debug -L "^C7$" --no-tests=error --output-on-failure` e repita em Release. Espere 12 [cenários de C7](docs/plans/c0.md#resultado-de-c7) e 242 testes na suíte completa. A prévia com motor real foi medida em [C9](docs/plans/c0.md#resultado-de-c93).
 
 ### Pausa, retomada e confirmação (C8)
 
@@ -162,7 +162,7 @@ Trecho sem fala, erro ou saída da janela de destino desfaz a confirmação e co
 
 O núcleo também aceita edições durante a espera, como descrito em [D3](#modelo-de-edição-d3). Na tela, elas são feitas na [janela do editor](#editar-retomar-e-copiar-d5).
 
-Execute `ctest --preset win-x64-debug -L "^C8$" --no-tests=error --output-on-failure` e repita em Release. Espere 13 [cenários de C8](docs/plans/c0.md#resultado-de-c8) e 231 testes na suíte completa. A retomada com motor real está pendente.
+Execute `ctest --preset win-x64-debug -L "^C8$" --no-tests=error --output-on-failure` e repita em Release. Espere 13 [cenários de C8](docs/plans/c0.md#resultado-de-c8) e 242 testes na suíte completa. A retomada com motor real está pendente.
 
 ### Recursos e desempenho (C9)
 
@@ -175,7 +175,7 @@ Se faltar memória, sai primeiro o que é opcional.
 - **Revisão.** O indicador mostra **Pausa — sem memória para a revisão**. O texto direto fica pronto e uma confirmação já pedida segue com ele.
 - **Fala.** Se nem ela couber, o indicador mostra **Sem margem de memória**. O áudio de cada trecho fica retido para repetir com Mouse 4 ou descartar.
 
-Execute `ctest --preset win-x64-debug -L "^C9$" --no-tests=error --output-on-failure` e repita em Release. Espere 19 [cenários de C9](docs/plans/c0.md#resultado-parcial-de-c9) e 231 testes na suíte completa. As [medições com motor e modelos reais](docs/plans/c0.md#resultado-de-c95) aprovaram os recursos da fala em uma máquina com RTX 4060 de 8 GB e 16 GB de RAM. Isso não define requisitos mínimos.
+Execute `ctest --preset win-x64-debug -L "^C9$" --no-tests=error --output-on-failure` e repita em Release. Espere 19 [cenários de C9](docs/plans/c0.md#resultado-parcial-de-c9) e 242 testes na suíte completa. As [medições com motor e modelos reais](docs/plans/c0.md#resultado-de-c95) aprovaram os recursos da fala em uma máquina com RTX 4060 de 8 GB e 16 GB de RAM. Isso não define requisitos mínimos.
 
 A compilação também gera `enuncy_whisper.exe`, um [adaptador do whisper.cpp](docs/plans/c0.md#resultado-de-c91) usado em bancada e no [modo local](#modo-local-com-motor-real-c10). Fora dele, o programa continua com o motor fictício. O repositório traz apenas os [cabeçalhos](third_party/whisper.cpp/README.md) do motor, sem DLLs ou modelos.
 
@@ -189,15 +189,15 @@ out\build\win-x64-release\enuncy.exe --local "$env:LOCALAPPDATA\Enuncy-A3"
 ~~~
 
 - **Como ligar.** Só por esse argumento, a cada execução. Não há opção no menu para ligar. Feche antes qualquer outra instância, porque a segunda termina sem aviso. Argumento inválido termina com código 2.
-- **Uso.** O microfone abre só com Ctrl+Mouse 4. Mouse 4 pausa ou retoma, Mouse 5 confirma e Esc descarta. A [janela do editor](#janela-do-editor-d4) mostra o estado e o texto inteiro.
+- **Uso.** O microfone abre só com Ctrl+Mouse 4. Mouse 4 pausa ou retoma, Mouse 5 confirma e Esc cancela. A [janela do editor](#janela-do-editor-d4) mostra o estado e o texto inteiro.
 - **Limites.** A confirmação ainda não insere o texto em outro aplicativo. Ainda não há revisão. Dá para [editar e copiar](#editar-retomar-e-copiar-d5) o texto antes de confirmar. O texto e o áudio não são gravados em disco.
 - **Falhas.** Se faltar um arquivo ou o tamanho for outro, a janela mostra um aviso e o microfone não abre. O modo nunca troca o Turbo por outro modelo, pela CPU ou pelo motor fictício.
 
-Execute `ctest --preset win-x64-debug -L "^C10$" --no-tests=error --output-on-failure` e repita em Release. Espere 11 [cenários de C10](docs/plans/c0.md#resultado-de-c101) e 231 testes na suíte completa.
+Execute `ctest --preset win-x64-debug -L "^C10$" --no-tests=error --output-on-failure` e repita em Release. Espere 11 [cenários de C10](docs/plans/c0.md#resultado-de-c101) e 242 testes na suíte completa.
 
 ### Janela do editor (D4)
 
-No modo local, a janela com o [visual Fio](docs/ux/README.md) substitui o indicador. Ela abre com o ditado, mostra a prévia enquanto você fala e o texto depois da pausa, e some quando não há ditado aberto. Não toma o foco do programa em uso até você clicar no texto. Os botões que dependem das próximas etapas aparecem apagados.
+No modo local, a janela com o [visual Fio](docs/ux/README.md) substitui o indicador. Ela abre com o ditado, mostra a prévia enquanto você fala e o texto depois da pausa, e some quando não há ditado aberto. Não toma o foco do programa em uso até você clicar no texto. O botão da revisão automática aparece apagado até a etapa dela.
 
 - **Tema.** Clique com o botão direito no ícone da bandeja e escolha **Tema**: seguir o Windows, claro ou escuro. A escolha não muda o tema do computador.
 - **Posição e tamanho.** Arraste pelo topo ou pela parte de baixo e redimensione pelas bordas, inclusive gravando. Se o monitor sumir ou a escala mudar, a janela volta inteira para uma área visível.
@@ -205,7 +205,7 @@ No modo local, a janela com o [visual Fio](docs/ux/README.md) substitui o indica
 - **O que fica gravado.** Tema, posição, tamanho e modo ficam em `editor.json`, na pasta de [configurações locais](docs/plans/b0.md#b4--configurações-locais). O arquivo só é criado quando você muda algo e nunca guarda texto. Um arquivo que o programa não entende não é substituído.
 - **Falha.** Se a janela não puder aparecer, o microfone fecha.
 
-Execute `ctest --preset win-x64-debug -L "^D4$" --no-tests=error --output-on-failure` e repita em Release. Espere 14 [cenários de D4](docs/plans/d0.md#resultado-de-d4) e 231 testes na suíte completa.
+Execute `ctest --preset win-x64-debug -L "^D4$" --no-tests=error --output-on-failure` e repita em Release. Espere 14 [cenários de D4](docs/plans/d0.md#resultado-de-d4) e 242 testes na suíte completa.
 
 ### Editar, retomar e copiar (D5)
 
@@ -216,9 +216,23 @@ Com o ditado pausado, clique no texto ou pressione **Ctrl+F2** e edite à vontad
 - **Desfazer e refazer.** Ctrl+Z, Ctrl+Y ou os botões. Letras digitadas em sequência voltam palavra por palavra.
 - **Copiar.** O botão copia o texto inteiro, e Ctrl+C copia a seleção. Só acontece a pedido. O conteúdo pede ao Windows para ficar fora do histórico e da nuvem, mas qualquer programa aberto ainda pode ler a área de transferência.
 - **Só pelo teclado.** Tab percorre os botões e o texto. Ctrl+Espaço pausa ou retoma, Ctrl+Enter confirma, e Ctrl+F2 entra no editor e sai dele. Ctrl+F2 só é reservado com um ditado aberto. Se outro programa já usar essa combinação, o ditado segue sem ela.
-- **Esc.** Fecha primeiro a consulta de uma correção, que só chega na D7. Sem consulta aberta, cancela o ditado inteiro. Ainda não há como recuperá-lo.
+- **Esc.** Fecha primeiro a consulta de uma correção, que só chega na D7. Depois, a lista de rascunhos. Sem nada aberto, cancela o ditado, que ainda [pode ser reaberto](#rascunhos-confirmar-e-reabrir-d6).
 
-Execute `ctest --preset win-x64-debug -L "^D5$" --no-tests=error --output-on-failure` e repita em Release. Espere 11 [cenários de D5](docs/plans/d0.md#resultado-de-d5) e 231 testes na suíte completa.
+Execute `ctest --preset win-x64-debug -L "^D5$" --no-tests=error --output-on-failure` e repita em Release. Espere 11 [cenários de D5](docs/plans/d0.md#resultado-de-d5) e 242 testes na suíte completa.
+
+### Rascunhos, confirmar e reabrir (D6)
+
+No modo local, dá para manter até cinco rascunhos ao mesmo tempo. Cada um guarda o próprio destino, texto, cursor, histórico de desfazer e trechos por transcrever.
+
+- **Criar e trocar.** Pause e use **Novo rascunho** ou **Rascunhos**, no topo da janela. Os traços na lateral esquerda também trocam. Durante a gravação, a janela pede para pausar antes.
+- **Destino.** Cada rascunho pertence à janela em que começou. Mouse 4 e Mouse 5 só valem nela ou no editor. Um rascunho ainda vazio passa a valer onde você começar a falar.
+- **Confirmar.** Mouse 5 confirma só o rascunho à vista, com o texto que está na tela, uma única vez. Os outros continuam guardados. **O texto ainda não é inserido em outro aplicativo**, e a janela diz isso.
+- **Reabrir.** Depois de confirmar ou cancelar com Esc, um aviso com **Reabrir** fica seis segundos na tela. Depois disso, use **Reabrir último ditado**, na bandeja. O texto volta com o destino, o histórico e a fala que faltava transcrever. Vale só para o último ditado encerrado. Um toque sem texto e com menos de um segundo de fala não toma o lugar dele.
+- **Descartar.** O × na lista apaga o rascunho na hora, sem volta. **Apagar último ditado da memória**, na bandeja, faz o mesmo com o que poderia ser reaberto.
+- **Depois de confirmar.** Os rascunhos que sobraram ficam guardados. **Abrir rascunhos**, na bandeja, mostra a lista sem ligar o microfone.
+- **Só em memória.** Nada disso vai para o disco. Sair do programa apaga tudo. Suspender os atalhos ou o computador conserva.
+
+Execute `ctest --preset win-x64-debug -L "^D6$" --no-tests=error --output-on-failure` e repita em Release. Espere 11 [cenários de D6](docs/plans/d0.md#resultado-de-d6) e 242 testes na suíte completa.
 
 ### Modelo de edição (D3)
 
@@ -228,7 +242,7 @@ O [modelo do núcleo](src/document.hpp) guarda o texto, o cursor, a seleção e 
 - **Edição.** O que foi digitado prevalece. Mudar uma sugestão por dentro remove o destaque.
 - **Desfazer.** Vale para edições, ditados, sugestões e restaurações, na ordem em que aconteceram.
 
-Execute `ctest --preset win-x64-debug -L "^D3$" --no-tests=error --output-on-failure` e repita em Release. Espere 12 [cenários de D3](docs/plans/d0.md#resultado-de-d3) e 231 testes na suíte completa.
+Execute `ctest --preset win-x64-debug -L "^D3$" --no-tests=error --output-on-failure` e repita em Release. Espere 12 [cenários de D3](docs/plans/d0.md#resultado-de-d3) e 242 testes na suíte completa.
 
 ### CI nativo no Windows
 
@@ -240,9 +254,9 @@ Na [validação de B2](https://github.com/Rennan-aex/Enuncy/actions/runs/5089267
 
 1. Posicione o cursor no destino e pressione **Ctrl + Mouse 4**. O Enuncy memoriza a janela e o campo, abre o editor e começa a capturar imediatamente, inclusive enquanto carrega os modelos.
 2. Fale normalmente. A transcrição aparece aos poucos. A revisão trabalha em trechos estáveis, mantendo o fim da frase provisório para aceitar autocorreções.
-3. **Mouse 4** pausa a captura e conclui a revisão. Edite sem limite de tempo. Pressione novamente para ditar onde estiver o cursor ou substituir a seleção.
-4. **Mouse 5** confirma a versão editada. Durante a gravação, também permite terminar, revisar e confirmar de uma vez. Durante a revisão, aguarda o resultado uma única vez. É possível exigir pausa antes da confirmação.
-5. O Enuncy valida o destino, aplica o perfil e volta à bandeja. **Esc** cancela a operação, inclusive uma confirmação pendente. Se o destino mudou ou a inserção falhou, o texto continua recuperável e o programa não envia nada automaticamente.
+3. **Mouse 4** pausa a captura, e a revisão segue sem prender a edição. Edite sem limite de tempo. Pressione novamente para ditar onde estiver o cursor ou substituir a seleção.
+4. **Mouse 5** confirma a versão editada. Durante a gravação, também permite terminar e confirmar de uma vez. Durante a revisão, vale o texto que está na tela, e uma sugestão que chegar depois é descartada. É possível exigir pausa antes da confirmação.
+5. O Enuncy valida o destino, aplica o perfil e volta à bandeja. **Esc** cancela a operação, inclusive uma confirmação pendente, e o último ditado pode ser reaberto. Se o destino mudou ou a inserção falhou, o texto continua recuperável e o programa não envia nada automaticamente.
 
 Com o editor fechado, os botões laterais mantêm a navegação normal. Somente os eventos dos atalhos ativos são interceptados. Abrir o painel pela bandeja não liga o microfone.
 

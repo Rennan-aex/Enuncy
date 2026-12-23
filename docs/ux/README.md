@@ -105,7 +105,7 @@ Rennan aprovou os seis pontos em aberto. Onde divergem do protótipo, valem este
 5. O fundo continua 93% opaco no claro e 92% no escuro.
 6. No modo pequeno, o tempo acabando aparece em laranja à esquerda do fio.
 
-A [D4](../plans/d0.md#resultado-de-d4) comparou a janela real com o protótipo nos temas [claro](janela-claro.png) e [escuro](janela-escuro.png).
+A [D4](../plans/d0.md#resultado-de-d4) comparou a janela real com o protótipo nos temas [claro](janela-claro.png) e [escuro](janela-escuro.png). A [D6](../plans/d0.md#resultado-de-d6) fez o mesmo com os [rascunhos e o aviso Reabrir](rascunhos.png).
 
 **Pendências**
 

@@ -2,6 +2,7 @@
 #include "shortcuts.hpp"
 
 #include <array>
+#include <functional>
 #include <map>
 #include <optional>
 #include <string>
@@ -12,7 +13,9 @@ namespace enuncy {
 enum class Mood { idle, opening, recording, transcribing, reviewing, paused, error, done };
 enum class Glyph { none, mic, pause, check, cross, copy, undo, redo, plus, layers, mini, spark, warn, down, flag, star, book, calendar, voice };
 // O que a pessoa pede pelos botões que já funcionam. O host decide se vale.
-enum class Command : unsigned { none, main, confirm, retry, recover, undo, redo };
+enum class Command : unsigned { none, main, confirm, retry, recover, undo, redo,
+    // Os de baixo levam também qual rascunho ou qual ditado encerrado.
+    add, open, drop, reopen };
 
 struct Card {
     std::wstring title, body, button;
@@ -26,6 +29,7 @@ struct Underline {
 };
 struct DraftEntry {
     std::wstring title, place;
+    Id id = 0;
     bool operator==(const DraftEntry&) const = default;
 };
 struct Note {
@@ -81,6 +85,11 @@ struct Scene {
     bool panel = false;
     std::optional<Note> note;
     std::optional<Consult> consult;
+    // Ditados ainda na memória, para a janela guardar só as linhas do tempo deles.
+    std::vector<Id> alive;
+    // O último ditado encerrado pode ser reaberto. O número muda a cada encerramento.
+    Id closed = 0;
+    std::wstring farewell;
     // Nome do destino. Vazio enquanto o texto não é inserido em outro programa.
     std::wstring place;
     bool operator==(const Scene&) const = default;
@@ -103,8 +112,12 @@ Scene opening_scene();
 class Composer {
 public:
     Scene compose(Shortcuts& input);
+    // Nome do programa em que um rascunho começou.
+    std::function<std::wstring(Id)> place;
 
 private:
+    void list(Shortcuts& input, Scene& scene) const;
+
     std::map<Id, std::wstring> glimpses_;
     std::pair<Id, Id> seen_{};
     std::uint64_t dictation_ = 0;

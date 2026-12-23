@@ -35,18 +35,159 @@ void Shortcuts::suspend() {
     if (sleeping_ || !enabled_) return;
     sleeping_ = true;
     release();
+    if (keep_) salvage();
     enabled_ = false;
     scheduler_.cancel_all();
     reset_capture();
-    session_.interrupt();
-    // O áudio já gravado espera uma nova ação.
+    // Sem rascunhos guardados, o repouso não muda de fase.
+    if (keep_) session_.halt();
+    else session_.interrupt();
+    halt();
+    unload();
+}
+
+// O áudio já gravado espera uma nova ação.
+void Shortcuts::halt() {
     std::erase_if(pieces_, [](const Piece& p) { return !p.audio; });
     for (auto& piece : pieces_)
         if (piece.state == Piece::State::waiting) {
             piece.state = Piece::State::failed;
             piece.failure = Failure::cancelled;
         }
-    unload();
+}
+
+void Shortcuts::use_drafts(bool enabled) {
+    keep_ = enabled;
+    session_ = Session(settings_.require_pause, review_, enabled);
+}
+
+void Shortcuts::prune() {
+    const auto& drafts = session_.drafts();
+    std::erase_if(pieces_, [&](const Piece& p) { return !drafts.contains(p.task.draft); });
+    std::erase_if(signs_, [&](const auto& s) { return !drafts.contains(s.first); });
+}
+
+void Shortcuts::salvage() {
+    if (!capture_ || session_.current().phase != Phase::dictating) return;
+    const auto samples = static_cast<std::size_t>(capture_->view().samples);
+    auto audio = samples >= kept_speech ? capture_->copy(0, samples) : Audio{};
+    if (!audio) return;
+    session_.frame(true);
+    if (session_.pause(begin_ + samples * 1000 / sample_rate))
+        pieces_.push_back({*session_.current().task, std::move(audio), Piece::State::failed, Failure::cancelled});
+}
+
+void Shortcuts::shelve() {
+    salvage();
+    std::erase_if(pieces_, [&](const Piece& p) { return here(p) && !p.audio; });
+    const auto id = session_.draft();
+    const bool speech = std::any_of(pieces_.begin(), pieces_.end(), [&](const Piece& p) { return here(p); });
+    if (session_.shelve(speech)) {
+        shelf_.clear();
+        for (auto& piece : pieces_) {
+            if (piece.task.draft != id) continue;
+            if (piece.state == Piece::State::waiting) {
+                piece.state = Piece::State::failed;
+                piece.failure = Failure::cancelled;
+            }
+            shelf_.push_back(std::move(piece));
+        }
+        shelf_signs_ = signs();
+        // O erro do microfone já passou.
+        shelf_signs_.capture = CaptureError::none;
+    }
+    forget();
+}
+
+std::vector<DraftView> Shortcuts::drafts() const {
+    std::vector<DraftView> list;
+    if (!keep_) return list;
+    for (const auto& [id, d] : session_.drafts()) {
+        if (d.phase == Phase::idle) continue;
+        DraftView view{id, d.serial, d.destination, &d.document, id == session_.draft()};
+        for (const auto& piece : pieces_) {
+            if (piece.task.draft != id) continue;
+            view.waiting |= piece.state == Piece::State::waiting;
+            view.failed |= piece.state == Piece::State::failed;
+        }
+        list.push_back(view);
+    }
+    return list;
+}
+
+std::vector<Id> Shortcuts::expected() const {
+    std::vector<Id> list;
+    for (const auto& piece : pieces_) if (piece.state == Piece::State::waiting) list.push_back(piece.task.begin_ms);
+    return list;
+}
+
+void Shortcuts::add_draft(Id focus) {
+    if (!keep_ || !active_ || !enabled_) return;
+    if (session_.current().phase == Phase::dictating) { refusal_ = Refusal::recording; return; }
+    if (session_.pristine()) return;
+    if (drafts().size() >= draft_limit) { refusal_ = Refusal::crowded; return; }
+    scheduler_.sync(session_, current_audio());
+    session_.create(focus);
+    ++generation_;
+}
+
+void Shortcuts::open_draft(Id draft) {
+    if (!keep_ || !active_ || !enabled_ || draft == session_.draft() || !session_.drafts().contains(draft)) return;
+    if (session_.current().phase == Phase::dictating) { refusal_ = Refusal::recording; return; }
+    scheduler_.sync(session_, current_audio());
+    session_.select(draft);
+    ++generation_;
+}
+
+void Shortcuts::drop_draft(Id draft) {
+    if (!keep_ || !active_ || !enabled_ || !session_.drafts().contains(draft)) return;
+    if (session_.current().phase == Phase::dictating) { refusal_ = Refusal::recording; return; }
+    session_.discard(draft);
+    prune();
+    scheduler_.sync(session_, current_audio());
+    if (session_.current().phase == Phase::idle) context(false);
+    else ++generation_;
+}
+
+bool Shortcuts::open_drafts() {
+    if (!enabled_ || active_) return false;
+    const auto list = drafts();
+    if (list.empty()) return false;
+    // O repouso fica em um lugar vazio. Vale o rascunho mais novo.
+    if (session_.current().phase == Phase::idle) {
+        const auto empty = session_.draft();
+        session_.select(list.back().id);
+        session_.discard(empty);
+    }
+    context(true);
+    return active_;
+}
+
+bool Shortcuts::reopen() {
+    if (!enabled_ || !closed()) return false;
+    if (session_.current().phase == Phase::dictating) { refusal_ = Refusal::recording; return false; }
+    // Um rascunho aberto e vazio dá lugar a ele.
+    const bool replaces = session_.current().phase != Phase::idle && session_.pristine();
+    if (drafts().size() - replaces >= draft_limit) { refusal_ = Refusal::crowded; return false; }
+    scheduler_.sync(session_, current_audio());
+    const auto id = session_.reopen();
+    if (!id) return false;
+    prune();
+    for (auto& piece : shelf_) {
+        piece.task.draft = id;
+        pieces_.push_back(std::move(piece));
+    }
+    shelf_.clear();
+    signs() = std::exchange(shelf_signs_, {});
+    if (active_) ++generation_;
+    else context(true);
+    return active_;
+}
+
+void Shortcuts::forget_closed() {
+    session_.forget_closed();
+    shelf_.clear();
+    shelf_signs_ = {};
 }
 
 void Shortcuts::wake() {
@@ -59,13 +200,24 @@ void Shortcuts::disable() {
     sleeping_ = false;
     unload();
     release();
+    // Desligar os atalhos não apaga o que foi falado. Tudo continua nos rascunhos.
+    if (keep_) salvage();
     enabled_ = active_ = conflict_ = false;
     scheduler_.cancel_all();
     reset_capture();
-    forget();
-    limited_ = false;
     confirmed_.clear();
-    session_.cancel();
+    refusal_ = Refusal::none;
+    if (keep_) {
+        session_.halt();
+        halt();
+        // Um rascunho que não chegou a ter nada não ocupa lugar.
+        if (std::none_of(pieces_.begin(), pieces_.end(), [&](const Piece& p) { return here(p); }) &&
+            session_.current().document.text().empty()) session_.discard(session_.draft());
+        prune();
+    } else {
+        forget();
+        session_.cancel();
+    }
     maintain(GetTickCount64());
 }
 
@@ -73,6 +225,7 @@ void Shortcuts::enable(HWND window, const Settings& settings) {
     disable();
     window_ = window;
     settings_ = settings;
+    if (keep_) session_.require_pause(settings.require_pause);
     if (!settings.suspended) context(false);
 }
 
@@ -123,13 +276,18 @@ void Shortcuts::execute(Action action, Id focus, Id now) {
     if (!enabled_ || (action == Action::start) == active_) return;
     if (action == Action::start) {
         if (!focus) return;
-        failure_ = Failure::none;
-        silent_ = waived_ = false;
+        if (keep_ && (drafts().size() >= draft_limit || pieces_.size() >= piece_limit)) {
+            // Sem lugar para outro, a pessoa escolhe o que sai ou espera.
+            refusal_ = drafts().size() >= draft_limit ? Refusal::crowded : full();
+            open_drafts();
+            return;
+        }
         forget();
         confirmed_.clear();
-        limited_ = false;
         begin_ = now;
-        session_ = Session(settings_.require_pause, review_);
+        if (!keep_) session_ = Session(settings_.require_pause, review_);
+        // Depois de desligar os atalhos, o rascunho aberto continua guardado.
+        else session_.vacate();
         session_.focus_changed(focus);
         session_.start(now);
         if (!capture_) session_.frame(true);
@@ -139,17 +297,35 @@ void Shortcuts::execute(Action action, Id focus, Id now) {
         return;
     }
     aim(focus);
+    if (action == Action::cancel && keep_) {
+        // Um rascunho novo e vazio só devolve a tela ao anterior.
+        const bool back = session_.pristine() && drafts().size() > 1;
+        if (back) {
+            drop_draft(session_.draft());
+            return;
+        }
+        shelve();
+        scheduler_.sync(session_);
+        reset_capture();
+        prune();
+        context(false);
+        return;
+    }
     if (action == Action::cancel) {
         // Interrompe a fila antes do auxiliar preparado, para ela não criar outro.
         session_.cancel();
         scheduler_.sync(session_);
         reset_capture();
         forget();
-        limited_ = false;
         context(false);
         return;
     }
-    if (focus != session_.current().destination) return;
+    // Um rascunho ainda vazio vale para a janela em que a pessoa começar a falar.
+    if (keep_ && focus) session_.retarget(focus);
+    if (focus != session_.current().destination) {
+        refusal_ = Refusal::elsewhere;
+        return;
+    }
     if (capture_ && session_.current().phase == Phase::dictating) {
         if (action == Action::confirm) {
             // A retomada pedida já conta como gravação. Este comando só desiste dela.
@@ -160,9 +336,10 @@ void Shortcuts::execute(Action action, Id focus, Id now) {
             confirm_ = true;
         } else if (stopping_) {
             // Depois do limite automático, o comando pode ter sido uma pausa atrasada.
-            if (confirm_ || limited_) return;
+            if (confirm_ || signs().limited) return;
             if (resume_) stay();
             else if (pieces_.size() + 1 < piece_limit) resume_ = now;
+            else refusal_ = Refusal::waiting;
             return;
         }
         if (!stopping_) {
@@ -188,6 +365,11 @@ void Shortcuts::execute(Action action, Id focus, Id now) {
     if (intent) confirmed(std::move(*intent));
 }
 
+Refusal Shortcuts::full() const {
+    return std::any_of(pieces_.begin(), pieces_.end(), [](const Piece& p) { return p.state == Piece::State::waiting; }) ?
+        Refusal::waiting : Refusal::unresolved;
+}
+
 void Shortcuts::aim(Id focus) {
     session_.focus_changed(focus);
     // Sair do destino revoga também a confirmação que ainda espera a drenagem.
@@ -199,17 +381,20 @@ void Shortcuts::resume(Id now, bool seen) {
     if (session_.current().phase == Phase::pending) return;
     // Os trechos sem voz já vistos saem ao retomar e não ocupam a fila.
     if (std::count_if(pieces_.begin(), pieces_.end(), [&](const Piece& p) {
-            return !seen || p.state != Piece::State::silent; }) >= std::ptrdiff_t{piece_limit}) return;
+            return !seen || !here(p) || p.state != Piece::State::silent; }) >= std::ptrdiff_t{piece_limit}) {
+        refusal_ = full();
+        return;
+    }
     if (seen) {
-        failure_ = Failure::none;
-        silent_ = false;
-        std::erase_if(pieces_, [](const Piece& p) { return p.state == Piece::State::silent; });
+        signs().failure = Failure::none;
+        signs().silent = false;
+        std::erase_if(pieces_, [&](const Piece& p) { return here(p) && p.state == Piece::State::silent; });
     }
     session_.resume(now, seen);
     if (session_.current().phase != Phase::dictating) return;
-    waived_ = false;
+    signs().waived = false;
     begin_ = now;
-    limited_ = false;
+    signs().limited = false;
     if (capture_) open_source();
     else session_.frame(true);
 }
@@ -232,34 +417,34 @@ Audio Shortcuts::current_audio() const {
 
 const Shortcuts::Piece* Shortcuts::find(Piece::State state) const {
     const auto it = std::find_if(pieces_.begin(), pieces_.end(),
-                                 [&](const Piece& p) { return p.state == state; });
+                                 [&](const Piece& p) { return here(p) && p.state == state; });
     return it == pieces_.end() ? nullptr : &*it;
 }
 
 template<class Choice>
 void Shortcuts::repeat(bool whole, Choice choice) {
     for (auto& piece : pieces_) {
-        if (!choice(piece)) continue;
+        if (!here(piece) || !choice(piece)) continue;
         const auto& old = piece.task;
         // A repetição mantém o pedido de dispensar o detector.
         if (!session_.retry(old.begin_ms, old.end_ms, whole || old.whole)) continue;
         piece = {*session_.current().task, std::move(piece.audio)};
-        failure_ = Failure::none;
-        silent_ = omitted();
+        signs().failure = Failure::none;
+        signs().silent = omitted();
         advance();
     }
 }
 
 void Shortcuts::discard() {
     if (!retained() && !omitted()) return;
-    std::erase_if(pieces_, [](const Piece& p) { return p.state != Piece::State::waiting; });
-    failure_ = Failure::none;
-    silent_ = false;
+    std::erase_if(pieces_, [&](const Piece& p) { return here(p) && p.state != Piece::State::waiting; });
+    signs().failure = Failure::none;
+    signs().silent = false;
 }
 
 bool Shortcuts::recoverable() const {
-    return session_.current().phase != Phase::dictating && std::any_of(pieces_.begin(), pieces_.end(), [](const Piece& p) {
-        return p.state == Piece::State::silent || p.failure == Failure::detector;
+    return session_.current().phase != Phase::dictating && std::any_of(pieces_.begin(), pieces_.end(), [&](const Piece& p) {
+        return here(p) && (p.state == Piece::State::silent || p.failure == Failure::detector);
     });
 }
 
@@ -278,7 +463,7 @@ void Shortcuts::reset_capture() {
     if (capture_) capture_->cancel();
     preview_.end();
     drop_prepared();
-    capture_error_ = CaptureError::none;
+    signs().capture = CaptureError::none;
     stopping_.reset();
     confirm_ = false;
     resume_.reset();
@@ -314,7 +499,7 @@ void Shortcuts::hush() {
 void Shortcuts::interrupt(CaptureError error) {
     if (session_.current().phase != Phase::dictating) return;
     reset_capture();
-    capture_error_ = error;
+    signs().capture = error;
     // Os trechos anteriores continuam na transcrição.
     session_.abandon();
 }
@@ -325,7 +510,7 @@ void Shortcuts::listen() {
     const auto& view = capture_->poll();
     if (view.samples > before) session_.frame(true);
     if (view.limited) {
-        limited_ = true;
+        signs().limited = true;
         // A pausa acontece no fim do áudio aceito.
         if (!stopping_) stopping_ = begin_ + view.samples * 1000 / sample_rate;
         hush();
@@ -366,14 +551,21 @@ void Shortcuts::confirmed(SimulatedIntent intent) {
     confirmed_ = std::move(intent.text);
     ++confirmations_;
     forget();
+    if (keep_) {
+        shelf_.clear();
+        shelf_signs_ = {};
+    }
     context(false);
 }
 
 void Shortcuts::settle(const Scheduler::Completion& done) {
-    waived_ = done.task.engine == Engine::review && done.response.failure == Failure::resources;
-    if (waived_) return;
-    if (done.response.failure != Failure::none) failure_ = done.response.failure;
-    if (done.response.silent) silent_ = true;
+    // O rascunho pode ter sido confirmado agora ou não ser o atual.
+    if (!session_.drafts().contains(done.task.draft)) return;
+    auto& signs = signs_[done.task.draft];
+    signs.waived = done.task.engine == Engine::review && done.response.failure == Failure::resources;
+    if (signs.waived) return;
+    if (done.response.failure != Failure::none) signs.failure = done.response.failure;
+    if (done.response.silent) signs.silent = true;
     const auto it = std::find_if(pieces_.begin(), pieces_.end(),
                                  [&](const Piece& p) { return p.task == done.task; });
     if (it == pieces_.end()) return;
@@ -402,14 +594,14 @@ Situation Shortcuts::situation() const {
     now.conflict = conflict_;
     now.opening = resume_ || (!stopping_ && capture_ && capture_->active() && capture_->view().state == CaptureState::opening);
     now.stopping = stopping_ && !resume_;
-    now.limited = limited_;
-    now.silent = silent_;
-    now.waived = waived_;
-    now.capture = capture_error_;
-    now.failure = failure_;
+    now.limited = signs().limited;
+    now.silent = signs().silent;
+    now.waived = signs().waived;
+    now.capture = signs().capture;
+    now.failure = signs().failure;
     now.begin_ms = begin_;
     for (const auto& piece : pieces_) {
-        if (piece.state != Piece::State::failed) continue;
+        if (!here(piece) || piece.state != Piece::State::failed) continue;
         if (!now.retained) now.failure = piece.failure;
         now.retained = true;
         now.retained_ms += piece.task.end_ms - piece.task.begin_ms;
@@ -429,7 +621,7 @@ const wchar_t* Shortcuts::status() const {
         if (resume_) return L"Retomando microfone";
         if (stopping_) return L"Finalizando captura";
         if (capture_->view().state == CaptureState::opening) return L"Abrindo microfone";
-        return retained() || silent_ || failure_ != Failure::none ?
+        return retained() || signs().silent || signs().failure != Failure::none ?
             L"Gravando — confira o trecho anterior" : L"Gravando";
     }
     if (const auto* piece = find(Piece::State::failed)) switch (piece->failure) {
@@ -440,7 +632,7 @@ const wchar_t* Shortcuts::status() const {
     case Failure::resources: return L"Sem margem de memória — repita ou descarte o trecho";
     default: return L"Transcrição interrompida — repita ou descarte o trecho";
     }
-    switch (capture_error_) {
+    switch (signs().capture) {
     case CaptureError::none: break;
     case CaptureError::denied: return L"Microfone sem permissão — retome ou cancele";
     case CaptureError::missing: return L"Nenhum microfone disponível — retome ou cancele";
@@ -453,14 +645,14 @@ const wchar_t* Shortcuts::status() const {
     case CaptureError::engine: return L"Motor de fala ausente — retome ou cancele";
     case CaptureError::failed: return L"Falha no microfone — retome ou cancele";
     }
-    if (failure_ == Failure::resources) return L"Sem margem de memória — retome ou cancele";
-    if (failure_ != Failure::none) return L"Falha no auxiliar — retome ou cancele";
+    if (signs().failure == Failure::resources) return L"Sem margem de memória — retome ou cancele";
+    if (signs().failure != Failure::none) return L"Falha no auxiliar — retome ou cancele";
     const bool processing = session_.current().task.has_value();
-    if (silent_) return processing ? L"Nenhuma fala detectada em um trecho — processando" :
+    if (signs().silent) return processing ? L"Nenhuma fala detectada em um trecho — processando" :
         L"Nenhuma fala detectada — retome ou cancele";
     if (processing && pieces_.size() >= piece_limit) return L"Processando — aguarde para retomar";
-    if (processing) return limited_ ? L"Limite de dez minutos — processando" : L"Processando";
-    if (limited_) return L"Limite de dez minutos — confira e retome";
-    return waived_ ? L"Pausa — sem memória para a revisão" : L"Pausa";
+    if (processing) return signs().limited ? L"Limite de dez minutos — processando" : L"Processando";
+    if (signs().limited) return L"Limite de dez minutos — confira e retome";
+    return signs().waived ? L"Pausa — sem memória para a revisão" : L"Pausa";
 }
 } // namespace enuncy

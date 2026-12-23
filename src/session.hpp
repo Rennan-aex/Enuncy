@@ -43,6 +43,8 @@ struct Draft {
     std::vector<Segment> segments;
     // Texto com cursor, histórico, lugares reservados e destaques. editable é a cópia em UTF-8.
     Document document;
+    // Identifica o ditado por toda a vida dele, inclusive depois de reaberto.
+    Id serial = 0;
     // Um trecho falhou ou veio sem fala desde a última decisão. Impede confirmar enquanto houver espera.
     bool notice = false;
 };
@@ -52,15 +54,48 @@ struct SimulatedIntent {
     std::string text;
 };
 
+// O último ditado encerrado, só em memória. Outro encerramento o substitui.
+struct Closed {
+    Draft draft;
+    bool confirmed = false;
+    // Muda a cada encerramento, para um pedido atrasado não reabrir outro ditado.
+    Id number = 0;
+};
+
 // O host serializa comandos e eventos. Destino zero indica perda de foco.
 class Session {
 public:
-    explicit Session(bool require_pause, bool review = false)
-        : require_pause_(require_pause), review_(review) {}
+    // Com keep, o último ditado encerrado pode ser reaberto.
+    explicit Session(bool require_pause, bool review = false, bool keep = false)
+        : require_pause_(require_pause), review_(review), keep_(keep) {}
+    void require_pause(bool value) { require_pause_ = value; }
 
     const Draft& current() const { return drafts_.at(active_); }
     Id draft() const { return active_; }
-    std::optional<Task> pending(Id draft) const { return drafts_.at(draft).task; }
+    std::optional<Task> pending(Id draft) const {
+        const auto it = drafts_.find(draft);
+        return it == drafts_.end() ? std::nullopt : it->second.task;
+    }
+    // Inclui o lugar vazio do repouso, na fase idle.
+    const std::map<Id, Draft>& drafts() const { return drafts_; }
+    // Rascunho novo, vazio e já editável. Zero durante a gravação.
+    Id create(Id destination);
+    // Deixa os rascunhos guardados e abre um lugar vazio para o próximo ditado.
+    void vacate() { if (current().phase != Phase::idle) select(next_draft_); }
+    // Sem texto, fala nem histórico. Pode mudar de destino.
+    bool pristine() const;
+    void retarget(Id destination) { if (pristine()) active().destination = destination; }
+    // Apaga da memória, sem volta. O atual dá lugar ao vizinho. Recusado durante a gravação.
+    bool discard(Id draft);
+    // Encerra a gravação e as tarefas de todos os rascunhos. Os textos continuam.
+    void halt();
+    // Cancela o rascunho atual e o guarda para reabrir. speech diz que há fala sem texto a conservar.
+    // Falso se não havia nada para guardar. O último encerrado continua valendo.
+    bool shelve(bool speech);
+    const std::optional<Closed>& closed() const { return closed_; }
+    // Devolve o último encerrado como rascunho atual, com outro ID. Zero se não for possível.
+    Id reopen();
+    void forget_closed() { closed_.reset(); }
     // Falso para retorno repetido, cancelado, substituído ou de outra versão.
     bool expects(const Task& task) const;
     // Texto do último trecho do rascunho, usado na revisão.
@@ -112,8 +147,12 @@ private:
     bool changed(bool done);
     static void refresh(Draft& draft);
     std::optional<SimulatedIntent> finish();
+    static void stop(Draft& draft);
+    void close(Draft draft, bool confirmed);
 
-    bool require_pause_, review_;
+    bool require_pause_, review_, keep_;
+    std::optional<Closed> closed_;
+    Id closings_ = 0, serials_ = 0, next_draft_ = 2;
     std::map<Id, Draft> drafts_{{1, Draft{}}};
     Id active_ = 1;
     Id focus_ = 0;

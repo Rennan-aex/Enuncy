@@ -63,9 +63,92 @@ bool Session::select(Id draft) {
     if (draft == active_) return true;
     if (current().phase == Phase::dictating) return false;
     drafts_.try_emplace(draft);
+    next_draft_ = std::max(next_draft_, draft + 1);
     revoke(active());
     active_ = draft;
     return true;
+}
+
+Id Session::create(Id destination) {
+    if (current().phase == Phase::dictating) return 0;
+    const auto id = next_draft_;
+    const bool vacant = current().phase == Phase::idle;
+    const auto before = active_;
+    select(id);
+    if (vacant) drafts_.erase(before);
+    auto& d = active();
+    d.phase = Phase::editing;
+    d.destination = destination;
+    d.serial = ++serials_;
+    return id;
+}
+
+bool Session::pristine() const {
+    const auto& d = current();
+    return (d.phase == Phase::idle || d.phase == Phase::editing) && d.segments.empty() && d.document.text().empty() &&
+        !d.document.can_undo() && !d.document.can_redo();
+}
+
+bool Session::discard(Id draft) {
+    const auto it = drafts_.find(draft);
+    if (it == drafts_.end() || current().phase == Phase::dictating) return false;
+    if (draft == active_) {
+        auto next = std::next(it);
+        if (next == drafts_.end() && it != drafts_.begin()) next = std::prev(it);
+        if (next == drafts_.end()) next = drafts_.try_emplace(next_draft_++).first;
+        active_ = next->first;
+    }
+    drafts_.erase(it);
+    return true;
+}
+
+void Session::stop(Draft& d) {
+    for (auto& segment : d.segments) segment.waiting = false;
+    d.phase = Phase::editing;
+    ++d.version;
+    d.suggestion.clear();
+    d.task.reset();
+    refresh(d);
+}
+
+void Session::halt() {
+    if (current().phase == Phase::dictating) active().document.release(slot_);
+    for (auto& [id, d] : drafts_) if (d.phase != Phase::idle) stop(d);
+}
+
+void Session::close(Draft draft, bool confirmed) {
+    draft.phase = Phase::editing;
+    draft.notice = false;
+    closed_ = Closed{std::move(draft), confirmed, ++closings_};
+}
+
+bool Session::shelve(bool speech) {
+    auto& d = active();
+    if (d.phase == Phase::idle) return false;
+    if (d.phase == Phase::dictating) d.document.release(slot_);
+    stop(d);
+    const auto version = d.version;
+    const bool worth = speech || !blank(d.editable);
+    if (worth) close(std::move(d), false);
+    d = Draft{};
+    d.version = version;
+    return worth;
+}
+
+Id Session::reopen() {
+    if (!closed_ || current().phase == Phase::dictating) return 0;
+    const auto before = active_;
+    const bool vacant = pristine();
+    const auto id = next_draft_;
+    select(id);
+    if (vacant) drafts_.erase(before);
+    auto& d = active();
+    d = std::move(closed_->draft);
+    closed_.reset();
+    ++d.version;
+    // Os trechos com falha podem ser repetidos no rascunho novo.
+    for (auto& segment : d.segments) segment.task.draft = id;
+    return id;
 }
 
 void Session::focus_changed(Id destination) {
@@ -87,6 +170,7 @@ void Session::start(Id now_ms) {
     if (!focus_ || current().phase != Phase::idle) return;
     active().destination = focus_;
     active().notice = false;
+    if (!active().serial) active().serial = ++serials_;
     invalidate(Phase::dictating);
     slot_ = active().document.reserve();
     begin_ms_ = now_ms;
@@ -212,6 +296,10 @@ std::optional<SimulatedIntent> Session::finish() {
     auto& d = active();
     if (!focus_ || focus_ != d.destination || blank(d.editable)) return {};
     SimulatedIntent intent{active_, d.destination, d.version, d.editable};
+    // A sugestão que não estava no texto confirmado não volta com ele.
+    d.suggestion.clear();
+    d.task.reset();
+    if (keep_) close(std::move(d), true);
     d = Draft{};
     d.version = intent.version;
     return intent;
