@@ -1,4 +1,5 @@
-// Parte comum da auditoria de C10, sem elevação e sem ditado. Não abre fluxo de microfone nem lê amostras.
+// Parte comum da auditoria de C10, sem elevação. Não abre fluxo de microfone nem lê amostras.
+// Em --live, quem dita é a pessoa, com os botões dela. A bancada só mostra os passos e observa.
 // Mostra só contagens e nunca o texto do indicador ou da voz sintética.
 #include <winsock2.h>
 #include <ws2tcpip.h>
@@ -12,7 +13,9 @@
 #include <wrl/implements.h>
 
 #include <atomic>
+#include <map>
 #include <set>
+#include <sstream>
 
 namespace {
 using Microsoft::WRL::ComPtr;
@@ -372,6 +375,325 @@ bool broken_host(Jobs& jobs, const std::filesystem::path& program, const std::ws
     return true;
 }
 
+// Só o estado, a duração e o contador. O texto ditado é apagado sem ser classificado.
+struct Glance { std::wstring state; unsigned tenths = 0, confirmations = 0; };
+std::optional<Glance> glance(HWND indicator) {
+    wchar_t text[2048]{};
+    Glance result;
+    bool ok = false;
+    if (indicator && InternalGetWindowText(indicator, text, 2048)) {
+        const std::wstring_view all(text), mark = L"\nMICROFONE | ";
+        const auto begin = all.find(mark);
+        const auto line = begin == all.npos ? std::wstring_view{} : all.substr(begin + mark.size(), all.find(L'\n', begin + 1) - begin - mark.size());
+        const auto end = line.find(L" | ");
+        const auto count = line.rfind(L": ");
+        unsigned minutes = 0, seconds = 0, tenths = 0;
+        if (end != line.npos && count != line.npos && line.size() < 256) {
+            const std::wstring rest(line.substr(end + 3)), number(line.substr(count + 2));
+            ok = swscanf_s(rest.c_str(), L"%u:%u,%u", &minutes, &seconds, &tenths) == 3 && swscanf_s(number.c_str(), L"%u", &result.confirmations) == 1;
+            result.state = line.substr(0, end);
+            result.tenths = minutes * 600 + seconds * 10 + tenths;
+        }
+    }
+    SecureZeroMemory(text, sizeof text);
+    return ok ? std::optional(result) : std::nullopt;
+}
+bool opened(const std::wstring& state) {
+    for (const auto name : {L"Abrindo microfone", L"Gravando", L"Retomando microfone", L"Finalizando captura", L"Fechando microfone"})
+        if (state.starts_with(name)) return true;
+    return false;
+}
+
+struct Step { std::string kind; int seconds = 0; std::wstring text; };
+std::vector<Step> script(const std::filesystem::path& path) {
+    std::vector<Step> steps;
+    const auto bytes = load_file(path);
+    std::istringstream file(std::string(bytes.begin(), bytes.end()));
+    for (std::string line; std::getline(file, line);) {
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        const auto first = line.find('\t'), second = line.find('\t', first + 1);
+        if (first == line.npos || second == line.npos) return {};
+        const auto text = line.substr(second + 1);
+        std::wstring wide(text.size(), L'\0');
+        wide.resize(MultiByteToWideChar(CP_UTF8, 0, text.data(), int(text.size()), wide.data(), int(wide.size())));
+        std::wstring shown;
+        for (const auto c : wide) { if (c == L'¶') shown += L"\r\n"; else shown += c; }
+        steps.push_back({line.substr(0, first), std::stoi(line.substr(first + 1)), shown});
+    }
+    return steps;
+}
+
+// Compara, a cada 50 ms, o que o Windows diz da entrada com o que o indicador mostra.
+class Watch {
+public:
+    struct Tally {
+        int openings = 0, alone = 0, unseen = 0, hidden = 0, foreign = 0, moved = 0, blind = 0;
+        Clock::duration open{}, gap{};
+        unsigned confirmations = 0;
+        std::map<std::wstring, int> states;
+        std::vector<long long> waits;
+    };
+private:
+    Jobs& jobs_;
+    DWORD pid_;
+    mutable std::mutex lock_;
+    Tally tally_;
+    std::optional<Clock::time_point> pressed_;
+    std::atomic<bool> drop_ = false;
+    std::atomic<int> dropped_ = 0;
+    std::jthread thread_;
+
+    // Sessões ativas do programa e de outros processos do Job. Falso quando a consulta falha.
+    bool active(IMMDeviceEnumerator* all, bool& ours, bool& foreign) const {
+        ours = foreign = false;
+        ComPtr<IMMDeviceCollection> found;
+        UINT count = 0;
+        if (FAILED(all->EnumAudioEndpoints(eCapture, DEVICE_STATE_ACTIVE, &found)) || FAILED(found->GetCount(&count))) return false;
+        std::set<DWORD> known;
+        for (const auto& process : jobs_.seen()) known.insert(process.pid);
+        for (UINT i = 0; i < count; ++i) {
+            ComPtr<IMMDevice> device;
+            ComPtr<IAudioSessionManager2> manager;
+            ComPtr<IAudioSessionEnumerator> sessions;
+            int total = 0;
+            if (FAILED(found->Item(i, &device)) || FAILED(device->Activate(__uuidof(IAudioSessionManager2), CLSCTX_ALL, nullptr, &manager)) ||
+                FAILED(manager->GetSessionEnumerator(&sessions)) || FAILED(sessions->GetCount(&total))) return false;
+            for (int j = 0; j < total; ++j) {
+                ComPtr<IAudioSessionControl> session;
+                ComPtr<IAudioSessionControl2> control;
+                AudioSessionState state{};
+                DWORD owner = 0;
+                if (FAILED(sessions->GetSession(j, &session)) || FAILED(session.As(&control)) || FAILED(session->GetState(&state)) ||
+                    FAILED(control->GetProcessId(&owner)) || state != AudioSessionStateActive) continue;
+                if (owner == pid_) ours = true;
+                else if (known.contains(owner)) foreign = true;
+            }
+        }
+        return true;
+    }
+    // Derruba o próximo motor, uma vez, quando o passo pede.
+    void drop(std::size_t& checked) {
+        const auto seen = jobs_.seen();
+        for (; checked < seen.size(); ++checked) {
+            if (!drop_ || !seen[checked].image.ends_with(L"\\enuncy_whisper.exe")) continue;
+            Sleep(300);
+            const auto process = OpenProcess(PROCESS_TERMINATE, FALSE, seen[checked].pid);
+            if (process && TerminateProcess(process, 91)) { drop_ = false; ++dropped_; }
+            if (process) CloseHandle(process);
+        }
+    }
+    void run(std::stop_token stop) {
+        CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+        {
+            ComPtr<IMMDeviceEnumerator> all;
+            CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, IID_PPV_ARGS(&all));
+            std::size_t checked = 0;
+            bool was = false, unseen = false, hidden = false;
+            unsigned last = 0;
+            auto previous = Clock::now(), agreed = previous, closed = previous;
+            std::optional<Clock::time_point> working;
+            HWND indicator = nullptr;
+            while (!stop.stop_requested()) {
+                Sleep(50);
+                bool ours = false, foreign = false;
+                if (!IsWindow(indicator)) indicator = windows(pid_).indicator;
+                const bool heard = all && active(all.Get(), ours, foreign);
+                const auto seen = glance(indicator);
+                const auto now = Clock::now();
+                {
+                    std::lock_guard guard(lock_);
+                    auto& t = tally_;
+                    t.gap = (std::max)(t.gap, now - previous);
+                    if (!heard || !seen) { ++t.blind; previous = now; continue; }
+                    const bool shown = opened(seen->state);
+                    if (ours) t.open += now - previous;
+                    if (ours && !was) {
+                        ++t.openings;
+                        if (!pressed_ || now - *pressed_ > std::chrono::seconds(3)) ++t.alone;
+                    }
+                    if (foreign) ++t.foreign;
+                    if (ours == shown) { agreed = now; unseen = hidden = false; }
+                    // Uma ocorrência por divergência que dure mais que a troca de estado.
+                    else if (now - agreed > std::chrono::milliseconds(500)) {
+                        if (ours && !unseen) { ++t.unseen; unseen = true; }
+                        if (!ours && seen->state.starts_with(L"Gravando") && !hidden) { ++t.hidden; hidden = true; }
+                    }
+                    if (shown || ours) closed = now;
+                    else if (now - closed > std::chrono::milliseconds(500) && seen->tenths > last) ++t.moved;
+                    last = seen->tenths;
+                    if (seen->state.starts_with(L"Processando")) { if (!working) working = now; }
+                    else {
+                        if (working && seen->state == L"Pausa")
+                            t.waits.push_back(std::chrono::duration_cast<std::chrono::milliseconds>(now - *working).count());
+                        working.reset();
+                    }
+                    ++t.states[seen->state];
+                    t.confirmations = (std::max)(t.confirmations, seen->confirmations);
+                    was = ours;
+                }
+                previous = now;
+                drop(checked);
+            }
+        }
+        CoUninitialize();
+    }
+public:
+    Watch(Jobs& jobs, DWORD pid) : jobs_(jobs), pid_(pid), thread_([this](std::stop_token stop) { run(stop); }) {}
+    void press() { std::lock_guard guard(lock_); pressed_ = Clock::now(); }
+    void arm(bool value) { drop_ = value; }
+    int dropped() const { return dropped_; }
+    Tally tally() const { std::lock_guard guard(lock_); return tally_; }
+    void stop() { thread_.request_stop(); if (thread_.joinable()) thread_.join(); }
+};
+
+// Os passos na tela, um campo vazio que deve continuar vazio e as respostas da pessoa.
+struct Guide {
+    Watch* watcher = nullptr;
+    HWND window = nullptr, label = nullptr, field = nullptr, buttons[4]{};
+    std::vector<Step> steps;
+    std::size_t at = 0;
+    std::vector<std::string> answers;
+    int edits = 0, browsed = 0;
+    Clock::time_point since = Clock::now();
+};
+Guide* guide = nullptr;
+constexpr const char* reading[] = {"igual", "erro leve", "erro grave", "pulado"};
+constexpr const char* working[] = {"funcionou", "não funcionou", "", "pulado"};
+
+LRESULT CALLBACK count_button(int code, WPARAM w, LPARAM l) {
+    // Só o instante do Mouse 4, para saber se cada abertura veio da pessoa.
+    if (code == HC_ACTION && w == WM_XBUTTONDOWN && guide && HIWORD(reinterpret_cast<MSLLHOOKSTRUCT*>(l)->mouseData) == XBUTTON1)
+        guide->watcher->press();
+    return CallNextHookEx(nullptr, code, w, l);
+}
+void present() {
+    auto& g = *guide;
+    g.since = Clock::now();
+    const bool last = g.at == g.steps.size();
+    const auto kind = last ? std::string{} : g.steps[g.at].kind;
+    g.watcher->arm(kind == "queda");
+    const auto title = last ? std::wstring(L"Fim. Saia do Enuncy pelo ícone perto do relógio, na opção Sair. Esta janela fecha sozinha.") :
+        L"Passo " + std::to_wstring(g.at + 1) + L" de " + std::to_wstring(g.steps.size()) + L"\r\n\r\n" + g.steps[g.at].text;
+    SetWindowTextW(g.label, title.c_str());
+    const wchar_t* read[] = {L"Igual", L"Erro leve", L"Erro grave", L"Pular"};
+    const wchar_t* test[] = {L"Funcionou", L"Não funcionou", L"", L"Pular"};
+    for (int i = 0; i < 4; ++i) {
+        const auto text = (kind == "leitura" ? read : test)[i];
+        SetWindowTextW(g.buttons[i], text);
+        ShowWindow(g.buttons[i], !last && kind != "espera" && *text ? SW_SHOW : SW_HIDE);
+    }
+    SetFocus(g.field);
+}
+void answer(int index) {
+    auto& g = *guide;
+    if (g.at == g.steps.size()) return;
+    g.answers.push_back((g.steps[g.at].kind == "leitura" ? reading : working)[index]);
+    ++g.at;
+    present();
+}
+LRESULT CALLBACK guide_proc(HWND window, UINT message, WPARAM w, LPARAM l) {
+    if (guide && message == WM_COMMAND) {
+        if (HIWORD(w) == EN_CHANGE && LOWORD(w) == 20) ++guide->edits;
+        if (HIWORD(w) == BN_CLICKED && LOWORD(w) >= 10 && LOWORD(w) < 14) answer(LOWORD(w) - 10);
+        return 0;
+    }
+    if (message == WM_CLOSE) { ShowWindow(window, SW_MINIMIZE); return 0; }
+    return DefWindowProcW(window, message, w, l);
+}
+bool build(Guide& g) {
+    WNDCLASSW wc{};
+    wc.lpfnWndProc = guide_proc;
+    wc.hInstance = GetModuleHandleW(nullptr);
+    wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+    wc.hbrBackground = reinterpret_cast<HBRUSH>(COLOR_WINDOW + 1);
+    wc.lpszClassName = L"Enuncy.Guide";
+    if (!RegisterClassW(&wc)) return false;
+    // Logo abaixo do indicador.
+    g.window = CreateWindowExW(0, wc.lpszClassName, L"Enuncy — roteiro do teste", WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX,
+                               20, 250, 900, 520, nullptr, nullptr, wc.hInstance, nullptr);
+    const auto font = CreateFontW(-20, 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
+    g.label = CreateWindowExW(0, L"STATIC", L"", WS_CHILD | WS_VISIBLE | SS_NOPREFIX, 20, 16, 845, 310, g.window, nullptr, wc.hInstance, nullptr);
+    g.field = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"", WS_CHILD | WS_VISIBLE | ES_MULTILINE, 20, 335, 845, 60, g.window,
+                              reinterpret_cast<HMENU>(20), wc.hInstance, nullptr);
+    for (int i = 0; i < 4; ++i) {
+        g.buttons[i] = CreateWindowExW(0, L"BUTTON", L"", WS_CHILD, 20 + i * 215, 412, 200, 48, g.window,
+                                       reinterpret_cast<HMENU>(std::intptr_t{10 + i}), wc.hInstance, nullptr);
+        SendMessageW(g.buttons[i], WM_SETFONT, reinterpret_cast<WPARAM>(font), TRUE);
+    }
+    SendMessageW(g.label, WM_SETFONT, reinterpret_cast<WPARAM>(font), TRUE);
+    SendMessageW(g.field, WM_SETFONT, reinterpret_cast<WPARAM>(font), TRUE);
+    return g.window && g.label && g.field && g.buttons[3];
+}
+
+// Ditado com a pessoa. O ensaio passa os passos sozinho, não aperta atalho e sai.
+bool live(Jobs& jobs, const std::filesystem::path& program, const std::wstring& folder, const std::filesystem::path& path, bool rehearsal) {
+    Guide g;
+    g.steps = script(path);
+    CHECK(!g.steps.empty());
+    auto process = open_local(jobs, program, folder);
+    const auto pid = process.dwProcessId;
+    CHECK(process.hProcess && until([&] { return shows(pid, L"| Repouso |"); }));
+    Watch watcher(jobs, pid);
+    g.watcher = &watcher;
+    guide = &g;
+    CHECK(build(g));
+    // Instalado depois do programa, por isso vê o botão antes dele e o repassa.
+    const auto hook = SetWindowsHookExW(WH_MOUSE_LL, count_button, GetModuleHandleW(nullptr), 0);
+    CHECK(hook);
+    present();
+    ShowWindow(g.window, rehearsal ? SW_SHOWNOACTIVATE : SW_SHOWNORMAL);
+    if (!rehearsal) SetForegroundWindow(g.window);
+    const auto limit = Clock::now() + std::chrono::minutes(rehearsal ? 2 : 35);
+    bool closing = false;
+    MSG message{};
+    while (WaitForSingleObject(process.hProcess, 0) == WAIT_TIMEOUT) {
+        MsgWaitForMultipleObjects(1, &process.hProcess, FALSE, 50, QS_ALLINPUT);
+        while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) {
+            if (message.message == WM_XBUTTONDOWN && g.at < g.steps.size() && g.steps[g.at].kind == "navegar") ++g.browsed;
+            TranslateMessage(&message);
+            DispatchMessageW(&message);
+        }
+        const auto spent = Clock::now() - g.since;
+        const bool last = g.at == g.steps.size();
+        if (!last && g.steps[g.at].kind == "espera") {
+            if (spent >= std::chrono::seconds(rehearsal ? 3 : g.steps[g.at].seconds)) answer(0);
+        } else if (!last && rehearsal && spent > std::chrono::milliseconds(300)) answer(3);
+        if (!closing && ((last && rehearsal) || Clock::now() > limit)) {
+            closing = true;
+            if (!rehearsal) std::puts("prazo esgotado");
+            PostMessageW(windows(pid).host, WM_CLOSE, 0, 0);
+        }
+    }
+    watcher.stop();
+    UnhookWindowsHookEx(hook);
+    const auto left = GetWindowTextLengthW(g.field);
+    guide = nullptr;
+    DestroyWindow(g.window);
+    const auto code = jobs.finish(process, 10000);
+
+    const auto t = watcher.tally();
+    for (std::size_t i = 0; i < g.answers.size(); ++i) std::printf("passo %zu (%s): %s\n", i + 1, g.steps[i].kind.c_str(), g.answers[i].c_str());
+    std::printf("passos respondidos %zu de %zu, botões comuns recebidos %d, confirmações %u, motor derrubado %d\n", g.answers.size(), g.steps.size(),
+        g.browsed, t.confirmations, watcher.dropped());
+    std::printf("microfone: aberturas %d, sem Mouse 4 antes %d, aberto %.1f s, aberto sem indicador %d, indicador sem sessão %d, "
+                "em outro processo %d, duração andando fechada %d\n", t.openings, t.alone, std::chrono::duration<double>(t.open).count(),
+        t.unseen, t.hidden, t.foreign, t.moved);
+    std::printf("amostras sem leitura %d, maior intervalo %lld ms, campo externo: alterações %d, caracteres %d\n", t.blind,
+        std::chrono::duration_cast<std::chrono::milliseconds>(t.gap).count(), g.edits, left);
+    std::printf("da pausa ao texto (ms):");
+    for (const auto wait : t.waits) std::printf(" %lld", wait);
+    std::printf("\nestados vistos:\n");
+    for (const auto& [state, times] : t.states) {
+        char text[512]{};
+        WideCharToMultiByte(CP_UTF8, 0, state.c_str(), -1, text, 512, nullptr, nullptr);
+        std::printf("  %s (%d)\n", text, times);
+    }
+    CHECK(code == DWORD{0});
+    CHECK(rehearsal ? !t.openings : t.openings > 0);
+    CHECK(!t.alone && !t.unseen && !t.hidden && !t.foreign && !t.moved && !g.edits && !left);
+    return true;
+}
+
 bool controls(Jobs& jobs, Ears& ears, const std::filesystem::path& output, const char* moment, bool blocked) {
     const auto file = output / (std::string("controle-") + moment + ".bin");
     PROCESS_INFORMATION process{};
@@ -393,12 +715,18 @@ bool controls(Jobs& jobs, Ears& ears, const std::filesystem::path& output, const
     return true;
 }
 
-bool audit(const std::filesystem::path& output, const std::wstring& folder, const std::wstring& sounds, int seconds, bool blocked) {
+bool audit(const std::filesystem::path& output, const std::wstring& folder, const std::wstring& sounds, int seconds, bool blocked, bool dictated,
+           bool rehearsal) {
     const auto program = std::filesystem::path(self()).replace_filename(L"enuncy.exe");
     Ears ears;
     Jobs jobs;
     jobs.phase("controle");
     bool ok = controls(jobs, ears, output, "antes", blocked);
+    if (dictated) {
+        jobs.phase("ditado");
+        ok = ok && live(jobs, program, folder, sounds, rehearsal);
+        std::printf("ditado: %s\n", ok ? "concluído" : "reprovado");
+    } else {
     jobs.phase("ensaio seco");
     ok = ok && dry(jobs, program, folder, seconds);
     std::printf("ensaio seco: %s\n", ok ? "concluído" : "reprovado");
@@ -415,6 +743,7 @@ bool audit(const std::filesystem::path& output, const std::wstring& folder, cons
         ok = jobs.finish(process, 120000) == DWORD{0} && ok;
         std::printf("falhas provocadas: %s\n", ok ? "concluídas" : "reprovadas");
     }
+    }
     jobs.phase("controle");
     // A renovação das inscrições vale se o controle seguinte ainda for avisado.
     ok = ears.renew() && controls(jobs, ears, output, "depois", blocked) && ok;
@@ -423,6 +752,7 @@ bool audit(const std::filesystem::path& output, const std::wstring& folder, cons
     const auto samples = sampler->samples();
     const auto seen = jobs.seen();
     std::ofstream list(output / "processos.txt");
+    bool used = false;
     for (const auto& process : seen) {
         Id dedicated = 0;
         double gpu = 0;
@@ -435,12 +765,14 @@ bool audit(const std::filesystem::path& output, const std::wstring& folder, cons
         list << process.phase << '\t' << process.pid << '\t' << name << '\t' << ears.count(process.pid) << '\t' << dedicated / mib << '\t'
              << gpu << '\n';
         if (name == "enuncy.exe") ok = ok && !dedicated && gpu == 0;
-        if (name == "enuncy_whisper.exe") ok = ok && dedicated;
-        if (name.starts_with("enuncy")) ok = ok && !ears.count(process.pid);
+        // O motor derrubado na carga pode não ter chegado à placa.
+        if (name == "enuncy_whisper.exe") ok = ok && (dictated || dedicated), used = used || dedicated;
+        // Com ditado, só o programa pode ter sessão de entrada.
+        if (name.starts_with("enuncy")) ok = ok && (dictated && !rehearsal && name == "enuncy.exe") == (ears.count(process.pid) > 0);
     }
     std::printf("processos %zu, não identificados %d, entradas %d, avisos sem PID %d, renovações %d\n", seen.size(), jobs.unknown(),
         ears.inputs(), ears.unknown(), ears.renewals());
-    return ok && list.good() && !jobs.unknown() && !ears.unknown();
+    return ok && (used || rehearsal) && list.good() && !jobs.unknown() && !ears.unknown();
 }
 } // namespace
 
@@ -453,13 +785,15 @@ int wmain(int argc, wchar_t** argv) {
     if ((mode == L"--voice" || mode == L"--broken") && argc == 4) return speech(argv[2], argv[3], mode == L"--broken");
     // Sem o bloqueio do monitor, o controle de rede não roda, para nada sair do computador.
     const bool blocked = argc == 7 && std::wstring_view(argv[6]) == L"--blocked";
-    if (mode != L"--audit" || (argc != 6 && !blocked)) return 2;
+    // Em --live e --rehearse, o quarto argumento é o roteiro, e os segundos não valem.
+    const bool rehearsal = mode == L"--rehearse", dictated = mode == L"--live" || rehearsal;
+    if ((mode != L"--audit" && !dictated) || (argc != 6 && !blocked)) return 2;
     const auto seconds = _wtoi(argv[5]);
     if (seconds < 5 || seconds > 600) return 2;
     SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED);
     Sampler sampling;
     sampler = &sampling;
-    const bool ok = audit(argv[2], argv[3], argv[4], seconds, blocked);
+    const bool ok = audit(argv[2], argv[3], argv[4], seconds, blocked, dictated, rehearsal);
     sampler = nullptr;
     std::printf("%s\n", ok ? "aprovado" : "reprovado");
     return ok ? 0 : 1;

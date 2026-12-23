@@ -1,7 +1,7 @@
 #Requires -RunAsAdministrator
 # Parte elevada da auditoria de C10. Mexe so em regras proprias de firewall, auditoria WFP e rastreio de arquivos.
 # Nao executa programas da pasta nem comandos recebidos. Exporta so eventos dos PIDs informados e restaura tudo.
-param([Parameter(Mandatory)][guid]$Canal, [Parameter(Mandatory)][string]$Pasta, [ValidateRange(60,1200)][int]$Prazo = 900)
+param([Parameter(Mandatory)][guid]$Canal, [Parameter(Mandatory)][string]$Pasta, [ValidateRange(60,3600)][int]$Prazo = 900)
 $ErrorActionPreference = 'Stop'
 $categoria = '{0CCE9226-69AE-11D9-BED3-505054503030}'
 $arquivosKernel = '{EDD08927-9CC4-4E65-B970-C2560FB5C289}'
@@ -51,7 +51,7 @@ function Rastreio-Ativo { logman.exe query $sessao -ets | Out-Null; return $LAST
 
 # Le em grupos, porque o filtro do Windows aceita poucos termos.
 function Exportar([hashtable]$origem, [string]$ids, [int[]]$processos, [string]$destino, [switch]$Rede) {
-    $escrita = [IO.StreamWriter]::new($destino, $false, [Text.UTF8Encoding]::new($false))
+    $escrita = [IO.StreamWriter]::new($destino, [bool]$Rede, [Text.UTF8Encoding]::new($false))
     try {
         if ($Rede) {
             # O PID fica nos dados do evento. O caminho pega tambem um processo nao informado.
@@ -74,6 +74,15 @@ function Exportar([hashtable]$origem, [string]$ids, [int[]]$processos, [string]$
             }
         }
     } finally { $escrita.Dispose() }
+}
+
+# Le a rede em partes, para o log poder girar durante uma sessao longa. Devolve a nova marca.
+function Colher-Rede([hashtable]$log, [long]$marca, [int[]]$processos, [string]$destino) {
+    if (!(Get-WinEvent @log -FilterXPath "*[System[EventRecordID=$marca]]" -MaxEvents 1 -ErrorAction SilentlyContinue)) { throw 'O log de Seguranca girou' }
+    $ultima = (Get-WinEvent @log -MaxEvents 1).RecordId
+    $ids = "*[System[EventRecordID > $marca and EventRecordID <= $ultima and (EventID=5154 or EventID=5155 or EventID=5156 or EventID=5157 or EventID=5158 or EventID=5159 or EventID=1101 or EventID=1102 or EventID=1104 or EventID=4719)]]"
+    Exportar $log $ids $processos $destino -Rede
+    return $ultima
 }
 
 function Rodada([bool]$falhar) {
@@ -101,9 +110,14 @@ function Rodada([bool]$falhar) {
         Set-Content -LiteralPath (Join-Path $Pasta 'pronto') -Value 'ok'
         $fim = Join-Path $Pasta 'fim.txt'
         $limite = [DateTime]::UtcNow.AddSeconds($Prazo)
+        $colheita = [DateTime]::UtcNow.AddSeconds(30)
         while (!(Test-Path -LiteralPath $fim)) {
             if ([DateTime]::UtcNow -gt $limite) { throw 'Prazo esgotado' }
             Start-Sleep -Milliseconds 250
+            if ([DateTime]::UtcNow -ge $colheita) {
+                $marca = Colher-Rede @{LogName='Security'} $marca @() (Join-Path $Pasta 'rede.xml')
+                $colheita = [DateTime]::UtcNow.AddSeconds(30)
+            }
         }
         Start-Sleep -Seconds 4
         Confirmar-Bloqueio
@@ -112,9 +126,7 @@ function Rodada([bool]$falhar) {
         $processos = @(Get-Content -LiteralPath $fim | ForEach-Object {
             if ($_ -notmatch '^[1-9][0-9]{0,9}$') { throw 'PID invalido' }; [int]$_ })
         if (!$processos.Count -or $processos.Count -gt 200) { throw 'Lista de PIDs invalida' }
-        if (!(Get-WinEvent -LogName Security -FilterXPath "*[System[EventRecordID=$marca]]" -MaxEvents 1)) { throw 'O log de Seguranca girou' }
-        $ids = "*[System[EventRecordID > $marca and (EventID=5154 or EventID=5155 or EventID=5156 or EventID=5157 or EventID=5158 or EventID=5159 or EventID=1101 or EventID=1102 or EventID=1104 or EventID=4719)]]"
-        Exportar @{LogName='Security'} $ids $processos (Join-Path $Pasta 'rede.xml') -Rede
+        $null = Colher-Rede @{LogName='Security'} $marca $processos (Join-Path $Pasta 'rede.xml')
         Exportar @{Path=$etl} '' $processos (Join-Path $Pasta 'arquivos.xml')
         # Pastas que o usuario comum nao le. Pelo nome, sem abrir relatorio algum.
         $wer = @(Get-ChildItem -LiteralPath "$env:ProgramData\Microsoft\Windows\WER" -Recurse -Force |

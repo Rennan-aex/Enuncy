@@ -1,6 +1,10 @@
 """Auditoria de C10 em cópias Release. Só roda em bancada autorizada.
 
 Uso: python tests/audit.py <pasta do motor> <pasta da voz sintética> [segundos] [--sem-monitor]
+     python tests/audit.py <pasta do motor> <pasta da voz sintética> --vivo|--fisico [--ensaio] [--sem-monitor]
+
+--vivo e --fisico abrem a janela com os passos de tests/live.txt ou tests/physical.txt para a pessoa ditar.
+--ensaio passa os passos sozinho, sem apertar atalho e sem microfone.
 
 O programa e os observadores rodam como usuário comum. Só tests/monitor.ps1 pede elevação.
 A saída traz contagens e caminhos do próprio programa, nunca texto ou áudio.
@@ -65,6 +69,12 @@ def markers(sounds):
             if len(set(part)) > 16:
                 found.append(part)
     return found
+
+
+def spoken(script):
+    """Começo e fim de cada frase do roteiro. Achá-las num arquivo indicaria texto gravado."""
+    phrases = re.findall(r"> ([^¶\r\n]+)", script.read_text(encoding="utf-8"))
+    return [part.encode(form) for phrase in phrases for part in {phrase[:20], phrase[-20:]} for form in ("utf-8", "utf-16-le")]
 
 
 def contains(path, wanted):
@@ -160,11 +170,15 @@ def judge_files(path, processes):
 def main():
     options = [item for item in sys.argv[1:] if item.startswith("--")]
     values = [item for item in sys.argv[1:] if not item.startswith("--")]
-    if len(values) not in (2, 3) or set(options) - {"--sem-monitor"}:
+    if len(values) not in (2, 3) or set(options) - {"--sem-monitor", "--vivo", "--fisico", "--ensaio"}:
         sys.exit(__doc__)
     engine, sounds = Path(values[0]).resolve(), Path(values[1]).resolve()
     seconds = values[2] if len(values) == 3 else "60"
-    monitored = not options
+    monitored = "--sem-monitor" not in options
+    script = ROOT / ("tests/live.txt" if "--vivo" in options else "tests/physical.txt")
+    dictated = "--vivo" in options or "--fisico" in options
+    if dictated and len(values) == 3 or "--ensaio" in options and not dictated:
+        sys.exit(__doc__)
     channel = uuid.uuid4()
     work = ROOT / f"out/build/auditoria {channel}"
     programs = work / "programas"
@@ -180,6 +194,8 @@ def main():
     made = subprocess.run([programs / "audit_tests.exe", "--dump", sounds, dump]).returncode == 0
     found = made and contains(dump, wanted)
     dump.unlink(missing_ok=True)
+    if dictated:
+        wanted += spoken(script)
     print(f"controle da busca por conteúdo: {'encontrado' if found else 'inválido'}")
     ok &= bool(found)
 
@@ -189,8 +205,8 @@ def main():
     before, closed = snapshot(watched)
     probe.write_bytes(b"controle")
     if monitored:
-        script = ROOT / "tests/monitor.ps1"
-        inner = (f"'-NoProfile','-ExecutionPolicy','Bypass','-File','\"{script}\"','-Canal','{channel}','-Pasta','\"{work}\"'")
+        monitor = ROOT / "tests/monitor.ps1"
+        inner = (f"'-NoProfile','-ExecutionPolicy','Bypass','-File','\"{monitor}\"','-Canal','{channel}','-Pasta','\"{work}\"','-Prazo','2400'")
         asked = subprocess.run(["powershell.exe", "-NoProfile", "-Command",
                                 f"Start-Process powershell.exe -Verb RunAs -WindowStyle Hidden -ArgumentList {inner}"])
         limit = time.monotonic() + 180
@@ -202,7 +218,8 @@ def main():
             print(log.read_text(encoding="utf-8-sig") if log.exists() else "elevação recusada ou sem resposta")
             probe.unlink()
             sys.exit("Monitor indisponível. Rodada anulada.")
-    ran = subprocess.run([programs / "audit_tests.exe", "--audit", work, engine, sounds, seconds,
+    ran = subprocess.run([programs / "audit_tests.exe", *(["--rehearse" if "--ensaio" in options else "--live", work, engine, script, "60"]
+                                                          if dictated else ["--audit", work, engine, sounds, seconds]),
                           *(["--blocked"] if monitored else [])],
                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     print(ran.stdout.decode("utf-8", "replace").strip())
