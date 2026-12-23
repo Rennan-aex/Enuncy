@@ -67,6 +67,8 @@ std::atomic<HWND> facing = reinterpret_cast<HWND>(42);
 HWND WINAPI foreground() { return facing; }
 // O que a janela do editor recebeu, com uma consulta por cima se o teste pedir.
 Scene staged;
+// A despedida chega à janela uma vez só. Procurar por ela em intervalos poderia perdê-la.
+Scene parting;
 std::atomic<bool> asking = false;
 void stage(Scene& scene) {
     if (asking && scene.text.size() > 3) {
@@ -75,6 +77,7 @@ void stage(Scene& scene) {
     }
     std::lock_guard lock(text_mutex);
     staged = scene;
+    if (scene.mood == Mood::done) parting = scene;
 }
 Scene scene() {
     std::lock_guard lock(text_mutex);
@@ -479,8 +482,13 @@ bool drafts() {
 
     facing = tray.load();
     for (int i = 0; i < 10; ++i) press(confirm);
-    CHECK(until([] { return scene().mood == Mood::done; }) && scene().text == second && scene().hint == L"Texto confirmado. Ainda sem inserção");
-    CHECK(until([] { return shows(L"| Repouso |"); }) && quiet() && confirmations == 1 && scene().closed && scene().farewell == L"Confirmado");
+    CHECK(until([] { return shows(L"| Repouso |") && scene().rest; }));
+    const auto last_seen = [] {
+        std::lock_guard lock(text_mutex);
+        return parting;
+    }();
+    CHECK(last_seen.text == second && last_seen.hint == L"Texto confirmado. Ainda sem inserção");
+    CHECK(quiet() && confirmations == 1 && scene().closed && scene().farewell == L"Confirmado");
     CHECK(until([] { return !visible(); }, 5000));
 
     // O que sobrou volta pela bandeja, e o confirmado também. Um pedido com número antigo não vale.
