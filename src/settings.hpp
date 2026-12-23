@@ -15,6 +15,31 @@ struct Settings {
     bool operator==(const Settings&) const = default;
 };
 
+// Aparência da janela do editor. Nunca guarda texto.
+enum class Theme { system, light, dark };
+struct Look {
+    Theme theme = Theme::system;
+    // Só o indicador, sem o texto.
+    bool compact = false;
+    // Meio da borda de cima, em pixels da área de trabalho. Sem valor até a pessoa mover a janela.
+    std::optional<std::array<int, 2>> anchor{};
+    // Largura e altura do texto, em pixels a 100%. Altura zero acompanha o texto.
+    int width = 660, height = 0;
+    bool operator==(const Look&) const = default;
+};
+// Caminho vazio mantém tudo em memória. Um arquivo que não se entende não é substituído.
+class LookFile {
+public:
+    explicit LookFile(std::filesystem::path path = {});
+    const Look& current() const { return look_; }
+    bool save(const Look& next);
+
+private:
+    std::filesystem::path path_;
+    Look look_;
+    bool writable_ = true;
+};
+
 struct Profile {
     std::filesystem::path directory;
     std::wstring run_key;

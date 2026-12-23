@@ -4,6 +4,7 @@
 #include "settings.hpp"
 #include "host.hpp"
 #include <string_view>
+#include <utility>
 
 namespace enuncy {
 enum class Action : unsigned { start, pause, confirm, cancel };
@@ -14,6 +15,20 @@ constexpr std::size_t piece_limit = 3;
 struct Keys {
     decltype(&RegisterHotKey) bind = RegisterHotKey;
     decltype(&UnregisterHotKey) release = UnregisterHotKey;
+};
+
+// O mesmo que status(), em partes, para a janela do editor.
+struct Situation {
+    // Há um ditado aberto, mesmo com os atalhos suspensos pelo Windows.
+    bool active = false, conflict = false;
+    bool opening = false, stopping = false, limited = false, silent = false, waived = false;
+    CaptureError capture = CaptureError::none;
+    Failure failure = Failure::none;
+    // Fala retida sem texto, em milissegundos.
+    Id retained_ms = 0;
+    bool retained = false;
+    // Início do trecho em gravação.
+    Id begin_ms = 0;
 };
 
 class Shortcuts {
@@ -77,6 +92,9 @@ public:
     std::optional<Action> keyboard(WPARAM id, LPARAM key) const;
     void execute(Action action, Id focus, Id now);
     const wchar_t* status() const;
+    Situation situation() const;
+    // Entrega uma vez o texto da última confirmação, para a janela se despedir dele.
+    std::string take_confirmed() { return std::exchange(confirmed_, {}); }
     unsigned confirmations() const { return confirmations_; }
     unsigned generation() const { return generation_; }
 
@@ -93,7 +111,7 @@ private:
     const Piece* find(Piece::State state) const;
     void context(bool active);
     void release();
-    void confirmed();
+    void confirmed(SimulatedIntent intent);
     void forget() { pieces_.clear(); }
     void aim(Id focus);
     // Uma retomada adiada conserva os avisos que surgiram durante a espera.
@@ -142,6 +160,7 @@ private:
     Session session_{false};
     std::array<UINT, 4> registered_{};
     unsigned generation_ = 0, confirmations_ = 0;
+    std::string confirmed_;
     bool enabled_ = false, active_ = false, conflict_ = false;
 };
 

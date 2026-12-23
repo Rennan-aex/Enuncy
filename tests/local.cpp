@@ -2,6 +2,7 @@
 #include "fake_source.hpp"
 #include "host.hpp"
 #include "local.hpp"
+#include "settings.hpp"
 
 #include <algorithm>
 #include <cstdio>
@@ -42,7 +43,9 @@ std::atomic<int> confirmations = 0;
 std::atomic<Id> ram_left = 8192, vram_left = 8192;
 std::mutex text_mutex;
 std::wstring last;
-bool overflow = false;
+std::atomic<HWND> editor = nullptr;
+std::atomic<int> uncovered = 0;
+std::atomic<bool> destroy = false;
 
 std::wstring seen() {
     std::lock_guard lock(text_mutex);
@@ -72,13 +75,15 @@ BOOL WINAPI indicate(HWND window, LPCWSTR text) {
     for (const auto state : {L"| Gravando", L"| Abrindo microfone |", L"| Finalizando captura |", L"| Repouso |"})
         if (view.find(state) != view.npos && view.find(L"\n\n") != view.npos) invalid = true;
     if (const auto at = view.find(L"Confirmações: "); at != view.npos) confirmations = _wtoi(text + at + 14);
-    RECT area{}, need{};
-    GetClientRect(window, &area);
-    need.right = area.right;
-    if (const auto dc = GetDC(window)) {
-        DrawTextW(dc, text, -1, &need, DT_CALCRECT | DT_WORDBREAK | DT_NOPREFIX);
-        ReleaseDC(window, dc);
-        if (need.bottom > area.bottom) overflow = true;
+    // O microfone nunca fica aberto por duas atualizações com a janela fora da tela.
+    static int unseen = 0;
+    unseen = view.find(L"| Gravando") != view.npos && !IsWindowVisible(window) ? unseen + 1 : 0;
+    if (unseen > 1) ++uncovered;
+    if (window) editor = window;
+    // O aviso continua dizendo que deu certo. Quem percebe a falta é a própria janela.
+    if (destroy) {
+        if (window && IsWindow(window)) DestroyWindow(window);
+        return TRUE;
     }
     {
         std::lock_guard lock(text_mutex);
@@ -275,10 +280,9 @@ bool text() {
     CHECK(dictate());
     press(pause);
     CHECK(paused());
-    // Só o fim, sem partir palavra, e tudo cabe na janela.
+    // O título leva só o fim, sem partir palavra. A janela rola o texto inteiro.
     const auto shown = transcript();
     CHECK(shown.starts_with(L"… fração ") && shown.ends_with(L" fração fim ") && shown.size() <= 601 && shown.size() > 580);
-    CHECK(!overflow);
     return true;
 }
 
@@ -290,6 +294,62 @@ bool indicator() {
     CHECK(quiet() && device.attempts == 1);
     hidden = false;
     CHECK(quiet() && device.attempts == 1 && until(exited));
+    return true;
+}
+
+bool visible() { return IsWindowVisible(editor) != FALSE; }
+
+// A janela do editor aparece com o ditado, atende aos botões e some em repouso.
+bool window() {
+    wchar_t name[32]{};
+    CHECK(GetClassNameW(editor, name, 32) && !std::wcscmp(name, L"Enuncy.Editor") && !visible());
+    CHECK(dictate() && visible());
+    const auto front = GetForegroundWindow();
+    CHECK(front != editor);
+    press(pause);
+    CHECK(paused() && visible() && !transcript().empty());
+    // Pedidos de uma cena antiga não valem. O vigente confirma uma vez só.
+    PostMessageW(tray, WM_APP + 3, 2, 0xFFFFFF);
+    CHECK(quiet() && shows(L"| Pausa |") && !confirmations);
+    for (int round = 0; round < 3; ++round)
+        for (LPARAM generation = 0; generation < 200; ++generation) PostMessageW(tray, WM_APP + 3, 2, generation);
+    CHECK(until([] { return confirmations == 1 && shows(L"| Repouso |"); }) && quiet() && confirmations == 1);
+    CHECK(until([] { return !visible(); }, 5000));
+    // Retomar pelo botão, sem ditado aberto, não abre o microfone.
+    for (LPARAM generation = 0; generation < 200; ++generation) PostMessageW(tray, WM_APP + 3, 1, generation);
+    CHECK(quiet() && device.attempts == 1);
+    // A janela some no meio da gravação. O microfone fecha e não abre de novo sem ela.
+    CHECK(dictate() && visible());
+    destroy = true;
+    CHECK(until([] { return !IsWindow(editor); }) && until([] { return device.closed(); }));
+    const int attempts = device.attempts;
+    press(start);
+    press(pause);
+    CHECK(quiet() && device.attempts == attempts && until(exited));
+    return true;
+}
+
+// O tema escolhido na bandeja fica guardado na pasta indicada.
+bool look() {
+    PostMessageW(tray, WM_APP + 1, 0, MAKELPARAM(NIN_SELECT, 1));
+    HWND menu = nullptr;
+    const auto find = [](HWND w, LPARAM found) -> BOOL {
+        wchar_t name[32]{};
+        DWORD owner = 0;
+        GetWindowThreadProcessId(w, &owner);
+        GetClassNameW(w, name, 32);
+        if (owner == GetCurrentProcessId() && !std::wcscmp(name, L"#32768") && IsWindowVisible(w)) *reinterpret_cast<HWND*>(found) = w;
+        return TRUE;
+    };
+    CHECK(until([&] { EnumWindows(find, reinterpret_cast<LPARAM>(&menu)); return menu != nullptr; }));
+    // T abre o submenu Tema e E escolhe Escuro.
+    PostMessageW(menu, WM_CHAR, L't', 0);
+    Sleep(300);
+    PostMessageW(menu, WM_CHAR, L'e', 0);
+    const auto file = folder->root / L"editor.json";
+    CHECK(until([&] { return fs::exists(file); }));
+    Sleep(100);
+    CHECK(LookFile(file).current().theme == Theme::dark && quiet() && !device.attempts);
     return true;
 }
 
@@ -344,6 +404,8 @@ bool drive() {
     if (scenario == "text") return text();
     if (scenario == "indicator") return indicator();
     if (scenario == "idle") return idle();
+    if (scenario == "window") return window();
+    if (scenario == "look") return look();
     if (scenario == "isolation") return isolation();
     return false;
 }
@@ -366,6 +428,7 @@ int main(int argc, char** argv) {
     shell.mouse = false;
     shell.memory = simulated_free;
     if (scenario != "isolation") shell.speech = local_setup(engine.root, L"speech_whisper.exe");
+    shell.look = engine.root / L"editor.json";
     bool driven = false;
     std::thread driver([&] {
         driven = drive();
@@ -374,7 +437,7 @@ int main(int argc, char** argv) {
     });
     const int result = run_host(shell);
     driver.join();
-    const bool clean = until(exited) && device.closed() && !device.violations && !invalid;
+    const bool clean = until(exited) && device.closed() && !device.violations && !invalid && !uncovered;
     if (!clean) std::fprintf(stderr, "saída com processo, fonte ou texto fora de hora\n");
     for (const auto child : children) CloseHandle(child);
     return result || !driven || !clean;

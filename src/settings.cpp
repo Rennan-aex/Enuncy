@@ -52,9 +52,10 @@ View token(View& input) {
     return value;
 }
 
-std::optional<Settings> decode(View input) {
+using Fields = std::map<View, View>;
+std::optional<Fields> parse(View input) {
     if (!take(input, '{')) return {};
-    std::map<View, View> fields;
+    Fields fields;
     do {
         auto name = token(input);
         if (name.size() < 2 || name.front() != '"' || !take(input, ':')) return {};
@@ -65,22 +66,32 @@ std::optional<Settings> decode(View input) {
     if (!take(input, '}')) return {};
     skip_space(input);
     if (!input.empty()) return {};
+    return fields;
+}
 
+bool boolean(Fields& fields, View name, bool& out) {
+    out = fields[name] == "true";
+    return out || fields[name] == "false";
+}
+
+bool integer(View value, int& out) {
+    const auto digits = value.starts_with('-') ? value.substr(1) : value;
+    if (digits.empty() || (digits.starts_with('0') && value.size() > 1)) return false;
+    const auto parsed = std::from_chars(value.data(), value.data()+value.size(), out);
+    return parsed.ec == std::errc{} && parsed.ptr == value.data()+value.size();
+}
+
+std::optional<Settings> decode(View input) {
+    auto parsed = parse(input);
+    if (!parsed) return {};
+    auto& fields = *parsed;
     Settings s;
-    auto boolean = [&](View name, bool& out) {
-        out = fields[name] == "true";
-        return out || fields[name] == "false";
-    };
-    if (!boolean("suspended", s.suspended)) return {};
+    if (!boolean(fields, "suspended", s.suspended)) return {};
     if (fields["version"] == "1" && fields.size() == 2) return s;
     if (fields["version"] != "2" || fields.size() != 9 ||
-        !boolean("startup", s.startup) || !boolean("requirePause", s.require_pause)) return {};
+        !boolean(fields, "startup", s.startup) || !boolean(fields, "requirePause", s.require_pause)) return {};
 
-    auto idle = fields["idleSeconds"];
-    if (idle.empty() || (idle.starts_with('0') && idle.size() > 1) || idle.starts_with("-0"))
-        return {};
-    auto parsed = std::from_chars(idle.data(), idle.data()+idle.size(), s.idle_seconds);
-    if (parsed.ec != std::errc{} || parsed.ptr != idle.data()+idle.size()) return {};
+    if (!integer(fields["idleSeconds"], s.idle_seconds)) return {};
 
     constexpr View names[]{"start", "pause", "confirm", "cancel"};
     for (size_t i = 0; i < s.shortcuts.size(); ++i) {
@@ -113,6 +124,45 @@ bool read_file(const fs::path& path, std::optional<std::string>& bytes) {
     CloseHandle(file);
     if (ok) bytes.emplace(buffer, size);
     return ok;
+}
+
+bool write_new(const fs::path& path, View data) {
+    HANDLE file = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, 0, nullptr);
+    if (file == INVALID_HANDLE_VALUE) return false;
+    DWORD written{};
+    const bool ok = WriteFile(file, data.data(), static_cast<DWORD>(data.size()), &written, nullptr)
+                    && written == data.size() && FlushFileBuffers(file);
+    return CloseHandle(file) && ok;
+}
+
+constexpr View theme_names[]{"\"system\"", "\"light\"", "\"dark\""};
+
+std::optional<Look> decode_look(View input) {
+    auto parsed = parse(input);
+    if (!parsed) return {};
+    auto& fields = *parsed;
+    Look look;
+    if (fields["version"] != "1" || !boolean(fields, "compact", look.compact) ||
+        !integer(fields["width"], look.width) || !integer(fields["height"], look.height) ||
+        look.width < 380 || look.width > 900 || (look.height && (look.height < 72 || look.height > 560))) return {};
+    const auto theme = std::ranges::find(theme_names, fields["theme"]);
+    if (theme == std::end(theme_names)) return {};
+    look.theme = static_cast<Theme>(theme - theme_names);
+    if (fields.contains("x") || fields.contains("y")) {
+        std::array<int, 2> at{};
+        if (!integer(fields["x"], at[0]) || !integer(fields["y"], at[1])) return {};
+        if (std::ranges::any_of(at, [](int v) { return v < -100000 || v > 100000; })) return {};
+        look.anchor = at;
+    }
+    if (fields.size() != (look.anchor ? 7u : 5u)) return {};
+    return look;
+}
+
+std::string encode(const Look& look) {
+    auto text = std::format(R"({{"version":1,"theme":{},"compact":{},"width":{},"height":{})",
+        theme_names[static_cast<int>(look.theme)], look.compact, look.width, look.height);
+    if (look.anchor) text += std::format(R"(,"x":{},"y":{})", (*look.anchor)[0], (*look.anchor)[1]);
+    return text + "}\n";
 }
 
 // Only change a registration owned by this installation.
@@ -164,6 +214,31 @@ Profile user_profile() {
     return profile;
 }
 
+LookFile::LookFile(fs::path path) : path_(std::move(path)) {
+    if (path_.empty()) return;
+    std::optional<std::string> bytes;
+    writable_ = read_file(path_, bytes);
+    if (!bytes) return;
+    if (const auto look = decode_look(*bytes)) look_ = *look;
+    else writable_ = false;
+}
+
+bool LookFile::save(const Look& next) {
+    if (next.width < 380 || next.width > 900 || (next.height && (next.height < 72 || next.height > 560))) return false;
+    look_ = next;
+    if (path_.empty()) return true;
+    if (!writable_) return false;
+    std::error_code error;
+    fs::create_directories(path_.parent_path(), error);
+    if (error) return false;
+    auto temp = path_;
+    temp += "." + std::to_string(GetCurrentProcessId()) + ".tmp";
+    if (write_new(temp, encode(next)) &&
+        MoveFileExW(temp.c_str(), path_.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) return true;
+    DeleteFileW(temp.c_str());
+    return false;
+}
+
 Preferences::Preferences(Profile profile) : profile_(std::move(profile)) {
     if (profile_.directory.empty() ||
         !read_file(profile_.directory / "settings.json", original_)) return;
@@ -183,12 +258,8 @@ bool Preferences::save(const Settings& next) {
     auto path = profile_.directory / "settings.json";
     auto temp = profile_.directory / ("settings." + std::to_string(GetCurrentProcessId()) + ".tmp");
     auto data = encode(next);
-    HANDLE file = CreateFileW(temp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, 0, nullptr);
-    if (file == INVALID_HANDLE_VALUE) return false;
-    DWORD written{};
-    bool ok = WriteFile(file, data.data(), static_cast<DWORD>(data.size()), &written, nullptr)
-              && written == data.size() && FlushFileBuffers(file);
-    ok = CloseHandle(file) && ok;
+    bool ok = write_new(temp, data);
+    if (!ok && GetLastError() == ERROR_FILE_EXISTS) return false;
 
     std::optional<std::string> current;
     ok = ok && read_file(path, current) && current == original_;

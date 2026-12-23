@@ -7,6 +7,8 @@
 #include "capture.hpp"
 #include "resources.hpp"
 
+#include <filesystem>
+
 namespace enuncy {
 struct Shell {
     const wchar_t* instance = L"Local\\Enuncy.Host";
@@ -25,6 +27,8 @@ struct Shell {
     Memory (*memory)() = available_memory;
     // Auxiliar de fala e estimativa de memória. Com um motor real, é o modo local explícito.
     SpeechSetup speech{};
+    // Tema, posição e tamanho da janela do editor. Vazio guarda só em memória.
+    std::filesystem::path look{};
 };
 
 class Preferences;

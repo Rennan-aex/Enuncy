@@ -60,6 +60,7 @@ void Shortcuts::disable() {
     reset_capture();
     forget();
     limited_ = false;
+    confirmed_.clear();
     session_.cancel();
     maintain(GetTickCount64());
 }
@@ -111,6 +112,7 @@ void Shortcuts::execute(Action action, Id focus, Id now) {
         failure_ = Failure::none;
         silent_ = waived_ = false;
         forget();
+        confirmed_.clear();
         limited_ = false;
         begin_ = now;
         session_ = Session(settings_.require_pause, review_);
@@ -169,7 +171,7 @@ void Shortcuts::execute(Action action, Id focus, Id now) {
         intent = session_.confirm(now);
     }
     if (auto next = advance()) intent = std::move(next);
-    if (intent) confirmed();
+    if (intent) confirmed(std::move(*intent));
 }
 
 void Shortcuts::aim(Id focus) {
@@ -337,7 +339,7 @@ void Shortcuts::listen() {
             // Um trecho retido exige decisão antes de confirmar.
             if (confirm && !retained()) session_.confirm(paused);
             // O auxiliar preparado segue para a transcrição.
-            if (advance(std::move(audio))) confirmed();
+            if (auto intent = advance(std::move(audio))) confirmed(std::move(*intent));
         } else {
             // Sem áudio neste trecho, não confirma o texto anterior.
             drop_prepared();
@@ -346,7 +348,8 @@ void Shortcuts::listen() {
     }
 }
 
-void Shortcuts::confirmed() {
+void Shortcuts::confirmed(SimulatedIntent intent) {
+    confirmed_ = std::move(intent.text);
     ++confirmations_;
     forget();
     context(false);
@@ -375,8 +378,29 @@ void Shortcuts::poll(Id focus) {
     if (auto done = scheduler_.poll(session_, current_audio())) {
         if (observer_) observer_(*done);
         settle(*done);
-        if (done->intent) confirmed();
+        if (done->intent) confirmed(std::move(*done->intent));
     }
+}
+
+Situation Shortcuts::situation() const {
+    Situation now;
+    now.active = active_;
+    now.conflict = conflict_;
+    now.opening = resume_ || (!stopping_ && capture_ && capture_->active() && capture_->view().state == CaptureState::opening);
+    now.stopping = stopping_ && !resume_;
+    now.limited = limited_;
+    now.silent = silent_;
+    now.waived = waived_;
+    now.capture = capture_error_;
+    now.failure = failure_;
+    now.begin_ms = begin_;
+    for (const auto& piece : pieces_) {
+        if (piece.state != Piece::State::failed) continue;
+        if (!now.retained) now.failure = piece.failure;
+        now.retained = true;
+        now.retained_ms += piece.task.end_ms - piece.task.begin_ms;
+    }
+    return now;
 }
 
 const wchar_t* Shortcuts::status() const {

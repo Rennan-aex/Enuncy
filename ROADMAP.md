@@ -33,12 +33,12 @@ O planejamento de F0 deve começar o bloco por uma etapa de protótipos dos pain
 
 ## Bloco D · Revisão e editor flutuante
 
-O [plano de D0](docs/plans/d0.md) define dez etapas, sete autorizações e a aprovação do visual antes de programar a janela. O texto direto continua como padrão. O revisor real é opcional e não impede encerrar o bloco. D1 definiu o [visual Fio](docs/ux/README.md), aprovado pelo titular. D2 [aprovou o Rich Edit](docs/plans/d0.md#resultado-de-d2) em uma prova fora do produto. D3 entregou o [modelo de edição](docs/plans/d0.md#resultado-de-d3) no núcleo, sem tela. A janela do editor ainda não foi programada.
+O [plano de D0](docs/plans/d0.md) define dez etapas, sete autorizações e a aprovação do visual antes de programar a janela. O texto direto continua como padrão. O revisor real é opcional e não impede encerrar o bloco. D1 definiu o [visual Fio](docs/ux/README.md), aprovado pelo titular. D2 [aprovou o Rich Edit](docs/plans/d0.md#resultado-de-d2) em uma prova fora do produto. D3 entregou o [modelo de edição](docs/plans/d0.md#resultado-de-d3) no núcleo, sem tela. D4 pôs a [janela do editor](docs/plans/d0.md#resultado-de-d4) no modo local, ainda sem edição.
 
 - [x] D1 — Protótipos visuais para aprovação, com o [Fio escolhido](docs/plans/d0.md#resultado-de-d1)
 - [x] D2 — Prova técnica da janela, com o [Rich Edit aprovado](docs/plans/d0.md#resultado-de-d2)
 - [x] D3 — Modelo de edição e trechos reversíveis, [só no núcleo](docs/plans/d0.md#resultado-de-d3)
-- [ ] D4 — Janela do editor, após a aprovação de D1
+- [x] D4 — Janela do editor, [no modo local e sem edição](docs/plans/d0.md#resultado-de-d4)
 - [ ] D5 — Editar, retomar e copiar
 - [ ] D6 — Rascunhos, confirmação e recuperação
 - [ ] D7 — Regras locais e destaques na tela

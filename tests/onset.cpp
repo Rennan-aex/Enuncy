@@ -229,7 +229,7 @@ HWND own(const wchar_t* name) {
 std::wstring shown() {
     wchar_t text[2048]{};
     static HWND indicator = nullptr;
-    if (!IsWindow(indicator)) indicator = own(L"Static");
+    if (!IsWindow(indicator)) indicator = own(L"Enuncy.Editor");
     if (indicator) InternalGetWindowText(indicator, text, 2048);
     return text;
 }

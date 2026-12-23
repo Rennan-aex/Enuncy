@@ -321,7 +321,7 @@ Windows windows(DWORD pid) {
         wchar_t name[64]{};
         GetClassNameW(window, name, 64);
         if (!std::wcscmp(name, L"Enuncy.Host")) found.host = window;
-        if (!std::wcscmp(name, L"Static")) found.indicator = window;
+        if (!std::wcscmp(name, L"Enuncy.Editor")) found.indicator = window;
         if (!std::wcscmp(name, L"#32768")) found.menu = window;
         return TRUE;
     }, reinterpret_cast<LPARAM>(&result));
