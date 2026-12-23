@@ -141,6 +141,29 @@ std::wstring stitch(const std::wstring& shown, const std::wstring& next) {
     return clean(shown) + L" … " + fresh;
 }
 
+void Composer::list(Shortcuts& input, Scene& scene) const {
+    const auto drafts = input.drafts();
+    for (const auto& draft : drafts) {
+        scene.alive.push_back(draft.serial);
+        if (!scene.rest && scene.mood != Mood::done) {
+            if (draft.current) scene.draft = scene.drafts.size();
+            const auto& text = draft.document->text();
+            DraftEntry entry{{}, {}, draft.id};
+            const auto first = std::find_if_not(text.begin(), text.end(), space) - text.begin();
+            auto size = std::min<std::size_t>(60, text.size() - first);
+            if (first + size < text.size() && size && IS_HIGH_SURROGATE(text[first + size - 1])) --size;
+            entry.title = clean(std::wstring_view(text).substr(first, size));
+            std::replace_if(entry.title.begin(), entry.title.end(), space, L' ');
+            if (entry.title.empty()) entry.title = draft.waiting || draft.failed ? L"Fala ainda sem texto" : L"Rascunho vazio";
+            // O que pede atenção vem antes do destino.
+            entry.place = draft.failed ? L"Um trecho não foi transcrito" : draft.waiting ? L"Transcrevendo" :
+                place ? place(draft.destination) : L"";
+            scene.drafts.push_back(std::move(entry));
+        }
+    }
+    if (const auto serial = input.closed_serial()) scene.alive.push_back(serial);
+}
+
 Scene Composer::compose(Shortcuts& input) {
     const auto now = input.situation();
     const auto& draft = input.draft();
@@ -170,6 +193,9 @@ Scene Composer::compose(Shortcuts& input) {
             scene.rest = true;
         }
         active_ = false;
+        scene.closed = input.closed();
+        if (scene.closed) scene.farewell = input.closed_confirmed() ? L"Confirmado" : L"Ditado cancelado";
+        list(input, scene);
         return scene;
     }
     if (!active_) {
@@ -178,6 +204,7 @@ Scene Composer::compose(Shortcuts& input) {
         glimpses_.clear();
         active_ = true;
     }
+    if (input.drafting()) dictation_ = draft.serial;
     scene.dictation = dictation_;
 
     // Prévia do trecho em gravação, conservada até o texto dele chegar.
@@ -204,6 +231,9 @@ Scene Composer::compose(Shortcuts& input) {
         pieces.push_back({input.dictating_at().value_or(draft.document.selection()).begin, it->second});
         kept.insert(*it);
     }
+    // A prévia de outro rascunho volta com ele, se o texto ainda não tiver chegado.
+    if (input.drafting())
+        for (const auto& at : input.expected()) if (const auto it = glimpses_.find(at); it != glimpses_.end()) kept.insert(*it);
     glimpses_ = std::move(kept);
     std::stable_sort(pieces.begin(), pieces.end(), [](const Piece& a, const Piece& b) { return a.at < b.at; });
 
@@ -226,6 +256,10 @@ Scene Composer::compose(Shortcuts& input) {
     scene.tools[1] = scene.editable && draft.document.can_undo();
     scene.tools[2] = scene.editable && draft.document.can_redo();
     scene.tools[3] = !std::all_of(document.begin(), document.end(), space);
+    // Ligados também durante a gravação, para a janela dizer por que não troca.
+    scene.tools[4] = input.drafting() && !input.pristine();
+    scene.tools[5] = input.drafting();
+    list(input, scene);
 
     Id spoken = 0;
     for (const auto& segment : draft.segments) spoken += segment.task.end_ms - segment.task.begin_ms;

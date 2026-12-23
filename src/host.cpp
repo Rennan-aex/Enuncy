@@ -6,7 +6,9 @@
 #include <algorithm>
 #include <cmath>
 #include <future>
+#include <map>
 #include <string>
+#include <vector>
 #include <windowsx.h>
 
 namespace enuncy {
@@ -18,6 +20,44 @@ constexpr UINT shortcut = WM_APP + 2;
 constexpr UINT request = WM_APP + 3;
 constexpr UINT toggle = 1, quit = 2, startup = 3, pause = 4, unload = 5, discard = 6, recover = 7, preview = 8;
 constexpr UINT themes = 9;
+constexpr UINT reopen = 12, erase = 13, drafts = 14;
+
+const wchar_t* explain(Refusal refusal) {
+    switch (refusal) {
+    case Refusal::recording: return L"Pause antes de trocar de rascunho";
+    case Refusal::crowded: return L"Limite de cinco rascunhos. Descarte um";
+    case Refusal::elsewhere: return L"Clique no texto para continuar este rascunho aqui";
+    case Refusal::waiting: return L"Aguarde a transcrição para voltar a falar";
+    case Refusal::unresolved: return L"Resolva antes os trechos sem texto dos outros rascunhos";
+    default: return nullptr;
+    }
+}
+
+// Nome do programa de uma janela, como o Gerenciador de Tarefas mostra. Nunca o título, que pode ter conteúdo pessoal.
+std::wstring program(HWND window) {
+    DWORD id = 0;
+    if (!GetWindowThreadProcessId(window, &id)) return {};
+    const auto process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, id);
+    if (!process) return {};
+    std::wstring path(32768, L'\0');
+    auto size = static_cast<DWORD>(path.size());
+    const bool found = QueryFullProcessImageNameW(process, 0, path.data(), &size) != FALSE;
+    CloseHandle(process);
+    if (!found) return {};
+    path.resize(size);
+    DWORD unused = 0;
+    std::vector<BYTE> data(GetFileVersionInfoSizeW(path.c_str(), &unused));
+    struct Language { WORD language, page; }* languages = nullptr;
+    UINT length = 0;
+    if (!data.empty() && GetFileVersionInfoW(path.c_str(), 0, static_cast<DWORD>(data.size()), data.data()) &&
+        VerQueryValueW(data.data(), L"\\VarFileInfo\\Translation", reinterpret_cast<void**>(&languages), &length) && length >= sizeof(Language)) {
+        wchar_t key[64]{};
+        swprintf_s(key, L"\\StringFileInfo\\%04x%04x\\FileDescription", languages->language, languages->page);
+        wchar_t* name = nullptr;
+        if (VerQueryValueW(data.data(), key, reinterpret_cast<void**>(&name), &length) && length > 1 && *name) return name;
+    }
+    return std::filesystem::path(path).stem().wstring();
+}
 
 // O fim do texto, que é a parte mais recente. breaks conserva as quebras de linha.
 std::wstring tail(std::string_view text, std::size_t longest, bool breaks) {
@@ -52,6 +92,8 @@ struct Host {
     std::unique_ptr<EditorWindow> editor{};
     Composer composer{};
     LookFile look{};
+    // Consultar o nome a cada quadro leria o executável do outro programa toda vez.
+    std::map<Id, std::wstring> places{};
 
     bool local() const { return !shell.speech.model.empty(); }
     std::wstring title() const { return L"Enuncy LOCAL | " + shell.speech.model + L" | nada é enviado"; }
@@ -119,6 +161,24 @@ struct Host {
 
     void remember(const Look& next) { if (!look.save(next)) failed = true; }
 
+    // Diz por que o último comando não teve efeito.
+    void explain_refusal() {
+        if (const auto* reason = explain(input.take_refusal()); reason && editor) editor->tell(reason);
+    }
+    // Pedidos sobre rascunhos. O ID é do rascunho, ou o número do ditado encerrado.
+    void manage(Command command, Id id, unsigned generation) {
+        if (menu_open) return;
+        if (command == Command::reopen) {
+            if (id != input.closed()) return;
+            input.reopen();
+        } else if (generation != input.generation()) return;
+        else if (command == Command::add) input.add_draft(focus());
+        else if (command == Command::open) input.open_draft(id);
+        else if (command == Command::drop) input.drop_draft(id);
+        update_worker();
+        explain_refusal();
+    }
+
     // Os botões da janela pedem as mesmas ações dos atalhos, com as mesmas regras.
     void obey(Command command, unsigned generation) {
         if (generation != input.generation() || menu_open || !input.situation().active) return;
@@ -131,6 +191,7 @@ struct Host {
         if (command == Command::recover) input.recover();
         else if (allowed(action)) input.execute(action, focus(), GetTickCount64());
         update_worker();
+        explain_refusal();
     }
 
     void configure(const Settings& next) {
@@ -167,6 +228,9 @@ struct Host {
         const bool blocked = !busy && preferences && !preferences->writable();
         const UINT flags = busy || blocked ? MF_GRAYED : MF_STRING;
         const bool suspended = settings.suspended;
+        // Com um ditado aberto, os rascunhos já estão na janela.
+        const auto kept = input.situation().active ? 0 : input.drafts().size();
+        const UINT lit = input.enabled() ? MF_STRING : MF_GRAYED;
         const auto popup = CreatePopupMenu();
         // Pertence ao menu e é destruído com ele.
         HMENU theme = editor ? CreatePopupMenu() : nullptr;
@@ -196,6 +260,9 @@ struct Host {
                          startup, L"&Iniciar com Windows") ||
             (input.recoverable() && !AppendMenuW(popup, MF_STRING, recover, L"Transcrever trecho sem &detector de fala")) ||
             ((input.retained() || input.omitted()) && !AppendMenuW(popup, MF_STRING, discard, L"&Descartar trecho sem texto")) ||
+            (kept && !AppendMenuW(popup, lit, drafts, (L"Abrir rasc&unhos (" + std::to_wstring(kept) + L")").c_str())) ||
+            (input.closed() && (!AppendMenuW(popup, lit, reopen, L"Rea&brir último ditado") ||
+                !AppendMenuW(popup, MF_STRING, erase, L"Apagar últim&o ditado da memória"))) ||
             !AppendMenuW(popup, MF_STRING, unload, L"&Liberar auxiliares") ||
             !AppendMenuW(popup, MF_STRING, quit, L"S&air")) {
             if (popup) DestroyMenu(popup);
@@ -229,6 +296,16 @@ struct Host {
         }
         if (choice == recover) {
             input.recover();
+            update_worker();
+        }
+        if (choice == reopen || choice == drafts) {
+            if (choice == reopen) input.reopen();
+            else input.open_drafts();
+            update_worker();
+            explain_refusal();
+        }
+        if (choice == erase) {
+            input.forget_closed();
             update_worker();
         }
         if (choice == preview) {
@@ -307,14 +384,19 @@ LRESULT CALLBACK dispatch(HWND window, UINT message, WPARAM w, LPARAM l) {
                 reinterpret_cast<HWND>(l) != focus)) return 0;
             // Esc fecha primeiro a consulta aberta e só depois cancela.
             if (action == Action::cancel && host->editor && host->editor->dismiss()) return 0;
+            // O Windows reaproveita números de janela. O nome vale a partir deste ditado.
+            if (action == Action::start) host->places.erase(host->focus());
             if (action && host->allowed(*action)) {
                 host->input.execute(*action, host->focus(), GetTickCount64());
                 host->update_worker();
+                host->explain_refusal();
             }
             return 0;
         }
         if (message == request) {
-            host->obey(static_cast<Command>(w), static_cast<unsigned>(l));
+            const auto command = static_cast<Command>(w & 255);
+            if (command >= Command::add) host->manage(command, static_cast<Id>(w >> 8), static_cast<unsigned>(l));
+            else host->obey(command, static_cast<unsigned>(l));
             return 0;
         }
         if (message == WM_TIMER && w == 1) {
@@ -382,6 +464,13 @@ int serve(Host& host, HINSTANCE module) {
             host.look = LookFile(host.shell.look);
             host.editor = std::make_unique<EditorWindow>();
             host.editor->ask = [window](Command command, unsigned generation) { PostMessageW(window, request, static_cast<WPARAM>(command), generation); };
+            host.editor->manage = [window](Command command, Id id, unsigned generation) {
+                PostMessageW(window, request, static_cast<WPARAM>(command) | static_cast<WPARAM>(id) << 8, generation);
+            };
+            host.composer.place = [&host](Id destination) {
+                const auto known = host.places.find(destination);
+                return known != host.places.end() ? known->second : host.places[destination] = program(reinterpret_cast<HWND>(destination));
+            };
             host.editor->edit = [&host](Range range, std::wstring_view text, bool typed) {
                 if (!host.input.replace(range, text, typed)) return false;
                 host.update_worker();
@@ -402,6 +491,8 @@ int serve(Host& host, HINSTANCE module) {
         if (!host.closing && (host.shell.test_profile || (host.preferences && host.preferences->writable()))) {
             // O texto direto é o resultado do modo local. Não há revisor real.
             host.input.use_workers(host.shell.test_profile && !host.local(), host.shell.source != nullptr);
+            // Sem a janela do editor não há como reabrir, então nada é guardado.
+            host.input.use_drafts(host.editor != nullptr);
             if (host.shell.source) host.input.use_source(host.shell.source);
             host.input.use_preview(host.shell.preview);
             receiver = &host;

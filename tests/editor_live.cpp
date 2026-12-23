@@ -1,4 +1,4 @@
-// Roteiro de D4 e D5 na tela em uso. Só roda com autorização e a pessoa avisada, porque abre janelas, move o mouse e digita.
+// Roteiro de D4 a D6 na tela em uso. Só roda com autorização e a pessoa avisada, porque abre janelas, move o mouse e digita.
 // Não usa microfone. A parte "editar" apaga o que a pessoa tinha copiado. Se outra janela ficar na frente, para sem digitar nela.
 // Um painel próprio cobre o fundo, para que as imagens nunca mostrem o que está aberto no computador.
 #include "clipboard.hpp"
@@ -367,6 +367,69 @@ bool editing() {
     ui([&] { if (OpenClipboard(window)) { EmptyClipboard(); CloseClipboard(); } });
     return true;
 }
+
+// O aceite de D6 com o mouse de verdade: trocar, confirmar, cancelar e reabrir sem tirar o foco do outro programa.
+bool drafting() {
+    const auto outside = GetAncestor(field, GA_ROOT), window = editor->window();
+    const auto click = [&](POINT p) {
+        const auto root = GetAncestor(WindowFromPoint(p), GA_ROOT);
+        if (!root || (root != window && root != editor->farewell())) return false;
+        move(p);
+        button(true);
+        button(false);
+        Sleep(550);
+        return front(outside) && !editor->activations;
+    };
+    // Botões do topo, a partir da borda direita.
+    const auto tool = [&](int right) { const auto r = frame(window); return click({r.right - right, r.top + 26}); };
+    const auto row = [&](Command command, std::size_t index) {
+        POINT p{};
+        ui([&] { p = editor->middle(command, index); });
+        const auto r = frame(window);
+        return p.x > 0 && click({r.left + p.x, r.top + p.y});
+    };
+    const auto draft = [&] { std::wstring text; ui([&] { text = bench->kept() == bench->shown() ? bench->kept() : L"divergiu"; }); return text; };
+    const auto count = [&] { std::size_t n = 0; ui([&] { n = bench->input.drafts().size(); }); return n; };
+    const auto reopen = [&] {
+        const auto r = frame(editor->farewell());
+        return click({r.right - 14 - 40, (r.top + r.bottom) / 2});
+    };
+    bool good = false;
+    CHECK(front(outside) && letters(outside, "antes "));
+    ui([&] { editor->theme(Theme::light); good = bench->begin(scenes::both); });
+    CHECK(good && front(outside));
+    for (const auto* text : {L"Lista para a feira: tomate, manjericão, limão e pão de fermentação natural", L"Ideia para o título da apresentação: menos cliques, mais conversa"}) {
+        CHECK(tool(108));
+        ui([&] { bench->input.replace({0, 0}, text, false); bench->show(); });
+        CHECK(draft() == text);
+    }
+    CHECK(count() == 3 && tool(70));
+    capture(L"d6-rascunhos-light");
+    CHECK(row(Command::open, 0) && draft() == scenes::both && tool(70));
+    ui([&] { editor->theme(Theme::dark); });
+    Sleep(300);
+    capture(L"d6-rascunhos-dark");
+    CHECK(row(Command::drop, 2) && count() == 2 && draft() == scenes::both);
+    CHECK(letters(outside, "durante ") && draft() == scenes::both);
+    std::printf("rascunhos: criar, abrir e descartar com o mouse, sem tomar o foco\n");
+
+    // Com o mouse em cima, a janela espera para sair.
+    const auto r = frame(window);
+    move({r.left - 40, r.top + 40});
+    ui([&] { editor->theme(Theme::light); editor->dismiss(); for (int i = 0; i < 10; ++i) bench->press(Action::confirm); });
+    Sleep(900);
+    capture(L"d6-confirmado-light");
+    CHECK(until([&] { return !IsWindowVisible(window); }, 4000) && editor->farewell() && front(outside));
+    CHECK(bench->input.confirmations() == 1 && reopen() && IsWindowVisible(window) && draft() == scenes::both);
+    ui([&] { bench->press(Action::cancel); });
+    Sleep(700);
+    capture(L"d6-cancelado-light");
+    CHECK(!IsWindowVisible(window) && editor->farewell() && reopen() && draft() == scenes::both && count() == 2);
+    CHECK(letters(outside, "depois") && until([] { return typed() == L"antes durante depois"; }, 1500));
+    std::printf("reabrir: depois de confirmar e de cancelar, com o foco e as teclas no outro programa\n");
+    ui([&] { bench->input.disable(); bench->show(); });
+    return true;
+}
 } // namespace
 
 int live(const std::wstring& part, const std::wstring& folder) {
@@ -402,7 +465,7 @@ int live(const std::wstring& part, const std::wstring& folder) {
         look.theme = Theme::light;
         // Meio da janela no mesmo ponto das imagens do protótipo.
         look.anchor = std::array{stage_x + 100 + 400, stage_y + 40 + 20};
-        desk::Desk whole(false, EditorWindow::Options{}, look);
+        desk::Desk whole(false, EditorWindow::Options{}, look, part == L"rascunhos");
         bench = &whole;
         editor = &whole.editor;
         if (whole.ready) {
@@ -411,7 +474,7 @@ int live(const std::wstring& part, const std::wstring& folder) {
                 const POINT p{(r.left + r.right) / 2, (r.top + r.bottom) / 2};
                 if (ours(p)) { move(p); button(true); button(false); }
                 if (until([&] { return front(outside); }, 1000))
-                    passed = part == L"digitar" ? typing() : part == L"editar" ? editing() : opening() && states() && pull();
+                    passed = part == L"digitar" ? typing() : part == L"editar" ? editing() : part == L"rascunhos" ? drafting() : opening() && states() && pull();
                 else std::printf("o campo não veio para a frente\n");
                 PostMessageW(hub, WM_NULL, 0, 0);
                 ui([] { PostQuitMessage(0); });

@@ -421,63 +421,13 @@ bool escape() {
     return true;
 }
 
-struct Seen { std::wstring name; int type = 0; bool enabled = false, focus = false, invoke = false; };
 // O que um leitor de tela recebe, por um cliente de verdade em outra thread. Tudo feito só pelo teclado.
 bool access() {
     Desk d;
     CHECK(d.ready && d.begin(L"uma frase"));
     d.editor.enter();
-    const auto desktop = GetThreadDesktop(GetCurrentThreadId());
-    const auto window = d.editor.window();
-    const auto ask = [&](const wchar_t* press) {
-        std::vector<Seen> list;
-        std::atomic<bool> done = false;
-        std::thread client([&] {
-            SetThreadDesktop(desktop);
-            CoInitializeEx(nullptr, COINIT_MULTITHREADED);
-            {
-                ComPtr<IUIAutomation> automation;
-                ComPtr<IUIAutomationElement> root;
-                ComPtr<IUIAutomationTreeWalker> walker;
-                if (SUCCEEDED(CoCreateInstance(CLSID_CUIAutomation8, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&automation))) &&
-                    SUCCEEDED(automation->ElementFromHandle(window, &root)) && SUCCEEDED(automation->get_RawViewWalker(&walker))) {
-                    ComPtr<IUIAutomationElement> at;
-                    walker->GetFirstChildElement(root.Get(), &at);
-                    while (at && list.size() < 20) {
-                        Seen seen;
-                        BSTR name = nullptr;
-                        BOOL enabled = FALSE, focused = FALSE;
-                        if (SUCCEEDED(at->get_CurrentName(&name)) && name) seen.name = name;
-                        SysFreeString(name);
-                        at->get_CurrentControlType(&seen.type);
-                        at->get_CurrentIsEnabled(&enabled);
-                        at->get_CurrentHasKeyboardFocus(&focused);
-                        ComPtr<IUIAutomationInvokePattern> invoke;
-                        at->GetCurrentPatternAs(UIA_InvokePatternId, IID_PPV_ARGS(&invoke));
-                        seen.enabled = enabled != FALSE;
-                        seen.focus = focused != FALSE;
-                        seen.invoke = invoke != nullptr;
-                        if (press && invoke && seen.name == press) invoke->Invoke();
-                        list.push_back(seen);
-                        ComPtr<IUIAutomationElement> next;
-                        walker->GetNextSiblingElement(at.Get(), &next);
-                        at = next;
-                    }
-                }
-            }
-            CoUninitialize();
-            done = true;
-        });
-        while (!done) { pump(); Sleep(1); }
-        client.join();
-        pump(50);
-        return list;
-    };
-    const auto names = [](const std::vector<Seen>& list) {
-        std::wstring all;
-        for (const auto& s : list) all += s.name + (s.enabled ? L"" : L"*") + (s.focus ? L"<" : L"") + L"|";
-        return all;
-    };
+    const auto ask = [&](const wchar_t* press) { return desk::read(d.editor.window(), press); };
+    const auto names = desk::names;
     auto list = ask(nullptr);
     CHECK(names(list) == L"Revisão automática*|Desfazer|Refazer*|Copiar|Novo rascunho*|Rascunhos*|Só o indicador|Texto do ditado<|Retomar|Confirmar|");
     for (const auto& s : list) CHECK(s.name == L"Texto do ditado" ? s.type != UIA_ButtonControlTypeId : s.type == UIA_ButtonControlTypeId && s.invoke);

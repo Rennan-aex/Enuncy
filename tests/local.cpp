@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <filesystem>
+#include <map>
 
 using namespace enuncy;
 #define CHECK(expr) do { if (!(expr)) { std::fprintf(stderr, "falha na linha %d: %s\n[%ls]\n", \
@@ -66,6 +67,8 @@ std::atomic<HWND> facing = reinterpret_cast<HWND>(42);
 HWND WINAPI foreground() { return facing; }
 // O que a janela do editor recebeu, com uma consulta por cima se o teste pedir.
 Scene staged;
+// A despedida chega à janela uma vez só. Procurar por ela em intervalos poderia perdê-la.
+Scene parting;
 std::atomic<bool> asking = false;
 void stage(Scene& scene) {
     if (asking && scene.text.size() > 3) {
@@ -74,6 +77,7 @@ void stage(Scene& scene) {
     }
     std::lock_guard lock(text_mutex);
     staged = scene;
+    if (scene.mood == Mood::done) parting = scene;
 }
 Scene scene() {
     std::lock_guard lock(text_mutex);
@@ -397,8 +401,7 @@ bool edit() {
     return true;
 }
 
-// O tema escolhido na bandeja fica guardado na pasta indicada.
-bool look() {
+HWND menu() {
     PostMessageW(tray, WM_APP + 1, 0, MAKELPARAM(NIN_SELECT, 1));
     HWND menu = nullptr;
     const auto find = [](HWND w, LPARAM found) -> BOOL {
@@ -409,7 +412,14 @@ bool look() {
         if (owner == GetCurrentProcessId() && !std::wcscmp(name, L"#32768") && IsWindowVisible(w)) *reinterpret_cast<HWND*>(found) = w;
         return TRUE;
     };
-    CHECK(until([&] { EnumWindows(find, reinterpret_cast<LPARAM>(&menu)); return menu != nullptr; }));
+    until([&] { EnumWindows(find, reinterpret_cast<LPARAM>(&menu)); return menu != nullptr; });
+    return menu;
+}
+
+// O tema escolhido na bandeja fica guardado na pasta indicada.
+bool look() {
+    const auto menu = ::menu();
+    CHECK(menu);
     // T abre o submenu Tema e E escolhe Escuro.
     PostMessageW(menu, WM_CHAR, L't', 0);
     Sleep(300);
@@ -418,6 +428,92 @@ bool look() {
     CHECK(until([&] { return fs::exists(file); }));
     Sleep(100);
     CHECK(LookFile(file).current().theme == Theme::dark && quiet() && !device.attempts);
+    return true;
+}
+
+// Vários rascunhos pelo programa inteiro, com a bandeja e sem nada em disco.
+bool drafts() {
+    const auto list = [] {
+        std::map<std::wstring, std::uintmax_t> files;
+        for (const auto& entry : fs::recursive_directory_iterator(folder->root)) if (entry.is_regular_file()) files[entry.path().wstring()] = entry.file_size();
+        return files;
+    };
+    const auto before = list();
+    const auto manage = [](Command command, Id id) {
+        for (LPARAM generation = 0; generation < 200; ++generation)
+            PostMessageW(tray, WM_APP + 3, static_cast<WPARAM>(command) | static_cast<WPARAM>(id) << 8, generation);
+    };
+    const auto choose = [](wchar_t key) {
+        const auto popup = menu();
+        if (popup) PostMessageW(popup, WM_CHAR, key, 0);
+        return popup && until([&] { return !IsWindow(popup) || !IsWindowVisible(popup); });
+    };
+    const auto settled = [] { return until([] { return scene().editable && scene().provisional.empty() && scene().mood == Mood::paused; }); };
+    CHECK(dictate());
+    press(pause);
+    CHECK(paused() && settled());
+    const auto first = scene().text;
+    const auto one = scene().drafts.at(0).id;
+    // O texto ainda não vai para outro programa, e a janela não promete isso.
+    CHECK(scene().drafts.size() == 1 && scene().tools[4] && scene().tools[5] && scene().place.empty());
+
+    // O segundo pertence a outra janela. O nome é o do programa, nunca o título.
+    facing = tray.load();
+    manage(Command::add, 0);
+    CHECK(until([] { return scene().drafts.size() == 2 && scene().draft == 1; }) && scene().text.empty());
+    CHECK(scene().drafts[1].place == L"local_tests" && scene().drafts[1].title == L"Rascunho vazio");
+    for (const wchar_t c : std::wstring_view(L"segundo")) PostMessageW(editor, WM_CHAR, c, 1);
+    CHECK(until([] { return scene().text == L"segundo"; }));
+    CHECK(dictate(pause));
+    press(pause);
+    CHECK(paused() && until([] { return scene().text.size() > 7; }) && settled() && scene().text.starts_with(L"segundo"));
+    const auto second = scene().text;
+
+    // Na janela errada, Mouse 4 não abre o microfone.
+    facing = reinterpret_cast<HWND>(42);
+    const int attempts = device.attempts;
+    press(pause);
+    press(confirm);
+    CHECK(quiet() && device.attempts == attempts && !confirmations && scene().text == second);
+    manage(Command::open, one);
+    CHECK(until([&] { return scene().text == first && scene().draft == 0; }));
+    manage(Command::open, scene().drafts[1].id);
+    CHECK(until([&] { return scene().text == second; }));
+
+    facing = tray.load();
+    for (int i = 0; i < 10; ++i) press(confirm);
+    CHECK(until([] { return shows(L"| Repouso |") && scene().rest; }));
+    const auto last_seen = [] {
+        std::lock_guard lock(text_mutex);
+        return parting;
+    }();
+    CHECK(last_seen.text == second && last_seen.hint == L"Texto confirmado. Ainda sem inserção");
+    CHECK(quiet() && confirmations == 1 && scene().closed && scene().farewell == L"Confirmado");
+    CHECK(until([] { return !visible(); }, 5000));
+
+    // O que sobrou volta pela bandeja, e o confirmado também. Um pedido com número antigo não vale.
+    CHECK(choose(L'u') && until([&] { return visible() && scene().text == first; }));
+    manage(Command::reopen, scene().closed + 7);
+    CHECK(quiet() && scene().drafts.size() == 1);
+    CHECK(choose(L'b') && until([&] { return scene().text == second && scene().drafts.size() == 2; }));
+
+    // Esc por engano tem volta. O texto e o destino são os mesmos.
+    press(cancel);
+    CHECK(until([] { return shows(L"| Repouso |"); }) && until([] { return scene().closed != 0; }) && scene().farewell == L"Ditado cancelado");
+    manage(Command::reopen, scene().closed);
+    CHECK(until([&] { return visible() && scene().text == second; }));
+    press(confirm);
+    CHECK(until([] { return confirmations == 2; }) && until([] { return scene().closed != 0; }));
+
+    // Apagar o último e descartar o outro esvazia a memória do programa.
+    CHECK(choose(L'o') && until([] { return !scene().closed; }));
+    CHECK(choose(L'u') && until([&] { return visible() && scene().text == first; }));
+    manage(Command::drop, one);
+    CHECK(until([] { return shows(L"| Repouso |"); }) && until([] { return scene().drafts.empty() && scene().alive.empty() && !scene().closed; }));
+    CHECK(until([] { return !visible(); }, 5000) && quiet() && confirmations == 2);
+
+    // Nenhum arquivo novo, maior ou menor.
+    CHECK(list() == before);
     return true;
 }
 
@@ -474,6 +570,7 @@ bool drive() {
     if (scenario == "idle") return idle();
     if (scenario == "window") return window();
     if (scenario == "edit") return edit();
+    if (scenario == "drafts") return drafts();
     if (scenario == "look") return look();
     if (scenario == "isolation") return isolation();
     return false;

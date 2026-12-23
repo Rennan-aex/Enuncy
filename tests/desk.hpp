@@ -4,10 +4,15 @@
 #include "editor_window.hpp"
 #include "fake_source.hpp"
 
+#include <atomic>
 #include <cstdio>
+#include <thread>
+#include <UIAutomation.h>
+#include <wrl/client.h>
 
 namespace desk {
 using namespace enuncy;
+using Microsoft::WRL::ComPtr;
 
 inline BOOL WINAPI bind_key(HWND, int, UINT, UINT) { return TRUE; }
 inline BOOL WINAPI release_key(HWND, int) { return TRUE; }
@@ -31,19 +36,21 @@ struct Desk {
     Shortcuts input;
     Composer composer;
     EditorWindow editor;
-    Id now = 100;
+    Id now = 100, focus = 42;
     bool ready = false;
     std::vector<Command> asked;
 
     // Completa a cena com o que o produto só terá nas próximas etapas.
     std::function<void(Scene&)> staged;
 
-    explicit Desk(bool voice = false, EditorWindow::Options options = {false, 96, front, raise}, const Look& look = {}) : input({bind_key, release_key}, roomy) {
+    explicit Desk(bool voice = false, EditorWindow::Options options = {false, 96, front, raise}, const Look& look = {}, bool drafts = false) : input({bind_key, release_key}, roomy) {
         if (voice) {
             input.use_source(device.factory());
             input.use_workers(false, true);
             input.use_preview(false);
         }
+        // Como no modo local, com vários rascunhos e a reabertura do último ditado.
+        if (drafts) input.use_drafts(true);
         input.enable(nullptr, {});
         ready = editor.create(look, options);
         editor.ask = [this](Command command, unsigned) {
@@ -58,6 +65,16 @@ struct Desk {
             show();
             return true;
         };
+        editor.manage = [this](Command command, Id id, unsigned generation) {
+            asked.push_back(command);
+            if (command == Command::reopen) {
+                if (id == input.closed()) input.reopen();
+            } else if (generation != input.generation()) return;
+            else if (command == Command::add) input.add_draft(focus);
+            else if (command == Command::open) input.open_draft(id);
+            else input.drop_draft(id);
+            show();
+        };
         editor.pick = [this](Range range) { input.select(range); };
     }
     void show() {
@@ -67,14 +84,14 @@ struct Desk {
     }
     void press(Action action) {
         now += 10 + (input.capture() ? input.capture()->view().samples / 16 : 0);
-        input.execute(action, 42, now);
+        input.execute(action, focus, now);
         show();
     }
     template<class Check> bool wait(Check check, Id limit = 20000) {
         const auto end = GetTickCount64() + limit;
         while (!check()) {
             if (GetTickCount64() > end) return false;
-            input.poll(42);
+            input.poll(focus);
             show();
             pump();
             Sleep(1);
@@ -130,4 +147,58 @@ struct Desk {
         SetKeyboardState(state);
     }
 };
+
+// O que um leitor de tela recebe da janela, por um cliente de verdade em outra thread. press aciona o botão com esse nome.
+struct Seen { std::wstring name; int type = 0; bool enabled = false, focus = false, invoke = false; };
+inline std::vector<Seen> read(HWND window, const wchar_t* press) {
+    const auto desktop = GetThreadDesktop(GetCurrentThreadId());
+    std::vector<Seen> list;
+    std::atomic<bool> done = false;
+    std::thread client([&] {
+        SetThreadDesktop(desktop);
+        CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+        {
+            ComPtr<IUIAutomation> automation;
+            ComPtr<IUIAutomationElement> root;
+            ComPtr<IUIAutomationTreeWalker> walker;
+            if (SUCCEEDED(CoCreateInstance(CLSID_CUIAutomation8, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&automation))) &&
+                SUCCEEDED(automation->ElementFromHandle(window, &root)) && SUCCEEDED(automation->get_RawViewWalker(&walker))) {
+                ComPtr<IUIAutomationElement> at;
+                walker->GetFirstChildElement(root.Get(), &at);
+                while (at && list.size() < 40) {
+                    Seen seen;
+                    BSTR name = nullptr;
+                    BOOL enabled = FALSE, focused = FALSE;
+                    if (SUCCEEDED(at->get_CurrentName(&name)) && name) seen.name = name;
+                    SysFreeString(name);
+                    at->get_CurrentControlType(&seen.type);
+                    at->get_CurrentIsEnabled(&enabled);
+                    at->get_CurrentHasKeyboardFocus(&focused);
+                    ComPtr<IUIAutomationInvokePattern> invoke;
+                    at->GetCurrentPatternAs(UIA_InvokePatternId, IID_PPV_ARGS(&invoke));
+                    seen.enabled = enabled != FALSE;
+                    seen.focus = focused != FALSE;
+                    seen.invoke = invoke != nullptr;
+                    if (press && invoke && seen.name == press) invoke->Invoke();
+                    list.push_back(seen);
+                    ComPtr<IUIAutomationElement> next;
+                    walker->GetNextSiblingElement(at.Get(), &next);
+                    at = next;
+                }
+            }
+        }
+        CoUninitialize();
+        done = true;
+    });
+    while (!done) { pump(); Sleep(1); }
+    client.join();
+    pump(50);
+    return list;
+}
+// Desligado leva * e o foco leva <.
+inline std::wstring names(const std::vector<Seen>& list) {
+    std::wstring all;
+    for (const auto& s : list) all += s.name + (s.enabled ? L"" : L"*") + (s.focus ? L"<" : L"") + L"|";
+    return all;
+}
 } // namespace desk
