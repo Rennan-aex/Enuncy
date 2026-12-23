@@ -43,6 +43,21 @@ std::string plain(std::string_view text) {
     }
     return result;
 }
+std::string escaped(std::string_view text) {
+    std::string result;
+    for (const char c : text)
+        if (c == '\\') result += "\\\\";
+        else if (c == '\n') result += "\\n";
+        else if (c == '\t') result += "\\t";
+        else if (c == '\r') result += "\\r";
+        else result += c;
+    return result;
+}
+// O texto da tela depois das mudanças aceitas.
+std::wstring applied(std::wstring text, const std::vector<Revision>& changes) {
+    for (auto it = changes.rbegin(); it != changes.rend(); ++it) text.replace(it->range.begin, it->range.end - it->range.begin, it->text);
+    return text;
+}
 std::wstring packed(std::wstring text) {
     std::erase(text, L' ');
     return text;
@@ -79,8 +94,7 @@ int compare(const ReviewHelper& helper, const char* path) {
         CHECK(got.failure == Failure::none);
         auto shown = widen(text);
         const auto changes = review_changes(shown, widen(got.text));
-        if (changes) for (auto it = changes->rbegin(); it != changes->rend(); ++it)
-            shown.replace(it->range.begin, it->range.end - it->range.begin, it->text);
+        if (changes) shown = applied(shown, *changes);
         const bool same = got.text == answer, equal = result == "!" ? !changes : changes && packed(shown) == packed(widen(result));
         answers += same;
         delivered += equal;
@@ -104,6 +118,69 @@ int compare(const ReviewHelper& helper, const char* path) {
     std::printf("revisão: mediana %.0f ms, p95 %.0f ms, máximo %.0f ms\n", s.median.value_or(-1), s.p95.value_or(-1), s.max.value_or(-1));
     std::printf("pico do auxiliar: %llu MiB de VRAM e %llu MiB de RAM. Menor folga: %llu e %llu MiB\n", vram / mib, ram / mib, vram_free / mib, ram_free / mib);
     CHECK(cases && answers + refused == cases && delivered + refused == cases && vram > 1024 * mib);
+    return 0;
+}
+
+// Um ditado por linha. Grava ditado, falha, resposta do modelo, saída recusada, texto entregue, motivos e tempo.
+int judge(const ReviewHelper& helper, const char* path, const char* output) {
+    std::ifstream file(path, std::ios::binary);
+    std::ofstream out(output, std::ios::binary);
+    Reviewer reviewer;
+    std::string line;
+    int cases = 0;
+    while (std::getline(file, line)) {
+        const auto text = plain(line);
+        ++task.id;
+        const auto begin = Clock::now();
+        const auto got = reviewer.run(task, text, {}, timeout, helper);
+        const auto spent = since(begin);
+        const auto shown = widen(text);
+        const auto changes = got.failure == Failure::none ? review_changes(shown, widen(got.text)) : std::nullopt;
+        std::string reasons;
+        if (changes) for (const auto& change : *changes) reasons += (reasons.empty() ? "" : "|") + narrow(change.reason);
+        out << line << '\t' << int(got.failure) << '\t' << escaped(got.text) << '\t' << !changes << '\t'
+            << escaped(changes ? narrow(applied(shown, *changes)) : text) << '\t' << escaped(reasons) << '\t' << spent << '\n';
+        ++cases;
+    }
+    std::printf("%d ditados\n", cases);
+    CHECK(cases && out.flush());
+    return 0;
+}
+
+// Tira do cache do Windows os arquivos do motor. Abrir sem cache descarta as páginas que ninguém usa.
+void forget(const std::filesystem::path& folder) {
+    for (const auto& entry : std::filesystem::recursive_directory_iterator(folder)) {
+        if (!entry.is_regular_file()) continue;
+        const auto file = CreateFileW(entry.path().c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+            OPEN_EXISTING, FILE_FLAG_NO_BUFFERING, nullptr);
+        if (file != INVALID_HANDLE_VALUE) CloseHandle(file);
+    }
+}
+
+// O pior caso previsto: carga lida do disco e a maior geração aceita. Decide o prazo da revisão.
+int limits(const ReviewHelper& helper, const std::filesystem::path& folder) {
+    std::string longest;
+    for (const bool cold : {false, true, true, true}) {
+        if (cold) forget(folder);
+        Reviewer reviewer;
+        auto begin = Clock::now();
+        CHECK(reviewer.run(task, "Oi.", {}, timeout, helper).failure == Failure::none);
+        std::printf("%s: carga e primeira revisão %.0f ms\n", cold ? "arquivos fora do cache" : "arquivos em cache", since(begin));
+        for (int i = 1; longest.empty(); ++i) {
+            // Cresce até a recusa por tamanho. Vale o anterior.
+            std::string text;
+            for (int k = 0; k < 20 + i; ++k) text += "O gato " + std::to_string(k) + " subiu no telhado e desceu pela escada. ";
+            const auto got = reviewer.run(task, text, {}, timeout, helper);
+            if (got.failure == Failure::length) {
+                text.resize(text.rfind("O gato "));
+                longest = text;
+            } else CHECK(got.failure == Failure::none);
+        }
+        begin = Clock::now();
+        const auto got = reviewer.run(task, longest, {}, timeout, helper);
+        std::printf("maior trecho aceito, %zu bytes: falha %d, %.0f ms\n", longest.size(), int(got.failure), since(begin));
+        CHECK(got.failure == Failure::none);
+    }
     return 0;
 }
 
@@ -157,6 +234,8 @@ int main(int argc, char** argv) {
     const auto free = available_memory();
     CHECK(margin(free, setup.profile.review.ram, setup.profile.review.vram) == Margin::sufficient);
     if (mode == "compare" && argc == 4) return compare(setup.review.helper, argv[3]) ? 1 : 0;
+    if (mode == "judge" && argc == 5) return judge(setup.review.helper, argv[3], argv[4]) ? 1 : 0;
+    if (mode == "limits") return limits(setup.review.helper, argv[2]) ? 1 : 0;
     if (mode == "interrupt") return interrupt(setup.review.helper) ? 1 : 0;
     return 1;
 }

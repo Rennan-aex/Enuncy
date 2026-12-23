@@ -1,5 +1,6 @@
 ﻿# Windows PowerShell 5.1. Gera PCM mono de 16 kHz e 16 bits com a voz local, sem microfone nem rede.
-param([Parameter(Mandatory)][string]$Pasta)
+# -Cotidianos troca as falas de C9 pelos ditados curtos e fictícios de D9.
+param([Parameter(Mandatory)][string]$Pasta, [switch]$Cotidianos)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Speech
 $casos = [ordered]@{
@@ -16,6 +17,24 @@ No fim do dia, escreva um resumo curto. Diga o que funcionou, o que não funcion
 Também precisamos escolher uma data para a próxima entrega. A sugestão é dia vinte de janeiro, mas ainda não está confirmada.
 Por último, lembre de desligar o computador e guardar os cabos na caixa azul. Obrigado e até amanhã.
 '@
+}
+if ($Cotidianos) {
+    $casos = [ordered]@{
+        d01 = 'Me lembra de ligar para o dentista amanhã, às duas e meia da tarde.'
+        d02 = 'Eu eu acho que a gente precisa revisar o texto antes de enviar para a Marina.'
+        d03 = 'Os arquivos está na pasta errada. Move tudo para a pasta de projetos, por favor.'
+        d04 = 'Marca a reunião na terça, não, na quinta, às nove horas.'
+        d05 = 'Compra três caixas de leite, um pacote de café e pão. Não precisa comprar açúcar.'
+        d06 = 'Se o teste falhar, não apague o relatório. Anota o erro e me avisa.'
+        d07 = 'Houveram dois atrasos na entrega, mas o cliente aceitou o novo prazo.'
+        d08 = 'Qual é a diferença entre as duas versões do contrato? Me explica em poucas linhas.'
+        d09 = 'A gente vamos sair às sete. O jantar é às oito e quinze, no restaurante da esquina.'
+        d10 = 'Escreve um resumo curto da conversa de ontem e separa o que ficou pendente.'
+        d11 = 'Reserva dois lugares. Corrigindo, quatro lugares, perto da janela.'
+        d12 = 'Obrigado pela ajuda de hoje. Amanhã eu te mando a planilha com os valores corrigidos.'
+        d13 = 'O ônibus sai do terminal às seis e quarenta. Chega uns dez minutos antes.'
+        d14 = 'Por favor confere se o pagamento caiu e responde o e-mail do Paulo ainda hoje.'
+    }
 }
 New-Item -ItemType Directory -Force -Path $Pasta | Out-Null
 foreach ($nome in $casos.Keys) {
