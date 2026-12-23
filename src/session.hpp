@@ -72,7 +72,11 @@ public:
     // Substitui o texto inteiro. Trechos pendentes entram só no original.
     void edit(std::string text);
     // Edições por intervalo. Trechos pendentes conservam o lugar. Recusadas durante a gravação.
-    bool replace(Range range, std::wstring_view text);
+    bool replace(Range range, std::wstring_view text, bool typed = false);
+    // Lugar do trecho em gravação, que não acompanha o cursor.
+    std::optional<Range> dictating_at() const {
+        return current().phase == Phase::dictating ? current().document.reserved(slot_) : std::nullopt;
+    }
     bool restore(Id highlight);
     bool undo();
     bool redo();

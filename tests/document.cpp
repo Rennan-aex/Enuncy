@@ -716,6 +716,112 @@ struct Run {
     }
 };
 
+// Teclas em sequência formam um passo por palavra. O mesmo texto digitado sem juntar serve de gabarito.
+void typing() {
+    const auto type = [](Document& d, std::wstring_view text) { for (const auto c : text) CHECK(d.replace(d.selection(), std::wstring(1, c), true)); };
+    const auto erase = [](Document& d, bool back) {
+        const auto at = d.selection().begin;
+        CHECK(d.replace(back ? Range{at - 1, at} : Range{at, at + 1}, L"", true));
+    };
+    const auto steps_back = [](Document& d) {
+        std::vector<std::wstring> texts;
+        while (d.undo()) texts.push_back(d.text());
+        return texts;
+    };
+    Document d;
+    type(d, L"um dois  tres\nfim");
+    CHECK((steps_back(d) == std::vector<std::wstring>{L"um dois  tres\n", L"um dois  tres", L"um dois  ", L"um ", L""}));
+    while (d.redo()) {}
+    CHECK(d.text() == L"um dois  tres\nfim" && d.selection() == (Range{17, 17}));
+
+    // Apagar também se junta, para os dois lados. Digitar depois de apagar é outro passo.
+    d = with(L"abc def");
+    CHECK(d.select({7, 7}));
+    for (int i = 0; i < 3; ++i) erase(d, true);
+    type(d, L"x");
+    CHECK(d.text() == L"abc x" && d.undo() && d.text() == L"abc " && d.undo() && d.text() == L"abc def" && d.selection() == (Range{7, 7}));
+    CHECK(d.select({0, 0}));
+    for (int i = 0; i < 3; ++i) erase(d, false);
+    CHECK(d.text() == L" def" && d.undo() && d.text() == L"abc def" && d.selection() == (Range{0, 0}));
+
+    // Mover o cursor, reservar um ditado, desfazer ou colar separam os passos.
+    d = {};
+    type(d, L"ab");
+    CHECK(d.select({0, 0}) && d.select({2, 2}));
+    type(d, L"c");
+    const auto slot = d.reserve();
+    type(d, L"d");
+    CHECK(d.replace({4, 4}, L"efg", true));
+    type(d, L"h");
+    CHECK((steps_back(d) == std::vector<std::wstring>{L"abcdefg", L"abcd", L"abc", L"ab", L""}));
+    while (d.redo()) {}
+    CHECK(d.fill(slot, L"-") && d.text() == L"abc-defgh");
+
+    // Uma chegada no meio da palavra não se perde ao desfazer.
+    d = with(L"a b");
+    const auto early = reserve(d, {1, 1});
+    CHECK(d.select({3, 3}));
+    type(d, L"cd");
+    CHECK(d.fill(early, L"+"));
+    type(d, L"ef");
+    CHECK(d.text() == L"a+ bcdef" && d.undo() && d.text() == L"a+ bcd" && d.undo() && d.undo() && d.text() == L"a b");
+
+    // Sequências aleatórias, com destaques e ditados pendentes. Cada passo junto é um estado do gabarito.
+    std::uint64_t merged = 0, plain = 0;
+    for (unsigned seed = 0; seed < 1500; ++seed) {
+        context = " (semente " + std::to_string(seed) + ")";
+        std::mt19937 dice(seed);
+        const auto pick = [&](std::size_t n) { return std::uniform_int_distribution<std::size_t>(0, n - 1)(dice); };
+        auto one = with(L"o pra ver a casa"), all = one;
+        for (auto* each : {&one, &all}) CHECK(each->suggest({2, 5}, L"pra", L"para"));
+        std::vector<std::uint64_t> slots;
+        for (int i = 0; i < 40; ++i) {
+            const auto size = one.text().size();
+            const auto at = one.selection();
+            const auto action = pick(20);
+            if (action < 9) {
+                const std::wstring key(1, L"ab \n"[pick(4)]);
+                CHECK(one.replace(at, key, true) && all.replace(at, key));
+            } else if (action < 15) {
+                const bool back = action < 12;
+                if (!at.empty() || (back ? !at.begin : at.begin == size)) continue;
+                const auto gone = back ? Range{at.begin - 1, at.begin} : Range{at.begin, at.begin + 1};
+                CHECK(one.replace(gone, L"", true) && all.replace(gone, L""));
+            } else if (action < 17) {
+                const auto place = pick(size + 1);
+                CHECK(one.select({place, place}) && all.select({place, place}));
+            } else if (action < 18 && slots.size() < 3) {
+                const auto id = one.reserve();
+                CHECK(all.reserve() == id);
+                slots.push_back(id);
+            } else if (action < 19 && !slots.empty()) {
+                CHECK(one.fill(slots.back(), L"fala") && all.fill(slots.back(), L"fala"));
+                slots.pop_back();
+            }
+            CHECK(one.text() == all.text() && one.selection() == all.selection() && one.highlights() == all.highlights());
+        }
+        const auto same = [&] {
+            if (one.text() != all.text() || one.highlights() != all.highlights()) return false;
+            for (const auto id : slots) if (one.reserved(id) != all.reserved(id)) return false;
+            return true;
+        };
+        const auto last = one.text();
+        std::size_t back = 0;
+        for (; one.undo(); ++back) {
+            CHECK(all.undo());
+            ++plain;
+            while (!same()) { CHECK(all.undo()); ++plain; }
+        }
+        merged += back;
+        CHECK(one.text().empty());
+        while (back--) CHECK(one.redo());
+        CHECK(one.text() == last);
+    }
+    context.clear();
+    std::printf("%llu passos juntos no lugar de %llu\n", static_cast<unsigned long long>(merged), static_cast<unsigned long long>(plain));
+    CHECK(merged < plain);
+}
+
 void random(std::uint64_t first, int total) {
     const auto start = std::chrono::steady_clock::now();
     std::map<std::string, std::uint64_t> count;
@@ -753,6 +859,7 @@ int main(int argc, char** argv) {
     else if (scenario == "session") session();
     else if (scenario == "failure") failure();
     else if (scenario == "whole") whole();
+    else if (scenario == "typing") typing();
     else if (scenario == "random") random(base_seed, sequences);
     else return 2;
 }

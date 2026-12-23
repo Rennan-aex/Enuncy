@@ -12,7 +12,7 @@ namespace enuncy {
 enum class Mood { idle, opening, recording, transcribing, reviewing, paused, error, done };
 enum class Glyph { none, mic, pause, check, cross, copy, undo, redo, plus, layers, mini, spark, warn, down, flag, star, book, calendar, voice };
 // O que a pessoa pede pelos botões que já funcionam. O host decide se vale.
-enum class Command : unsigned { none, main, confirm, retry, recover };
+enum class Command : unsigned { none, main, confirm, retry, recover, undo, redo };
 
 struct Card {
     std::wstring title, body, button;
@@ -39,6 +39,13 @@ struct Consult {
     bool operator==(const Consult&) const = default;
 };
 
+// Prévia mostrada no meio do texto, com os espaços em volta. Não existe no rascunho.
+struct Inset {
+    Range range;
+    std::size_t at = 0;
+    bool operator==(const Inset&) const = default;
+};
+
 struct Scene {
     Mood mood = Mood::idle;
     // Nenhum ditado aberto e nada a avisar. A janela não aparece.
@@ -46,6 +53,10 @@ struct Scene {
     // Texto do rascunho com a prévia no lugar em que ela vai entrar. provisional diz o que ainda é prévia.
     std::wstring text;
     std::vector<Range> provisional;
+    std::vector<Inset> insets;
+    // Cursor ou seleção, em posições de text.
+    Range selection;
+    bool editable = false;
     unsigned seconds = 0;
     // Segundos que faltam para o limite do trecho, só no fim.
     std::optional<unsigned> left;
@@ -75,6 +86,11 @@ struct Scene {
     bool operator==(const Scene&) const = default;
 };
 
+// Posições da tela para o rascunho. Dentro de uma prévia, vale o lugar em que ela vai entrar.
+Range to_document(const Scene& scene, Range shown);
+Range to_scene(const std::vector<Inset>& insets, Range kept);
+// O trecho sem as prévias, que ainda não são texto da pessoa.
+std::wstring excerpt(const Scene& scene, Range shown);
 std::size_t count_words(std::wstring_view text);
 // Junta a prévia nova, que só cobre os últimos segundos, ao que já estava na tela.
 // Sem trecho em comum, reticências marcam a falta.

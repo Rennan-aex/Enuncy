@@ -109,4 +109,4 @@ A [D4](../plans/d0.md#resultado-de-d4) comparou a janela real com o protótipo n
 
 **Pendências**
 
-- Narrador e uso só por teclado precisam de uma pessoa na janela real, em D5 e D10.
+- A [D5](../plans/d0.md#resultado-de-d5) testou o teclado e os nomes para leitores de tela por programa. Narrador e uso só por teclado ainda precisam de uma pessoa na janela real, em D10.

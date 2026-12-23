@@ -68,7 +68,50 @@ Card retained_card(const Situation& now) {
 }
 } // namespace
 
-std::size_t count_words(std::wstring_view text) { return split(text).size(); }
+Range to_document(const Scene& scene, Range shown) {
+    const auto place = [&](std::size_t p) {
+        std::size_t before = 0;
+        for (const auto& inset : scene.insets) {
+            if (p < inset.range.end) return p > inset.range.begin ? inset.at : p - before;
+            before += inset.range.end - inset.range.begin;
+        }
+        return p - before;
+    };
+    return {place(shown.begin), place(shown.end)};
+}
+Range to_scene(const std::vector<Inset>& insets, Range kept) {
+    auto shown = kept;
+    for (const auto& inset : insets) {
+        const auto size = inset.range.end - inset.range.begin;
+        // O cursor fica depois da prévia, onde vai continuar quando o texto chegar.
+        if (inset.at <= kept.begin) shown.begin += size;
+        if (kept.empty() ? inset.at <= kept.end : inset.at < kept.end) shown.end += size;
+    }
+    return shown;
+}
+std::wstring excerpt(const Scene& scene, Range shown) {
+    std::wstring text;
+    auto from = shown.begin;
+    for (const auto& inset : scene.insets) {
+        if (inset.range.end <= from) continue;
+        if (inset.range.begin >= shown.end) break;
+        if (inset.range.begin > from) text.append(scene.text, from, inset.range.begin - from);
+        from = inset.range.end;
+    }
+    if (from < shown.end) text.append(scene.text, from, shown.end - from);
+    return text;
+}
+
+std::size_t count_words(std::wstring_view text) {
+    std::size_t count = 0;
+    bool inside = false;
+    for (const auto c : text) {
+        const bool word = !space(c);
+        count += word && !inside;
+        inside = word;
+    }
+    return count;
+}
 
 Scene opening_scene() {
     Scene scene;
@@ -157,7 +200,8 @@ Scene Composer::compose(Shortcuts& input) {
         kept.insert(*it);
     }
     if (dictating) if (const auto it = glimpses_.find(now.begin_ms); it != glimpses_.end()) {
-        pieces.push_back({draft.document.selection().begin, it->second});
+        // A pessoa pode mover o cursor enquanto fala. O trecho continua onde começou.
+        pieces.push_back({input.dictating_at().value_or(draft.document.selection()).begin, it->second});
         kept.insert(*it);
     }
     glimpses_ = std::move(kept);
@@ -168,13 +212,20 @@ Scene Composer::compose(Shortcuts& input) {
     for (const auto& piece : pieces) {
         scene.text.append(document, copied, piece.at - copied);
         copied = piece.at;
+        const auto start = scene.text.size();
         if (!scene.text.empty() && !space(scene.text.back())) scene.text += L' ';
         const auto begin = scene.text.size();
         scene.text += piece.text;
         scene.provisional.push_back({begin, scene.text.size()});
         if (copied < document.size() && !space(document[copied])) scene.text += L' ';
+        scene.insets.push_back({{start, scene.text.size()}, piece.at});
     }
     scene.text.append(document, copied);
+    scene.selection = to_scene(scene.insets, draft.document.selection());
+    scene.editable = input.editable();
+    scene.tools[1] = scene.editable && draft.document.can_undo();
+    scene.tools[2] = scene.editable && draft.document.can_redo();
+    scene.tools[3] = !std::all_of(document.begin(), document.end(), space);
 
     Id spoken = 0;
     for (const auto& segment : draft.segments) spoken += segment.task.end_ms - segment.task.begin_ms;
@@ -212,7 +263,7 @@ Scene Composer::compose(Shortcuts& input) {
         scene.hint = L"O texto direto já está pronto";
     } else if (kept_text) {
         scene.mood = Mood::paused;
-        scene.hint = now.limited ? L"Limite de dez minutos. Confira e retome" : L"Volte a falar ou confirme";
+        scene.hint = now.limited ? L"Limite de dez minutos. Confira e retome" : L"Edite à vontade ou volte a falar";
     } else {
         scene.hint = L"Mouse 4 para falar";
     }

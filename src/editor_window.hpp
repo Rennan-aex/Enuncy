@@ -1,5 +1,5 @@
 #pragma once
-// Janela do editor com o visual Fio aprovado. Mostra uma cena e nunca decide sobre o ditado.
+// Janela do editor com o visual Fio aprovado. Mostra uma cena, pede as edições e nunca decide sobre o ditado.
 #include "surface.hpp"
 #include "text_box.hpp"
 
@@ -16,10 +16,11 @@ public:
     struct Options {
         // Falso não liga a janela à placa de vídeo. As imagens saem de um desenho por software.
         bool screen = true;
-        // Aceita teclado, para medir em bancada. A edição do produto chega em D5.
-        bool typing = false;
         // Escala simulada. Zero usa a do monitor.
         UINT dpi = 0;
+        // Trocados nos testes, que rodam em uma área sem janela da frente.
+        decltype(&GetForegroundWindow) front = GetForegroundWindow;
+        decltype(&SetForegroundWindow) raise = SetForegroundWindow;
     };
     struct Shot { Image image; POINT at{}; };
 
@@ -35,6 +36,11 @@ public:
     const Look& look() const { return look_; }
     // Pedido de um botão, com a geração da cena mostrada.
     std::function<void(Command, unsigned)> ask;
+    // Edição da pessoa, em posições do rascunho. Quem atende mostra a cena nova antes de voltar.
+    // Falso desfaz a mudança na tela.
+    std::function<bool(Range, std::wstring_view, bool typed)> edit;
+    // Cursor ou seleção, em posições do rascunho.
+    std::function<void(Range)> pick;
     // A pessoa mudou posição, tamanho ou modo.
     std::function<void(const Look&)> keep;
     // Falso se a pessoa pode não estar vendo a janela.
@@ -42,11 +48,19 @@ public:
     // Esconde e apaga o texto da tela e da memória da janela.
     void hide();
     void theme(Theme value);
+    // Leva o foco ao texto, por pedido explícito, e lembra a janela que estava na frente.
+    void enter();
+    // Devolve o foco à janela lembrada, se ela ainda existir e o editor estiver na frente.
+    void leave();
+    HWND origin() const { return origin_; }
+    // Fecha a consulta aberta. Falso se não havia nenhuma.
+    bool dismiss();
 
     // Só para testes e bancada.
     std::vector<Shot> still(const Scene& scene, std::vector<float> history, double time);
     TextBox& text() { return box_; }
     POINT middle(Command command) const;
+
     void scale(UINT dpi);
     std::atomic<int> activations = 0, frames = 0;
     std::atomic<std::chrono::steady_clock::time_point> received{}, shown{};
@@ -56,8 +70,10 @@ public:
 
 private:
     using Clock = std::chrono::steady_clock;
+    friend class EditorRoot;
+    friend class EditorButton;
     enum class Part { none, main, confirm, mini, card, alert, tool };
-    struct Hit { Box box; Part part; bool enabled; int index; };
+    struct Hit { Box box; Part part; bool enabled; int index; int key() const { return static_cast<int>(part) * 16 + index; } };
     struct Layout {
         float width = 0, height = 0;
         Box status, scroll, corrections, card, card_button, wave, bottom, hint, main, confirm, expand, alert, count, note, panel;
@@ -74,6 +90,8 @@ private:
     LRESULT handle(UINT message, WPARAM w, LPARAM l);
     double now() const;
     float unit() const { return dpi_ / 96.f; }
+    // Os ícones do topo acendem com o mouse ou com o foco do teclado.
+    bool awake() const { return inside_ || GetFocus() == window_; }
     bool compact() const { return look_.compact; }
     bool live() const { return scene_.mood == Mood::recording || scene_.mood == Mood::opening; }
 
@@ -112,6 +130,22 @@ private:
     void press(const Hit& hit);
     void pull(int x, int y);
     void toggle();
+
+    // Leva ao rascunho o que mudou no controle.
+    void settle();
+    // Foco no botão com a chave, ou no texto quando ela falta.
+    void focus(std::optional<int> key);
+    bool put(std::wstring_view value, bool typed);
+    bool copy(Range part);
+    // Verdadeiro se a tecla era da janela, e o controle não deve recebê-la.
+    bool command(WPARAM key);
+    // Próximo botão na ordem do Tab. O texto fica entre os botões do topo e o cartão.
+    void step(bool back);
+    const Hit* chosen() const;
+    std::wstring name(const Hit& hit) const;
+    // Botões na ordem da tela, sem o texto.
+    std::vector<const Hit*> stops(bool all) const;
+    void announce();
 
     Options options_;
     Kit kit_;
@@ -153,6 +187,18 @@ private:
     ComPtr<ID2D1BitmapRenderTarget> layer_;
     ID2D1DeviceContext* owner_ = nullptr;
     bool stale_ = true;
-    std::unique_ptr<Bubble> note_, consult_;
+    std::unique_ptr<Bubble> note_, consult_, toast_;
+
+    HWND origin_{};
+    DWORD owner_process_ = 0;
+    // Chave do botão com o foco do teclado. Sem valor, o foco está no texto.
+    std::optional<int> at_;
+    bool selecting_ = false, settling_ = false;
+    // Primeira metade de um emoji digitado.
+    wchar_t half_ = 0;
+    std::optional<Consult> closed_;
+    std::vector<CHARRANGE> dimmed_;
+    std::optional<double> copied_;
+    std::vector<std::pair<int, std::wstring>> told_;
 };
 } // namespace enuncy

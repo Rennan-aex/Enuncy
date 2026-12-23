@@ -12,6 +12,8 @@ UINT virtual_key(const std::string& name) {
     if (name == "F12") return VK_F12;
     return 0;
 }
+// Ctrl+F2. F2 já é a tecla de editar no Windows.
+constexpr int summon_id = 5;
 }
 
 void Shortcuts::release() {
@@ -19,6 +21,8 @@ void Shortcuts::release() {
         if (registered_[i]) keys_.release(window_, i + 1);
         registered_[i] = 0;
     }
+    if (summoning_) keys_.release(window_, summon_id);
+    summoning_ = false;
     ++generation_;
 }
 
@@ -87,6 +91,16 @@ void Shortcuts::context(bool active) {
         }
         registered_[i] = vk;
     }
+    if (active && summon_) summoning_ = keys_.bind(window_, summon_id, MOD_NOREPEAT | MOD_CONTROL, VK_F2) != FALSE;
+}
+
+bool Shortcuts::summoned(WPARAM id, LPARAM key) const {
+    return summoning_ && id == summon_id && HIWORD(key) == VK_F2;
+}
+
+bool Shortcuts::editable() const {
+    const auto phase = session_.current().phase;
+    return active_ && phase != Phase::idle && phase != Phase::dictating && phase != Phase::cancelled;
 }
 
 std::optional<Action> Shortcuts::keyboard(WPARAM id, LPARAM key) const {

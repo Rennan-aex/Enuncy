@@ -75,6 +75,17 @@ public:
     void use_preview(bool enabled) { previews_ = enabled; }
     // Só para exibição. Vazia fora da gravação e nunca entra no rascunho.
     const Preview& preview() const { return preview_; }
+    // Edições da janela. Falso se o rascunho não aceita mudança agora, como durante a gravação.
+    bool editable() const;
+    bool replace(Range range, std::wstring_view text, bool typed) { return editable() && session_.replace(range, text, typed); }
+    bool undo() { return editable() && session_.undo(); }
+    bool redo() { return editable() && session_.redo(); }
+    // O próximo ditado entra aqui. Vale também durante a gravação, sem mover o trecho em curso.
+    bool select(Range range) { return active_ && session_.select_text(range); }
+    std::optional<Range> dictating_at() const { return session_.dictating_at(); }
+    // Tecla que leva o foco ao editor, só com ditado aberto. Ocupada por outro programa, o ditado segue sem ela.
+    void use_summon(bool enabled) { summon_ = enabled; }
+    bool summoned(WPARAM id, LPARAM key) const;
     // Texto direto para leitura, só entre uma pausa e a próxima gravação, confirmação ou saída.
     std::string_view transcript() const {
         const auto phase = session_.current().phase;
@@ -162,6 +173,7 @@ private:
     unsigned generation_ = 0, confirmations_ = 0;
     std::string confirmed_;
     bool enabled_ = false, active_ = false, conflict_ = false;
+    bool summon_ = false, summoning_ = false;
 };
 
 // Cada botão conserva a decisão do primeiro down até o up, mesmo após mudar de contexto.

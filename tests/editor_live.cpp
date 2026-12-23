@@ -1,13 +1,15 @@
-// Roteiro de D4 na tela em uso. Só roda com autorização e a pessoa avisada, porque abre janelas, move o mouse e digita.
-// Não usa microfone nem área de transferência. Se outra janela ficar na frente, para sem digitar nela.
+// Roteiro de D4 e D5 na tela em uso. Só roda com autorização e a pessoa avisada, porque abre janelas, move o mouse e digita.
+// Não usa microfone. A parte "editar" apaga o que a pessoa tinha copiado. Se outra janela ficar na frente, para sem digitar nela.
 // Um painel próprio cobre o fundo, para que as imagens nunca mostrem o que está aberto no computador.
-#include "editor_window.hpp"
+#include "clipboard.hpp"
+#include "desk.hpp"
 #include "scenes.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <functional>
+#include <intrin.h>
 #include <thread>
 
 using namespace enuncy;
@@ -21,6 +23,7 @@ constexpr COLORREF ground = RGB(0x8a, 0xa0, 0xb4);
 // Mesma posição da janela nas imagens do protótipo.
 constexpr int stage_x = 200, stage_y = 100, stage_w = 1000, stage_h = 800;
 HWND hub{}, stage{}, field{};
+desk::Desk* bench{};
 EditorWindow* editor{};
 std::wstring images;
 
@@ -49,6 +52,13 @@ void key(WORD code, bool down) {
     input.ki.wScan = static_cast<WORD>(MapVirtualKeyW(code, MAPVK_VK_TO_VSC));
     input.ki.dwFlags = down ? 0 : KEYEVENTF_KEYUP;
     SendInput(1, &input, sizeof(input));
+}
+void chord(WORD held, WORD code) {
+    key(held, true);
+    key(code, true);
+    key(code, false);
+    key(held, false);
+    Sleep(60);
 }
 bool letters(HWND expected, const char* text) {
     for (; *text; ++text) {
@@ -195,11 +205,42 @@ bool pull() {
     return true;
 }
 
-double latency(HWND window, const char* where) {
-    std::vector<double> times, own;
-    for (int i = 0; i < 150; ++i) {
+// Tempo em que esta thread trabalhou de verdade, em ms. Não conta o que ela esperou pelo Windows.
+double busy() {
+    static const double rate = [] {
+        const auto start = Clock::now();
+        const auto first = __rdtsc();
+        Sleep(50);
+        return static_cast<double>(__rdtsc() - first) / ms(Clock::now() - start);
+    }();
+    ULONG64 cycles = 0;
+    QueryThreadCycleTime(GetCurrentThread(), &cycles);
+    return cycles / rate;
+}
+// O próprio PC: 300 mensagens simples em uma janela vazia, sem nada do editor. Os picos daqui não são dele.
+void control() {
+    std::vector<double> times;
+    for (int i = 0; i < 60; ++i) {
+        Sleep(70 + i * 7 % 17 * 70 / 32);
+        ui([&] {
+            const auto start = Clock::now();
+            MSG message{};
+            for (int k = 0; k < 300; ++k) {
+                PostMessageW(hub, WM_NULL, 0, 0);
+                PeekMessageW(&message, hub, WM_NULL, WM_NULL, PM_REMOVE);
+            }
+            times.push_back(ms(Clock::now() - start));
+        });
+    }
+    report("controle, 300 mensagens sem o editor", times);
+}
+// Uma tecla por vez, até o quadro com ela ser entregue. A pausa entre as teclas é o ritmo.
+double latency(HWND window, const std::string& where, int count, int rest) {
+    std::vector<double> times, own, work;
+    for (int i = 0; i < count; ++i) {
         int before = 0;
-        ui([&] { before = editor->text().changes; });
+        double spent = 0;
+        ui([&] { before = editor->text().changes; spent = busy(); });
         const auto start = Clock::now();
         if (!front(window)) return HUGE_VAL;
         const WORD code = i % 6 == 5 ? VK_SPACE : static_cast<WORD>('A' + i % 26);
@@ -208,30 +249,39 @@ double latency(HWND window, const char* where) {
         if (!until([&] { return editor->painted > before; }, 1000)) return HUGE_VAL;
         times.push_back(ms(editor->shown.load() - start));
         own.push_back(ms(editor->shown.load() - editor->received.load()));
-        Sleep(8);
+        ui([&] { work.push_back(busy() - spent); });
+        // O ritmo varia, para não acompanhar a atualização da tela.
+        Sleep(rest + i * 7 % 17 * rest / 32);
     }
-    report(where, times);
+    report(where.c_str(), times);
     report("  da chegada na janela até a entrega", own);
+    report("  trabalho da janela, sem as esperas", work);
     std::sort(times.begin(), times.end());
     return times[times.size() / 2];
 }
-// A medida de D2 repetida na janela do produto, com o teclado ligado só para isto.
-bool typing() {
-    const auto window = editor->window();
-    Scene scene;
-    scene.mood = Mood::paused;
-    scene.text = scenes::both;
-    scene.dictation = scene.generation = 1;
-    ui([&] { editor->show(scene); editor->text().text(scene.text); editor->show(scene); });
-    Sleep(800);
-    const auto r = frame(window);
+bool enter_text() {
+    const auto r = frame(editor->window());
     const POINT spot{r.left + 200, r.top + 80};
-    CHECK(ours(spot));
+    if (!ours(spot)) return false;
     move(spot);
     button(true);
     button(false);
-    CHECK(until([&] { return front(window); }, 1000));
-    const double base = latency(window, "tecla até a entrega, texto curto");
+    return until([&] { return front(editor->window()); }, 1000);
+}
+// A medida de D2 repetida na janela do produto, agora com o rascunho por trás de cada tecla.
+bool typing() {
+    const auto window = editor->window();
+    bool good = false;
+    ui([&] { good = bench->begin(scenes::both); });
+    CHECK(good && enter_text());
+    control();
+    const auto both = [&](const char* where) {
+        const std::string name = where;
+        const double fast = latency(window, name + ", rajada", 150, 8);
+        return std::pair(fast, latency(window, name + ", ritmo de pessoa", 60, 70));
+    };
+    const auto base = both("texto curto");
+    CHECK(base.first < 100 && base.second < 100);
     std::wstring value;
     constexpr const wchar_t* list[]{L"o", L"grupo", L"fictício", L"revisou", L"a", L"página", L"então", L"começou", L"projeto", L"às", L"três", L"horas"};
     unsigned seed = 20261223;
@@ -240,16 +290,81 @@ bool typing() {
         value += list[(seed >> 16) % std::size(list)];
         value += i % 80 == 79 ? L"\n" : i % 13 == 12 ? L". " : L" ";
     }
-    scene.text = value;
-    ++scene.generation;
-    for (std::size_t at = 100; at + 20 < value.size(); at += value.size() / 300) scene.marks.push_back({{at, at + 12}, at % 2 == 0});
-    ui([&] { editor->text().text(value); editor->show(scene); });
-    for (const auto& [name, at] : {std::pair{"tecla até a entrega, 10 mil palavras, início", std::size_t{0}}, {"tecla até a entrega, 10 mil palavras, meio", value.size() / 2},
-                                   {"tecla até a entrega, 10 mil palavras, fim", value.size()}}) {
-        ui([&] { editor->text().send(EM_SETSEL, at, at); });
+    ui([&] {
+        bench->staged = [](Scene& scene) {
+            for (std::size_t at = 100; at + 20 < scene.text.size(); at += scene.text.size() / 300) scene.marks.push_back({{at, at + 12}, at % 2 == 0});
+        };
+        bench->input.replace({0, bench->kept().size()}, value, false);
+        bench->show();
+    });
+    for (const auto& [name, at] : {std::pair{"10 mil palavras, início", std::size_t{0}}, {"10 mil palavras, meio", value.size() / 2}, {"10 mil palavras, fim", value.size()}}) {
+        ui([&] { bench->select(static_cast<LONG>(at), static_cast<LONG>(at)); });
         Sleep(400);
-        CHECK(latency(window, name) - base < 4);
+        const auto [fast, calm] = both(name);
+        CHECK(fast - base.first < 4 && calm - base.second < 4);
     }
+    ui([&] { good = bench->shown() == bench->kept(); bench->staged = {}; bench->press(Action::cancel); });
+    CHECK(good);
+    return true;
+}
+
+// O aceite de D5 com teclado e mouse de verdade, outro programa como destino e a área de transferência em uso.
+bool editing() {
+    const auto outside = GetAncestor(field, GA_ROOT), window = editor->window();
+    bool good = false;
+    const auto draft = [&] { std::wstring text; ui([&] { text = bench->kept() == bench->shown() ? bench->kept() : L"divergiu"; }); return text; };
+    CHECK(front(outside) && letters(outside, "antes "));
+    ui([&] { good = bench->begin(L"Marquei a visita para quarta."); });
+    CHECK(good && front(outside) && !editor->activations);
+    CHECK(enter_text());
+    chord(VK_CONTROL, VK_END);
+    CHECK(letters(window, " leve a planta") && until([&] { return draft() == L"Marquei a visita para quarta. leve a planta"; }, 1000));
+    capture(L"d5-texto-light");
+    chord(VK_CONTROL, 'Z');
+    CHECK(draft() == L"Marquei a visita para quarta. leve a ");
+    chord(VK_CONTROL, 'Y');
+    CHECK(draft() == L"Marquei a visita para quarta. leve a planta" && typed() == L"antes ");
+    std::printf("edição: teclas só no editor, desfazer e refazer por palavra\n");
+
+    const auto before = GetClipboardSequenceNumber();
+    chord(VK_CONTROL, 'A');
+    CHECK(GetClipboardSequenceNumber() == before && front(window));
+    chord(VK_CONTROL, 'C');
+    CHECK(GetClipboardSequenceNumber() != before);
+    Sleep(350);
+    capture(L"d5-copiado-light");
+    std::optional<std::wstring> pasted;
+    ui([&] { pasted = paste_text(window); });
+    CHECK(pasted == L"Marquei a visita para quarta. leve a planta");
+    for (const auto* mark : {L"ExcludeClipboardContentFromMonitorProcessing", L"CanIncludeInClipboardHistory", L"CanUploadToCloudClipboard"})
+        CHECK(IsClipboardFormatAvailable(RegisterClipboardFormatW(mark)));
+    std::printf("cópia: só a pedido, com as três marcas\n");
+    Sleep(1300);
+    for (const auto theme : {Theme::light, Theme::dark}) {
+        ui([&] { editor->theme(theme); });
+        key(VK_TAB, true);
+        key(VK_TAB, false);
+        Sleep(400);
+        CHECK(front(window));
+        capture(theme == Theme::light ? L"d5-foco-light" : L"d5-foco-dark");
+    }
+    ui([&] { editor->theme(Theme::light); });
+    // Confirmar devolve as teclas ao programa de antes, e a cópia é colada nele.
+    chord(VK_CONTROL, VK_RETURN);
+    CHECK(until([&] { return front(outside); }, 1000) && bench->input.confirmations() == 1);
+    chord(VK_CONTROL, 'V');
+    CHECK(letters(outside, " depois") && until([] { return typed() == L"antes Marquei a visita para quarta. leve a planta depois"; }, 1500));
+    std::printf("confirmar: foco devolvido ao programa de antes, que recebeu a cópia e as teclas\n");
+
+    // O programa de antes fecha durante a edição. A janela some sem trazer outra para a frente.
+    ui([&] { good = bench->begin(L"Outro texto."); });
+    CHECK(good && enter_text());
+    PostMessageW(outside, WM_CLOSE, 0, 0);
+    CHECK(until([&] { return !IsWindow(outside); }, 2000) && front(window));
+    ui([&] { bench->press(Action::cancel); });
+    CHECK(!IsWindowVisible(window));
+    std::printf("programa fechado: cancelar não devolve o foco a ninguém\n");
+    ui([&] { if (OpenClipboard(window)) { EmptyClipboard(); CloseClipboard(); } });
     return true;
 }
 } // namespace
@@ -266,7 +381,7 @@ int live(const std::wstring& part, const std::wstring& folder) {
     wc.hbrBackground = CreateSolidBrush(ground);
     RegisterClassW(&wc);
     hub = CreateWindowExW(0, wc.lpszClassName, L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, wc.hInstance, nullptr);
-    stage = CreateWindowExW(WS_EX_TOPMOST | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW, wc.lpszClassName, L"Bancada D4", WS_POPUP,
+    stage = CreateWindowExW(WS_EX_TOPMOST | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW, wc.lpszClassName, L"Bancada do editor", WS_POPUP,
                             stage_x, stage_y, stage_w, stage_h, nullptr, nullptr, wc.hInstance, nullptr);
     ShowWindow(stage, SW_SHOWNOACTIVATE);
     // O campo de outro programa é o mesmo da prova técnica.
@@ -283,19 +398,20 @@ int live(const std::wstring& part, const std::wstring& folder) {
     POINT cursor{};
     GetCursorPos(&cursor);
     {
-        EditorWindow window;
-        editor = &window;
         Look look;
         look.theme = Theme::light;
         // Meio da janela no mesmo ponto das imagens do protótipo.
         look.anchor = std::array{stage_x + 100 + 400, stage_y + 40 + 20};
-        if (window.create(look, {true, part == L"digitar", 0})) {
+        desk::Desk whole(false, EditorWindow::Options{}, look);
+        bench = &whole;
+        editor = &whole.editor;
+        if (whole.ready) {
             std::thread driver([&] {
                 const auto r = frame(field);
                 const POINT p{(r.left + r.right) / 2, (r.top + r.bottom) / 2};
                 if (ours(p)) { move(p); button(true); button(false); }
                 if (until([&] { return front(outside); }, 1000))
-                    passed = part == L"digitar" ? typing() : opening() && states() && pull();
+                    passed = part == L"digitar" ? typing() : part == L"editar" ? editing() : opening() && states() && pull();
                 else std::printf("o campo não veio para a frente\n");
                 PostMessageW(hub, WM_NULL, 0, 0);
                 ui([] { PostQuitMessage(0); });

@@ -137,21 +137,66 @@ void Document::commit(Range range, std::wstring text, Range selection, std::vect
     selection_ = selection;
     done_.push_back(std::move(change));
     undone_.clear();
+    flowing_ = false;
+}
+
+void Document::join() {
+    if (done_.size() < 2) return;
+    auto& last = done_.back();
+    auto& first = done_[done_.size() - 2];
+    auto& typed = first.after.text;
+    auto& erased = first.before.text;
+    const auto& key = last.after.text;
+    const auto& gone = last.before.text;
+    // Uma palavra nova depois de um espaço começa outro passo. Uma quebra de linha fica sozinha.
+    const auto apart = [](wchar_t before, wchar_t after) {
+        return before == L'\n' || after == L'\n' || (before == L' ' && after != L' ');
+    };
+    if (gone.empty() && !typed.empty()) {
+        if (last.begin != first.begin + typed.size() || apart(typed.back(), key.front())) return;
+        typed += key;
+    } else if (key.empty() && typed.empty()) {
+        if (last.begin + gone.size() == first.begin) {
+            if (apart(erased.front(), gone.back())) return;
+            erased.insert(0, gone);
+            first.begin = last.begin;
+        } else if (last.begin == first.begin) {
+            if (apart(erased.back(), gone.front())) return;
+            for (auto& highlight : last.before.highlights) {
+                highlight.range.begin += erased.size();
+                highlight.range.end += erased.size();
+            }
+            erased += gone;
+        } else {
+            return;
+        }
+        first.before.highlights.insert(first.before.highlights.end(), last.before.highlights.begin(), last.before.highlights.end());
+    } else {
+        return;
+    }
+    first.after.selection = last.after.selection;
+    done_.pop_back();
 }
 
 bool Document::select(Range range) {
     if (!valid(range)) return false;
+    if (range != selection_) flowing_ = false;
     selection_ = range;
     return true;
 }
 
-bool Document::replace(Range range, std::wstring_view text) {
+bool Document::replace(Range range, std::wstring_view text, bool typed) {
     auto next = normalized(text);
     if (!next || !valid(range) || (range.empty() && next->empty())) return false;
     auto slots = slots_;
     for (auto& slot : slots) slot.range = anchored(slot.range, range, next->size());
     const auto caret = range.begin + next->size();
+    // Um caractere por vez, que pode ocupar duas posições. Colar ou apagar uma palavra é um passo próprio.
+    const bool key = typed && (next->empty() ? range.end - range.begin : next->size()) <= 2;
+    const bool follows = key && flowing_;
     commit(range, std::move(*next), {caret, caret}, std::move(slots));
+    if (follows) join();
+    flowing_ = key;
     return true;
 }
 
@@ -169,6 +214,7 @@ bool Document::rewrite(std::wstring_view text) {
 }
 
 std::uint64_t Document::reserve() {
+    flowing_ = false;
     const Slot slot{next_++, selection_};
     const auto it = std::find_if(slots_.begin(), slots_.end(), [&](const Slot& s) {
         return std::tie(s.range.begin, s.range.end) > std::tie(slot.range.begin, slot.range.end);
@@ -268,6 +314,7 @@ void Document::exchange(std::size_t begin, Side& from, const Side& to) {
 
 bool Document::undo() {
     if (done_.empty()) return false;
+    flowing_ = false;
     auto change = std::move(done_.back());
     done_.pop_back();
     exchange(change.begin, change.after, change.before);
@@ -277,6 +324,7 @@ bool Document::undo() {
 
 bool Document::redo() {
     if (undone_.empty()) return false;
+    flowing_ = false;
     auto change = std::move(undone_.back());
     undone_.pop_back();
     exchange(change.begin, change.before, change.after);

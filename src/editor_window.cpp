@@ -1,4 +1,5 @@
 #include "editor_window.hpp"
+#include "clipboard.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -12,6 +13,10 @@ namespace enuncy {
 namespace {
 constexpr wchar_t window_class[] = L"Enuncy.Editor", bubble_class[] = L"Enuncy.Aviso";
 constexpr UINT_PTR frame_timer = 0xE001;
+// O texto mudou fora das teclas. E o pedido de um leitor de tela, com a chave do botão.
+constexpr UINT synced = WM_APP + 1, invoked = WM_APP + 2;
+// Aviso curto do protótipo: entra e sai em 0,35 s e fica 2,4 s. O ícone volta antes.
+constexpr double toast_move = .35, toast_stay = 2.4, tick_stay = 1.3;
 constexpr float side = 52, top = 52, wave_height = 74, bottom_height = 58, edge = 8;
 constexpr Type status_type{Face::text, 14}, strong_type{Face::strong, 14}, button_type{Face::strong, 15}, keys_type{Face::keys, 13},
     hint_type{Face::text, 13}, title_type{Face::strong, 15, 22.5f}, detail_type{Face::text, 14, 21}, reason_type{Face::text, 13, 19.5f},
@@ -70,16 +75,92 @@ ComPtr<ID2D1LinearGradientBrush> gradient(ID2D1RenderTarget* target, D2D1_POINT_
 }
 } // namespace
 
-// Moldura para leitores de tela, com o texto do controle dentro.
+class EditorRoot;
+
+// Um botão para leitores de tela. A chave é a mesma da área que recebe cliques.
+class EditorButton : public IRawElementProviderSimple, public IRawElementProviderFragment, public IInvokeProvider {
+public:
+    EditorButton(EditorRoot* root, int key);
+    ULONG STDMETHODCALLTYPE AddRef() override { return InterlockedIncrement(&count_); }
+    ULONG STDMETHODCALLTYPE Release() override {
+        const auto left = InterlockedDecrement(&count_);
+        if (!left) delete this;
+        return left;
+    }
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID id, void** out) override {
+        *out = nullptr;
+        if (id == __uuidof(IUnknown) || id == __uuidof(IRawElementProviderSimple)) *out = static_cast<IRawElementProviderSimple*>(this);
+        else if (id == __uuidof(IRawElementProviderFragment)) *out = static_cast<IRawElementProviderFragment*>(this);
+        else if (id == __uuidof(IInvokeProvider)) *out = static_cast<IInvokeProvider*>(this);
+        else return E_NOINTERFACE;
+        AddRef();
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE get_ProviderOptions(ProviderOptions* value) override {
+        *value = static_cast<ProviderOptions>(ProviderOptions_ServerSideProvider | ProviderOptions_UseComThreading);
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE GetPatternProvider(PATTERNID id, IUnknown** value) override {
+        *value = nullptr;
+        if (id == UIA_InvokePatternId) { *value = static_cast<IInvokeProvider*>(this); AddRef(); }
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE GetPropertyValue(PROPERTYID id, VARIANT* value) override;
+    HRESULT STDMETHODCALLTYPE get_HostRawElementProvider(IRawElementProviderSimple** value) override { *value = nullptr; return S_OK; }
+    HRESULT STDMETHODCALLTYPE Navigate(NavigateDirection direction, IRawElementProviderFragment** value) override;
+    HRESULT STDMETHODCALLTYPE GetRuntimeId(SAFEARRAY** value) override;
+    HRESULT STDMETHODCALLTYPE get_BoundingRectangle(UiaRect* value) override;
+    HRESULT STDMETHODCALLTYPE GetEmbeddedFragmentRoots(SAFEARRAY** value) override { *value = nullptr; return S_OK; }
+    HRESULT STDMETHODCALLTYPE SetFocus() override;
+    HRESULT STDMETHODCALLTYPE get_FragmentRoot(IRawElementProviderFragmentRoot** value) override;
+    HRESULT STDMETHODCALLTYPE Invoke() override;
+
+private:
+    virtual ~EditorButton();
+    const EditorWindow::Hit* hit() const;
+    LONG count_ = 1;
+    EditorRoot* root_;
+    int key_;
+};
+
+// Moldura para leitores de tela, com o texto do controle e os botões dentro.
 class EditorRoot : public IRawElementProviderSimple, public IRawElementProviderFragment, public IRawElementProviderFragmentRoot,
                    public IRawElementProviderWindowlessSite {
 public:
-    explicit EditorRoot(HWND window) : window_(window) {}
+    explicit EditorRoot(EditorWindow* owner) : owner_(owner), window_(owner->window()) {}
+    EditorWindow* owner() const { return owner_; }
+    IRawElementProviderFragment* text() const { return child_.Get(); }
+    // Chaves na ordem da tela. Zero é o texto, que não aparece no modo pequeno.
+    std::vector<int> order() const {
+        std::vector<int> keys;
+        if (!owner_) return keys;
+        const bool wide = !owner_->compact();
+        for (const auto* hit : owner_->stops(true)) {
+            if (wide && std::find(keys.begin(), keys.end(), 0) == keys.end() && hit->part != EditorWindow::Part::tool && hit->part != EditorWindow::Part::mini) keys.push_back(0);
+            keys.push_back(hit->key());
+        }
+        return keys;
+    }
+    HRESULT give(int key, IRawElementProviderFragment** value) {
+        if (!key) return child_.CopyTo(value);
+        *value = new EditorButton(this, key);
+        return S_OK;
+    }
+    HRESULT beside(int key, bool forward, IRawElementProviderFragment** value) {
+        *value = nullptr;
+        const auto keys = order();
+        const auto at = std::find(keys.begin(), keys.end(), key);
+        if (at == keys.end() || (forward ? at + 1 == keys.end() : at == keys.begin())) return S_OK;
+        return give(forward ? at[1] : at[-1], value);
+    }
     void child(IRawElementProviderSimple* value) { if (value) value->QueryInterface(IID_PPV_ARGS(&child_)); }
-    void detach() { child_.Reset(); }
+    void detach() { child_.Reset(); owner_ = nullptr; }
     void name(const wchar_t* state) {
         name_ = std::wstring(L"Enuncy, ") + state;
         // O leitor de tela anuncia a troca de estado mesmo sem foco na janela.
+        tell(state);
+    }
+    void tell(const wchar_t* state) {
         if (!UiaClientsAreListening()) return;
         const auto text = SysAllocString(state), activity = SysAllocString(L"Enuncy.Estado");
         UiaRaiseNotificationEvent(this, NotificationKind_Other, NotificationProcessing_MostRecent, text, activity);
@@ -118,7 +199,10 @@ public:
     }
     HRESULT STDMETHODCALLTYPE Navigate(NavigateDirection direction, IRawElementProviderFragment** value) override {
         *value = nullptr;
-        if (direction == NavigateDirection_FirstChild || direction == NavigateDirection_LastChild) child_.CopyTo(value);
+        const auto keys = order();
+        if (keys.empty()) return S_OK;
+        if (direction == NavigateDirection_FirstChild) return give(keys.front(), value);
+        if (direction == NavigateDirection_LastChild) return give(keys.back(), value);
         return S_OK;
     }
     HRESULT STDMETHODCALLTYPE GetRuntimeId(SAFEARRAY** value) override { *value = nullptr; return S_OK; }
@@ -126,11 +210,27 @@ public:
     HRESULT STDMETHODCALLTYPE GetEmbeddedFragmentRoots(SAFEARRAY** value) override { *value = nullptr; return S_OK; }
     HRESULT STDMETHODCALLTYPE SetFocus() override { return S_OK; }
     HRESULT STDMETHODCALLTYPE get_FragmentRoot(IRawElementProviderFragmentRoot** value) override { *value = this; AddRef(); return S_OK; }
-    HRESULT STDMETHODCALLTYPE ElementProviderFromPoint(double, double, IRawElementProviderFragment** value) override { return child_.CopyTo(value); }
-    HRESULT STDMETHODCALLTYPE GetFocus(IRawElementProviderFragment** value) override { return child_.CopyTo(value); }
+    HRESULT STDMETHODCALLTYPE ElementProviderFromPoint(double x, double y, IRawElementProviderFragment** value) override {
+        *value = nullptr;
+        if (!owner_) return S_OK;
+        POINT p{static_cast<LONG>(x), static_cast<LONG>(y)};
+        ScreenToClient(window_, &p);
+        if (const auto* hit = owner_->hit(p)) return give(hit->key(), value);
+        if (!owner_->compact() && owner_->layout_.scroll.contains(p.x / owner_->unit(), p.y / owner_->unit())) return child_.CopyTo(value);
+        *value = this;
+        AddRef();
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE GetFocus(IRawElementProviderFragment** value) override {
+        *value = nullptr;
+        if (!owner_ || ::GetFocus() != window_) return S_OK;
+        return give(owner_->at_.value_or(0), value);
+    }
     HRESULT STDMETHODCALLTYPE GetAdjacentFragment(NavigateDirection direction, IRawElementProviderFragment** value) override {
         *value = nullptr;
         if (direction == NavigateDirection_Parent) { *value = this; AddRef(); }
+        if (direction == NavigateDirection_NextSibling) return beside(0, true, value);
+        if (direction == NavigateDirection_PreviousSibling) return beside(0, false, value);
         return S_OK;
     }
     HRESULT STDMETHODCALLTYPE GetRuntimeIdPrefix(SAFEARRAY** value) override {
@@ -143,12 +243,75 @@ public:
 private:
     virtual ~EditorRoot() = default;
     LONG count_ = 1;
+    EditorWindow* owner_;
     HWND window_;
     std::wstring name_ = L"Enuncy, editor";
     ComPtr<IRawElementProviderFragment> child_;
 };
 
-// Nota embaixo da janela e consulta da correção. Só a aparência, sem receber cliques.
+EditorButton::EditorButton(EditorRoot* root, int key) : root_(root), key_(key) { root_->AddRef(); }
+EditorButton::~EditorButton() { root_->Release(); }
+const EditorWindow::Hit* EditorButton::hit() const {
+    if (const auto* owner = root_->owner())
+        for (const auto& hit : owner->layout_.hits) if (hit.key() == key_) return &hit;
+    return nullptr;
+}
+HRESULT EditorButton::GetPropertyValue(PROPERTYID id, VARIANT* value) {
+    VariantInit(value);
+    const auto* found = hit();
+    if (!found) return UIA_E_ELEMENTNOTAVAILABLE;
+    const auto* owner = root_->owner();
+    const auto flag = [&](bool on) { value->vt = VT_BOOL; value->boolVal = on ? VARIANT_TRUE : VARIANT_FALSE; };
+    if (id == UIA_NamePropertyId) { value->vt = VT_BSTR; value->bstrVal = SysAllocString(owner->name(*found).c_str()); }
+    if (id == UIA_ControlTypePropertyId) { value->vt = VT_I4; value->lVal = UIA_ButtonControlTypeId; }
+    if (id == UIA_IsEnabledPropertyId || id == UIA_IsKeyboardFocusablePropertyId) flag(found->enabled);
+    if (id == UIA_HasKeyboardFocusPropertyId) flag(owner->at_ == key_ && ::GetFocus() == owner->window_);
+    if (id == UIA_AcceleratorKeyPropertyId) {
+        const auto* keys = found->part == EditorWindow::Part::main ? L"Mouse 4, Ctrl+Espaço" : found->part == EditorWindow::Part::confirm ? L"Mouse 5, Ctrl+Enter" :
+            found->part != EditorWindow::Part::tool ? nullptr : found->index == 1 ? L"Ctrl+Z" : found->index == 2 ? L"Ctrl+Y" : nullptr;
+        if (keys) { value->vt = VT_BSTR; value->bstrVal = SysAllocString(keys); }
+    }
+    return S_OK;
+}
+HRESULT EditorButton::Navigate(NavigateDirection direction, IRawElementProviderFragment** value) {
+    *value = nullptr;
+    if (direction == NavigateDirection_Parent) { *value = root_; root_->AddRef(); }
+    if (direction == NavigateDirection_NextSibling) return root_->beside(key_, true, value);
+    if (direction == NavigateDirection_PreviousSibling) return root_->beside(key_, false, value);
+    return S_OK;
+}
+HRESULT EditorButton::GetRuntimeId(SAFEARRAY** value) {
+    const int parts[]{UiaAppendRuntimeId, 100 + key_};
+    *value = SafeArrayCreateVector(VT_I4, 0, 2);
+    for (LONG i = 0; *value && i < 2; ++i) SafeArrayPutElement(*value, &i, const_cast<int*>(&parts[i]));
+    return *value ? S_OK : E_OUTOFMEMORY;
+}
+HRESULT EditorButton::get_BoundingRectangle(UiaRect* value) {
+    *value = {};
+    if (const auto* found = hit()) {
+        const auto s = root_->owner()->unit();
+        POINT p{};
+        ClientToScreen(root_->owner()->window(), &p);
+        *value = {p.x + found->box.x * s, p.y + found->box.y * s, found->box.w * s, found->box.h * s};
+    }
+    return S_OK;
+}
+HRESULT EditorButton::SetFocus() {
+    const auto* found = hit();
+    if (!found || !found->enabled) return UIA_E_ELEMENTNOTENABLED;
+    root_->owner()->focus(key_);
+    return S_OK;
+}
+HRESULT EditorButton::get_FragmentRoot(IRawElementProviderFragmentRoot** value) { *value = root_; root_->AddRef(); return S_OK; }
+HRESULT EditorButton::Invoke() {
+    const auto* found = hit();
+    if (!found || !found->enabled) return UIA_E_ELEMENTNOTENABLED;
+    // O leitor de tela não espera o resultado.
+    PostMessageW(root_->owner()->window(), invoked, static_cast<WPARAM>(key_), 0);
+    return S_OK;
+}
+
+// Nota embaixo da janela, consulta da correção e aviso curto. Só a aparência, sem receber cliques.
 struct EditorWindow::Bubble {
     explicit Bubble(Kit& kit) : surface(kit) {}
     ~Bubble() { if (window) DestroyWindow(window); }
@@ -178,6 +341,7 @@ EditorWindow::EditorWindow() = default;
 EditorWindow::~EditorWindow() {
     note_.reset();
     consult_.reset();
+    toast_.reset();
     if (window_) DestroyWindow(window_);
     if (root_) { root_->detach(); root_->Release(); }
 }
@@ -196,8 +360,8 @@ bool EditorWindow::create(const Look& look, Options options) {
     RegisterClassW(&wc);
     window_ = CreateWindowExW(WS_EX_TOPMOST | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | (options.screen ? WS_EX_NOREDIRECTIONBITMAP : 0),
         window_class, L"Enuncy", WS_POPUP | WS_THICKFRAME, 0, 0, 1, 1, nullptr, nullptr, wc.hInstance, this);
-    if (!window_ || !kit_.create() || !box_.create(window_, kit_.writing(), options.typing)) return false;
-    root_ = new EditorRoot(window_);
+    if (!window_ || !kit_.create() || !box_.create(window_, kit_.writing(), synced)) return false;
+    root_ = new EditorRoot(this);
     root_->child(box_.provider(root_));
     motion_ = windows_motion();
     recolor();
@@ -318,7 +482,7 @@ void EditorWindow::measure() {
     RECT inner{std::lround(side * s), std::lround((top - 2) * s), std::lround((made.width - 50) * s), 0};
     inner.bottom = inner.top + std::lround(view_ * s);
     box_.area(inner);
-    const float content = text || options_.typing ? box_.content_height() / s + 10 : 42;
+    const float content = text ? box_.content_height() / s + 10 : 42;
     view_ = std::clamp(content, std::min(look_.height ? static_cast<float>(look_.height) : 72.f, cap), cap);
     inner.bottom = inner.top + std::lround(view_ * s);
     box_.area(inner);
@@ -418,12 +582,19 @@ void EditorWindow::adopt(const Scene& scene, bool moving) {
         settle_ = 0;
     }
     if (scene.mood != scene_.mood || !visible) root_->name(label(scene.mood));
-    const bool written = scene.text != scene_.text || box_.text() != scene.text;
-    const bool toned = written || words_.empty() || (scene.mood == Mood::transcribing) != (scene_.mood == Mood::transcribing);
+    // Uma edição feita aqui já está no controle, e só o rascunho mudou.
+    const bool written = box_.text() != scene.text, changed = written || scene.text != scene_.text;
+    std::vector<CHARRANGE> dim;
+    if (scene.mood == Mood::transcribing)
+        for (const auto& part : scene.provisional) dim.push_back({static_cast<LONG>(part.begin), static_cast<LONG>(part.end)});
+    const auto equal = [](const CHARRANGE& a, const CHARRANGE& b) { return a.cpMin == b.cpMin && a.cpMax == b.cpMax; };
+    // O que entra encostado em um trecho secundário herda a cor dele.
+    const bool toned = written || (changed && !dim.empty()) || !std::equal(dim.begin(), dim.end(), dimmed_.begin(), dimmed_.end(), equal);
     // Destaque e consulta ficam na mesma camada do texto, que só é refeita quando algo muda.
     if (scene.marks != scene_.marks || scene.consult != scene_.consult) stale_ = true;
     scene_ = scene;
-    if (written && !options_.typing) {
+    if (changed) spot_.reset();
+    if (written) {
         const auto fresh = box_.text(scene.text);
         std::erase_if(arrivals_, [&](const Arrival& a) { return a.end > fresh.cpMin; });
         // Só a prévia chega animada. O texto final toma o lugar dela sem chamar atenção.
@@ -443,19 +614,23 @@ void EditorWindow::adopt(const Scene& scene, bool moving) {
             }
         }
         stale_ = true;
-        spot_.reset();
     }
     if (toned) {
-        std::vector<CHARRANGE> dim;
-        if (scene.mood == Mood::transcribing)
-            for (const auto& part : scene.provisional) dim.push_back({static_cast<LONG>(part.begin), static_cast<LONG>(part.end)});
         box_.dim(dim);
+        dimmed_ = std::move(dim);
+        stale_ = true;
+    }
+    if (changed || words_.empty()) {
         const auto count = count_words(scene.text);
         words_ = count == 1 ? L"1 palavra" : std::to_wstring(count) + L" palavras";
         stale_ = true;
     }
     arrange(moving);
-    if (written && !options_.typing) {
+    // Durante a seleção com o mouse, o controle manda.
+    if (!selecting_) box_.select(static_cast<LONG>(scene.selection.begin), static_cast<LONG>(scene.selection.end), changed && !live() && GetFocus() == window_);
+    if (at_ && !chosen()) focus({});
+    announce();
+    if (written) {
         // O fim da prévia fica à vista enquanto a pessoa fala.
         if (live() && !scene.provisional.empty() && !compact()) {
             const auto edge_at = static_cast<WPARAM>(scene.provisional.back().end);
@@ -470,9 +645,14 @@ void EditorWindow::adopt(const Scene& scene, bool moving) {
     stale_ = stale_ || box_.dirty;
 }
 
-bool EditorWindow::show(const Scene& scene) {
+bool EditorWindow::show(const Scene& given) {
     if (!window_) return false;
+    auto scene = given;
+    if (!scene.consult || scene.consult != closed_) closed_.reset();
+    else scene.consult.reset();
     const bool visible = IsWindowVisible(window_) != FALSE;
+    // O ditado acabou. As teclas voltam ao programa de antes, mesmo com a despedida na tela.
+    if (scene.rest || scene.fleeting) leave();
     if (scene.rest) {
         // A despedida termina sozinha.
         if (visible && !leave_) hide();
@@ -519,7 +699,12 @@ void EditorWindow::hide() {
     down_.reset();
     spot_.reset();
     inside_ = tip_ = false;
+    selecting_ = false;
+    copied_.reset();
+    closed_.reset();
     if (grip_) { grip_ = 0; ReleaseCapture(); }
+    leave();
+    at_.reset();
     ShowWindow(window_, SW_HIDE);
     bubbles(false);
     if (timer_) KillTimer(window_, frame_timer);
@@ -527,7 +712,9 @@ void EditorWindow::hide() {
     scene_ = {};
     history_.clear();
     words_.clear();
-    if (!options_.typing) box_.text(L"");
+    dimmed_.clear();
+    told_.clear();
+    box_.text(L"");
     layer_.Reset();
     // Na próxima abertura, o quadro antigo não pode aparecer por um instante.
     if (options_.screen && !broken_)
@@ -535,10 +722,10 @@ void EditorWindow::hide() {
 }
 
 bool EditorWindow::restless() const {
-    if (leave_ || sliding_ || !arrivals_.empty() || live() || scene_.mood == Mood::transcribing || scene_.mood == Mood::reviewing) return true;
+    if (leave_ || copied_ || sliding_ || !arrivals_.empty() || live() || scene_.mood == Mood::transcribing || scene_.mood == Mood::reviewing) return true;
     const auto close_to = [](float a, float b) { return std::abs(a - b) < .004f; };
     const bool main = over_ && over_->part == Part::main && over_->enabled, ok = over_ && over_->part == Part::confirm && over_->enabled;
-    return !close_to(settle_, history_.size() > 4 ? 1.f : 0.f) || !close_to(swing_, 0) || !close_to(warm_, inside_ ? 1.f : 0.f) ||
+    return !close_to(settle_, history_.size() > 4 ? 1.f : 0.f) || !close_to(swing_, 0) || !close_to(warm_, awake() ? 1.f : 0.f) ||
         !close_to(stroke_, main ? 1.f : 0.f) || !close_to(lift_, ok ? 1.f : 0.f);
 }
 void EditorWindow::animate() {
@@ -573,13 +760,13 @@ void EditorWindow::tick() {
     if (motion_) {
         settle_ = toward(settle_, live() || history_.size() <= 4 ? 0.f : 1.f, .09f, passed);
         swing_ = toward(swing_, recording ? .05f + level_ : scene_.mood == Mood::opening ? .05f : 0.f, .25f, passed);
-        warm_ = toward(warm_, inside_ ? 1.f : 0.f, .15f, passed);
+        warm_ = toward(warm_, awake() ? 1.f : 0.f, .15f, passed);
         stroke_ = toward(stroke_, main ? 1.f : 0.f, .18f, passed);
         lift_ = toward(lift_, ok ? 1.f : 0.f, .25f, passed);
     } else {
         settle_ = live() || history_.size() <= 4 ? 0.f : 1.f;
         swing_ = recording ? .05f + level_ : scene_.mood == Mood::opening ? .05f : 0.f;
-        warm_ = inside_ ? 1.f : 0.f;
+        warm_ = awake() ? 1.f : 0.f;
         stroke_ = main ? 1.f : 0.f;
         lift_ = ok ? 1.f : 0.f;
     }
@@ -587,6 +774,11 @@ void EditorWindow::tick() {
     const auto before = arrivals_.size();
     std::erase_if(arrivals_, [&](const Arrival& a) { return time - a.start > 1.1; });
     if (before) stale_ = true;
+    if (copied_) {
+        const double age = time - *copied_;
+        if (age > toast_stay + toast_move) copied_.reset();
+        if (!copied_ || age < toast_move + .05 || age > toast_stay) bubbles(true);
+    }
     present();
     if (!restless()) {
         KillTimer(window_, frame_timer);
@@ -640,6 +832,13 @@ void EditorWindow::paint(ID2D1DeviceContext* target, double time) {
         paint_bottom(pen);
         paint_drafts(pen);
     }
+    if (const auto* found = GetFocus() == window_ ? chosen() : nullptr) {
+        // Contorno de 2, afastado 2 do botão.
+        const auto& b = found->box;
+        const float round = found->part == Part::main || found->part == Part::confirm ? 15.f : found->part == Part::card ? 12.f : 11.f;
+        target->DrawRoundedRectangle({{b.x - 3, b.y - 3, b.x + b.w + 3, b.y + b.h + 3}, round, round},
+                                     pen.brush(tint(palette_.contrast ? palette_.ink : palette_.blue)).Get(), 2);
+    }
     if (palette_.contrast) {
         const auto ink = pen.brush(tint(palette_.ink));
         target->DrawRectangle({1, 1, layout_.width - 1, layout_.height - 1}, ink.Get(), 2);
@@ -672,7 +871,8 @@ void EditorWindow::paint_top(Pen& pen) {
         const float opacity = on ? shown_at : shown_at * .4f;
         if (over) pen.fill(box, tint(p.button), 8);
         const auto color = tint(i == 0 && scene_.review ? p.blue : over ? p.ink : p.dim, opacity);
-        pen.icon(glyphs[i], box.x + 8, box.y + 7, 20, color);
+        const bool done = i == 3 && copied_ && now() - *copied_ < tick_stay;
+        pen.icon(done ? Glyph::check : glyphs[i], box.x + 8, box.y + 7, 20, color);
         if (i == 0 && !scene_.review) {
             const float cx = box.x + 18, cy = box.y + 17, half = 12 * .7071f;
             pen.line(cx - half, cy - half, cx + half, cy + half, color, 1.8f);
@@ -874,13 +1074,14 @@ void EditorWindow::paint_layer(ID2D1DeviceContext* target, double time) {
     layer_->Clear(D2D1_COLOR_F{});
     const auto& area = box_.area();
     layer_->PushAxisAlignedClip({area.left - 4 * s, static_cast<float>(area.top), area.right + 4 * s, static_cast<float>(area.bottom)}, D2D1_ANTIALIAS_MODE_ALIASED);
-    if (scene_.text.empty() && !options_.typing) {
+    if (scene_.text.empty()) {
         Pen pen(kit_, layer_.Get());
         layer_->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
         layer_->SetTransform(scaled(s));
         pen.text(L"Comece a falar", {side, top, 300, 32}, {Face::text, 20}, tint(palette_.dim));
         layer_->SetTransform(D2D1::Matrix3x2F::Identity());
-        box_.dirty = false;
+        box_.look();
+        box_.draw(layer_.Get());
     } else {
         box_.look();
         // Realces ficam atrás das letras.
@@ -1066,7 +1267,7 @@ void EditorWindow::bubbles(bool visible) {
         SetWindowPos(bubble->window, HWND_TOPMOST, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOACTIVATE | SWP_SHOWWINDOW);
         if (options_.screen) bubble->surface.present(r.right - r.left, r.bottom - r.top, bubble->paint);
     };
-    const bool noted = scene_.note && !compact();
+    const bool told = copied_ && !compact(), noted = scene_.note && !compact() && !told;
     float note_width = 0;
     if (noted) {
         const auto& note = *scene_.note;
@@ -1085,6 +1286,18 @@ void EditorWindow::bubbles(bool visible) {
             pen.fill({x, 41, wide, 1}, ink);
         }
         pen.fill({16, 64, note_width - 34, 2}, tint(palette_.live));
+    });
+
+    const std::wstring said = L"Texto copiado";
+    const float room = told ? kit_.width(said, status_type) + 32 : 0;
+    prepare(toast_, told, room, 42, 14, to_.right - std::lround((16 + room) * s), to_.bottom, to_.top, 10, [this, said, room](Pen& pen) {
+        const double age = copied_ ? now() - *copied_ : 0;
+        const auto in = static_cast<float>(!motion_ || frozen_ ? 1 : spring(age / toast_move) * (1 - spring((age - toast_stay) / toast_move)));
+        const Box box{0, -14 * (1 - in), room, 42};
+        pen.fade(box, in);
+        pen.fill(box, tint(palette_.inverse), 10);
+        pen.text(said, box, status_type, tint(palette_.inverted), true);
+        pen.solid();
     });
 
     const bool consulted = scene_.consult && !compact() && scene_.consult->mark < scene_.marks.size();
@@ -1182,7 +1395,7 @@ void EditorWindow::hover(POINT point, bool inside) {
         if (settled && !over_ && layout_.wave.contains(x, y)) {
             spot_ = word(std::clamp((x - 24) / (layout_.wave.w - 48), 0.f, 1.f));
             tip_ = spot_.has_value();
-        } else if (settled && !over_ && layout_.scroll.contains(x, y) && !options_.typing) {
+        } else if (settled && !over_ && layout_.scroll.contains(x, y)) {
             const auto at = box_.character({point.x, point.y - shift_});
             if (at < static_cast<LONG>(scene_.text.size())) spot_ = word((at + .5f) / scene_.text.size());
         }
@@ -1222,8 +1435,203 @@ void EditorWindow::press(const Hit& found) {
     case Part::confirm: send(Command::confirm); break;
     case Part::card: if (scene_.card) send(scene_.card->command); break;
     case Part::mini: case Part::alert: toggle(); break;
+    case Part::tool:
+        if (found.index == 1) send(Command::undo);
+        else if (found.index == 2) send(Command::redo);
+        else if (found.index == 3) copy({0, scene_.text.size()});
+        break;
     default: break;
     }
+}
+
+void EditorWindow::enter() {
+    if (!IsWindowVisible(window_) || scene_.fleeting) return;
+    if (compact()) toggle();
+    focus({});
+}
+void EditorWindow::focus(std::optional<int> key) {
+    if (const auto front = options_.front(); front != window_ && IsWindowVisible(window_)) {
+        // Ajustar o botão com a janela atrás não pode trazê-la para a frente.
+        if (at_ && !key && GetFocus() != window_) { at_.reset(); return; }
+        origin_ = front;
+        owner_process_ = 0;
+        GetWindowThreadProcessId(front, &owner_process_);
+        options_.raise(window_);
+    }
+    at_ = key;
+    if (GetFocus() != window_) SetFocus(window_);
+    // Com o foco em um botão, o texto não pode dizer ao leitor de tela que ainda está com ele.
+    else box_.send(at_ ? WM_KILLFOCUS : WM_SETFOCUS);
+    box_.focus(!at_);
+    if (UiaClientsAreListening()) {
+        ComPtr<IRawElementProviderFragment> element;
+        ComPtr<IRawElementProviderSimple> simple;
+        if (SUCCEEDED(root_->give(at_.value_or(0), &element)) && element && SUCCEEDED(element.As(&simple)))
+            UiaRaiseAutomationEvent(simple.Get(), UIA_AutomationFocusChangedEventId);
+    }
+    stale_ = true;
+    InvalidateRect(window_, nullptr, FALSE);
+    animate();
+}
+void EditorWindow::leave() {
+    const auto back = std::exchange(origin_, nullptr);
+    if (options_.front() != window_ || !back) return;
+    DWORD process = 0;
+    // O número de uma janela fechada pode ser reaproveitado por outro programa.
+    if (IsWindowVisible(back) && !IsIconic(back) && GetWindowThreadProcessId(back, &process) && process == owner_process_) options_.raise(back);
+}
+bool EditorWindow::dismiss() {
+    if (!scene_.consult) return false;
+    closed_ = std::exchange(scene_.consult, std::nullopt);
+    stale_ = true;
+    bubbles(IsWindowVisible(window_) != FALSE);
+    InvalidateRect(window_, nullptr, FALSE);
+    return true;
+}
+
+void EditorWindow::settle() {
+    if (settling_ || !root_ || scene_.rest) return;
+    settling_ = true;
+    if (const auto change = box_.take()) {
+        const auto range = to_document(scene_, {static_cast<std::size_t>(change->begin), static_cast<std::size_t>(change->end)});
+        if (!scene_.editable || !edit || !edit(range, change->text, true)) {
+            // O rascunho não aceitou. A tela volta ao que ele tem.
+            box_.text(scene_.text);
+            box_.dim(dimmed_);
+            box_.select(static_cast<LONG>(scene_.selection.begin), static_cast<LONG>(scene_.selection.end), true);
+            stale_ = true;
+        }
+    }
+    const auto at = box_.selection();
+    if (const Range now{static_cast<std::size_t>(at.cpMin), static_cast<std::size_t>(at.cpMax)}; now != scene_.selection) {
+        scene_.selection = now;
+        if (pick) pick(to_document(scene_, now));
+    }
+    settling_ = false;
+    if (box_.dirty || stale_) InvalidateRect(window_, nullptr, FALSE);
+}
+bool EditorWindow::put(std::wstring_view value, bool typed) {
+    settle();
+    const auto at = box_.selection();
+    return scene_.editable && edit && edit(to_document(scene_, {static_cast<std::size_t>(at.cpMin), static_cast<std::size_t>(at.cpMax)}), value, typed);
+}
+bool EditorWindow::copy(Range part) {
+    if (!copy_text(window_, excerpt(scene_, part))) return false;
+    copied_ = now();
+    root_->tell(L"Texto copiado");
+    bubbles(true);
+    InvalidateRect(window_, nullptr, FALSE);
+    animate();
+    return true;
+}
+
+std::vector<const EditorWindow::Hit*> EditorWindow::stops(bool all) const {
+    std::vector<const Hit*> list;
+    for (const auto& h : layout_.hits) if (all || h.enabled) list.push_back(&h);
+    return list;
+}
+const EditorWindow::Hit* EditorWindow::chosen() const {
+    if (at_) for (const auto& h : layout_.hits) if (h.key() == *at_ && h.enabled) return &h;
+    return nullptr;
+}
+std::wstring EditorWindow::name(const Hit& hit) const {
+    constexpr const wchar_t* tools[]{L"Revisão automática", L"Desfazer", L"Refazer", L"Copiar", L"Novo rascunho", L"Rascunhos"};
+    switch (hit.part) {
+    case Part::main: return action(scene_.mood);
+    case Part::confirm: return L"Confirmar";
+    case Part::mini: return compact() ? L"Mostrar o texto" : L"Só o indicador";
+    case Part::alert: return L"Há um aviso. Abrir para ver";
+    case Part::card: return scene_.card ? scene_.card->button : L"";
+    case Part::tool: return tools[hit.index];
+    default: return L"";
+    }
+}
+void EditorWindow::step(bool back) {
+    std::vector<std::optional<int>> order;
+    for (const auto* h : stops(false)) {
+        if (!compact() && h->part != Part::tool && h->part != Part::mini && std::find(order.begin(), order.end(), std::nullopt) == order.end()) order.push_back({});
+        order.push_back(h->key());
+    }
+    // Com tudo desligado abaixo do texto, ele ainda faz parte da volta.
+    if (!compact() && std::find(order.begin(), order.end(), std::nullopt) == order.end()) order.push_back({});
+    if (order.empty()) return;
+    const auto at = std::find(order.begin(), order.end(), at_);
+    const auto size = order.size(), now = at == order.end() ? size - 1 : static_cast<std::size_t>(at - order.begin());
+    focus(order[(now + (back ? size - 1 : 1)) % size]);
+}
+// Avisa o leitor de tela só do que mudou.
+void EditorWindow::announce() {
+    std::vector<std::pair<int, std::wstring>> now;
+    for (const auto* h : stops(true)) now.push_back({h->key(), name(*h) + (h->enabled ? L"" : L"\n")});
+    if (now == told_) return;
+    const auto old = std::exchange(told_, now);
+    if (!UiaClientsAreListening()) return;
+    const bool same = std::equal(old.begin(), old.end(), now.begin(), now.end(), [](const auto& a, const auto& b) { return a.first == b.first; });
+    if (!same) {
+        int id[]{UiaAppendRuntimeId, 1};
+        UiaRaiseStructureChangedEvent(root_, StructureChangeType_ChildrenInvalidated, id, 2);
+        return;
+    }
+    for (std::size_t i = 0; i < now.size(); ++i) {
+        if (old[i] == now[i]) continue;
+        ComPtr<IRawElementProviderFragment> element;
+        ComPtr<IRawElementProviderSimple> simple;
+        root_->give(now[i].first, &element);
+        if (FAILED(element.As(&simple))) continue;
+        for (const auto id : {UIA_NamePropertyId, UIA_IsEnabledPropertyId}) {
+            VARIANT before, after;
+            VariantInit(&before);
+            if (SUCCEEDED(simple->GetPropertyValue(id, &after))) UiaRaiseAutomationPropertyChangedEvent(simple.Get(), id, before, after);
+            VariantClear(&after);
+        }
+    }
+}
+
+bool EditorWindow::command(WPARAM key) {
+    const auto held = [](int code) { return GetKeyState(code) < 0; };
+    const bool shift = held(VK_SHIFT);
+    // AltGr chega como Ctrl e Alt juntos, e escreve caracteres.
+    const bool control = held(VK_CONTROL) && !held(VK_MENU);
+    const auto request = [&](Command value) { if (ask) ask(value, scene_.generation); };
+    const auto selected = [&] {
+        const auto at = box_.selection();
+        return Range{static_cast<std::size_t>(at.cpMin), static_cast<std::size_t>(at.cpMax)};
+    };
+    const auto cut = [&] { if (scene_.editable && !at_ && !compact() && copy(selected())) put(L"", false); };
+    const auto paste = [&] { if (scene_.editable && !at_ && !compact()) if (const auto value = paste_text(window_)) put(*value, false); };
+    if (key == VK_TAB && !control) { step(shift); return true; }
+    // Com a tecla de cancelar em uso, o Esc nem chega aqui. O host pergunta por dismiss antes.
+    if (key == VK_ESCAPE) { dismiss(); return true; }
+    if (control) {
+        switch (key) {
+        case 'Z': request(shift ? Command::redo : Command::undo); return true;
+        case 'Y': request(Command::redo); return true;
+        case 'C': case VK_INSERT: copy(selected()); return true;
+        case 'X': cut(); return true;
+        case 'V': paste(); return true;
+        case 'A': box_.select(0, static_cast<LONG>(box_.text().size()), false); settle(); return true;
+        case VK_SPACE: case VK_RETURN: {
+            const auto part = key == VK_SPACE ? Part::main : Part::confirm;
+            for (const auto* h : stops(false)) if (h->part == part) { press(*h); break; }
+            return true;
+        }
+        case VK_LEFT: case VK_RIGHT: case VK_UP: case VK_DOWN: case VK_HOME: case VK_END: break;
+        case VK_BACK: case VK_DELETE: return at_ || compact() || !scene_.editable;
+        case VK_CONTROL: return false;
+        // Ctrl+B, Ctrl+1 e outros atalhos do controle mudariam a formatação.
+        default: return true;
+        }
+        return at_ || compact();
+    }
+    if (const auto* found = chosen()) {
+        if (key == VK_RETURN || key == VK_SPACE) press(Hit(*found));
+        return true;
+    }
+    if (compact()) return true;
+    if (shift && key == VK_INSERT) { paste(); return true; }
+    if (shift && key == VK_DELETE) { cut(); return true; }
+    if (key == VK_RETURN) { put(L"\n", true); return true; }
+    return !scene_.editable && (key == VK_BACK || key == VK_DELETE);
 }
 
 // O laço modal do Windows ativaria a janela. Arrastar e redimensionar são próprios.
@@ -1336,11 +1744,25 @@ LRESULT EditorWindow::handle(UINT message, WPARAM w, LPARAM l) {
             }
             return 0;
         }
-        if (!options_.typing) return 0;
-        // Só em bancada, até D5.
-        if (GetForegroundWindow() != window_) SetForegroundWindow(window_);
-        SetFocus(window_);
-        return box_.send(message, w, l);
+        // Só o clique no texto ou na linha do tempo toma o foco.
+        const float x = p.x / unit(), y = (p.y - shift_) / unit();
+        if (compact() || scene_.fleeting || !edit) return 0;
+        if (layout_.wave.contains(x, y)) {
+            // Clicar na linha põe o cursor no fim da palavra apontada.
+            hover(p, true);
+            if (!spot_) return 0;
+            const auto end = spot_->end;
+            enter();
+            box_.select(end, end, true);
+            settle();
+        } else if (layout_.scroll.contains(x, y)) {
+            slide(1e18);
+            enter();
+            selecting_ = true;
+            box_.send(message, w, l);
+            settle();
+        }
+        return 0;
     }
     case WM_MOUSEMOVE:
         if (grip_) {
@@ -1350,8 +1772,13 @@ LRESULT EditorWindow::handle(UINT message, WPARAM w, LPARAM l) {
             return 0;
         }
         track(0);
+        if (selecting_) {
+            box_.send(message, w, l);
+            settle();
+            return 0;
+        }
         hover(client(false), true);
-        return options_.typing && !down_ ? box_.send(message, w, l) : 0;
+        return 0;
     case WM_LBUTTONUP:
         if (grip_) {
             ReleaseCapture();
@@ -1364,8 +1791,17 @@ LRESULT EditorWindow::handle(UINT message, WPARAM w, LPARAM l) {
             if (found && found->part == chosen.part && found->index == chosen.index && found->enabled) press(chosen);
             return 0;
         }
-        return options_.typing ? box_.send(message, w, l) : 0;
+        if (selecting_) {
+            box_.send(message, w, l);
+            settle();
+            selecting_ = false;
+        }
+        return 0;
     case WM_CAPTURECHANGED:
+        if (selecting_) {
+            box_.send(message, w, l);
+            selecting_ = false;
+        }
         if (grip_) {
             grip_ = 0;
             if (!(look_ == before_) && keep) keep(look_);
@@ -1396,7 +1832,8 @@ LRESULT EditorWindow::handle(UINT message, WPARAM w, LPARAM l) {
             GetCursorPos(&p);
             ScreenToClient(window_, &p);
             const auto* found = hit(p);
-            SetCursor(LoadCursorW(nullptr, found && found->enabled ? IDC_HAND : IDC_ARROW));
+            const bool words = !found && !compact() && layout_.scroll.contains(p.x / unit(), (p.y - shift_) / unit());
+            SetCursor(LoadCursorW(nullptr, words ? IDC_IBEAM : found && found->enabled ? IDC_HAND : IDC_ARROW));
             return TRUE;
         }
         return standard();
@@ -1413,12 +1850,15 @@ LRESULT EditorWindow::handle(UINT message, WPARAM w, LPARAM l) {
         if (static_cast<long>(l) == UiaRootObjectId) return UiaReturnRawElementProvider(window_, w, l, root_);
         return standard();
     case WM_SETFOCUS:
-        box_.focus(true);
-        box_.send(message, w, l);
+        box_.focus(!at_);
+        if (!at_) box_.send(message, w, l);
+        animate();
         return 0;
     case WM_KILLFOCUS:
         box_.send(message, w, l);
         box_.focus(false);
+        InvalidateRect(window_, nullptr, FALSE);
+        animate();
         return 0;
     case WM_ERASEBKGND: return 1;
     case WM_PAINT: {
@@ -1429,6 +1869,12 @@ LRESULT EditorWindow::handle(UINT message, WPARAM w, LPARAM l) {
         return 0;
     }
     case WM_CLOSE: return 0;
+    case synced:
+        settle();
+        return 0;
+    case invoked:
+        for (const auto* h : stops(false)) if (h->key() == static_cast<int>(w)) { press(Hit(*h)); break; }
+        return 0;
     case WM_DESTROY:
         UiaReturnRawElementProvider(window_, 0, 0, nullptr);
         return 0;
@@ -1441,17 +1887,28 @@ LRESULT EditorWindow::handle(UINT message, WPARAM w, LPARAM l) {
     case WM_KEYDOWN: case WM_KEYUP: case WM_CHAR: case WM_DEADCHAR: case WM_SYSKEYDOWN: case WM_SYSKEYUP: case WM_SYSCHAR:
     case WM_UNICHAR: case WM_IME_STARTCOMPOSITION: case WM_IME_COMPOSITION: case WM_IME_ENDCOMPOSITION: case WM_IME_NOTIFY: case WM_IME_CHAR:
     case WM_IME_REQUEST: case WM_IME_SETCONTEXT: case WM_IME_SELECT: {
-        if (!options_.typing) return standard();
-        if (message == WM_KEYDOWN) received = Clock::now();
-        LRESULT result = 0;
-        const int edits = box_.changes;
-        const bool used = box_.route(message, w, l, result);
-        if (box_.changes != edits) {
-            measure();
-            if (const auto next = destined(); !EqualRect(&next, &to_)) arrange(true);
-            animate();
+        if (message == WM_KEYDOWN) {
+            received = Clock::now();
+            if (command(w)) {
+                // A letra desta tecla já foi traduzida e não pode chegar ao texto.
+                for (MSG extra{}; PeekMessageW(&extra, window_, WM_CHAR, WM_DEADCHAR, PM_REMOVE);) {}
+                return 0;
+            }
         }
-        if (box_.dirty) InvalidateRect(window_, nullptr, FALSE);
+        const bool writes = message == WM_CHAR || message == WM_UNICHAR || message == WM_IME_STARTCOMPOSITION || message == WM_IME_COMPOSITION || message == WM_IME_CHAR;
+        if (writes && (!scene_.editable || at_ || compact())) return 0;
+        // Apagar e quebrar a linha já foram atendidos pela tecla.
+        if (message == WM_CHAR && (w < 32 || w == 127)) return 0;
+        LRESULT result = 0;
+        // Um emoji chega em duas mensagens e entra de uma vez. Metade dele não é texto.
+        if (message == WM_CHAR && IS_HIGH_SURROGATE(w)) { half_ = static_cast<wchar_t>(w); return 0; }
+        const auto half = std::exchange(half_, L'\0');
+        if (message == WM_CHAR && IS_LOW_SURROGATE(w)) {
+            if (!half) return 0;
+            box_.route(message, half, l, result);
+        }
+        const bool used = box_.route(message, w, l, result);
+        settle();
         return used ? result : standard();
     }
     default:

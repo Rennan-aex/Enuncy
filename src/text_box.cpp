@@ -43,10 +43,10 @@ void TextBox::formats() {
     paragraph_.dySpaceAfter = 210;
 }
 
-bool TextBox::create(HWND window, IDWriteFactory* writing, bool editable) {
+bool TextBox::create(HWND window, IDWriteFactory* writing, UINT synced) {
     window_ = window;
     writing_ = writing;
-    editable_ = editable;
+    synced_ = synced;
     formats();
     // Fica carregada até o processo sair. O provedor de acessibilidade pode sobreviver à janela.
     const auto library = LoadLibraryExW(L"msftedit.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
@@ -56,7 +56,7 @@ bool TextBox::create(HWND window, IDWriteFactory* writing, bool editable) {
     const auto* id = reinterpret_cast<const GUID*>(GetProcAddress(library, "IID_ITextServices2"));
     if (FAILED(unknown->QueryInterface(id ? *id : text_services2, reinterpret_cast<void**>(services_.GetAddressOf()))) ||
         FAILED(unknown.As(&document_))) return false;
-    if (editable) send(EM_SETEDITSTYLE, SES_USECTF | SES_NOFOCUSLINKNOTIFY, SES_USECTF);
+    send(EM_SETEDITSTYLE, SES_USECTF | SES_NOFOCUSLINKNOTIFY, SES_USECTF);
     // Seleção opaca, com a cor de texto própria. O padrão mistura a cor com a do fundo.
     constexpr LPARAM extended = SES_EX_NOACETATESELECTION | SES_EX_USEMOUSEWPARAM;
     send(EM_SETEDITSTYLEEX, extended, extended);
@@ -65,6 +65,9 @@ bool TextBox::create(HWND window, IDWriteFactory* writing, bool editable) {
     send(EM_SETUNDOLIMIT, 0);
     services_->OnTxInPlaceActivate(&area_);
     services_->TxSetText(L"");
+    edited_ = false;
+    // Sem nome próprio, o leitor de tela anuncia "RichEdit Control".
+    send(EM_SETUIANAME, 0, reinterpret_cast<LPARAM>(L"Texto do ditado"));
     send(EM_SETPARAFORMAT, 0, reinterpret_cast<LPARAM>(&paragraph_));
     scale(dpi_);
     return true;
@@ -79,7 +82,7 @@ HRESULT TextBox::TxGetExtent(LPSIZEL extent) {
 }
 
 HRESULT TextBox::TxGetPropertyBits(DWORD mask, DWORD* bits) {
-    *bits = mask & (TXTBIT_RICHTEXT | TXTBIT_MULTILINE | TXTBIT_WORDWRAP | TXTBIT_D2DDWRITE);
+    *bits = mask & (TXTBIT_RICHTEXT | TXTBIT_MULTILINE | TXTBIT_WORDWRAP | TXTBIT_D2DDWRITE | TXTBIT_DISABLEDRAG);
     return S_OK;
 }
 
@@ -117,7 +120,67 @@ LRESULT TextBox::send(UINT message, WPARAM w, LPARAM l) {
 }
 bool TextBox::route(UINT message, WPARAM w, LPARAM l, LRESULT& result) {
     // S_FALSE e S_MSG_KEY_IGNORED devolvem a mensagem ao Windows.
-    return services_ && services_->TxSendMessage(message, w, l, &result) == S_OK;
+    routing_ = true;
+    const bool used = services_ && services_->TxSendMessage(message, w, l, &result) == S_OK;
+    routing_ = false;
+    return used;
+}
+HRESULT TextBox::TxNotify(DWORD code, void*) {
+    if (code != EN_CHANGE || writing_text_) return S_OK;
+    ++changes;
+    edited_ = true;
+    if (!routing_) PostMessageW(window_, synced_, 0, 0);
+    return S_OK;
+}
+
+CHARRANGE TextBox::selection() {
+    CHARRANGE range{};
+    send(EM_EXGETSEL, 0, reinterpret_cast<LPARAM>(&range));
+    // O controle tem uma marca de parágrafo a mais no fim.
+    const auto size = static_cast<LONG>(text_.size());
+    return {std::clamp(range.cpMin, 0L, size), std::clamp(range.cpMax, 0L, size)};
+}
+void TextBox::select(LONG begin, LONG end, bool reveal) {
+    const auto now = selection();
+    const LONG at = scroll();
+    if (now.cpMin != begin || now.cpMax != end) {
+        CHARRANGE range{begin, end};
+        send(EM_EXSETSEL, 0, reinterpret_cast<LPARAM>(&range));
+        dirty = true;
+    }
+    if (reveal) send(EM_SCROLLCARET);
+    else scroll(at);
+}
+
+std::optional<TextBox::Edit> TextBox::take() {
+    if (!edited_) return {};
+    edited_ = false;
+    ComPtr<ITextRange> all;
+    BSTR raw = nullptr;
+    if (FAILED(document_->Range(0, tomForward, &all)) || FAILED(all->GetText(&raw))) return {};
+    std::wstring value(raw ? raw : L"", SysStringLen(raw));
+    SysFreeString(raw);
+    if (!value.empty() && value.back() == L'\r') value.pop_back();
+    for (auto& c : value) if (c == L'\r' || c == L'\v') c = L'\n';
+    if (value == text_) return {};
+    CHARRANGE caret{};
+    send(EM_EXGETSEL, 0, reinterpret_cast<LPARAM>(&caret));
+    // A mudança termina no cursor. Sem isto, uma letra repetida pareceria digitada no fim da repetição.
+    const auto stop = std::clamp<std::size_t>(caret.cpMax, 0, value.size());
+    auto last = value.size() - stop;
+    if (last > text_.size() || value.compare(stop, last, text_, text_.size() - last, last) != 0) {
+        last = 0;
+        const auto least = std::min(value.size(), text_.size());
+        while (last < least && value[value.size() - 1 - last] == text_[text_.size() - 1 - last]) ++last;
+    }
+    if (last && IS_LOW_SURROGATE(value[value.size() - last])) --last;
+    const auto least = std::min(value.size(), text_.size()) - last;
+    std::size_t first = 0;
+    while (first < least && value[first] == text_[first]) ++first;
+    if (first && IS_HIGH_SURROGATE(value[first - 1])) --first;
+    Edit edit{static_cast<LONG>(first), static_cast<LONG>(text_.size() - last), value.substr(first, value.size() - last - first)};
+    text_ = std::move(value);
+    return edit;
 }
 
 void TextBox::colors(const TextColors& value) {
@@ -157,7 +220,9 @@ CHARRANGE TextBox::text(const std::wstring& value) {
     ComPtr<ITextRange> range;
     if (document_ && SUCCEEDED(document_->Range(static_cast<long>(first), static_cast<long>(text_.size() - last), &range))) {
         const auto raw = SysAllocStringLen(piece.data(), static_cast<UINT>(piece.size()));
+        writing_text_ = true;
         range->SetText(raw);
+        writing_text_ = false;
         SysFreeString(raw);
     }
     text_ = value;
@@ -171,16 +236,16 @@ void TextBox::dim(const std::vector<CHARRANGE>& ranges) {
         ComPtr<ITextFont> font;
         if (document_ && SUCCEEDED(document_->Range(begin, end, &range)) && SUCCEEDED(range->GetFont(&font))) font->SetForeColor(value);
     };
+    writing_text_ = true;
     paint(0, static_cast<LONG>(text_.size()) + 1, colors_.ink);
     for (const auto& r : ranges) paint(r.cpMin, r.cpMax, colors_.dim);
+    writing_text_ = false;
     dirty = true;
 }
 
 LONG TextBox::content_height() {
     POINTL first{}, last{};
-    auto end = static_cast<long>(text_.size());
-    ComPtr<ITextRange> all;
-    if (editable_ && SUCCEEDED(document_->Range(0, tomForward, &all))) all->GetEnd(&end);
+    const auto end = static_cast<LPARAM>(text_.size());
     send(EM_POSFROMCHAR, reinterpret_cast<WPARAM>(&first), 0);
     send(EM_POSFROMCHAR, reinterpret_cast<WPARAM>(&last), end);
     return last.y - first.y + std::lround(32 * unit());
@@ -239,7 +304,7 @@ void TextBox::draw(ID2D1RenderTarget* target) {
     RECTL bounds{area_.left, area_.top, area_.right, area_.bottom};
     services_->TxDrawD2D(target, &bounds, nullptr, TXTVIEW_ACTIVE);
     emoji(target);
-    if (caret_visible_ && focused_ && editable_) {
+    if (caret_visible_ && focused_) {
         ComPtr<ID2D1SolidColorBrush> live;
         target->CreateSolidColorBrush(color(colors_.caret), &live);
         const auto left = static_cast<float>(caret_.left);

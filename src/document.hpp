@@ -39,7 +39,8 @@ public:
 
     bool select(Range range);
     // Edição da pessoa. Um destaque tocado por dentro deixa de existir.
-    bool replace(Range range, std::wstring_view text);
+    // Com typed, letras digitadas ou apagadas em sequência formam um só passo de desfazer, palavra por palavra.
+    bool replace(Range range, std::wstring_view text, bool typed = false);
     // Troca tudo. Os lugares reservados vão para o fim e ficam fechados até reopen.
     bool rewrite(std::wstring_view text);
 
@@ -82,6 +83,8 @@ private:
     std::vector<Slot>::iterator find(std::uint64_t slot);
     void commit(Range range, std::wstring text, Range selection, std::vector<Slot> slots,
                 std::vector<Highlight> added = {});
+    // Junta o último passo ao anterior, se os dois forem a mesma sequência de teclas.
+    void join();
     std::vector<Highlight> splice(Range range, const std::wstring& text);
     void exchange(std::size_t begin, Side& from, const Side& to);
 
@@ -90,6 +93,8 @@ private:
     std::vector<Highlight> highlights_;
     std::vector<Slot> slots_;
     std::vector<Change> done_, undone_;
+    // O último passo ainda pode receber a tecla seguinte.
+    bool flowing_ = false;
     std::uint64_t next_ = 1;
 };
 } // namespace enuncy

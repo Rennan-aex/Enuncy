@@ -4,6 +4,8 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
+#include <exception>
 
 using namespace enuncy;
 #define CHECK(expr) do { if (!(expr)) { \
@@ -90,6 +92,46 @@ int words() {
     CHECK(stitch(L"o pedreiro disse que a janela", L"depois a tinta secou bem") == L"o pedreiro disse que a janela … depois a tinta secou bem");
     // Uma sequência maior antiga perde para uma igual mais nova.
     CHECK(stitch(L"um dois três quatro um dois", L"um dois cinco") == L"um dois três quatro um dois cinco");
+    return 0;
+}
+
+// Posições da tela e do rascunho com uma prévia no meio, e o que se copia.
+int places() {
+    Scene scene;
+    // Rascunho "um tres", com a prévia " dois" na posição 2 e " fim" no final.
+    scene.text = L"um dois tres fim";
+    scene.insets = {{{2, 7}, 2}, {{12, 16}, 7}};
+    CHECK(to_document(scene, {0, 2}) == (Range{0, 2}) && to_document(scene, {4, 5}) == (Range{2, 2}));
+    CHECK(to_document(scene, {7, 12}) == (Range{2, 7}) && to_document(scene, {13, 16}) == (Range{7, 7}) && to_document(scene, {0, 16}) == (Range{0, 7}));
+    CHECK(to_scene(scene.insets, {0, 1}) == (Range{0, 1}) && to_scene(scene.insets, {2, 2}) == (Range{7, 7}) && to_scene(scene.insets, {7, 7}) == (Range{16, 16}));
+    CHECK(to_scene(scene.insets, {0, 7}) == (Range{0, 12}) && to_scene(scene.insets, {3, 7}) == (Range{8, 12}));
+    for (std::size_t begin = 0; begin <= 7; ++begin)
+        for (auto end = begin; end <= 7; ++end) CHECK(to_document(scene, to_scene(scene.insets, {begin, end})) == (Range{begin, end}));
+    CHECK(excerpt(scene, {0, 16}) == L"um tres" && excerpt(scene, {3, 6}).empty() && excerpt(scene, {1, 9}) == L"m t" && excerpt(scene, {8, 12}) == L"tres");
+
+    // No rascunho de verdade, a seleção acompanha a prévia e a edição só vale fora da gravação.
+    use(L"0");
+    SetEnvironmentVariableW(L"ENUNCY_RUN_MS", L"0");
+    Rig rig(true);
+    CHECK(rig.speak(Action::start, 100));
+    CHECK(!rig.scene.editable && !rig.scene.tools[1] && !rig.scene.tools[3]);
+    rig.press(Action::pause);
+    CHECK(rig.wait([&] { return !rig.input.busy() && rig.scene.editable; }));
+    CHECK(rig.input.replace({0, rig.input.draft().document.text().size()}, L"um tres", false) && rig.input.select({3, 3}));
+    rig.look();
+    CHECK(rig.scene.text == L"um tres" && rig.scene.selection == (Range{3, 3}) && rig.scene.tools[1] && !rig.scene.tools[2] && rig.scene.tools[3]);
+    for (int i = 0; i < 500; ++i) rig.device.feed(1, {.1f + .0005f * static_cast<float>(i)});
+    rig.live = true;
+    rig.press(Action::pause);
+    CHECK(rig.wait([&] { return rig.scene.mood == Mood::recording && rig.scene.provisional.size() == 1; }));
+    CHECK(rig.scene.text.starts_with(L"um ") && rig.scene.text.ends_with(L" tres") && excerpt(rig.scene, {0, rig.scene.text.size()}) == L"um tres");
+    CHECK(!rig.scene.editable && !rig.scene.tools[1] && rig.scene.tools[3]);
+    // Mover o cursor durante a fala não muda o lugar da prévia.
+    CHECK(rig.input.select({0, 0}));
+    rig.look();
+    CHECK(rig.scene.text.starts_with(L"um ") && rig.scene.selection == (Range{0, 0}));
+    rig.press(Action::cancel);
+    CHECK(rig.scene.rest && !rig.device.violations);
     return 0;
 }
 
@@ -201,7 +243,10 @@ int limit() {
 } // namespace
 
 int main(int argc, char** argv) {
+    // Um erro não pode abrir uma caixa de diálogo e prender o teste.
+    _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
+    std::set_terminate([] { try { throw; } catch (const std::exception& e) { std::fprintf(stderr, "exceção: %s\n", e.what()); } catch (...) {} std::_Exit(3); });
     if (argc != 2) return 1;
     const std::string_view scenario = argv[1];
-    return scenario == "words" ? words() : scenario == "flow" ? flow() : scenario == "errors" ? errors() : scenario == "limit" ? limit() : 1;
+    return scenario == "words" ? words() : scenario == "places" ? places() : scenario == "flow" ? flow() : scenario == "errors" ? errors() : scenario == "limit" ? limit() : 1;
 }

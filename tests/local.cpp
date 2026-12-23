@@ -2,6 +2,7 @@
 #include "fake_source.hpp"
 #include "host.hpp"
 #include "local.hpp"
+#include "scene.hpp"
 #include "settings.hpp"
 
 #include <algorithm>
@@ -60,7 +61,24 @@ std::wstring transcript() {
 }
 
 Memory simulated_free() { return {ram_left.load(), vram_left.load()}; }
-HWND WINAPI foreground() { return reinterpret_cast<HWND>(42); }
+// A janela da frente. O destino de sempre é a 42.
+std::atomic<HWND> facing = reinterpret_cast<HWND>(42);
+HWND WINAPI foreground() { return facing; }
+// O que a janela do editor recebeu, com uma consulta por cima se o teste pedir.
+Scene staged;
+std::atomic<bool> asking = false;
+void stage(Scene& scene) {
+    if (asking && scene.text.size() > 3) {
+        scene.marks = {{{0, 3}, true}};
+        scene.consult = Consult{0, L"Atenção: teste", L"original"};
+    }
+    std::lock_guard lock(text_mutex);
+    staged = scene;
+}
+Scene scene() {
+    std::lock_guard lock(text_mutex);
+    return staged;
+}
 BOOL WINAPI bind_key(HWND, int, UINT, UINT) { return TRUE; }
 BOOL WINAPI release_key(HWND, int) { return TRUE; }
 UINT WINAPI register_message(LPCWSTR) { return WM_APP + 50; }
@@ -113,7 +131,7 @@ std::size_t created(const wchar_t* image = nullptr) {
 // Só a geração vigente do mapa aceita a mensagem interna de atalho.
 void press(unsigned action) {
     for (WPARAM generation = 0; generation < 32; ++generation)
-        PostMessageW(tray, WM_APP + 2, generation << 8 | action, 42);
+        PostMessageW(tray, WM_APP + 2, generation << 8 | action, reinterpret_cast<LPARAM>(foreground()));
 }
 
 struct Folder {
@@ -329,6 +347,56 @@ bool window() {
     return true;
 }
 
+// Editar, retomar e confirmar com o editor na frente. O destino memorizado continua o mesmo.
+bool edit() {
+    CHECK(dictate());
+    CHECK(!scene().editable);
+    PostMessageW(editor, WM_CHAR, L'x', 1);
+    press(pause);
+    CHECK(paused() && until([] { return scene().editable && !scene().text.empty() && scene().provisional.empty(); }));
+    const auto first = scene().text;
+    CHECK(first.find(L'x') == std::wstring::npos);
+
+    // Ctrl+F2 leva o foco ao texto e o devolve.
+    const auto focused = [] {
+        GUITHREADINFO info{sizeof(info)};
+        return GetGUIThreadInfo(GetWindowThreadProcessId(editor, nullptr), &info) && info.hwndFocus == editor;
+    };
+    CHECK(!focused());
+    PostMessageW(tray, WM_HOTKEY, 5, MAKELPARAM(MOD_CONTROL, VK_F2));
+    CHECK(until(focused));
+    facing = editor.load();
+
+    for (const auto c : {L'a', L'b'}) PostMessageW(editor, WM_CHAR, c, 1);
+    CHECK(until([&] { return scene().text == first + L"ab"; }) && scene().tools[1] && !scene().tools[2]);
+    const auto ask = [](Command command) { for (LPARAM generation = 0; generation < 200; ++generation) PostMessageW(tray, WM_APP + 3, static_cast<WPARAM>(command), generation); };
+    ask(Command::undo);
+    CHECK(until([&] { return scene().text == first; }) && scene().tools[2]);
+    ask(Command::redo);
+    CHECK(until([&] { return scene().text == first + L"ab"; }));
+
+    // Mouse 4 com o editor na frente dita no cursor.
+    CHECK(dictate(pause));
+    press(pause);
+    CHECK(paused() && until([&] { return scene().editable && scene().text.size() > first.size() + 2 && scene().provisional.empty(); }));
+    CHECK(scene().text.starts_with(first + L"ab"));
+    press(confirm);
+    CHECK(until([] { return confirmations == 1 && shows(L"| Repouso |"); }));
+
+    // Esc fecha primeiro a consulta aberta. Só o seguinte cancela.
+    facing = reinterpret_cast<HWND>(42);
+    asking = true;
+    CHECK(dictate());
+    press(pause);
+    CHECK(paused() && until([] { return scene().consult.has_value() && scene().editable; }));
+    const auto kept = scene().text;
+    press(cancel);
+    CHECK(quiet() && shows(L"| Pausa |") && scene().text == kept);
+    press(cancel);
+    CHECK(until([] { return shows(L"| Repouso |"); }) && until([] { return !visible(); }, 5000) && confirmations == 1);
+    return true;
+}
+
 // O tema escolhido na bandeja fica guardado na pasta indicada.
 bool look() {
     PostMessageW(tray, WM_APP + 1, 0, MAKELPARAM(NIN_SELECT, 1));
@@ -405,6 +473,7 @@ bool drive() {
     if (scenario == "indicator") return indicator();
     if (scenario == "idle") return idle();
     if (scenario == "window") return window();
+    if (scenario == "edit") return edit();
     if (scenario == "look") return look();
     if (scenario == "isolation") return isolation();
     return false;
@@ -429,6 +498,7 @@ int main(int argc, char** argv) {
     shell.memory = simulated_free;
     if (scenario != "isolation") shell.speech = local_setup(engine.root, L"speech_whisper.exe");
     shell.look = engine.root / L"editor.json";
+    shell.staged = stage;
     bool driven = false;
     std::thread driver([&] {
         driven = drive();
