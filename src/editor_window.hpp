@@ -51,6 +51,8 @@ public:
     std::atomic<int> activations = 0, frames = 0;
     std::atomic<std::chrono::steady_clock::time_point> received{}, shown{};
     std::atomic<int> painted = 0;
+    // Vezes em que a camada do texto foi refeita.
+    int layers = 0;
 
 private:
     using Clock = std::chrono::steady_clock;

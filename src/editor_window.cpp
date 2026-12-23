@@ -312,7 +312,8 @@ void EditorWindow::measure() {
     }
     const bool corrected = !scene_.marks.empty();
     made.rest = top + (corrected ? 34 : 0) + (card ? card_height + 12 : 0) + wave_height + bottom_height;
-    const float cap = std::max(84.f, std::min(look_.height ? static_cast<float>(look_.height) : 250.f, (area.bottom - area.top) / s - 16 - made.rest));
+    // Em tela pequena com escala alta, sobra ao menos uma linha de texto e os botões continuam à vista.
+    const float cap = std::max(42.f, std::min(look_.height ? static_cast<float>(look_.height) : 250.f, (area.bottom - area.top) / s - 16 - made.rest));
     // O controle desenha a linha 2 px abaixo do meio da entrelinha.
     RECT inner{std::lround(side * s), std::lround((top - 2) * s), std::lround((made.width - 50) * s), 0};
     inner.bottom = inner.top + std::lround(view_ * s);
@@ -419,6 +420,8 @@ void EditorWindow::adopt(const Scene& scene, bool moving) {
     if (scene.mood != scene_.mood || !visible) root_->name(label(scene.mood));
     const bool written = scene.text != scene_.text || box_.text() != scene.text;
     const bool toned = written || words_.empty() || (scene.mood == Mood::transcribing) != (scene_.mood == Mood::transcribing);
+    // Destaque e consulta ficam na mesma camada do texto, que só é refeita quando algo muda.
+    if (scene.marks != scene_.marks || scene.consult != scene_.consult) stale_ = true;
     scene_ = scene;
     if (written && !options_.typing) {
         const auto fresh = box_.text(scene.text);
@@ -899,6 +902,7 @@ void EditorWindow::paint_layer(ID2D1DeviceContext* target, double time) {
     layer_->PopAxisAlignedClip();
     layer_->EndDraw();
     stale_ = false;
+    ++layers;
 }
 
 void EditorWindow::paint_marks(ID2D1RenderTarget* layer) {

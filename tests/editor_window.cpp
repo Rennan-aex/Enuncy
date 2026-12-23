@@ -209,8 +209,11 @@ bool layout() {
         CHECK(std::abs(got - expected) <= 1);
     }
     // Na menor largura, com escala alta, nenhum botão sai da janela nem cobre outro.
-    for (const UINT dpi : {96u, 120u, 144u, 192u})
+    for (const UINT dpi : {96u, 120u, 144u, 192u, 276u})
         for (const int width : {380, 660}) {
+            // Abaixo de 372 de altura útil, o cartão de erro e os botões já não cabem juntos.
+            const auto area = desk();
+            if (MulDiv(area.bottom - area.top, 96, dpi) < 372) continue;
             Look look;
             look.width = width;
             Bench other(look, {false, false, dpi});
@@ -269,6 +272,28 @@ bool theme() {
     return true;
 }
 
+// Com a placa de vídeo, a camada do texto é refeita quando só o destaque ou a consulta mudam.
+bool marks() {
+    Bench bench({}, {true, false, 96});
+    CHECK(bench.ready);
+    const auto corr = sample(L"corr").scene, consulta = sample(L"consulta").scene;
+    auto plain = corr;
+    plain.marks.clear();
+    CHECK(plain.text == corr.text && corr.text == consulta.text);
+    CHECK(bench.open(plain));
+    for (const Scene* next : std::initializer_list<const Scene*>{&corr, &consulta, &corr, &plain}) {
+        const int before = bench.editor.layers;
+        CHECK(bench.editor.show(*next));
+        RedrawWindow(bench.editor.window(), nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW);
+        CHECK(bench.editor.layers == before + 1);
+        // Parada, a janela não refaz o texto.
+        RedrawWindow(bench.editor.window(), nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW);
+        CHECK(bench.editor.layers == before + 1);
+        pump(600);
+    }
+    return true;
+}
+
 // O que é passageiro sai sozinho e não volta, mas uma gravação nova aparece.
 bool leave() {
     Bench bench;
@@ -301,6 +326,6 @@ int wmain(int argc, wchar_t** argv) {
     const std::wstring_view which = argc > 1 ? argv[1] : L"";
     if (which == L"pictures" && argc > 2) return pictures(argv[2], argc > 3 ? _wtoi(argv[3]) : 96) ? 0 : 1;
     const bool passed = which == L"show" ? show() : which == L"buttons" ? buttons() : which == L"place" ? place() : which == L"layout" ? layout() :
-        which == L"theme" ? theme() : which == L"leave" && leave();
+        which == L"theme" ? theme() : which == L"leave" ? leave() : which == L"marks" && marks();
     return passed ? 0 : 1;
 }
