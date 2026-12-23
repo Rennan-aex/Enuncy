@@ -520,7 +520,7 @@ bool correcting() {
     Sleep(150);
     CHECK(front(window) && open() && draft() == ruled);
     capture(L"d7-teclado-dark");
-    CHECK(tap(VK_RETURN) && draft() == L"Marque na quinta. Houveram problemas , viu." && marks() == 1);
+    CHECK(tap(VK_RETURN) && draft() == L"Marque na quinta. Houveram problemas, viu." && marks() == 1);
     chord(VK_CONTROL, 'Z');
     CHECK(draft() == ruled && marks() == 2);
     chord(VK_CONTROL, 'Z');
