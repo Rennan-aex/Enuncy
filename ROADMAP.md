@@ -31,12 +31,12 @@ Atualize o progresso na própria entrega, distinguindo plano pronto de bloco imp
 
 ## Etapa extra · Revisor que corrige mais
 
-Pedida pelo titular em 24/12/2026, ainda sem plano nem data. Hoje o filtro do Qwen barra também correções boas, como em [D9](docs/plans/d0.md#resultado-de-d9) e [D10](docs/plans/d0.md#resultado-de-d10). O titular aceita mais erros em troca de bem mais acertos, por exemplo 15 acertos para 5 erros, porque restaurar é fácil.
+Pedida pelo titular em 24/12/2026, ainda sem plano. Vem depois do bloco E. Hoje o filtro do Qwen barra também correções boas, como em [D9](docs/plans/d0.md#resultado-de-d9) e [D10](docs/plans/d0.md#resultado-de-d10). O titular aceita mais erros em troca de bem mais acertos, por exemplo 15 acertos para 5 erros, porque restaurar é fácil.
 
 - Medir acertos e erros em casos novos, separados dos usados para ajustar.
 - Valores, datas, negações e nomes continuam protegidos, sem troca de sentido.
 - Toda mudança continua marcada e reversível. O revisor só passa a ligado por padrão se o titular decidir.
-- **Ordem recomendada em E0:** [depois do bloco E e antes de F0](docs/plans/e0.md#etapa-extra-do-revisor-depois-de-e). A decisão é do titular.
+- **Ordem decidida pelo titular em 24/12/2026:** [depois do bloco E e antes de F0](docs/plans/e0.md#etapa-extra-do-revisor-depois-de-e).
 
 ## Bloco F · Etapa visual prevista
 
@@ -47,7 +47,7 @@ O planejamento de F0 deve começar o bloco por uma etapa de protótipos dos pain
 O [plano de E0](docs/plans/e0.md) define dez etapas, seis autorizações e três resultados possíveis para cada inserção: inserido, não conferido e não inserido. Enter só com perfil escolhido pela pessoa e texto conferido. E1 não precisa de autorização, janela ou outro programa.
 
 - [ ] E1 — Entrega no núcleo, com destino falso
-- [ ] E2 — Prova técnica nos programas reais
+- [ ] E2 — Prova técnica nos [sete programas escolhidos pelo titular](docs/plans/e0.md#programas-escolhidos-por-rennan)
 - [ ] E3 — Visual dos estados que faltam, para aprovação
 - [ ] E4 — Memorizar e reconhecer o destino
 - [ ] E5 — Inserir, conferir e proteger a área de transferência
