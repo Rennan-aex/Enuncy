@@ -136,6 +136,15 @@ int process() {
     CHECK(CreateProcessW(path, command.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr,
                          &startup, &child));
     CloseHandle(child.hThread);
+    // O fim deste processo encerra o controle. Sem isso, uma falha aqui deixaria um núcleo ocupado nos testes seguintes.
+    const auto job = CreateJobObjectW(nullptr, nullptr);
+    JOBOBJECT_EXTENDED_LIMIT_INFORMATION bound{};
+    bound.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+    if (!SetInformationJobObject(job, JobObjectExtendedLimitInformation, &bound, sizeof bound) ||
+        !AssignProcessToJobObject(job, child.hProcess)) {
+        TerminateProcess(child.hProcess, 1);
+        CHECK(!"controle sem encerramento garantido");
+    }
     CHECK(WaitForSingleObject(steps.done, 30000) == WAIT_OBJECT_0);
     const auto pid = child.dwProcessId;
     Sampler sampling;

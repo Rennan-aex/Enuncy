@@ -357,6 +357,8 @@ foreach(scenario IN ITEMS summary process graphics times)
     add_test(NAME measure_${scenario} COMMAND measure_tests ${scenario})
     set_tests_properties(measure_${scenario} PROPERTIES LABELS C9 TIMEOUT 90)
 endforeach()
+# Medem tempo e uso do processador. Rodam sem outros testes ao lado.
+set_tests_properties(measure_process measure_times PROPERTIES RUN_SERIAL TRUE)
 foreach(scenario IN ITEMS flow files device failures preview detector profile)
     add_test(NAME whisper_${scenario} COMMAND whisper_tests ${scenario})
     set_tests_properties(whisper_${scenario} PROPERTIES LABELS C9 TIMEOUT 60)
