@@ -20,11 +20,12 @@ struct Child {
     HANDLE mapping;
     Trace* trace;
     Clock::time_point born;
+    bool review;
 };
 std::mutex watch;
 std::vector<Child> children;
 Sampler* sampler = nullptr;
-// Processos criados com outro motor ainda vivo.
+// Processos criados com outro do mesmo motor ainda vivo. O revisor residente convive com a fala.
 int together = 0;
 // Chamado uma vez, logo após criar o próximo processo.
 std::function<void(HANDLE)> born;
@@ -39,6 +40,11 @@ void arm(std::size_t index) {
     SetEnvironmentVariableW(trace_variable, name.c_str());
 }
 bool alive(const Child& child) { return WaitForSingleObject(child.process, 0) == WAIT_TIMEOUT; }
+bool reviewing(HANDLE process) {
+    wchar_t path[32768]{};
+    DWORD size = 32768;
+    return QueryFullProcessImageNameW(process, 0, path, &size) && std::wstring_view(path).ends_with(L"enuncy_llama.exe");
+}
 } // namespace
 
 namespace enuncy {
@@ -49,8 +55,10 @@ void observe(HANDLE process) {
     std::function<void(HANDLE)> hook;
     {
         std::lock_guard lock(watch);
-        together += static_cast<int>(std::count_if(children.begin(), children.end(), alive));
-        children.push_back({copy, next_mapping, next_trace, Clock::now()});
+        const bool review = reviewing(process);
+        together += static_cast<int>(std::count_if(children.begin(), children.end(),
+            [&](const Child& c) { return c.review == review && alive(c); }));
+        children.push_back({copy, next_mapping, next_trace, Clock::now(), review});
         if (sampler) sampler->watch(process);
         // O filho já herdou o nome anterior.
         arm(children.size());
@@ -66,6 +74,13 @@ constexpr Id mib = 1024 * 1024;
 std::filesystem::path engine;
 // O adaptador real, com ou sem os instantes registrados.
 const wchar_t* helper = L"whisper_measured.exe";
+// Pasta do revisor real. Vazia, a bancada só transcreve.
+std::filesystem::path reviewer;
+SpeechSetup bench_setup() {
+    auto setup = local_setup(engine, helper);
+    if (!reviewer.empty()) add_reviewer(setup, reviewer);
+    return setup;
+}
 
 std::size_t made() {
     std::lock_guard lock(watch);
@@ -125,6 +140,8 @@ struct Received {
     Clock::time_point at;
     Clock::duration queue;
     Response response;
+    bool review;
+    std::size_t changes;
 };
 
 // Os atalhos, a sessão, a fila e o auxiliar do programa, com a configuração do modo local.
@@ -135,15 +152,17 @@ struct Bench {
     std::vector<Received> received;
     Shortcuts input;
     explicit Bench(Memory (*probe)() = available_memory)
-        : input({bind_key, release_key}, probe, local_setup(engine, helper)) {
+        : input({bind_key, release_key}, probe, bench_setup()) {
         input.use_source([this] {
             ++opened;
             return std::make_unique<Player>(playing->audio, played, speed);
         });
-        input.use_workers(false, true);
+        input.use_workers(!reviewer.empty(), true);
         input.use_preview(true);
         input.enable(nullptr, {});
-        input.observe([this](const Scheduler::Completion& done) { received.push_back({Clock::now(), done.queue, done.response}); });
+        input.observe([this](const Scheduler::Completion& done) { 
+            received.push_back({Clock::now(), done.queue, done.response, done.task.engine == Engine::review, done.changes.size()});
+        });
     }
     void press(Action action) { input.execute(action, 42, GetTickCount64()); }
     bool wait(std::function<bool()> check, Id limit_ms = 20000) {
@@ -197,8 +216,8 @@ std::string joined(std::initializer_list<const char*> names) {
 void report(const Sampler& sampling, bool ok) {
     for (const auto& [step, times] : table) {
         const auto s = summarize(times);
-        std::printf("%-48s n %zu, falhas %zu, mediana %.0f, máximo %.0f ms\n", step.c_str(), s.n, s.failures,
-                    s.median.value_or(-1), s.max.value_or(-1));
+        std::printf("%-48s n %zu, falhas %zu, mediana %.0f, p95 %.0f, máximo %.0f ms\n", step.c_str(), s.n, s.failures,
+                    s.median.value_or(-1), s.p95.value_or(-1), s.max.value_or(-1));
     }
     Id ram = ~Id{0}, vram = ~Id{0}, dedicated = 0, shared = 0;
     for (const auto& sample : sampling.samples()) {
