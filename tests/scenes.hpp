@@ -145,6 +145,22 @@ inline std::vector<Sample> all() {
     refused.card = Card{L"Programa aberto como administrador", L"O Windows não deixa o Enuncy escrever nele. Copie e cole você.", L"Copiar o texto", Command::copy};
     add(L"e-admin", refused, 240);
     add(L"p-e-admin", refused, 240, true);
+    // Continuar em outro destino, e o desfazer que não deu.
+    auto away = base(Mood::paused, L"Destino: Bloco de Notas", both, 12);
+    away.aim = Aim{L"Bloco de Notas", true, true};
+    away.movable = true;
+    add(L"mover", away, 240);
+    auto gone = refused;
+    gone.hint = L"O destino mudou. Vai copiar";
+    gone.warning = gone.movable = true;
+    gone.card = Card{L"A janela de destino mudou", L"O cursor não está mais no mesmo campo. Volte a ele ou copie o texto, que está guardado.", L"Copiar o texto", Command::copy};
+    add(L"e-mudou", gone, 240);
+    auto stuck = refused;
+    stuck.act = Act::insert;
+    stuck.tried = Act::undo;
+    stuck.hint = L"Já inserido antes";
+    stuck.card = Card{L"Não deu para desfazer", L"O texto no Bloco de Notas mudou ou saiu do lugar. Nada foi apagado lá.", L"Copiar o texto", Command::copy};
+    add(L"e-desfazer", stuck, 240);
     auto unsure = base(Mood::idle, L"Mouse 4 para falar");
     unsure.note = Note{Glyph::eye, L"Não conferido no Bloco de Notas", L"O texto pode ter entrado. Olhe antes de repetir", L"Reabrir", true, L"Não conferido. Olhe lá"};
     add(L"n-nc", unsure);

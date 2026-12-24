@@ -21,13 +21,13 @@ constexpr UINT request = WM_APP + 3;
 constexpr UINT delivered = WM_APP + 4;
 constexpr UINT toggle = 1, quit = 2, startup = 3, pause = 4, unload = 5, discard = 6, recover = 7, preview = 8;
 constexpr UINT themes = 9;
-constexpr UINT reopen = 12, erase = 13, drafts = 14;
+constexpr UINT reopen = 12, erase = 13, drafts = 14, withdraw = 15;
 
 const wchar_t* explain(Refusal refusal) {
     switch (refusal) {
     case Refusal::recording: return L"Pause antes de trocar de rascunho";
     case Refusal::crowded: return L"Limite de cinco rascunhos. Descarte um";
-    case Refusal::elsewhere: return L"Clique no texto para continuar este rascunho aqui";
+    case Refusal::elsewhere: return L"Volte ao destino ou clique em Usar este campo";
     case Refusal::waiting: return L"Aguarde a transcrição para voltar a falar";
     case Refusal::cancelled: return L"Cancelado. Nada foi inserido";
     case Refusal::unresolved: return L"Resolva antes os trechos sem texto dos outros rascunhos";
@@ -179,7 +179,9 @@ struct Host {
         if (command == Command::reopen) {
             if (id != input.closed()) return;
             input.reopen();
-        } else if (generation != input.generation()) return;
+        } else if (command == Command::withdraw) input.withdraw(id);
+        else if (generation != input.generation()) return;
+        else if (command == Command::move) move();
         else if (command == Command::add) input.add_draft(focus());
         else if (command == Command::open) input.open_draft(id);
         else if (command == Command::drop) input.drop_draft(id);
@@ -188,6 +190,17 @@ struct Host {
         explain_refusal();
     }
 
+    // O rascunho passa a valer para a janela e o campo em uso agora.
+    void move() {
+        if (!destinations || !editor) return;
+        const auto front = shell.foreground();
+        const bool ours = front == editor->window();
+        if (!input.move(reinterpret_cast<Id>(ours ? editor->origin() : front))) return;
+        // Com o editor na frente, o campo só pode ser visto depois que a janela dele voltar.
+        if (ours) editor->leave();
+        destinations->forget(input.draft().serial);
+        follow(true);
+    }
     // Os botões da janela pedem as mesmas ações dos atalhos, com as mesmas regras.
     void obey(Command command, unsigned generation) {
         if (generation != input.generation() || menu_open || !input.situation().active) return;
@@ -286,6 +299,7 @@ struct Host {
             (input.recoverable() && !AppendMenuW(popup, MF_STRING, recover, L"Transcrever trecho sem &detector de fala")) ||
             ((input.retained() || input.omitted()) && !AppendMenuW(popup, MF_STRING, discard, L"&Descartar trecho sem texto")) ||
             (kept && !AppendMenuW(popup, lit, drafts, (L"Abrir rasc&unhos (" + std::to_wstring(kept) + L")").c_str())) ||
+            (input.undoable() && !AppendMenuW(popup, lit, withdraw, L"Desfa&zer última inserção")) ||
             (input.closed() && (!AppendMenuW(popup, lit, reopen, L"Rea&brir último ditado") ||
                 !AppendMenuW(popup, MF_STRING, erase, L"Apagar últim&o ditado da memória"))) ||
             !AppendMenuW(popup, MF_STRING, unload, L"&Liberar auxiliares") ||
@@ -323,8 +337,9 @@ struct Host {
             input.recover();
             update_worker();
         }
-        if (choice == reopen || choice == drafts) {
+        if (choice == reopen || choice == drafts || choice == withdraw) {
             if (choice == reopen) input.reopen();
+            else if (choice == withdraw) input.withdraw(input.closed());
             else input.open_drafts();
             update_worker();
             explain_refusal();
@@ -497,6 +512,10 @@ int serve(Host& host, HINSTANCE module) {
             };
             host.destinations = std::make_unique<Destinations>(host.shell.foreground, host.shell.aiming);
             host.composer.place = [&host](Id serial) { return host.aim(serial); };
+            host.composer.strayed = [&host] {
+                const auto front = host.shell.foreground();
+                return front && front != host.editor->window() && front != host.icon.hWnd && reinterpret_cast<Id>(front) != host.input.draft().destination;
+            };
             auto hands = host.shell.hands;
             hands.front = host.shell.foreground;
             host.insertion = std::make_unique<Insertion>(hands, host.shell.inserting, [window] { PostMessageW(window, delivered, 0, 0); });

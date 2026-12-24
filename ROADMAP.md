@@ -51,7 +51,7 @@ O [plano de E0](docs/plans/e0.md) define dez etapas, seis autorizações e três
 - [x] E3 — [Visual dos estados que faltam](docs/plans/e0.md#resultado-de-e3), aprovado pelo titular. Só protótipo
 - [x] E4 — [Memorizar e reconhecer o destino](docs/plans/e0.md#resultado-de-e4). A janela mostra só o nome do programa
 - [x] E5 — [Inserir, conferir e proteger a área de transferência](docs/plans/e0.md#resultado-de-e5). Mouse 5 insere no modo local e diz o resultado, sem Enter
-- [ ] E6 — Recuperar e desfazer a inserção
+- [x] E6 — [Recuperar e desfazer a inserção](docs/plans/e0.md#resultado-de-e6). Desfazer só com o trecho igual e no lugar. O rascunho muda de destino só a pedido
 - [ ] E7 — Perfis por programa
 - [ ] E8 — Sites e envio
 - [ ] E9 — Comandos de voz

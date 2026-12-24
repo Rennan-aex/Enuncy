@@ -259,12 +259,15 @@ struct Script : Target {
     std::optional<Reply> ready;
     void ask(Step step, Order order) override {
         Reply reply{order.number, step, says[step]};
-        reply.intact = step == Step::write && reply.barrier != Barrier::none && intact;
+        reply.intact = (step == Step::write || step == Step::undo) && reply.barrier != Barrier::none && intact;
         if (step == Step::write && !reply.intact) ++written;
         if (step == Step::verify && seen) reply.found = order.text;
         ready = std::move(reply);
     }
     void end(Id) override { ready.reset(); }
+    bool known = false;
+    bool undoable(Id) const override { return known; }
+    void forget() override { known = false; }
     std::optional<Reply> take() override { return hold ? std::nullopt : std::exchange(ready, std::nullopt); }
 };
 
@@ -416,6 +419,84 @@ int delivery() {
     CHECK(begin(L"nova") && !scene.note && !scene.again && !input.conclusion());
     press(Action::cancel);
     CHECK(scene.rest && !scene.note && scene.farewell == L"Ditado cancelado");
+
+    // Desfazer aparece só quando o trecho pode ser conferido, e devolve o ditado como rascunho.
+    const auto put = [&] {
+        target.says.clear();
+        target.intact = true;
+        if (!begin(L"uma frase")) return false;
+        target.known = true;
+        // Um ditado novo esquece o lugar do anterior. Este ainda vai ser inserido.
+        press(Action::confirm);
+        settle();
+        return scene.rest && scene.note && scene.note->title == L"Inserido no Bloco de Notas" && scene.note->button == L"Desfazer" && scene.note->command == Command::withdraw && input.undoable();
+    };
+    const auto count = [&] { return target.written; };
+    CHECK(put() && !input.withdraw(input.closed() + 1));
+    int before = count();
+    target.hold = true;
+    CHECK(input.withdraw(input.closed()) && look().mood == Mood::delivering && scene.act == Act::undo && !scene.editable && scene.text == L"uma frase");
+    // Esc não interrompe pela metade, e pedir de novo não faz nada.
+    press(Action::cancel);
+    CHECK(scene.mood == Mood::delivering && !input.withdraw(input.closed()) && !input.undoable());
+    target.hold = false;
+    settle();
+    CHECK(scene.mood == Mood::paused && scene.editable && scene.text == L"uma frase" && !scene.card && !scene.again && !scene.warning && count() == before && !input.closed());
+    press(Action::cancel);
+    // Cada motivo é explicado, e o texto continua no rascunho.
+    for (const auto& [barrier, part] : {std::pair{Barrier::edited, L"mudou ou saiu do lugar"}, {Barrier::closed, L"foi fechado"}, {Barrier::changed, L"não está mais no mesmo campo"},
+                                        {Barrier::secret, L"não está mais no mesmo campo"}, {Barrier::unresponsive, L"não respondeu"}, {Barrier::behind, L"não veio para a frente"},
+                                        {Barrier::held, L"tecla ficou presa"}, {Barrier::unsupported, L"não deixou conferir"}}) {
+        CHECK(put());
+        const auto told = declined.size();
+        target.says = {{Step::undo, barrier}};
+        CHECK(input.withdraw(input.closed()));
+        settle();
+        CHECK(scene.mood == Mood::error && scene.refused && scene.tried == Act::undo && scene.card && scene.card->title == L"Não deu para desfazer" && scene.card->command == Command::copy);
+        CHECK(scene.card->body.find(part) != std::wstring::npos && scene.card->body.find(L"Nada foi apagado") != std::wstring::npos);
+        CHECK(scene.editable && scene.text == L"uma frase" && declined.size() == told);
+        CHECK(input.replace({0, 0}, L"x", false) && !look().card);
+        press(Action::cancel);
+    }
+    CHECK(put());
+    target.says = {{Step::undo, Barrier::unresponsive}};
+    target.intact = false;
+    CHECK(input.withdraw(input.closed()));
+    settle();
+    CHECK(scene.card && scene.card->title == L"Desfazer não conferido" && scene.text == L"uma frase" && scene.again);
+    press(Action::cancel);
+    // Esquecer o último ditado, ou começar outro, esquece também o lugar dele.
+    CHECK(put());
+    input.forget_closed();
+    CHECK(!target.known && !input.undoable() && !input.withdraw(input.closed()));
+    target.known = true;
+    CHECK(put() && begin(L"outra") && !target.known && !input.undoable() && !input.withdraw(input.closed()));
+
+    // Continuar em outro destino.
+    press(Action::cancel);
+    target.says.clear();
+    bool strayed = false;
+    composer.strayed = [&] { return strayed; };
+    CHECK(begin(L"uma frase") && !scene.movable);
+    strayed = true;
+    CHECK(look().movable && scene.hint == L"Destino: Bloco de Notas");
+    strayed = false;
+    for (const auto barrier : {Barrier::changed, Barrier::closed, Barrier::unsupported}) {
+        aim.barrier = barrier;
+        CHECK(look().movable);
+    }
+    for (const auto barrier : {Barrier::none, Barrier::secret, Barrier::elevated, Barrier::unresponsive}) {
+        aim.barrier = barrier;
+        CHECK(!look().movable);
+    }
+    aim.barrier = Barrier::none;
+    const auto serial = input.draft().serial;
+    CHECK(input.draft().destination != 77 && input.move(77) && input.draft().destination == 77 && input.draft().serial == serial && look().text == L"uma frase");
+    target.hold = true;
+    input.execute(Action::confirm, 77, now += 1000);
+    CHECK(input.delivering() && !input.move(78));
+    target.hold = false;
+    settle();
     return 0;
 }
 } // namespace

@@ -712,7 +712,7 @@ bool destination() {
     // O texto entra uma vez no campo de outro programa, por mais que se confirme.
     for (int i = 0; i < 10; ++i) press(confirm);
     CHECK(until([] { return confirmations == 1; }) && until([] { return scene().closed != 0; }));
-    CHECK(scene().note && scene().note->title == L"Inserido no destination_tests" && scene().note->button.empty());
+    CHECK(scene().note && scene().note->title == L"Inserido no destination_tests" && scene().note->button == L"Desfazer");
     const auto trimmed = said.substr(0, said.find_last_not_of(L" \n") + 1);
     CHECK(quiet() && confirmations == 1 && outside.text(101) == trimmed + before && outside.text(102).empty() && taken().empty() && !typed);
     CHECK(scene().aim == Aim{} && until([] { return !visible(); }, 5000));
@@ -728,6 +728,31 @@ bool destination() {
     CHECK(until([] { return confirmations == 2; }) && until([] { return scene().note.has_value(); }) && scene().note->title == L"Copiado, não inserido");
     CHECK(taken() == trimmed && outside.text(103) == secret && outside.text(101) == trimmed + before && !typed);
     CHECK(!particular);
+    // Desfazer pelo botão da nota tira o texto do campo, e o ditado volta como rascunho. A área de transferência não muda.
+    CHECK(outside.focus(101));
+    PostMessageW(tray, WM_APP + 3, static_cast<WPARAM>(Command::reopen) | static_cast<WPARAM>(scene().closed) << 8, 0);
+    CHECK(until([] { return visible(); }) && knows(Barrier::none));
+    const auto undo = [] { PostMessageW(tray, WM_APP + 3, static_cast<WPARAM>(Command::withdraw) | static_cast<WPARAM>(scene().closed) << 8, 0); };
+    const auto base = outside.text(101);
+    press(confirm);
+    CHECK(until([] { return confirmations == 3; }) && until([] { return scene().note && scene().note->button == L"Desfazer"; }) && outside.text(101) != base);
+    const auto board = taken();
+    for (int i = 0; i < 5; ++i) undo();
+    CHECK(until([] { return visible() && scene().editable && scene().mood == Mood::paused; }) && quiet());
+    CHECK(outside.text(101) == base && scene().text == said && !scene().again && !scene().card && taken() == board && !typed);
+    // O texto mudou lá: nada é apagado, e a janela explica.
+    press(confirm);
+    CHECK(until([] { return confirmations == 4; }) && until([] { return scene().note && scene().note->button == L"Desfazer"; }));
+    SendMessageW(GetDlgItem(outside.window, 101), WM_SETTEXT, 0, reinterpret_cast<LPARAM>(L"outra coisa"));
+    undo();
+    CHECK(until([] { return scene().refused; }) && scene().card->title == L"Não deu para desfazer" && scene().text == said && outside.text(101) == L"outra coisa");
+    // O rascunho só vai para outro campo quando a pessoa pede, e entra lá.
+    CHECK(outside.focus(102) && knows(Barrier::changed) && until([] { return scene().movable; }));
+    PostMessageW(tray, WM_APP + 3, static_cast<WPARAM>(Command::move), static_cast<LPARAM>(scene().generation));
+    CHECK(knows(Barrier::none) && until([] { return !scene().movable && !scene().again && !scene().card; }) && scene().text == said);
+    press(confirm);
+    const bool in = until([] { return confirmations == 5; });
+    CHECK(in && outside.text(102) == trimmed && outside.text(101) == L"outra coisa" && !typed);
     return true;
 }
 
@@ -790,6 +815,35 @@ void insertion(int number, std::string_view kind, HWND expected) {
     const char* result = !ended ? "SEM FIM" : now.refused ? "não inserido" : now.note->glyph == Glyph::check ? "inserido" : now.note->glyph == Glyph::eye ? "não conferido" : "copiado";
     // Sem confirmação, a área demora mais a voltar.
     Sleep(ended && !now.refused && now.note->glyph == Glyph::eye ? 2200 : 300);
+    if (kind == "undo" || kind == "typed") {
+        // Desfaz pelo mesmo pedido do botão. O campo tem de voltar ao que era, ou ficar intacto se o trecho mudou.
+        if (!now.note || now.note->button != L"Desfazer") return say("sem o botão Desfazer");
+        if (kind == "typed") {
+            // A pessoa mexe no trecho antes de desfazer. Só vale na janela esperada.
+            if (GetForegroundWindow() != window) return say("outra janela na frente");
+            INPUT key[4]{};
+            for (int i = 0; i < 4; ++i) { key[i].type = INPUT_KEYBOARD; key[i].ki.wVk = i < 2 ? VK_LEFT : 'X'; key[i].ki.dwFlags = (i % 2 ? KEYEVENTF_KEYUP : 0) | (i < 2 ? KEYEVENTF_EXTENDEDKEY : 0); }
+            SendInput(4, key, sizeof(INPUT));
+            Sleep(400);
+        }
+        const auto between = read();
+        const auto started = proof::Clock::now();
+        PostMessageW(tray, WM_APP + 3, static_cast<WPARAM>(Command::withdraw) | static_cast<WPARAM>(now.closed) << 8, 0);
+        const bool done = until([] { return scene().editable && (scene().mood == Mood::paused || scene().refused); }, 9000);
+        const auto lasted = proof::since(started);
+        const auto shown = scene();
+        const auto later = read();
+        const auto same = board.keep();
+        std::printf("%02d | %s | %s | campo %s | %.0f ms | área %s | foco %s | rascunho %s\n", number, std::string(kind).c_str(),
+                    !done ? "SEM FIM" : !shown.refused ? "desfeito" : shown.card->title == L"Desfazer não conferido" ? "não conferido" : "recusado",
+                    !before || !later || !between ? "sem leitura" : *later == *before ? "como antes" : *later == *between ? "intacto" : "DIFERENTE", lasted,
+                    proof::Board::same(kept, same) ? "igual" : "DIFERENTE", GetForegroundWindow() == window ? "certo" : "ERRADO", shown.text == text ? "igual" : "DIFERENTE");
+        std::fflush(stdout);
+        press(cancel);
+        until([] { return shows(L"| Repouso |"); });
+        Sleep(500);
+        return;
+    }
     const bool returned = GetForegroundWindow() == window;
     const auto after = read();
     const auto left = board.keep();

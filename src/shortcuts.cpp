@@ -187,7 +187,23 @@ bool Shortcuts::reopen() {
     return active_;
 }
 
+bool Shortcuts::withdraw(Id closed) {
+    if (!delivery_ || !undoable() || closed != conclusion_->closed || !reopen()) return false;
+    // Pedir duas vezes não apaga duas vezes. O resultado anterior sai ao começar.
+    if (session_.withdraw()) deliver_on(GetTickCount64());
+    return true;
+}
+
+bool Shortcuts::move(Id focus) {
+    if (!editable() || !session_.move(focus)) return false;
+    excuse();
+    // Uma confirmação pedida antes valia para o outro destino.
+    ++generation_;
+    return true;
+}
+
 void Shortcuts::forget_closed() {
+    dismiss();
     session_.forget_closed();
     shelf_.clear();
     shelf_signs_ = {};
@@ -289,7 +305,7 @@ void Shortcuts::execute(Action action, Id focus, Id now) {
         }
         forget();
         confirmed_.clear();
-        conclusion_.reset();
+        dismiss();
         begin_ = now;
         if (!keep_) renew();
         // Depois de desligar os atalhos, o rascunho aberto continua guardado.
@@ -585,13 +601,24 @@ void Shortcuts::conclude() {
     if (!delivery_->last() || delivery_->last()->order != order.number) return;
     const auto receipt = *delivery_->last();
     if (receipt.outcome == Outcome::refused) {
-        signs().refused = receipt.barrier;
-        signs().version = session_.current().version;
-        if (declined) declined(order.serial, receipt.barrier);
+        refuse(receipt);
+        if (receipt.act != Act::undo && declined) declined(order.serial, receipt.barrier);
+        return;
+    }
+    if (receipt.act == Act::undo) {
+        if (receipt.outcome != Outcome::undone) refuse(receipt);
         return;
     }
     gone();
-    conclusion_ = Conclusion{receipt, order.serial, closed(), order.text};
+    conclusion_ = Conclusion{receipt, order.serial, closed(), order.text, delivery_->undoable(order.serial)};
+}
+
+void Shortcuts::refuse(const Receipt& receipt) {
+    auto& now = signs();
+    now.tried = receipt.act;
+    now.unsure = receipt.outcome == Outcome::uncertain;
+    now.refused = now.unsure && receipt.barrier == Barrier::none ? Barrier::unresponsive : receipt.barrier;
+    now.version = session_.current().version;
 }
 
 void Shortcuts::gone() {
@@ -653,6 +680,8 @@ Situation Shortcuts::situation() const {
     now.delivering = delivering();
     now.act = now.delivering ? session_.order()->act : act_;
     if (signs().version == session_.current().version) now.refused = signs().refused;
+    now.tried = signs().tried;
+    now.unsure = signs().unsure;
     for (const auto& piece : pieces_) {
         if (!here(piece) || piece.state != Piece::State::failed) continue;
         if (!now.retained) now.failure = piece.failure;

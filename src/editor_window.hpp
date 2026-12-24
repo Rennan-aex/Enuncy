@@ -98,13 +98,13 @@ private:
     using Clock = std::chrono::steady_clock;
     friend class EditorRoot;
     friend class EditorButton;
-    enum class Part { none, main, confirm, mini, card, alert, tool, open, drop, next, restore };
+    enum class Part { none, main, confirm, mini, card, alert, tool, open, drop, next, restore, move };
     struct Hit { Box box; Part part; bool enabled; int index; int key() const { return static_cast<int>(part) * 16 + index; } };
     // Na ordem da tela, os botões do topo e os rascunhos vêm antes do texto.
     static bool above(Part part) { return part == Part::tool || part == Part::mini || part == Part::open || part == Part::drop; }
     struct Layout {
         float width = 0, height = 0;
-        Box status, scroll, corrections, card, card_button, wave, bottom, hint, main, confirm, expand, alert, count, note, panel;
+        Box status, scroll, corrections, card, card_button, wave, bottom, hint, move, main, confirm, expand, alert, count, note, panel;
         std::array<Box, 7> tools{};
         std::vector<Hit> hits;
         float rest = 0;

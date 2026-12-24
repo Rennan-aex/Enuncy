@@ -25,6 +25,7 @@ constexpr UINT consult_stay = 320;
 constexpr UINT read_wait = 400;
 constexpr std::size_t read_limit = 2000;
 const std::wstring copied_text = L"Texto copiado";
+constexpr wchar_t move_text[] = L"Usar este campo";
 constexpr wchar_t restore_text[] = L"Restaurar o original", accept_text[] = L"Usar a sugestão";
 constexpr float side = 52, top = 52, wave_height = 74, bottom_height = 58, hint_height = 28, edge = 8;
 constexpr Type status_type{Face::text, 14}, strong_type{Face::strong, 14}, button_type{Face::strong, 15}, keys_type{Face::keys, 13},
@@ -32,9 +33,9 @@ constexpr Type status_type{Face::text, 14}, strong_type{Face::strong, 14}, butto
     original_type{Face::text, 16, 24};
 
 const wchar_t* label(const Scene& scene) {
-    if (scene.refused) return L"Não inserido";
+    if (scene.refused) return scene.tried == Act::undo ? L"Não desfeito" : L"Não inserido";
     switch (scene.mood) {
-    case Mood::delivering: return scene.act == Act::copy ? L"Copiando" : L"Inserindo";
+    case Mood::delivering: return scene.act == Act::copy ? L"Copiando" : scene.act == Act::undo ? L"Desfazendo" : L"Inserindo";
     case Mood::opening: return L"Abrindo microfone";
     case Mood::recording: return L"Gravando";
     case Mood::transcribing: return L"Transcrevendo";
@@ -610,6 +611,12 @@ void EditorWindow::measure() {
         made.main = {made.confirm.x - 8 - wide_main, at, wide_main, 44};
         made.hint = {24, at + 4.2f, made.main.x - 8 - 24, 35.1f};
     }
+    // No lugar do destino, que deixou de ser o campo em uso.
+    if (scene_.movable && made.hint.w > 90) {
+        const float wide = std::min(made.hint.w, kit_.width(move_text, strong_type) + 2);
+        made.move = lined ? Box{made.hint.x + made.hint.w - wide, made.hint.y - 3, wide, 24} : Box{made.hint.x, made.hint.y + 15.55f, wide, 24};
+        hits.push_back({made.move, Part::move, true, 0});
+    }
     hits.push_back({made.main, Part::main, act, 0});
     hits.push_back({made.confirm, Part::confirm, confirm, 0});
     made.height = at + bottom_space;
@@ -992,7 +999,7 @@ void EditorWindow::paint(ID2D1DeviceContext* target, double time) {
     if (compact()) {
         paint_compact(pen);
         paint_wave(pen, time);
-        if (scene_.mood == Mood::delivering) paint_word(pen, time);
+        if (scene_.mood == Mood::delivering && scene_.act != Act::undo) paint_word(pen, time);
     } else {
         paint_text(target, time);
         target->SetTransform(base);
@@ -1147,12 +1154,17 @@ void EditorWindow::paint_bottom(Pen& pen) {
         const auto place = scene_.aim.name.empty() ? std::wstring() : (layout_.width > 420 ? L"Destino: " : L"") + scene_.aim.name;
         // Na linha própria, o destino fica à direita e a dica, que pode ser um aviso, tem preferência.
         const float said = std::min(box.w, kit_.width(scene_.hint, scene_.warning ? Type{Face::strong, 13} : hint_type) + 2), left = box.w - said - 12;
-        if (layout_.narrow && !place.empty() && left > 40) {
+        if (layout_.move) {
+            const auto& at = layout_.move;
+            const auto ink = tint(p.ink);
+            const float wide = pen.text(move_text, at, strong_type, ink);
+            pen.fill({at.x, at.y + 20, wide, 1}, ink);
+        } else if (layout_.narrow && !place.empty() && left > 40) {
             const float wide = std::min(left, kit_.width(place, hint_type) + 2);
             pen.text(place, {box.x + box.w - wide, box.y, wide, 17.55f}, hint_type, tint(p.dim));
         }
-        pen.text(scene_.hint, {box.x, box.y, box.w, 17.55f}, scene_.warning ? Type{Face::strong, 13} : hint_type, tint(scene_.warning ? p.attention : p.dim));
-        if (!layout_.narrow && !place.empty()) pen.text(place, {box.x, box.y + 17.55f, box.w, 17.55f}, hint_type, tint(p.dim));
+        pen.text(scene_.hint, {box.x, box.y, box.w - (layout_.narrow && layout_.move ? layout_.move.w + 12 : 0), 17.55f}, scene_.warning ? Type{Face::strong, 13} : hint_type, tint(scene_.warning ? p.attention : p.dim));
+        if (!layout_.narrow && !layout_.move && !place.empty()) pen.text(place, {box.x, box.y + 17.55f, box.w, 17.55f}, hint_type, tint(p.dim));
     }
     const auto button = [&](Box box, Glyph glyph, const wchar_t* name, const wchar_t* key, COLORREF back, COLORREF ink, float opacity) {
         if (opacity < 1) pen.fade(box, opacity);
@@ -1609,7 +1621,7 @@ std::vector<EditorWindow::Shot> EditorWindow::still(const Scene& scene, std::vec
     return shots;
 }
 POINT EditorWindow::middle(Command command) const {
-    const auto part = command == Command::main ? Part::main : command == Command::confirm ? Part::confirm : command == Command::none ? Part::mini : Part::card;
+    const auto part = command == Command::main ? Part::main : command == Command::confirm ? Part::confirm : command == Command::none ? Part::mini : command == Command::move ? Part::move : Part::card;
     POINT point{-1, -1};
     for (const auto& h : layout_.hits)
         if (h.part == part) point = {std::lround((h.box.x + h.box.w / 2) * unit()), std::lround((h.box.y + h.box.h / 2) * unit())};
@@ -1860,6 +1872,7 @@ void EditorWindow::press(const Hit found) {
             if (manage) manage(Command::reopen, closed, 0);
         } else toggle();
         break;
+    case Part::move: if (manage) manage(Command::move, 0, scene_.generation); break;
     case Part::next: next(false); break;
     case Part::restore: restore(); break;
     case Part::tool:
@@ -1974,6 +1987,8 @@ void EditorWindow::tell(const std::wstring& text) {
 }
 
 double EditorWindow::eaten(double time) const {
+    // Desfazer devolve o rascunho, então a fala continua na linha.
+    if (scene_.act == Act::undo) return 0;
     if (!motion_) return 1;
     // Nas imagens paradas, time já é o tempo de animação.
     return std::clamp((frozen_ ? time : time - put_) / (compact() ? .9 : .65), 0., 1.);
@@ -2016,7 +2031,7 @@ void EditorWindow::offer(const Scene& scene) {
         offer_->button = [this](bool down, bool over) {
             if (down) { pressed_ = over; return; }
             if (!std::exchange(pressed_, false) || !over || !manage) return;
-            manage(Command::reopen, offered_, 0);
+            manage(notice_ ? notice_->command : Command::reopen, offered_, 0);
         };
         if (!offer_->create(window_, options_.screen)) { offer_.reset(); return; }
     }
@@ -2102,6 +2117,7 @@ std::wstring EditorWindow::name(const Hit& hit) const {
         return (index == scene_.draft ? L"Rascunho aberto: " : L"Abrir rascunho: ") + entry.title + (entry.place.empty() ? L"" : L", " + entry.place);
     }
     case Part::card: return scene_.card ? scene_.card->button : L"";
+    case Part::move: return std::wstring(move_text) + L" como destino";
     case Part::tool: return tools[hit.index] + std::wstring(hit.index || !hit.enabled ? L"" : scene_.review ? L", ligada" : L", desligada");
     case Part::next: return corrections(corrected(scene_.marks)) + L". Ir para a próxima";
     case Part::restore: return scene_.consult && scene_.consult->restored ? accept_text : restore_text;
