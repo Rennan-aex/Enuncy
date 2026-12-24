@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:"><title>Fio, destinos e envio</title>
+<!-- Complemento de fio.html para a etapa E3. Não é código do produto. Nada é inserido ou enviado de verdade. Especificação em README.md, nesta pasta. -->
+<style>
+*{box-sizing:border-box;min-width:0}html,body{height:100%;margin:0}
+body{overflow:hidden;font:15px/1.5 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;background:#0d1420;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0}button:disabled{cursor:default}
+button:focus-visible,mark:focus-visible,a:focus-visible{outline:2px solid var(--focus,#4d8dff);outline-offset:2px}
+svg{width:20px;height:20px;display:block}i{font-style:normal;display:block}[hidden]{display:none!important}
+/* área de trabalho fictícia */
+#desk{position:fixed;inset:0;overflow:hidden}#desk>svg{position:absolute;inset:0;width:100%;height:100%}
+#desk .a{fill:#16324f}#desk .b{fill:#1f4c6b}#desk .c{fill:#2d6b80}#desk .d{fill:#123044}#desk .sky{fill:#0e1f36}#desk .sun{fill:#f2b880}
+[data-bg="1"] #desk .sky{fill:#dfe9f2}[data-bg="1"] #desk .a{fill:#b9cede}[data-bg="1"] #desk .b{fill:#9dbbd0}[data-bg="1"] #desk .c{fill:#cfdde6}[data-bg="1"] #desk .d{fill:#86a9c1}[data-bg="1"] #desk .sun{fill:#fff}
+[data-bg="2"] #desk .sky{fill:#f08a5d}[data-bg="2"] #desk .a{fill:#b83b5e}[data-bg="2"] #desk .b{fill:#6a2c70}[data-bg="2"] #desk .c{fill:#e8645a}[data-bg="2"] #desk .d{fill:#3b1c4a}[data-bg="2"] #desk .sun{fill:#ffe29a}
+#app{position:absolute;left:50%;top:7vh;width:min(1080px,86vw);height:70vh;translate:-50% 0;border-radius:10px;background:#fbfbfb;color:#5b6068;box-shadow:0 30px 80px #0006;overflow:hidden}
+#app header{height:38px;background:#eceef1;display:flex;align-items:center;padding:0 14px;font-size:13px}#app p{margin:22px 34px;max-width:62ch;font-size:16px}
+#win{position:fixed;left:50%;top:calc(9vh/var(--z,1));width:min(var(--w,var(--dw)),calc(100vw/var(--z,1) - 24px));translate:calc(-50% + var(--dx,0px)/var(--z,1)) calc(var(--dy,0px)/var(--z,1));zoom:var(--z,1);z-index:2}
+#pop{position:fixed;zoom:var(--z,1);z-index:5}
+#scroll{overflow:hidden auto;scrollbar-width:thin;scrollbar-color:var(--dim) transparent;transition:height .38s var(--spring)}[data-drag] #scroll{transition:none}
+#scroll.more{mask:linear-gradient(transparent,#000 var(--mt,0px) calc(100% - var(--mb,26px)),transparent)}#text{outline:0;overflow-wrap:anywhere;caret-color:var(--caret)}#text p{margin:0 0 .7em}#text p:last-child{margin:0}#text mark{color:inherit;background:none;cursor:help;border-radius:4px;text-decoration-line:underline;text-decoration-thickness:2px;text-underline-offset:4px;text-decoration-color:var(--azul)}
+#text mark[data-l=atencao]{text-decoration-color:var(--atencao);text-decoration-style:wavy;text-decoration-thickness:1.5px}#text mark[data-r]{text-decoration-style:dotted;text-decoration-color:var(--dim)}
+#text ::selection{background:var(--sel)}
+[data-drag]{touch-action:none}[data-drag]:not(html){cursor:grab}html[data-drag] *{cursor:grabbing!important;user-select:none}
+[data-resize]{position:absolute;right:0;bottom:0;width:22px;height:22px;cursor:nwse-resize;touch-action:none}
+/* barra de demonstração */
+[data-embed] #demo{display:none}#demo{position:fixed;left:0;right:0;bottom:0;z-index:9;background:#0b0d11;color:#c9ced8;font-size:13px;padding:8px 16px;display:grid;gap:6px}
+[data-tight] :is(.foot,.hint){display:none!important}[data-tight]:not([data-mini]) :is(.wv,.fio,#wave){height:32px!important}[data-tight] #wave{height:100%!important}[data-tight] #win>#wave{height:32px!important}#demo div{display:flex;flex-wrap:wrap;gap:6px;align-items:center}#demo button,#demo a{padding:4px 10px;border-radius:8px;background:#1b1f27;color:#e6e9ef;text-decoration:none}#demo button:hover,#demo a:hover{background:#2a303b}#demo [data-on]{background:#e6e9ef;color:#0b0d11}#demo span{margin-right:auto;color:#9aa2b0}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+@media(forced-colors:active){#win,#pop,#menu,#note{border:1px solid CanvasText}button{border:1px solid ButtonText}}
+:root{--dw:660px;--spring:cubic-bezier(.2,1,.3,1);--focus:#0b63d8}
+:root[data-theme=light]{--solid:#fff;--bg:rgba(255,255,255,.93);--ink:#15171b;--dim:#5c636e;--line:#dfe2e7;--btn:#f0f2f5;--azul:#0b63d8;--atencao:#be4100;--sel:#cfe1fb;--caret:#e0361f;--live:#e0361f;--hl:#ffd9d2;--inv:#15171b;--invt:#fff;--atinv:#ff9d52;--grav:#c2182b}
+:root[data-theme=dark]{--solid:#1f2124;--bg:rgba(20,21,23,.92);--ink:#f3f3f1;--dim:#a8acb3;--line:#34373c;--btn:#2a2d31;--azul:#78b0ff;--atencao:#ff9d52;--sel:#1f447a;--caret:#ff6a52;--live:#ff6a52;--hl:#6a2a20;--inv:#f3f3f1;--invt:#15171b;--focus:#78b0ff;--atinv:#be4100;--grav:#ff6a52}
+#win{color:var(--ink);background:var(--bg);backdrop-filter:blur(28px) saturate(140%);border-radius:18px;box-shadow:0 24px 70px rgba(10,20,40,.32),0 0 0 1px rgba(120,130,145,.22);view-transition-name:win;animation:born .6s var(--spring);transition:width .5s var(--spring);padding-left:46px}
+@keyframes born{from{opacity:0;clip-path:inset(49% 0 49% 0 round 18px)}to{clip-path:inset(-90px -40px -90px -40px round 18px)}}
+.top{display:flex;align-items:center;gap:14px;height:52px;padding:0 14px 0 6px;font-size:14px;color:var(--dim)}.st{margin-right:auto;display:flex;gap:10px;color:var(--dim)}.st b{color:var(--ink);font-weight:600}[data-s=rec] .st b{color:var(--grav)}[data-s=err] .st b,[data-s=opening] .st b{color:var(--atencao)}
+.k{height:34px;min-width:34px;padding:0 8px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;gap:8px;color:var(--dim);position:relative;transition:color .2s,background .2s}.k:hover{color:var(--ink);background:var(--btn)}.k:active svg{scale:.82}.k svg{transition:scale .2s}.k:disabled{opacity:.4;background:none}
+.tools{display:flex;gap:2px;opacity:.75;transition:opacity .25s}#win:hover .tools,#win:focus-within .tools{opacity:1}
+#scroll{padding:0 46px 0 6px;font-size:20px;line-height:1.6;font-family:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;margin-right:4px}
+[data-empty] #text::before{content:"Comece a falar";color:var(--dim);position:absolute;pointer-events:none}
+.prov{color:var(--ink)}.w{white-space:pre-wrap;background:linear-gradient(var(--live),var(--live)) 0 96%/0 2px no-repeat;animation:write .5s ease-out both,thread 1.1s ease-out}@keyframes write{from{opacity:0;letter-spacing:.12em}}.w .l{animation:foco .5s ease-out both}@keyframes foco{from{filter:blur(calc(3px + var(--n,0)*1.100px));color:var(--live)}}@keyframes thread{0%{background-size:0 2px}40%{background-size:100% 2px;background-position:0 96%}41%{background-position:100% 96%}100%{background-size:0 2px;background-position:100% 96%}}
+[data-s=trans] .prov{color:var(--dim)}
+[data-s=review] #text{background:linear-gradient(100deg,var(--ink) 36%,var(--live) 47%,var(--live) 53%,var(--ink) 64%) 0 0/260% 100%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;animation:brilho 1.700s linear infinite}@keyframes brilho{from{background-position:109% 0}to{background-position:-9% 0}}
+::highlight(voz){background:var(--hl);color:var(--ink)}
+#text mark{transition:background .2s}#text mark.new{animation:chega .9s ease-out}@keyframes chega{0%{opacity:0;filter:blur(9px);color:var(--live)}55%{color:var(--live)}}#text mark.on,#text mark:hover{background:var(--sel)}
+.cor{margin:0 0 0 -2px;color:var(--ink);font-size:14px}.cor svg{width:16px;height:16px;color:var(--azul)}
+.fio{position:relative;margin:0 0 0 -46px;height:74px}#wave{display:block;width:100%;height:100%;cursor:text}[data-s=rec] #wave,[data-s=opening] #wave{cursor:default}
+.tip{position:absolute;bottom:100%;left:0;translate:-50% 0;font-size:13px;background:var(--inv);color:var(--invt);padding:3px 9px;border-radius:6px;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .15s}.tip.on{opacity:1}
+.bot{display:flex;align-items:center;gap:8px;margin-left:-46px;padding:0 14px 14px 24px}.hint{margin-right:auto;font-size:13px;color:var(--dim);line-height:1.35}
+.main,.ok{height:44px;border-radius:12px;padding:0 16px;display:flex;align-items:center;gap:10px;font-weight:600;transition:.25s var(--spring);position:relative}.main kbd,.ok kbd{font:13px "Segoe UI",sans-serif;opacity:.78}.main{background:var(--btn)}.main::after{content:"";position:absolute;left:14px;right:14px;bottom:7px;height:2px;background:var(--live);scale:0 1;transform-origin:0;transition:scale .4s var(--spring)}.main:hover::after,[data-s=rec] .main::after{scale:1}.ok{background:var(--inv);color:var(--invt)}.ok:hover{translate:0 -2px;box-shadow:0 6px 16px rgba(0,0,0,.22)}.main:active,.ok:active{scale:.96;translate:0}.ok:disabled{opacity:.4;translate:0;box-shadow:none}
+/* rascunhos na lateral */
+#drafts{position:absolute;left:0;top:56px;width:46px;display:grid;gap:2px;z-index:3;transition:width .4s var(--spring)}.dr{position:relative;display:flex;align-items:center;height:22px;overflow:hidden;transition:height .4s var(--spring)}.dr button:first-child{flex:1;text-align:left;padding-left:46px;height:100%}.dr button:first-child::before{content:"";position:absolute;left:16px;top:50%;width:12px;height:3px;border-radius:2px;background:var(--dim);opacity:.6;translate:0 -50%;transition:.3s var(--spring)}.dr[data-on] button:first-child::before{width:20px;background:var(--live);opacity:1;left:12px}.dr:hover button::before{opacity:1}.dr b,.dr small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0;transition:opacity .25s;width:215px}.dr b{font-weight:600;font-size:14px}.dr small{font-size:13px;color:var(--dim)}.rm{width:36px;height:36px;display:grid;place-items:center;opacity:0;color:var(--dim)}
+[data-panel] #drafts{width:320px;background:var(--solid);border-radius:0 14px 14px 0;box-shadow:12px 10px 34px rgba(10,20,40,.22);padding:6px 0}[data-panel] .dr{height:54px}[data-panel] :is(.dr b,.dr small,.rm){opacity:1}[data-panel] .dr:hover{background:var(--btn)}
+#err{display:flex;gap:12px;align-items:center;margin:2px 20px 10px -6px;padding:12px 14px;border-radius:12px;background:var(--btn);animation:write .4s}#err i,.al{color:var(--atencao)}#err div{flex:1}#err p{margin:0;font-size:14px;color:var(--dim)}#err button{height:38px;padding:0 14px;border-radius:9px;background:var(--inv);color:var(--invt);font-weight:600;font-size:14px;flex:none}
+#pop{width:max-content;max-width:min(440px,90vw);background:var(--inv);color:var(--invt);border-radius:12px;padding:10px 10px 10px 16px;display:grid;grid-template-columns:1fr auto;gap:0 16px;align-items:center;box-shadow:0 12px 34px rgba(0,0,0,.3);animation:pop .3s var(--spring)}@keyframes pop{from{opacity:0;clip-path:inset(0 48% 0 48% round 12px)}to{clip-path:inset(0 0 0 0 round 12px)}}.why{display:flex;gap:6px;font-size:13px;align-items:center}.why svg{width:15px;height:15px}.old{grid-row:2;margin:0;font-size:0}.old q{quotes:none;font-size:16px;text-decoration:line-through;text-decoration-thickness:1px}#pop button{grid-row:1/3;grid-column:2;height:40px;padding:0 14px;border-radius:8px;background:var(--invt);color:var(--inv);font-weight:600;font-size:14px}
+#toast{position:absolute;right:16px;bottom:-52px;translate:0 -14px;opacity:0;pointer-events:none;height:42px;padding:0 16px;border-radius:10px;background:var(--inv);color:var(--invt);display:flex;gap:14px;align-items:center;white-space:nowrap;transition:.35s var(--spring)}#toast.on{opacity:1;translate:0;pointer-events:auto}#toast button{font-weight:600;text-decoration:underline;text-underline-offset:3px;height:42px}
+[data-mini][data-s=err] #win{width:424px}[data-mini] #win{width:380px;padding:0 8px 0 0;display:flex;align-items:center;height:56px}[data-mini] :is(.top,#drafts,#scroll,.cor,.hint,kbd,.main span,#err,#note){display:none}[data-mini] .fio{flex:1;margin:0;height:56px}[data-mini] .bot{margin:0;padding:0;gap:4px}[data-mini] :is(.main,.ok){width:42px;height:42px;padding:0;justify-content:center}[data-mini] .ok span{display:none}[data-mini] [data-resize]{display:none}.exp{display:none}[data-mini] .exp{display:inline-flex}[data-mini] .main::after{display:none}
+
+/* avisos, revisão e modo pequeno */
+#text{padding-bottom:10px}
+.rv[aria-pressed=true]{color:var(--azul)}.rv svg{overflow:visible}.rv::after{content:"";position:absolute;width:24px;height:1.8px;border-radius:1px;background:currentColor;rotate:45deg;scale:0 1;transition:scale .3s var(--spring)}.rv[aria-pressed=false]::after{scale:1}
+.al,#mnote{display:none}[data-mini][data-s=err] .al{display:grid;place-items:center;width:44px;height:44px;margin-left:6px;border-radius:10px;flex:none;animation:write .45s ease-out}.al:hover{background:var(--btn)}
+[data-limit] .st [data-t=words]{color:var(--atencao);font-weight:600}
+#note{position:absolute;left:0;top:calc(100% + 12px);max-width:100%;display:flex;align-items:center;gap:14px;padding:11px 18px 13px 16px;border-radius:14px;background:var(--inv);color:var(--invt);opacity:0;translate:0 -12px;pointer-events:none;transition:.35s var(--spring);overflow:hidden}[data-note] #note{opacity:1;translate:0;pointer-events:auto}
+#note::after{content:"";position:absolute;left:16px;right:18px;bottom:0;height:2px;background:var(--live);scale:0 1;transform-origin:0}[data-note] #note::after{animation:fio 1.100s .15s var(--spring) forwards}@keyframes fio{to{scale:1}}
+#note b,#note small{display:block}#note b{font-weight:600}#note small{font-size:13px;opacity:.82}[data-note] #note b{animation:chega .8s ease-out}#note button{font-weight:600;text-decoration:underline;text-underline-offset:3px;height:40px;margin-left:8px}
+[data-mini][data-note]:not([data-s=rec]):not([data-s=err]) #win{width:430px}[data-mini][data-note]:not([data-s=rec]):not([data-s=err]) .fio{display:none}[data-mini][data-note]:not([data-s=rec]):not([data-s=err]) #mnote{display:flex;flex:1;align-items:center;gap:10px;padding-left:18px;font-size:15px;white-space:nowrap;position:relative;height:56px}#mnote b{font-weight:600}#mnote i{color:var(--live)}#mnote .l{animation:write .5s var(--d) ease-out both,foco .5s var(--d) ease-out both}
+#demo em{font-style:normal;color:#9aa2b0;margin-right:4px}
+#text mark[data-l=atencao]{text-decoration-skip-ink:none;text-underline-offset:5px}[data-tight] .bot{justify-content:flex-end}
+
+/* ---------- E3: ação, entrega e recusas ---------- */
+.hint{display:grid;justify-items:start;flex:1;gap:1px}.hint>span{min-height:18px}.hint[data-w]>span{color:var(--atencao);font-weight:600}
+.dst{display:flex;align-items:center;gap:3px;max-width:100%;min-height:24px;margin:0 -6px;padding:0 4px 0 6px;border-radius:7px;color:var(--dim);white-space:nowrap}.dst span{overflow:hidden;text-overflow:ellipsis}.dst b{font-weight:600;color:var(--ink)}.dst svg{width:15px;height:15px;flex:none;transition:rotate .25s var(--spring)}.dst:hover,.dst[aria-expanded=true]{background:var(--btn);color:var(--ink)}.dst[aria-expanded=true] svg{rotate:180deg}
+.main,.ok{flex:none;white-space:nowrap}.main:disabled{opacity:.4}.main:disabled::after{display:none}
+/* enviar: outra palavra, outro ícone e um bloco próprio */
+.ok[data-a=send]{padding-left:5px;gap:12px}.ok[data-a=send]>i{width:36px;height:34px;border-radius:8px;display:grid;place-items:center;background:var(--atinv);color:var(--inv)}
+.ok .s{display:none}
+[data-mini] .ok[data-a=send]{width:auto;padding:0 13px 0 4px;gap:9px}[data-mini] .ok[data-a=send] .s{display:inline}
+.vz[aria-pressed=true]{color:var(--azul)}.vz::after{content:"";position:absolute;width:24px;height:1.8px;border-radius:1px;background:currentColor;rotate:45deg;scale:0 1;transition:scale .3s var(--spring)}.vz[aria-pressed=false]::after{scale:1}
+:is([data-s=put],[data-s=send]) #text{color:var(--dim)}:is([data-s=put],[data-s=send]) .tools{pointer-events:none;opacity:.35!important}
+/* nota que pede para olhar o destino: ícone laranja e fio ondulado, fica até a próxima ação */
+#note[data-w] i{color:var(--atinv)}#note[data-w]::after{height:5px;bottom:2px;background:var(--atinv);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='5'%3E%3Cpath d='M0 2.5q3-3.5 6 0t6 0' fill='none' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E") 0 0/12px 5px repeat-x}
+#mnote[data-w] i{color:var(--atencao)}#mnote{min-width:0}
+#mst{position:absolute;left:18px;top:0;height:100%;display:flex;align-items:center;font-size:15px;white-space:nowrap;pointer-events:none}#mst[data-r]{left:auto;right:18px}#mst b{font-weight:600}#mst .l{animation:write .5s var(--d) ease-out both,foco .5s var(--d) ease-out both}
+[data-mini][data-note] #win:has(.ok[data-a=send]){width:480px!important}
+/* no pequeno, o triângulo também avisa que não dá para inserir */
+[data-mini][data-blk]:not([data-note]) .al{display:grid;place-items:center;width:44px;height:44px;margin-left:6px;border-radius:10px;flex:none}[data-mini][data-blk]:not([data-note]) #win{width:424px}
+/* janela estreita: saem as teclas, depois a dica ganha linha própria e Desfazer e Refazer ficam só no teclado */
+html:not([data-mini]) #win{container-type:inline-size}.st{white-space:nowrap}
+@container (max-width:600px){.main kbd,.ok kbd{display:none}}
+@container (max-width:520px){.st [data-t=words]{display:none}.bot{flex-wrap:wrap}.hint{flex:1 0 100%;display:flex;justify-content:space-between;align-items:center;gap:12px}.main,.ok{flex:1;justify-content:center}.ok[data-a=send]{flex:1.5}.tools [data-act=undo],.tools [data-act=redo],.st [data-t=time]{display:none}#err{flex-wrap:wrap}#err div{flex:1 0 70%}#err button{margin-left:32px}}
+@container (max-width:420px){.dl{display:none}.top{gap:6px;padding-right:8px}.tools .k{min-width:32px;padding:0 6px}}
+/* escolha da ação */
+#menu{position:fixed;zoom:var(--z,1);z-index:6;width:372px;max-width:94vw;background:var(--solid);color:var(--ink);border-radius:14px;padding:6px;box-shadow:0 16px 44px rgba(10,20,40,.34),0 0 0 1px rgba(120,130,145,.28);animation:sobe .3s var(--spring)}@keyframes sobe{from{opacity:0;clip-path:inset(60% 0 0 0 round 14px)}to{clip-path:inset(-40px round 14px)}}
+#menu h2{margin:0;padding:8px 12px 6px;font-size:13px;font-weight:400;color:var(--dim)}#menu h2 b{color:var(--ink);font-weight:600}
+#menu [data-m]{display:grid;grid-template-columns:20px 1fr 20px;gap:0 12px;align-items:center;width:100%;text-align:left;padding:8px 12px;border-radius:10px}#menu [data-m]:hover:not(:disabled){background:var(--btn)}#menu [data-m] b{display:block;font-size:15px;font-weight:600}#menu [data-m] small{display:block;font-size:13px;line-height:1.35;color:var(--dim)}#menu .tk{opacity:0;color:var(--azul)}#menu [aria-checked=true] .tk{opacity:1}#menu [data-m]:disabled{color:var(--dim)}
+#menu [data-m=send][aria-checked=true]>i:first-child{color:var(--atencao)}
+.keys{display:flex;gap:4px;padding:2px 12px 8px 44px}.keys button{height:32px;padding:0 10px;border-radius:8px;font-size:13px;background:var(--btn)}.keys button[aria-checked=true]{background:var(--inv);color:var(--invt);font-weight:600}
+#menu p{margin:4px 12px 6px;padding-top:8px;border-top:1px solid var(--line);font-size:13px;line-height:1.4;color:var(--dim)}
+</style></head><body>
+<div id="desk" aria-hidden="true"><svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice"><rect class="sky" width="1600" height="900"/><circle class="sun" cx="1230" cy="230" r="86"/><path class="c" d="M0 430C240 330 420 470 700 400s520-120 900 20v480H0z"/><path class="b" d="M0 560c260-90 480 60 800-20s560-60 800 30v330H0z"/><path class="a" d="M0 690c300-110 560 50 860-10s520-70 740 0v220H0z"/><path class="d" d="M0 800c380-70 700 40 1000 0s420-40 600-10v110H0z"/></svg>
+<div id="app"><header id="apt"></header><p>Cozinha da Marina</p><p>Bancada: 2,40 m. Pia ao lado da janela.</p><p>Pendências: piso, vidro e armários.</p></div></div>
+<section id="win" aria-label="Enuncy, editor">
+<header class="top" data-drag><div class="st" role="status"><b data-t="status"></b><span data-t="time"></span><span data-t="words"></span></div><div class="tools"><button class="k rv" data-act="review"><i data-i="spark"></i></button><button class="k vz" data-act="voz" aria-label="Comandos de voz"><i data-i="voice"></i></button><button class="k" data-act="undo" aria-label="Desfazer" title="Ctrl + Z"><i data-i="undo"></i></button><button class="k" data-act="redo" aria-label="Refazer" title="Ctrl + Y"><i data-i="redo"></i></button><button class="k" data-act="copy" aria-label="Copiar" title="Copiar"><i data-i="copy"></i></button><button class="k" data-act="new" aria-label="Novo rascunho" title="Novo rascunho"><i data-i="plus"></i></button><button class="k" data-act="drafts" aria-label="Rascunhos" title="Rascunhos"><i data-i="layers"></i></button><button class="k" data-act="mini" aria-label="Só o indicador" title="Só o indicador"><i data-i="mini"></i></button></div></header>
+<div id="drafts"></div>
+<div id="scroll"><div id="text" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Texto do ditado" spellcheck="false"></div></div>
+<button class="k cor" data-act="next" title="Alt + seta para baixo"><i data-i="spark"></i><span data-t="corr"></span></button>
+<div id="err" role="alert" hidden></div>
+<button class="al" data-act="mini" aria-label="Há um aviso. Abrir para ver" title="Há um aviso. Abrir para ver"><i data-i="warn"></i></button><div id="mnote" role="status"></div><div class="fio"><canvas id="wave" role="img" aria-label="Linha do tempo da sua voz"></canvas><span class="tip" id="tip"></span><div id="mst" role="status"></div></div>
+<div class="bot"><div class="hint"><span data-t="hint"></span><button class="dst" data-act="menu" aria-haspopup="dialog" aria-expanded="false" title="Escolher o que o Mouse 5 faz. Alt + D"><span><span class="dl">Destino: </span><b data-t="dest"></b></span><i data-i="down"></i></button></div><button class="main" data-act="main" title="Mouse 4 ou Ctrl + Espaço"><i data-i="mic"></i><span data-t="main"></span><kbd>Mouse 4</kbd></button><button class="ok" data-act="confirm" title="Mouse 5 ou Ctrl + Enter"><i data-i="check"></i><span data-t="ok"></span><b class="s">Enviar</b><kbd>Mouse 5</kbd></button><button class="k exp" data-act="mini" aria-label="Mostrar o texto"><i data-i="down"></i></button></div>
+<div id="note" role="status"></div><div id="toast" role="status"></div><span data-resize></span></section><div id="pop" role="dialog" aria-label="Consultar correção" hidden></div><div id="menu" role="dialog" hidden></div>
+<script>
+let k=0,amp=0,hot=-1,span=.03;
+/* inserir e enviar: as barras, já todas vermelhas, descem e viram a linha. Depois a linha sai pela direita */
+const FALL=340;
+function leave(c,w,h,A){
+ const mid=h/2,H=A.hist,pad=24,g=4,n=Math.floor((w-pad*2)/g),a=Math.min(1,Math.max(0,A.p/FALL)),f=a*a*(3-2*a),e=Math.min(1,Math.max(0,(A.p-FALL)/A.exit)),tail=w*e*e;
+ c.lineCap='round';c.lineWidth=2.5;c.globalAlpha=f;c.strokeStyle=A.css('--line');c.beginPath();c.moveTo(A.lab,mid);c.lineTo(w,mid);c.stroke();
+ c.strokeStyle=A.css('--live');
+ if(f<1){c.globalAlpha=1;c.lineWidth=2;for(let i=0;i<n;i++){const y=Math.max(1,bar(H,i,n)*(mid-12)*(1-f));c.beginPath();c.moveTo(pad+i*g,mid-y);c.lineTo(pad+i*g,mid+y);c.stroke()}}
+ if(e<1){c.globalAlpha=f;c.lineWidth=2.5;c.beginPath();c.moveTo(Math.max(pad*(1-f),tail),mid);c.lineTo(w-pad*(1-f),mid);c.stroke()}
+ c.globalAlpha=1;k=0;amp=0;
+}
+const bar=(H,i,n)=>{const a=Math.floor(i/n*H.length),b=Math.max(a+1,Math.floor((i+1)/n*H.length));let v=0;for(let j=a;j<b;j++)v=Math.max(v,H[j]||0);return v};
+const P={theme:'light',bg:1,maxH:250,wave(c,w,h,A){
+ if(A.st==='send')return leave(c,w,h,A);
+ const live=A.st==='rec'||A.st==='opening',has=A.hist.length>4;
+ k+=((live||!has?0:1)-k)*.09;amp+=((A.st==='rec'?.05+A.v:A.st==='opening'?.05:0)-amp)*.25;
+ const ink=A.css('--ink'),red=A.css('--live'),line=A.css('--line'),mid=h/2,L=0,W=w;
+ /* corda que vibra */
+ if(k<.98){c.globalAlpha=1-k;for(let q=2;q>=0;q--){c.beginPath();for(let x=0;x<=W;x+=3){const u=x/W,e=Math.sin(Math.PI*u);const y=mid+e*amp*(mid-5)*(Math.sin(u*Math.PI*(3+q*2)+A.t*(9+q*3))*.62+Math.sin(u*Math.PI*(9+q*4)-A.t*(14+q*2))*.38)*(1-q*.28);x?c.lineTo(x,y):c.moveTo(x,y)}c.strokeStyle=A.st==='rec'?red:line;c.globalAlpha=(1-k)*[1,.4,.2][q];c.lineWidth=q?1.5:2.500;c.stroke()}}
+ /* linha do tempo */
+ if(k>.02&&has){const g=4,pad=24,n=Math.floor((W-pad*2)/g),H=A.hist;c.lineCap='round';c.lineWidth=2;
+  const go=A.st==='put'?A.out*1.15:-1;const busy=A.st==='trans',sw=(A.t*.7)%1.300-.15;
+  for(let i=0;i<n;i++){const u=i/n,a=Math.floor(u*H.length),b=Math.max(a+1,Math.floor((i+1)/n*H.length));let v=0;for(let j=a;j<b;j++)v=Math.max(v,H[j]||0);
+   const near=hot<0?0:Math.exp(-(((u-hot)/span)**2)),y=Math.max(1,v*(mid-12)*k*(1+near*.35)),q=A.rev?1-u:u,lit=near>.35||(busy&&Math.abs(u-sw)<.05)||(go>=0&&q-go<(A.snd?0:.07));if(q<go&&!A.snd)continue;
+   c.globalAlpha=k*(lit?1:.42);c.strokeStyle=lit?red:ink;c.beginPath();c.moveTo(pad+i*g,mid-y);c.lineTo(pad+i*g,mid+y);c.stroke()}
+ }
+ c.globalAlpha=1;
+},ready(E){
+ /* palavra e trecho da voz apontam um para o outro */
+ const cv=document.getElementById('wave'),tip=document.getElementById('tip'),hl=window.Highlight&&CSS.highlights;
+ const idle=()=>!['rec','opening','trans','put','send'].includes(E.S.st)&&E.plain();
+ const nodes=()=>{const a=[],w=document.createTreeWalker(E.text,4);let n,p=0;while(n=w.nextNode()){a.push([n,p]);p+=n.length}return[a,p]};
+ const off=()=>{hot=-1;tip.classList.remove('on');hl&&hl.delete('voz')};
+ const at=u=>{const[a,t]=nodes(),s=E.text.textContent;let i=Math.min(t-1,Math.max(0,Math.floor(u*t)));while(i>0&&/\s/.test(s[i]))i--;let b=i,e=i;while(b>0&&!/\s/.test(s[b-1]))b--;while(e<t&&!/\s/.test(s[e]))e++;
+  const f=p=>{const x=a.findLast(z=>z[1]<=p);return[x[0],Math.min(x[0].length,p-x[1])]};const r=document.createRange();r.setStart(...f(b));r.setEnd(...f(e));return{r,u:(b+e)/2/t,len:(e-b)/t,word:s.slice(b,e)}};
+ const show=o=>{hot=o.u;span=Math.max(.012,o.len*.8);if(hl)hl.set('voz',new Highlight(o.r))};
+ const ratio=e=>{const b=cv.getBoundingClientRect(),z=b.width/cv.clientWidth;return Math.min(1,Math.max(0,(e.clientX-b.left-24*z)/(b.width-48*z)))};
+ cv.addEventListener('pointermove',e=>{if(!idle())return off();const o=at(ratio(e));show(o);tip.textContent=o.word;tip.style.left=24+o.u*(cv.clientWidth-48)+'px';tip.classList.add('on');const a=o.r.getBoundingClientRect(),b=E.scroll.getBoundingClientRect();if(a.top<b.top||a.bottom>b.bottom)E.scroll.scrollTop+=a.top-b.top-40});
+ cv.addEventListener('pointerleave',off);
+ cv.addEventListener('mousedown',e=>e.preventDefault());
+ cv.addEventListener('click',e=>{if(!idle())return;const o=at(ratio(e)),r=o.r.cloneRange();r.collapse(false);E.text.focus({preventScroll:true});const s=getSelection();s.removeAllRanges();s.addRange(r)});
+ E.text.addEventListener('pointermove',e=>{if(!idle()||e.buttons||!document.caretPositionFromPoint)return;const p=document.caretPositionFromPoint(e.clientX,e.clientY);if(!p||p.offsetNode.nodeType!==3||!E.text.contains(p.offsetNode))return off();const[a,t]=nodes(),n=a.find(x=>x[0]===p.offsetNode);if(n)show(at((n[1]+p.offset)/t))});
+ E.text.addEventListener('pointerleave',off);
+}};
+{
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)], root=document.documentElement;
+const calm=matchMedia('(prefers-reduced-motion: reduce)');
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const I={
+ mic:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/>',
+ pause:'<path d="M9 6v12M15 6v12"/>',check:'<path d="m5 12.5 4.5 4.5L19 7.5"/>',up:'<path d="M12 19V5M6 11l6-6 6 6"/>',
+ x:'<path d="m7 7 10 10M17 7 7 17"/>',copy:'<rect x="9" y="9" width="11" height="11" rx="3"/><path d="M5 15a2 2 0 0 1-1-2V6a2 2 0 0 1 2-2h7a2 2 0 0 1 2 1"/>',
+ undo:'<path d="M8 5 4 9l4 4M4 9h10a5.5 5.5 0 0 1 0 11h-3"/>',redo:'<path d="m16 5 4 4-4 4M20 9H10a5.5 5.5 0 0 0 0 11h3"/>',
+ plus:'<path d="M12 5v14M5 12h14"/>',layers:'<path d="m12 4 8 4.5-8 4.5-8-4.5zM4 13l8 4.5 8-4.5"/>',
+ mini:'<path d="M19 5l-6 6M13 6v5h5M5 19l6-6M11 18v-5H6"/>',spark:'<path d="M12 3c.6 5 3.500 8.400 9 9-5.500.6-8.400 4-9 9-.6-5-3.500-8.400-9-9 5.500-.6 8.400-4 9-9z"/>',
+ plane:'<path d="M20.5 3.5 3.5 10.5l6.5 3 3 6.5zM10 13.5l4.500-4.500"/>',eye:'<path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="2.800"/>',
+ warn:'<path d="M12 4 3 19.500h18zM12 10v4.500M12 17v.1"/>',down:'<path d="m6 9 6 6 6-6"/>',flag:'<path d="M6 21V4M6 5c4-2.500 7 2 12 0v9c-5 2-8-2.500-12 0"/>',star:'<path d="m12 4 2.400 5 5.600.7-4.100 3.800 1.100 5.500-5-2.700-5 2.700 1.100-5.500L4 9.700 9.600 9z"/>',book:'<path d="M5 5.500A2.500 2.500 0 0 1 7.500 3H19v15H7.500A2.500 2.500 0 0 0 5 20.500zM5 20.500A2.500 2.500 0 0 0 7.500 21H19M9 8h6"/>',cal:'<path d="M5 6h14v14H5zM5 10h14M9 3v4M15 3v4m-6.500 8 2.500 2.500 4.500-4.500"/>',voice:'<path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 10.500v3"/>'};
+const ic=n=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n]}</svg>`;
+
+/* ---------- textos fictícios ---------- */
+const R1='Oi, Marina. Vi a planta da cozinha ontem à noite e a bancada ficou ótima. A gente vai ter que decidir o piso ainda esta semana.';
+const R2='Marca a visita na obra para terça, não, quarta às quatro da tarde.';
+const MORE=['Leva também a amostra de madeira clara.','Se chover, a gente conversa por vídeo no mesmo horário.','Obrigado pela paciência com as mudanças.'];
+const FIX=[
+ {o:'A gente vai ter que decidir',s:'Precisamos decidir',l:'azul',w:'Reformulação'},
+ {o:'terça, não, quarta às quatro da tarde',s:'quarta às 16h',l:'atencao',w:'Atenção: dia e horário'}];
+const LONG=['Resumo da visita de hoje na obra da cozinha.','A parede do fundo já está pronta e a tinta secou bem. O eletricista terminou os três pontos novos e deixou as caixas tampadas. Falta só passar o fio do exaustor.',
+ 'Sobre a bancada, a medida final ficou em dois metros e quarenta. A pia vai do lado da janela, como a Marina pediu, e o fogão fica no canto oposto para sobrar espaço de preparo.',
+ 'O piso ainda não foi escolhido. A opção clara combina com os armários, mas mancha com facilidade. A opção cinza é mais barata e tem entrega mais rápida.',
+ 'A janela precisa subir um pouco para caber a torneira alta. O pedreiro disse que faz isso em um dia, se o vidro chegar antes.',
+ 'Próximos passos: confirmar o piso, pedir o vidro e marcar a instalação dos armários. Depois disso, a gente volta a conversar sobre a iluminação da mesa.'];
+
+/* ---------- destinos fictícios ---------- */
+/* noSend: por que o envio fica desligado. blind: não dá para conferir. big: letras a partir das quais pode virar anexo */
+const D={'Bloco de Notas':{app:'Sem título — Bloco de Notas'},'Codex':{app:'Codex',big:4200},'Claude Code':{app:'Claude Code',big:1800},
+ 'OpenCode':{app:'OpenCode — Terminal',term:true,blind:true,noSend:'Este programa não deixa conferir o texto'},
+ 'Google Keep':{app:'Google Keep — Firefox',site:'keep.google.com'},
+ 'Firefox':{app:'Nova aba — Firefox',noSend:'O site não foi identificado'}};
+const PF={};
+const prof=()=>PF[draft().dest]??={a:'ins',key:'Enter'};
+const lines=()=>/\n/.test(plain());
+/* motivo conhecido antes de confirmar */
+const block=()=>{const d=draft();return d.bad||(D[d.dest].term&&lines()?'Tem quebra de linha. Vai copiar':'')};
+const action=()=>block()?'cop':prof().a;
+const AC={ins:['Inserir','check','insere'],cop:['Copiar','copy','copia'],send:['Inserir e enviar','plane','insere e envia']};
+
+/* ---------- estado ---------- */
+const S={st:'idle',run:0,review:true,voz:false,o0:0,hold:false,drafts:[],cur:0,t0:0,base:0,ph:0,hist:[],pend:false,last:null,level:0,syl:[],mini:false,maxH:P.maxH||300};
+const text=$('#text'),scroll=$('#scroll'),win=$('#win'),pop=$('#pop'),cv=$('#wave');
+const LAB={idle:'Pronto',opening:'Abrindo microfone',rec:'Gravando',trans:'Transcrevendo',review:'Revisando',ready:'Pausado',err:'Atenção',put:'Inserindo',send:'Enviando',done:'Confirmado'};
+const HINT={idle:'Mouse 4 para falar',opening:'Espere "Gravando" para falar',rec:'Mouse 4 pausa. Mouse 5 confirma',trans:'Seu texto já aparece aqui',review:'Pode editar. O texto direto já está pronto',ready:'Edite à vontade ou volte a falar',err:'Seu texto está guardado',done:'Texto confirmado',put:'Esc cancela',send:'O texto já entrou'};
+const draft=()=>S.drafts[S.cur];
+const plain=()=>text.innerText.replace(/\u00a0/g,' ').trim();
+const newDraft=(html='',dest='Bloco de Notas',hist=[])=>({html,dest,hist,dur:hist.length*50,undo:[html],pos:0});
+const fake=n=>Array.from({length:n},(_,i)=>Math.max(.04,Math.abs(Math.sin(i*.41)*Math.sin(i*.093+1))*(.55+.45*Math.sin(i*1.700))));
+const html=p=>p.map(x=>`<p>${esc(x)}</p>`).join('');
+
+function set(st){
+ S.st=st;root.dataset.s=st;text.contentEditable=st==='put'||st==='send'?'false':'true';S.hold=false;S.cy=0;if(st==='put'||st==='send')S.o0=performance.now();
+ const lab=st==='err'&&NO.includes($('#err').dataset.k)?'Não inserido':st==='put'&&action()==='cop'?'Copiando':LAB[st];$$('[data-t=status]').forEach(e=>e.textContent=lab);word();
+ const m={rec:['Pausar','pause'],opening:['Cancelar','x'],idle:['Ditar','mic']}[st]||['Retomar','mic'];
+ $$('[data-act=main]').forEach(b=>{b.setAttribute('aria-label',m[0]);const l=b.querySelector('[data-t=main]'),i=b.querySelector('[data-i]');if(l)l.textContent=m[0];if(i&&i.dataset.i!==m[1]){i.dataset.i=m[1];i.innerHTML=ic(m[1])}});
+ sync();
+}
+function sync(){
+ const has=!!plain(),d=draft();
+ root.toggleAttribute('data-empty',!has&&!text.querySelector('.prov'));
+ $$('[data-act=confirm],[data-act=copy]').forEach(b=>b.disabled=S.st==='put'||S.st==='send'||!has&&S.st!=='rec');$$('[data-act=main],[data-act=menu]').forEach(b=>b.disabled=S.st==='put'||S.st==='send');
+ $$('[data-act=undo]').forEach(b=>b.disabled=!d||d.pos<=0||S.st==='rec');
+ $$('[data-act=redo]').forEach(b=>b.disabled=!d||d.pos>=d.undo.length-1||S.st==='rec');
+ const n=text.querySelectorAll('mark:not([data-r])').length;
+ $$('[data-act=next]').forEach(b=>{b.hidden=!n;b.querySelector('[data-t=corr]').textContent=n===1?'1 correção':n+' correções'});
+ $$('[data-act=review]').forEach(b=>{b.setAttribute('aria-pressed',S.review);b.title=S.review?'Revisão ligada. Clique para usar só o Whisper':'Revisão desligada. Clique para ligar';b.setAttribute('aria-label','Revisão automática')});
+ $$('[data-t=dest]').forEach(e=>e.textContent=d?d.dest:'');
+ if(d){const a=action(),p=prof(),bl=block(),q=D[d.dest],A=AC[a],again=d.res&&a!=='cop'&&has,b=$('[data-act=confirm]'),i=b.querySelector('i'),lab=again?'Inserir de novo':A[0];
+  b.dataset.a=a;b.querySelector('[data-t=ok]').textContent=lab;b.setAttribute('aria-label',lab+(a==='send'?` em ${d.dest}, com ${p.key}`:a==='ins'?' em '+d.dest:''));
+  if(i.dataset.i!==A[1]){i.dataset.i=A[1];i.innerHTML=ic(A[1])}
+  let h=HINT[S.st],w=false;const pre=['ready','review','trans','rec'].includes(S.st)&&(has||S.st==='rec');
+  if(S.st==='put'&&a==='cop')h='O texto já foi copiado';else if(S.st==='rec')h=a==='send'?'Mouse 5 insere e envia':`Mouse 4 pausa. Mouse 5 ${A[2]}`;else if(S.st==='ready'&&a==='send')h='Insere e aperta '+p.key;else if(S.st==='ready'&&a==='cop')h='Só copia. Não insere';
+  if(pre&&q.big&&plain().length>q.big&&a!=='cop'){h=a==='send'?'Texto longo. Pode não enviar':'Longo. Pode virar anexo';w=true}
+  if(pre&&again){h=d.res;w=true}
+  if(pre&&bl){h=bl;w=true}root.toggleAttribute('data-blk',!!(pre&&bl));
+  $$('[data-t=hint]').forEach(e=>{e.textContent=h;e.parentElement.toggleAttribute('data-w',w)});$('#apt').textContent=q.app}
+ $$('[data-act=voz]').forEach(b=>{b.setAttribute('aria-pressed',S.voz);b.title=S.voz?'Comandos de voz ligados. Clique para desligar':'Comandos de voz desligados. Clique para ligar'});
+ $$('[data-t=count]').forEach(e=>e.textContent=S.drafts.length);
+ const w=plain().split(/\s+/).filter(Boolean).length;
+ $$('[data-t=words]').forEach(e=>e.textContent=w===1?'1 palavra':w+' palavras');
+ fit();
+}
+function fit(){
+ const z=+root.style.getPropertyValue('--z')||1,demo=$('#demo'),rest=win.offsetHeight-scroll.offsetHeight,room=(innerHeight*.91-(demo?demo.offsetHeight:0)-16)/z-rest;
+ if(room<100&&!S.mini)root.setAttribute('data-tight','');else if(room>210)root.removeAttribute('data-tight');
+ S.cap=S.mini?S.maxH:Math.max(84,Math.min(S.maxH,room));const h=Math.min(Math.max(P.minH||72,Math.min(text.offsetHeight,S.cap)),S.cap);
+ scroll.style.height=h+'px';scroll.classList.toggle('more',text.offsetHeight>S.cap+2);fade();
+}
+function fade(){scroll.style.setProperty('--mt',scroll.scrollTop>4?'20px':'0px');scroll.style.setProperty('--mb',scroll.scrollTop+scroll.clientHeight<text.offsetHeight-4?'28px':'0px')}
+scroll.addEventListener('scroll',fade);addEventListener('resize',()=>{fit();closeMenu()});
+/* ---------- histórico de edição ---------- */
+function snap(){const d=draft();if(text.querySelector('.prov'))return;const h=text.innerHTML;if(h===d.undo[d.pos])return;d.undo.length=d.pos+1;d.undo.push(h);d.pos++;d.html=h;sync()}
+function step(k){const d=draft();if(S.st==='rec'||S.st==='opening')return;clearTimeout(tm);snap();const n=d.pos+k;if(n<0||n>=d.undo.length)return;d.pos=n;d.html=d.undo[n];text.innerHTML=d.html;closePop();saved=null;sync();pulse()}
+function pulse(){text.animate([{opacity:.55},{opacity:1}],{duration:calm.matches?0:240})}
+/* ---------- cursor ---------- */
+let saved=null,tm=0;
+document.addEventListener('selectionchange',()=>{const s=getSelection();if(s.rangeCount&&text.contains(s.anchorNode)){const e=s.anchorNode.nodeType===1?s.anchorNode:s.anchorNode.parentElement;if(!e.closest('.prov'))saved=s.getRangeAt(0).cloneRange()}});
+function place(){
+ let r=saved&&text.contains(saved.startContainer)?saved:null;
+ if(!r){r=document.createRange();const l=text.lastElementChild;r.selectNodeContents(l&&l.tagName==='P'?l:text);r.collapse(false)}
+ r=r.cloneRange();
+ const n=r.startContainer,m=(n.nodeType===1?n:n.parentElement).closest('mark');
+ if(m&&r.collapsed){r.setStartAfter(m);r.collapse(true)}
+ return r;
+}
+function insertProv(r){
+ r.deleteContents();
+ const b=document.createRange();b.selectNodeContents(text);b.setEnd(r.startContainer,r.startOffset);
+ const a=document.createRange();a.selectNodeContents(text);a.setStart(r.endContainer,r.endOffset);
+ const bs=b.toString(),as=a.toString(),p=document.createElement('span');p.className='prov';p.contentEditable='false';
+ if(as&&!/^\s|^[.,;:!?]/.test(as))r.insertNode(document.createTextNode(' '));
+ r.insertNode(p);
+ if(bs&&!/\s$/.test(bs))r.insertNode(document.createTextNode(' '));
+ return p;
+}
+function settle(){const p=text.querySelector('.prov');if(!p)return;const t=document.createTextNode(p.textContent.trimEnd());p.replaceWith(t);text.normalize();saved=null;const s=getSelection(),r=document.createRange();r.setStart(t.parentNode?t:text,t.parentNode?t.length:0);
+ if(!t.parentNode){r.selectNodeContents(text);r.collapse(false)}saved=r.cloneRange();s.removeAllRanges();s.addRange(r)}
+/* ---------- voz simulada ---------- */
+function say(w){const n=Math.max(1,Math.ceil(w.length/3)),t=performance.now();for(let i=0;i<n;i++)S.syl.push({t:t+40+i*95,a:.55+Math.random()*.45})}
+function voice(now){S.syl=S.syl.filter(s=>now-s.t<400);let v=.03+.02*Math.sin(now/170);for(const s of S.syl)v=Math.max(v,s.a*Math.exp(-(((now-s.t)/70)**2)));return S.st==='rec'?v:0}
+/* ---------- ações ---------- */
+async function start(quick){
+ if(['rec','opening','put','send'].includes(S.st))return;hideNote();closeMenu();
+ if(S.st==='done')fresh();
+ snap();closePop();panel(false);hideErr();hideToast();
+ const my=++S.run;S.pend=false;const r=place();
+ set('opening');if(!quick)await sleep(650);if(my!==S.run)return;
+ const d=draft();S.t0=performance.now();S.base=d.dur;set('rec');
+ await sleep(quick?80:350);let p=null;
+ for(let k=0;k<3;k++){
+  const seen=text.textContent;
+  const line=[R1,R2,...MORE].find(x=>!seen.includes(x.slice(-18))&&!(x===R1&&/Marina/.test(seen))&&!(x===R2&&/visita na obra/.test(seen)))||MORE[k];
+  for(const w of line.split(' ')){
+   if(my!==S.run)return;
+   if(!p)p=insertProv(r);
+   const s=document.createElement('span');s.className='w';s.innerHTML=[...w].map((c,i)=>`<span class="l" style="--n:${i}">${esc(c)}</span>`).join('')+' ';p.append(s);say(w);sync();follow(s);
+   await sleep(130+w.length*34+(/[.,]$/.test(w)?230:0));
+  }
+  await sleep(1300);if(my!==S.run)return;
+ }
+}
+function follow(e){const a=e.getBoundingClientRect(),b=scroll.getBoundingClientRect();if(a.bottom>b.bottom-8)scroll.scrollBy({top:a.bottom-b.bottom+16,behavior:calm.matches?'auto':'smooth'})}
+async function pause(){
+ const my=++S.run,d=draft();
+ if(S.st==='opening'){set(plain()?'ready':'idle');return}
+ d.dur=S.base+performance.now()-S.t0;
+ if(!text.querySelector('.prov')){set(plain()?'ready':'idle');toast('Nenhuma fala neste trecho');return}
+ set('trans');await sleep(850);if(my!==S.run)return;
+ settle();snap();
+ if(S.pend){finish();return}
+ if(!S.review||!FIX.some(f=>text.textContent.includes(f.o))){set('ready');return}
+ set('review');await sleep(1700);if(my!==S.run)return;
+ correct();set('ready');
+}
+function correct(){
+ for(const f of FIX){
+  const w=document.createTreeWalker(text,NodeFilter.SHOW_TEXT);let n;
+  while(n=w.nextNode()){const i=n.data.indexOf(f.o);if(i<0||n.parentElement.closest('mark'))continue;
+   const m=document.createElement('mark');Object.assign(m.dataset,{l:f.l,o:f.o,s:f.s,w:f.w});m.tabIndex=0;m.className='new';m.textContent=f.s;
+   const t=n.splitText(i);t.splitText(f.o.length);t.replaceWith(m);setTimeout(()=>m.classList.remove('new'),1600);break}
+ }
+ snap();sync();
+}
+function toggleMark(m){const back=m.hasAttribute('data-r');m.textContent=back?m.dataset.s:m.dataset.o;m.toggleAttribute('data-r',!back);if(!calm.matches)m.animate([{filter:'blur(5px)',opacity:.2},{filter:'blur(0)',opacity:1}],{duration:280});snap();openPop(m)}
+function confirm(){
+ if(['opening','put','send','done'].includes(S.st))return;
+ if(S.st==='rec'){S.pend=true;pause();return}
+ if(S.st==='trans'){S.pend=true;return}
+ if(!plain()){if(!calm.matches)win.animate([{translate:'0'},{translate:'-7px'},{translate:'6px'},{translate:'-3px'},{translate:'0'}],{duration:320});return}
+ finish();
+}
+/* ---------- tempos da entrega ---------- */
+/* quanto a onda leva para ser consumida, e a linha para sair */
+const eat=()=>S.mini&&action()!=='send'?900:650,out=()=>S.mini?720:560;
+/* copiar anda ao contrário, da direita para a esquerda, e a palavra fica do lado direito */
+/* modo pequeno: cada letra só chega depois que a onda ou a linha já saiu daquele ponto */
+function word(){
+ const e=$('#mst'),st=S.st,snd=action()==='send';e.innerHTML='';if(!S.mini||!(st==='send'||st==='put'&&!snd))return;
+ const t=st==='send'?'Enviando':action()==='cop'?'Copiando':'Inserindo',cop=t==='Copiando',m=word.c??=document.createElement('canvas').getContext('2d'),W=cv.clientWidth;m.font='600 15px "Segoe UI Variable Text","Segoe UI"';
+ const at=x=>st==='send'?(S.hold?300:0)+FALL+out()*Math.sqrt(Math.min(1,x/W)):eat()*Math.max(0,(x-24)/(W-48))/1.15;
+ e.toggleAttribute('data-r',cop);
+ e.innerHTML=`<b aria-label="${t}">${[...t].map((c,i)=>`<span class="l" style="--n:${cop?t.length-1-i:i};--d:${Math.round(at(18+m.measureText(cop?t.slice(i):t.slice(0,i+1)).width+6))}ms">${c}</span>`).join('')}</b>`}
+/* ---------- entrega simulada ---------- */
+async function finish(){
+ const d=draft(),a=action(),q=D[d.dest],n=plain().split(/\s+/).filter(Boolean).length,pal=n===1?'1 palavra':n+' palavras',big=q.big&&plain().length>q.big,bl=block();
+ S.run++;S.pend=false;closePop();closeMenu();hideErr();panel(false);hideNote();hideToast();d.html=text.innerHTML;const my=S.run;
+ set('put');
+ /* a cópia vale já. A animação vai até o fim e só então chega o aviso */
+ if(a==='cop')try{await navigator.clipboard.writeText(plain())}catch{}
+ await sleep(eat()+(S.mini&&a!=='send'?300:150));if(my!==S.run)return;
+ const end=(res,k,v)=>{S.last={...d,res};fresh();set('idle');note(k,7000,v)};
+ if(a==='cop')return bl?end('','copn',['copy','Copiado, não inserido',`Cole no ${d.dest} com Ctrl + V`,'Reabrir','reopen']):end('','cop',['copy','Copiado',pal+'. Cole com Ctrl + V']);
+ if(big)return end('Pode já estar no destino','anexo',NOTE.anexo.with(1,'Pode ter virado anexo no '+d.dest));
+ if(q.blind)return end('Pode já estar no destino','nc',NOTE.nc.with(1,'Não conferido no '+d.dest));
+ if(a==='send'){set('send');await sleep(FALL+out()+(S.mini?480:120));if(my!==S.run)return;return end('Já inserido antes','env',['plane',`Inserido e ${prof().key} enviado`,`${pal} no ${d.dest}. Confira se a mensagem saiu`])}
+ end('Já inserido antes','ins',['check','Inserido no '+d.dest,pal,'Desfazer']);
+}
+function fresh(){S.drafts[S.cur]=newDraft('',draft().dest);load()}
+function cancel(){
+ if(!$('#menu').hidden){closeMenu(true);return}
+ if(S.st==='put'&&action()==='cop')return;
+ if(S.st==='put'){S.run++;set('ready');toast('Cancelado. Nada foi inserido');return}
+ if(S.st==='send'){S.run++;S.last={...draft(),res:'Já inserido antes'};fresh();set('idle');note('sem',0,NOTE.sem.with(2,'Você cancelou antes do envio'));return}
+ if(!pop.hidden){closePop();return}
+ if(root.hasAttribute('data-panel')){panel(false);return}
+ if(S.st==='rec'||S.st==='opening'){S.run++;const p=text.querySelector('.prov'),had=!!p;if(p)p.remove();draft().dur=S.base;text.normalize();set(plain()?'ready':'idle');if(had)toast('Trecho descartado');return}
+ if(S.st==='trans'||S.st==='review'){S.run++;settle();snap();set('ready');return}
+ if(S.st==='err'){hideErr();set(plain()?'ready':'idle');return}
+ if(plain()){draft().html=text.innerHTML;S.last={...draft()};fresh();set('idle');toast('Ditado cancelado',['Reabrir','reopen'],6000)}
+}
+function reopen(){if(!S.last)return;hideNote();S.run++;if(plain()&&S.st!=='done'){keep();S.drafts.push({...S.last});S.cur=S.drafts.length-1}else S.drafts[S.cur]={...S.last};load();set('ready');hideToast()}
+async function copy(){const t=plain();if(!t)return;try{await navigator.clipboard.writeText(t)}catch{const s=getSelection(),r=document.createRange();r.selectNodeContents(text);s.removeAllRanges();s.addRange(r);document.execCommand('copy');s.removeAllRanges()}
+ $$('[data-act=copy]').forEach(b=>{const i=b.querySelector('[data-i]');i.innerHTML=ic('check');setTimeout(()=>i.innerHTML=ic('copy'),1300)});toast('Texto copiado')}
+/* ---------- rascunhos ---------- */
+function keep(){if(!text.querySelector('.prov'))draft().html=text.innerHTML}
+function load(){const d=draft();text.innerHTML=d.html;saved=null;S.hist=d.hist;closePop();scroll.scrollTop=0;sync();drawDrafts()}
+function pick(i){if(S.st==='rec'||S.st==='opening'){toast('Pause antes de trocar de rascunho');return}if(i===S.cur)return panel(false);S.run++;settle();snap();keep();const dir=i>S.cur?1:-1;S.cur=i;hideErr();load();set(plain()?'ready':'idle');if(!calm.matches)scroll.animate([{transform:`translateX(${dir*36}px)`,opacity:0},{transform:'none',opacity:1}],{duration:340,easing:'cubic-bezier(.2,.9,.3,1)'})}
+function add(){if(S.st==='rec'||S.st==='opening'){toast('Pause antes de criar um rascunho');return}if(!plain()){text.focus();return}S.run++;settle();snap();keep();S.drafts.push(newDraft('','Bloco de Notas'));S.cur=S.drafts.length-1;load();set('idle')}
+function drop(i){if(S.st==='rec'||S.st==='opening')return;S.run++;keep();S.drafts.splice(i,1);if(!S.drafts.length)S.drafts.push(newDraft());S.cur=Math.min(i<S.cur?S.cur-1:S.cur,S.drafts.length-1);load();set(plain()?'ready':'idle')}
+function name(d){const x=document.createElement('div');x.innerHTML=d.html;return(x.textContent.trim()||'Rascunho vazio').slice(0,60)}
+function drawDrafts(){const e=$('#drafts');if(!e)return;e.innerHTML=S.drafts.map((d,i)=>`<div class="dr" ${i===S.cur?'data-on':''}><button data-pick="${i}" ${i===S.cur?'aria-current="true"':''}><b>${esc(name(d))}</b><small>${esc(d.dest)}</small></button><button class="rm" data-drop="${i}" aria-label="Descartar rascunho">${ic('x')}</button></div>`).join('')}
+function panel(on){on=on??!root.hasAttribute('data-panel');if(on){keep();drawDrafts()}root.toggleAttribute('data-panel',on);$$('[data-act=drafts]').forEach(b=>b.setAttribute('aria-expanded',on))}
+/* ---------- consulta do original ---------- */
+let popMark=null,leave=0;
+function openPop(m){
+ clearTimeout(leave);popMark=m;const r=m.hasAttribute('data-r');$$('mark.on').forEach(x=>x.classList.remove('on'));m.classList.add('on');
+ pop.dataset.l=m.dataset.l;
+ pop.innerHTML=`<span class="why">${m.dataset.l==='atencao'?ic('warn'):ic('spark')}${esc(m.dataset.w)}</span><p class="old">${r?'Sugestão':'Você falou'}<q>${esc(r?m.dataset.s:m.dataset.o)}</q></p><button data-act="swap">${r?'Usar a sugestão':'Restaurar o original'}</button>`;
+ pop.hidden=false;
+ const z=+root.style.getPropertyValue('--z')||1,a=m.getClientRects()[0],w=pop.offsetWidth*z,h=pop.offsetHeight*z;
+ let x=Math.max(12,Math.min(a.left+a.width/2-w/2,innerWidth-w-12)),low=innerHeight-$('#demo').offsetHeight,above=a.bottom+h+14>low&&a.top-h-10>8,y=above?a.top-h-10:a.bottom+10;
+ pop.style.left=x/z+'px';pop.style.top=y/z+'px';pop.style.setProperty('--ox',(a.left+a.width/2-x)/z+'px');pop.dataset.side=above?'top':'bottom';
+}
+function closePop(){pop.hidden=true;$$('mark.on').forEach(x=>x.classList.remove('on'));popMark=null}
+function next(k=1){const l=$$('#text mark');if(!l.length)return;const i=popMark?l.indexOf(popMark)+k:(k>0?0:l.length-1);const m=l[(i+l.length)%l.length];m.scrollIntoView({block:'nearest'});openPop(m)}
+text.addEventListener('pointerover',e=>{const m=e.target.closest('mark');if(m&&m!==popMark)openPop(m)});
+text.addEventListener('pointerout',e=>{if(e.target.closest('mark'))leave=setTimeout(closePop,320)});
+pop.addEventListener('pointerenter',()=>clearTimeout(leave));pop.addEventListener('pointerleave',()=>leave=setTimeout(closePop,320));
+text.addEventListener('focusin',e=>{const m=e.target.closest('mark');if(m)openPop(m)});
+/* ---------- avisos ---------- */
+/* depois destas recusas, o botão já passa a copiar */
+const BAD={senha:'Campo de senha. Vai copiar',admin:'Administrador. Vai copiar',campo:'Campo não reconhecido. Vai copiar',dest:'O destino mudou. Vai copiar'};
+const NO=['senha','admin','term','campo','resp','area','tecla','dest'];
+const ERR={senha:['Campo de senha','O Enuncy não lê nem escreve em senhas. Seu texto está guardado aqui.','Copiar o texto'],
+ admin:['Programa aberto como administrador','O Windows não deixa o Enuncy escrever nele. Copie e cole você.','Copiar o texto'],
+ term:['Quebra de linha no terminal','Ela poderia executar um comando. Deixe tudo em uma linha ou copie o texto.','Copiar o texto'],
+ campo:['Campo não reconhecido','O Firefox acabou de abrir e ainda não informou onde está o cursor. Copie e cole no campo.','Copiar o texto'],
+ resp:['O Bloco de Notas não respondeu','Nada foi inserido. Espere o programa voltar e tente de novo.','Tentar de novo'],
+ area:['Inserir apagaria o que você copiou','O item copiado antes não pode ser guardado e devolvido.','Copiar mesmo assim'],
+ tecla:['Uma tecla ficou presa','Solte Ctrl, Shift, Alt e Windows. Nada foi inserido.','Tentar de novo'],
+ mic:['Microfone não encontrado','Conecte um microfone e tente de novo. Seu texto está guardado.','Tentar de novo'],
+ dest:['A janela de destino mudou','O Bloco de Notas foi fechado. Escolha outro campo ou copie o texto, que está guardado.','Copiar o texto'],
+ trecho:['Um trecho não foi transcrito','Faltam 6 segundos do fim da sua fala. O áudio ainda está na memória.','Repetir trecho'],
+ mem:['Revisão indisponível agora','Falta memória de vídeo. O texto direto está pronto para usar.','Continuar sem revisão']};
+function showErr(k){const e=$('#err'),t=ERR[k];if(BAD[k])draft().bad=BAD[k];e.dataset.k=k;e.innerHTML=`<i>${ic('warn')}</i><div><b>${t[0]}</b><p>${t[1]}</p></div><button data-act="fix">${t[2]}</button>`;e.hidden=false;set('err')}
+function hideErr(){$('#err').hidden=true}
+async function fix(){const k=$('#err').dataset.k;hideErr();if(k==='mic')start();else if(k==='resp'||k==='tecla'){set('ready');confirm()}else if(NO.includes(k)){set('ready');copy()}else if(k==='mem')set('ready');else{const my=++S.run;const p=insertProv(place());p.textContent=R2;set('trans');await sleep(1000);if(my!==S.run)return;settle();snap();set('review');await sleep(1300);if(my!==S.run)return;correct();set('ready')}}
+let tt=0,nt=0;
+const NOTE={marco:['flag','750 palavras hoje','Cerca de um artigo de jornal'],
+ recorde:['star','Novo recorde do dia','1.240 palavras. O anterior era 1.105'],
+ seq:['cal','Sete dias seguidos','Você ditou todos os dias desta semana'],
+ dic:['book','Thayná entrou no dicionário','As próximas vezes já saem assim','Desfazer'],
+ env:['plane','Inserido e Enter enviado','31 palavras no Codex. Confira se a mensagem saiu'],
+ sem:['warn','Inserido, mas não enviado','O campo mudou antes do Enter. Envie você'],
+ inc:['eye','Enter sem confirmação','O texto entrou. Olhe o Codex antes de enviar de novo'],
+ cop:['copy','Copiado','39 palavras. Cole com Ctrl + V'],
+ nc:['eye','Não conferido no OpenCode','O texto pode ter entrado. Olhe antes de repetir','Reabrir','reopen'],
+ anexo:['eye','Pode ter virado anexo no Claude Code','Textos longos entram assim. Olhe antes de repetir','Reabrir','reopen'],
+ voz:['voice','Comandos de voz ligados','Faça uma pausa e diga "novo parágrafo"'],
+ ins:['check','Inserido no Bloco de Notas','31 palavras','Desfazer'],
+ cmd:['voice','Novo parágrafo','Comando de voz reconhecido']};
+const lets=s=>[...s].map((c,i)=>`<span class="l" style="--n:${Math.min(i,8)};--d:${i*14}ms">${c===' '?'&nbsp;':esc(c)}</span>`).join('');
+const MN={nc:'Não conferido. Olhe lá',anexo:'Pode ser anexo. Olhe lá',env:'Inserido e enviado',sem:'Inserido, não enviado',inc:'Envio sem confirmação',copn:'Copiado, não inserido'};
+/* notas de olho e triângulo ficam até a próxima ação */
+function note(k,ms=7000,v){const n=v||NOTE[k],w=n[0]==='eye'||n[0]==='warn',short=MN[k]||n[1];hideToast();if(w)ms=0;$('#note').toggleAttribute('data-w',w);$('#mnote').toggleAttribute('data-w',w);
+ $('#note').innerHTML=`<i>${ic(n[0])}</i><div><b>${esc(n[1])}</b><small>${esc(n[2])}</small></div>${n[3]?`<button data-act="${n[4]||'unnote'}">${n[3]}</button>`:''}`;
+ $('#mnote').innerHTML=`<i>${ic(n[0])}</i><b aria-label="${esc(short)}">${lets(short)}</b>`;
+ $('#note').dataset.k=k;root.setAttribute('data-note','');clearTimeout(nt);if(ms)nt=setTimeout(hideNote,ms)}
+function hideNote(){clearTimeout(nt);root.removeAttribute('data-note')}
+function toast(m,a,ms=2400){hideNote();const e=$('#toast');e.innerHTML=`<span>${m}</span>${a?`<button data-act="${a[1]}">${a[0]}</button>`:''}`;e.classList.add('on');clearTimeout(tt);tt=setTimeout(hideToast,ms)}
+function hideToast(){$('#toast').classList.remove('on')}
+function mini(on){S.mini=on??!S.mini;root.toggleAttribute('data-mini',S.mini);closePop();panel(false);sync();$$('[data-act=mini]').forEach(b=>b.setAttribute('aria-label',S.mini?'Mostrar o texto':'Só o indicador'))}
+/* ---------- escolha da ação ---------- */
+function drawMenu(){const d=draft(),q=D[d.dest],p=prof(),no=q.noSend;
+ const row=(m,i,t,x,off)=>`<button role="radio" data-m="${m}" aria-checked="${p.a===m}" ${off?'disabled':''}><i>${ic(i)}</i><span><b>${t}</b><small>${x}</small></span><i class="tk">${ic('check')}</i></button>`;
+ $('#menu').innerHTML=`<h2 id="mh">Mouse 5 em <b>${esc(q.site||d.dest)}</b></h2><div role="radiogroup" aria-labelledby="mh">${row('ins','check','Inserir','Põe o texto no campo')}${row('cop','copy','Copiar','Você cola onde quiser')}${row('send','plane','Inserir e enviar',no?no+'. O envio fica desligado':'Só envia se o texto for conferido',no)}</div>${p.a==='send'?`<div class="keys" role="radiogroup" aria-label="Tecla de envio">${['Enter','Ctrl + Enter','Alt + Enter'].map(k=>`<button role="radio" data-k="${k}" aria-checked="${p.key===k}">${k}</button>`).join('')}</div>`:''}<p>Fica guardado para ${q.site?'este site':'este programa'}.</p>`;
+ $('#menu').setAttribute('aria-label','O que o Mouse 5 faz em '+(q.site||d.dest))}
+function openMenu(foco){if(S.mini)return;closePop();panel(false);drawMenu();const m=$('#menu');m.hidden=false;$('[data-act=menu]').setAttribute('aria-expanded','true');placeMenu();if(foco)m.querySelector('[aria-checked=true]').focus()}
+function placeMenu(){const m=$('#menu'),z=+root.style.getPropertyValue('--z')||1,a=$('.hint').getBoundingClientRect(),h=m.offsetHeight*z,w=m.offsetWidth*z;m.style.left=Math.max(8,Math.min(a.left-6,innerWidth-w-8))/z+'px';m.style.top=Math.max(8,a.top-h-8)/z+'px'}
+function closeMenu(back){const m=$('#menu');if(m.hidden)return;m.hidden=true;const b=$('[data-act=menu]');b.setAttribute('aria-expanded','false');if(back)b.focus()}
+$('#menu').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const p=prof();if(b.dataset.m){p.a=b.dataset.m;sync();if(p.a==='send'){drawMenu();placeMenu();$('#menu [data-m=send]').focus()}else closeMenu(true)}else{p.key=b.dataset.k;sync();closeMenu(true)}});
+$('#menu').addEventListener('keydown',e=>{const f={ArrowDown:1,ArrowRight:1,ArrowUp:-1,ArrowLeft:-1}[e.key];if(!f)return;e.preventDefault();const l=$$('#menu button:not(:disabled)');l[(l.indexOf(document.activeElement)+f+l.length)%l.length].focus()});
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('#menu,[data-act=menu],#demo'))closeMenu()});
+const ACT={menu:()=>$('#menu').hidden?openMenu(true):closeMenu(true),voz:()=>{S.voz=!S.voz;sync();S.voz?note('voz'):toast('Comandos de voz desligados')},main:()=>S.st==='rec'||S.st==='opening'?pause():start(),confirm,cancel,copy,undo:()=>step(-1),redo:()=>step(1),new:add,drafts:()=>panel(),mini:()=>{if(document.startViewTransition&&!calm.matches)document.startViewTransition(()=>mini());else mini()},next:()=>next(),review:()=>{S.review=!S.review;if(!S.review&&S.st==='review'){S.run++;set('ready')}sync();toast(S.review?'Revisão ligada':'Revisão desligada. Vale o texto direto do Whisper')},swap:()=>popMark&&toggleMark(popMark),unnote:()=>{const k=$('#note').dataset.k;hideNote();toast(k==='dic'?'Palavra removida do dicionário':'Inserção desfeita')},fix,reopen};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act],[data-pick],[data-drop],[data-go]');if(!b)return;
+ if(b.dataset.act)ACT[b.dataset.act]();else if(b.dataset.pick)pick(+b.dataset.pick);else if(b.dataset.drop)drop(+b.dataset.drop);else scene(b.dataset.go)});
+document.addEventListener('mousedown',e=>{if(e.button===3||e.button===4)e.preventDefault();else if(e.target.closest('#win button,#pop button'))e.preventDefault()});
+document.addEventListener('mouseup',e=>{if(e.button===3){e.preventDefault();ACT.main()}if(e.button===4){e.preventDefault();confirm()}});
+document.addEventListener('keydown',e=>{const c=e.ctrlKey||e.metaKey,k=e.key.toLowerCase();let f=null;
+ if(e.altKey&&k==='d')f=ACT.menu;else if(c&&e.code==='Space')f=ACT.main;else if(c&&k==='enter')f=confirm;else if(k==='escape')f=cancel;
+ else if(c&&k==='z')f=()=>step(e.shiftKey?1:-1);else if(c&&k==='y')f=()=>step(1);
+ else if(e.altKey&&k==='arrowdown')f=()=>next(1);else if(e.altKey&&k==='arrowup')f=()=>next(-1);
+ else if(k==='enter'&&popMark&&!e.target.closest('button'))f=ACT.swap;
+ if(f){e.preventDefault();f()}});
+text.addEventListener('input',()=>{$$('#text mark').forEach(m=>{const w=m.hasAttribute('data-r')?m.dataset.o:m.dataset.s;if(m.textContent!==w){if(m===popMark)closePop();m.replaceWith(...m.childNodes)}});if(S.st==='idle'&&plain())set('ready');sync();clearTimeout(tm);tm=setTimeout(snap,450)});
+text.addEventListener('paste',e=>{e.preventDefault();document.execCommand('insertText',false,e.clipboardData.getData('text/plain'))});
+/* ---------- arrastar, redimensionar, luz ---------- */
+let ox=0,oy=0;
+function grab(e,move){const x=e.clientX,y=e.clientY,t=e.currentTarget;t.setPointerCapture(e.pointerId);const mv=v=>move(v.clientX-x,v.clientY-y),up=()=>{t.removeEventListener('pointermove',mv);root.removeAttribute('data-drag')};t.addEventListener('pointermove',mv);t.addEventListener('pointerup',up,{once:true});t.addEventListener('pointercancel',up,{once:true})}
+$$('[data-drag]').forEach(h=>h.addEventListener('pointerdown',e=>{if(e.button||e.target.closest('button'))return;const a=ox,b=oy;root.setAttribute('data-drag','');closePop();
+ grab(e,(x,y)=>{ox=Math.max(-innerWidth/2+60,Math.min(innerWidth/2-60,a+x));oy=Math.max(-innerHeight*.1,Math.min(innerHeight*.75,b+y));win.style.setProperty('--dx',ox+'px');win.style.setProperty('--dy',oy+'px')})}));
+$('[data-resize]').addEventListener('pointerdown',e=>{e.preventDefault();const z=+root.style.getPropertyValue('--z')||1,w=win.offsetWidth,h=S.maxH<scroll.offsetHeight?S.maxH:scroll.offsetHeight;root.setAttribute('data-drag','');
+ grab(e,(x,y)=>{root.style.setProperty('--w',Math.max(380,Math.min(900,w+2*x/z))+'px');S.maxH=P.minH=Math.max(72,Math.min(560,h+y/z));fit()})});
+document.addEventListener('pointermove',e=>{const b=e.target.closest?.('button')||null,w=win.getBoundingClientRect();win.style.setProperty('--mx',e.clientX-w.left+'px');win.style.setProperty('--my',e.clientY-w.top+'px');if(b){const r=b.getBoundingClientRect();b.style.setProperty('--bx',e.clientX-r.left+'px');b.style.setProperty('--by',e.clientY-r.top+'px')}});
+/* ---------- quadro a quadro ---------- */
+let lastH=0,drawn='';
+function frame(now){
+ const v=voice(now);S.level+=(v-S.level)*(v>S.level?.45:.16);
+ const d=draft();
+ if(S.st==='rec'&&now-lastH>50){d.hist.push(S.level);if(d.hist.length>2400)d.hist.shift();lastH=now}
+ const sec=Math.floor((S.st==='rec'?S.base+now-S.t0:d.dur)/1000),lab=Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0');
+ if(lab!==drawn){drawn=lab;$$('[data-t=time]').forEach(e=>e.textContent=lab)}
+ const left=600-sec;root.toggleAttribute('data-limit',S.st==='rec'&&left<=30);if(S.st==='rec'&&left<=30)$$('[data-t=words]').forEach(e=>{const t=`restam ${Math.max(0,left)} s`;if(e.textContent!==t)e.textContent=t});
+ if(S.st==='rec'&&left<=0)pause();
+ const w=cv.clientWidth,h=cv.clientHeight;
+ if(w&&h){const q=devicePixelRatio*(+root.style.getPropertyValue('--z')||1);if(cv.width!==Math.round(w*q)||cv.height!==Math.round(h*q)){cv.width=Math.round(w*q);cv.height=Math.round(h*q)}
+  const snd=draft()&&['put','send'].includes(S.st)&&action()==='send';let el=Math.max(0,now-S.o0);if(S.hold){const n=Math.floor(el/2600);if(n!==S.cy){S.cy=n;word()}el%=2600}
+  const c=cv.getContext('2d');c.setTransform(q,0,0,q,0,0);c.clearRect(0,0,w,h);P.wave(c,w,h,{t:calm.matches?0:now/1000,v:S.level,hist:d.hist,st:S.st,rev:S.st==='put'&&action()==='cop',snd,out:calm.matches?(snd?1:0):Math.min(1,el/eat()),p:calm.matches?FALL:el-(S.hold?300:0),exit:out(),lab:S.mini&&S.st==='send'?$('#mst').offsetWidth+30:0,css:n=>getComputedStyle(root).getPropertyValue(n).trim()})}
+ requestAnimationFrame(frame);
+}
+/* ---------- cenas da demonstração ---------- */
+const GRP={
+ 'Antes de confirmar':[['ins','Inserir'],['cop','Copiar'],['env','Inserir e enviar'],['rec-env','Gravando, vai enviar'],['menu','Escolher a ação'],['menu-env','Escolher envio'],['menu-no','Envio desligado'],['ff','Firefox recém-aberto'],['tl','Terminal com quebra'],['lg','Texto longo']],
+ 'Depois':[['ver-ins','Ver inserir'],['ver-env','Ver inserir e enviar'],['ver-cop','Ver copiar'],['put','Inserindo'],['send','Enviando'],['n-ins','Inserido'],['n-env','Enviado'],['n-nc','Não conferido'],['n-anexo','Virou anexo'],['n-sem','Não enviou'],['n-inc','Envio incerto'],['n-cop','Copiado'],['re','Reaberto']],
+ 'Recusas':[['e-campo','Campo não reconhecido'],['e-senha','Senha'],['e-admin','Administrador'],['e-term','Terminal'],['e-resp','Sem resposta'],['e-area','Área de transferência'],['e-tecla','Tecla presa'],['e-dest','Destino mudou']],
+ 'Modo pequeno':[['p-ins','Inserir'],['p-cop','Copiar'],['p-ff','Firefox recém-aberto'],['p-env','Enviar'],['p-rec-env','Gravando, vai enviar'],['p-ver-ins','Ver inserir'],['p-ver-env','Ver inserir e enviar'],['p-ver-cop','Ver copiar'],['p-put','Inserindo'],['p-send','Enviando'],['p-n-env','Enviado'],['p-n-nc','Não conferido'],['p-n-sem','Não enviou'],['p-e-campo','Recusa']],
+ 'Comandos de voz':[['voz-off','Desligados'],['voz-on','Ligados'],['cmd','Comando reconhecido']]};
+function scene(k){
+ S.run++;S.pend=false;S.syl=[];saved=null;hideErr();hideToast();closePop();closeMenu();panel(false);hideNote();mini(k.startsWith('p-'));S.cur=0;S.voz=k==='voz-on'||k==='cmd';
+ for(const g in GRP)if(GRP[g].some(x=>x[0]===k))tab(g);
+ $$('[data-go]').forEach(b=>b.toggleAttribute('data-on',b.dataset.go===k));
+ const q=k.replace('p-',''),one=[R1+' '+R2],env=/env|^send$|n-sem|n-inc/.test(q);
+ const dest=env?'Codex':/menu-no|n-nc|^tl$|e-term/.test(q)?'OpenCode':/^ff$|e-campo|e-senha/.test(q)?'Firefox':/^lg$|n-anexo/.test(q)?'Claude Code':q==='menu'?'Google Keep':'Bloco de Notas';
+ for(const x in PF)delete PF[x];
+ const rec=q==='rec-env',emp=rec||q.startsWith('n-');
+ S.drafts=[newDraft(emp?'':html(q==='lg'?[...LONG,...LONG,...LONG]:/^tl$|e-term/.test(q)?[R1,R2]:one),dest,emp?[]:fake(240))];
+ if(env)prof().a='send';if(q==='cop'||q==='ver-cop')prof().a='cop';if(q==='ff')draft().bad='Campo não reconhecido. Vai copiar';if(q==='re')draft().res='Já inserido antes';
+ load();
+ if(q==='put'||q==='send'){set(q);S.hold=true}
+ else if(rec||q==='cmd'){set(rec?'idle':'ready');start(true);if(q==='cmd')sleep(1500).then(()=>{if(S.st==='rec')note('cmd',6000)})}
+ else if(q.startsWith('n-')){S.last={...newDraft(html(one),dest,fake(240)),res:/nc|anexo/.test(q)?'Pode já estar no destino':'Já inserido antes'};set('idle');note(q.slice(2),0)}
+ else if(q.startsWith('e-'))showErr(q.slice(2));
+ else if(q.startsWith('ver')){set('ready');const my=S.run;sleep(900).then(()=>{if(my===S.run)confirm()})}
+ else{set('ready');if(q.startsWith('menu'))openMenu(false);if(q==='voz-on')note('voz',0)}
+}
+/* ---------- barra da demonstração ---------- */
+const bar=document.createElement('nav');bar.id='demo';bar.setAttribute('aria-label','Controles do protótipo');
+bar.innerHTML=`<div>${Object.keys(GRP).map(g=>`<button data-tab="${g}">${g}</button>`).join('')}<span></span><button id="tema"></button><button id="fundo">Trocar fundo</button><button id="larg">Largura 660</button><button id="zoom">Escala 100%</button></div>${Object.entries(GRP).map(([g,l])=>`<div data-g="${g}" hidden>${l.map(x=>`<button data-go="${x[0]}">${x[1]}</button>`).join('')}</div>`).join('')}<div><span>Controles do protótipo. Não fazem parte do Enuncy. Nada é inserido ou enviado de verdade.</span></div>`;
+document.body.append(bar);
+function tab(g){$$('[data-g]').forEach(e=>e.hidden=e.dataset.g!==g);$$('[data-tab]').forEach(e=>e.toggleAttribute('data-on',e.dataset.tab===g))}
+bar.addEventListener('click',e=>{const t=e.target.closest('[data-tab]');if(t)scene(GRP[t.dataset.tab][0][0])});
+const theme=t=>{root.dataset.theme=t;$('#tema').textContent=t==='dark'?'Tema claro':'Tema escuro'};theme(new URLSearchParams(location.search).get('tema')==='escuro'?'dark':P.theme);
+$('#tema').onclick=()=>theme(root.dataset.theme==='dark'?'light':'dark');
+let bg=P.bg||0;const back=()=>root.dataset.bg=bg%3;back();$('#fundo').onclick=()=>{bg++;back()};
+let la=0;$('#larg').onclick=()=>{la=(la+1)%3;const w=[660,500,380][la];root.style.setProperty('--w',w+'px');$('#larg').textContent='Largura '+w;closePop();closeMenu();setTimeout(fit,520)};
+let zi=0;$('#zoom').onclick=()=>{zi=(zi+1)%3;const z=[1,1.5,2][zi];root.style.setProperty('--z',z);$('#zoom').textContent=`Escala ${z*100}%`;closePop();closeMenu();fit()};
+$$('[data-i]').forEach(e=>e.innerHTML=ic(e.dataset.i));
+if(new URLSearchParams(location.search).has('mini-tela'))root.setAttribute('data-embed','');
+new ResizeObserver(fit).observe(text);
+window.ENUNCY={S,scene,ACT,text,plain,sync,scroll};
+if(P.ready)P.ready(window.ENUNCY);
+scene(new URLSearchParams(location.search).get('cena')||'env');requestAnimationFrame(frame);
+}
+</script></body></html>

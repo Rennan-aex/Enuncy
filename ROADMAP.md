@@ -22,7 +22,7 @@ Cada bloco começa por uma etapa de planejamento. Em X0, leia os requisitos, def
 | [x] B0 | [Base nativa do Windows](docs/plans/b0.md) | Compilação reproduzível, CI de código, bandeja, configurações, atalhos e ciclo de vida |
 | [x] C0 | [Captura e ditado local](docs/plans/c0.md) | Áudio desde o primeiro instante, detecção de fala, transcrição progressiva, pausa, retomada e descarregamento |
 | [x] D0 | [Revisão e editor flutuante](docs/plans/d0.md) | Visual aprovado em protótipo, revisão fiel, edição protegida, seleção, rascunhos, posição persistente, confirmação direta e [destaques reversíveis](README.md#conferir-e-restaurar-uma-correção) por mouse e teclado |
-| [x] E0 | [Destinos e perfis](docs/plans/e0.md), plano pronto. E1 no núcleo e E2 medida fora do produto, ainda sem inserir texto | Inserção verificada, envio por perfil, recuperação, proteção da área de transferência e comandos de voz |
+| [x] E0 | [Destinos e perfis](docs/plans/e0.md), plano pronto. E1 no núcleo, E2 medida fora do produto e visual de E3 aprovado, ainda sem inserir texto | Inserção verificada, envio por perfil, recuperação, proteção da área de transferência e comandos de voz |
 | [ ] F0 | Personalização e aprendizado | Visual dos painéis [aprovado em protótipo](#bloco-f--etapa-visual-prevista), painéis completos, dicionário adaptativo, controles de privacidade, importação e exportação |
 | [ ] G0 | Estatísticas e conquistas | Contadores sem duplicação, marcos, teste de digitação e estimativas locais |
 | [ ] H0 | Estabilização e distribuição | Testes de acessibilidade, desempenho, privacidade, instalação offline, atualização e documentação de compilação |
@@ -48,7 +48,7 @@ O [plano de E0](docs/plans/e0.md) define dez etapas, seis autorizações e três
 
 - [x] E1 — [Entrega no núcleo](docs/plans/e0.md#resultado-de-e1), com destino falso. O programa ainda não insere texto
 - [x] E2 — [Prova nos sete programas](docs/plans/e0.md#resultado-de-e2) escolhidos pelo titular. Seis podem ser conferidos. Digitar por programa foi descartado
-- [ ] E3 — Visual dos estados que faltam, para aprovação
+- [x] E3 — [Visual dos estados que faltam](docs/plans/e0.md#resultado-de-e3), aprovado pelo titular. Só protótipo
 - [ ] E4 — Memorizar e reconhecer o destino
 - [ ] E5 — Inserir, conferir e proteger a área de transferência
 - [ ] E6 — Recuperar e desfazer a inserção
