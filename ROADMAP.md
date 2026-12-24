@@ -22,7 +22,7 @@ Cada bloco começa por uma etapa de planejamento. Em X0, leia os requisitos, def
 | [x] B0 | [Base nativa do Windows](docs/plans/b0.md) | Compilação reproduzível, CI de código, bandeja, configurações, atalhos e ciclo de vida |
 | [x] C0 | [Captura e ditado local](docs/plans/c0.md) | Áudio desde o primeiro instante, detecção de fala, transcrição progressiva, pausa, retomada e descarregamento |
 | [x] D0 | [Revisão e editor flutuante](docs/plans/d0.md) | Visual aprovado em protótipo, revisão fiel, edição protegida, seleção, rascunhos, posição persistente, confirmação direta e [destaques reversíveis](README.md#conferir-e-restaurar-uma-correção) por mouse e teclado |
-| [ ] E0 | Destinos e perfis | Inserção verificada, envio por perfil, recuperação, proteção da área de transferência e comandos de voz |
+| [x] E0 | [Destinos e perfis](docs/plans/e0.md), só o plano. Bloco ainda não implementado | Inserção verificada, envio por perfil, recuperação, proteção da área de transferência e comandos de voz |
 | [ ] F0 | Personalização e aprendizado | Visual dos painéis [aprovado em protótipo](#bloco-f--etapa-visual-prevista), painéis completos, dicionário adaptativo, controles de privacidade, importação e exportação |
 | [ ] G0 | Estatísticas e conquistas | Contadores sem duplicação, marcos, teste de digitação e estimativas locais |
 | [ ] H0 | Estabilização e distribuição | Testes de acessibilidade, desempenho, privacidade, instalação offline, atualização e documentação de compilação |
@@ -36,10 +36,26 @@ Pedida pelo titular em 24/12/2026, ainda sem plano nem data. Hoje o filtro do Qw
 - Medir acertos e erros em casos novos, separados dos usados para ajustar.
 - Valores, datas, negações e nomes continuam protegidos, sem troca de sentido.
 - Toda mudança continua marcada e reversível. O revisor só passa a ligado por padrão se o titular decidir.
+- **Ordem recomendada em E0:** [depois do bloco E e antes de F0](docs/plans/e0.md#etapa-extra-do-revisor-depois-de-e). A decisão é do titular.
 
 ## Bloco F · Etapa visual prevista
 
 O planejamento de F0 deve começar o bloco por uma etapa de protótipos dos painéis, como a [D1](docs/plans/d0.md#d1--protótipos-visuais-para-aprovação) faz para o editor. Cobrir os [painéis previstos](README.md#personalização-sem-editar-código), o dicionário e o menu da bandeja, seguindo o visual aprovado em D. Nenhum painel é programado antes da aprovação do titular.
+
+## Bloco E · Destinos e perfis
+
+O [plano de E0](docs/plans/e0.md) define dez etapas, seis autorizações e três resultados possíveis para cada inserção: inserido, não conferido e não inserido. Enter só com perfil escolhido pela pessoa e texto conferido. E1 não precisa de autorização, janela ou outro programa.
+
+- [ ] E1 — Entrega no núcleo, com destino falso
+- [ ] E2 — Prova técnica nos programas reais
+- [ ] E3 — Visual dos estados que faltam, para aprovação
+- [ ] E4 — Memorizar e reconhecer o destino
+- [ ] E5 — Inserir, conferir e proteger a área de transferência
+- [ ] E6 — Recuperar e desfazer a inserção
+- [ ] E7 — Perfis por programa
+- [ ] E8 — Sites e envio
+- [ ] E9 — Comandos de voz
+- [ ] E10 — Aceite do bloco, com a auditoria de rede e escrita pendente de D
 
 ## Bloco D · Revisão e editor flutuante
 

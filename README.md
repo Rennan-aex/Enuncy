@@ -325,7 +325,7 @@ O destaque complementa as proteções contra alterações de fatos e respostas a
 
 ## Editor e destinos
 
-O [visual do editor](docs/ux/README.md) já aparece no [modo local](#janela-do-editor-d4), com [edição e cópia](#editar-retomar-e-copiar-d5). A lista abaixo descreve o produto completo.
+O [visual do editor](docs/ux/README.md) já aparece no [modo local](#janela-do-editor-d4), com [edição e cópia](#editar-retomar-e-copiar-d5). A inserção em outros programas, os perfis e os comandos de voz têm [plano](docs/plans/e0.md), mas ainda não existem. A lista abaixo descreve o produto completo.
 
 - Janela compacta, clara ou escura, translúcida, com desfoque e crescimento limitado. Arrastável e redimensionável mesmo gravando, sem tomar o foco até a edição. Lembrar tamanho e posição entre sessões, ajustando para monitores disponíveis e escala de tela.
 - Mostrar estado, duração, nível do áudio, texto, destino e ação antes de confirmar. Permitir somente indicador, prévia progressiva ou correção ao pausar. Nenhuma barra permanente.
