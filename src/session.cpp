@@ -11,6 +11,13 @@ bool blank(const std::string& text) {
     return text.find_first_not_of(" \t\r\n\f\v") == std::string::npos;
 }
 
+// O texto que sai do Enuncy, sem espaços nem quebras nas pontas.
+std::string trimmed(const std::wstring& text) {
+    constexpr auto space = L" \t\r\n\f\v\u00A0\u200B\u2028\u2029\uFEFF";
+    const auto begin = text.find_first_not_of(space);
+    return begin == text.npos ? std::string{} : narrow(text.substr(begin, text.find_last_not_of(space) + 1 - begin));
+}
+
 // O motor entrega cada trecho com um espaço na frente. No meio do texto, o espaço depende dos vizinhos.
 std::wstring fitted(std::wstring text, const std::wstring& around, Range place) {
     const auto space = [](wchar_t c) { return c == L' ' || c == L'\n' || c == L'\t'; };
@@ -103,7 +110,7 @@ bool Session::pristine() const {
 
 bool Session::discard(Id draft) {
     const auto it = drafts_.find(draft);
-    if (it == drafts_.end() || current().phase == Phase::dictating) return false;
+    if (it == drafts_.end() || current().phase == Phase::dictating || delivering(it->second)) return false;
     if (draft == active_) {
         auto next = std::next(it);
         if (next == drafts_.end() && it != drafts_.begin()) next = std::prev(it);
@@ -125,7 +132,7 @@ void Session::stop(Draft& d) {
 
 void Session::halt() {
     if (current().phase == Phase::dictating) active().document.release(slot_);
-    for (auto& [id, d] : drafts_) if (d.phase != Phase::idle) stop(d);
+    for (auto& [id, d] : drafts_) if (d.phase != Phase::idle && !delivering(d)) stop(d);
 }
 
 void Session::close(Draft draft, bool confirmed) {
@@ -136,7 +143,7 @@ void Session::close(Draft draft, bool confirmed) {
 
 bool Session::shelve(bool speech) {
     auto& d = active();
-    if (d.phase == Phase::idle) return false;
+    if (d.phase == Phase::idle || delivering(d)) return false;
     if (d.phase == Phase::dictating) d.document.release(slot_);
     stop(d);
     const auto version = d.version;
@@ -263,7 +270,7 @@ bool Session::undo() { return writing() && changed(active().document.undo()); }
 
 bool Session::redo() { return writing() && changed(active().document.redo()); }
 
-bool Session::select_text(Range range) { return active().document.select(range); }
+bool Session::select_text(Range range) { return !delivering(current()) && active().document.select(range); }
 
 std::optional<Id> Session::suggest(Range range, std::wstring_view original, std::wstring_view suggestion,
                                    std::wstring_view reason, bool attention) {
@@ -297,7 +304,7 @@ void Session::hold(Id draft) {
 }
 
 void Session::cancel() {
-    if (current().phase == Phase::idle || current().phase == Phase::cancelled) return;
+    if (current().phase == Phase::idle || current().phase == Phase::cancelled || delivering(current())) return;
     auto& d = active();
     if (d.phase == Phase::dictating) d.document.release(slot_);
     std::erase_if(d.segments, [&](const Segment& s) {
@@ -310,6 +317,15 @@ void Session::cancel() {
 std::optional<SimulatedIntent> Session::finish() {
     auto& d = active();
     if (!focus_ || focus_ != d.destination || blank(d.editable)) return {};
+    if (act_) {
+        // Uma entrega por vez. O rascunho continua aberto e espera outra confirmação.
+        auto text = trimmed(d.document.text());
+        if (order_ || text.empty()) return {};
+        order_ = Order{++orders_, active_, d.destination, d.version, std::move(text), *act_};
+        d.task.reset();
+        d.phase = Phase::delivering;
+        return {};
+    }
     SimulatedIntent intent{active_, d.destination, d.version, d.editable};
     // A sugestão que não estava no texto confirmado não volta com ele.
     d.suggestion.clear();
@@ -318,6 +334,26 @@ std::optional<SimulatedIntent> Session::finish() {
     d = Draft{};
     d.version = intent.version;
     return intent;
+}
+
+bool Session::settle(const Receipt& receipt) {
+    if (!order_ || receipt.order != order_->number) return false;
+    const auto id = order_->draft;
+    order_.reset();
+    auto& d = drafts_.at(id);
+    d.phase = Phase::editing;
+    if (receipt.outcome == Outcome::refused) return true;
+    d.suggestion.clear();
+    d.delivered = receipt;
+    const auto version = d.version;
+    // Guardado sempre, mesmo sem keep: o destino pode não ter recebido o texto.
+    close(std::move(d), true);
+    if (id != active_) drafts_.erase(id);
+    else {
+        d = Draft{};
+        d.version = version;
+    }
+    return true;
 }
 
 std::optional<SimulatedIntent> Session::confirm(Id now_ms) {

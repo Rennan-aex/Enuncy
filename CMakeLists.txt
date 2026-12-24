@@ -16,7 +16,7 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-add_library(enuncy_core STATIC src/preview.cpp src/capture.cpp src/audio_converter.cpp src/audio_queue.cpp src/resources.cpp src/core.cpp src/settings.cpp src/document.cpp src/rules.cpp src/pattern.cpp src/review.cpp src/session.cpp src/shortcuts.cpp src/scene.cpp src/scheduler.cpp src/worker.cpp)
+add_library(enuncy_core STATIC src/preview.cpp src/capture.cpp src/audio_converter.cpp src/audio_queue.cpp src/resources.cpp src/core.cpp src/settings.cpp src/document.cpp src/rules.cpp src/pattern.cpp src/review.cpp src/session.cpp src/delivery.cpp src/shortcuts.cpp src/scene.cpp src/scheduler.cpp src/worker.cpp)
 target_link_libraries(enuncy_core PUBLIC dxgi pdh shell32 ole32 advapi32 version)
 target_include_directories(enuncy_core PUBLIC src)
 # Janela do editor. Só quem monta o host precisa dela.
@@ -34,6 +34,10 @@ target_link_libraries(settings_tests PRIVATE enuncy_core)
 
 add_executable(session_tests tests/session.cpp)
 target_link_libraries(session_tests PRIVATE enuncy_core)
+
+# Entrega com destino falso. Nada sai do processo.
+add_executable(delivery_tests tests/delivery.cpp)
+target_link_libraries(delivery_tests PRIVATE enuncy_core)
 
 add_executable(document_tests tests/document.cpp)
 target_link_libraries(document_tests PRIVATE enuncy_core)
@@ -248,7 +252,7 @@ target_compile_definitions(scene_tests PRIVATE WORKER_TEST)
 target_link_libraries(scene_tests PRIVATE enuncy_core)
 add_dependencies(scene_tests speech_engine enuncy_speech)
 
-foreach(target IN ITEMS together_tests enuncy_llama review_llama fake_llama llama_tests review_tests real_review_tests enuncy_editor editor_tests edit_tests drafts_tests rules_tests scene_tests document_tests window_tests onset_tests audit_tests contention_tests gpu_occupier overlap_tests local_tests setup_tests whisper_measured resident_tests real_tests enuncy_whisper speech_whisper fake_whisper whisper_tests budget_tests speech_measured measure_tests resume_tests preview_tests speech_engine engine_tests speech_detect detection_tests speech_exact transport_tests capture_tests audio_converter_tests audio_queue_tests resource_tests review_barrier priority_tests enuncy_speech enuncy_review worker_tests enuncy_core enuncy enuncy_tests host_tests settings_tests session_tests shortcut_tests)
+foreach(target IN ITEMS together_tests enuncy_llama review_llama fake_llama llama_tests review_tests real_review_tests enuncy_editor editor_tests edit_tests drafts_tests rules_tests scene_tests document_tests delivery_tests window_tests onset_tests audit_tests contention_tests gpu_occupier overlap_tests local_tests setup_tests whisper_measured resident_tests real_tests enuncy_whisper speech_whisper fake_whisper whisper_tests budget_tests speech_measured measure_tests resume_tests preview_tests speech_engine engine_tests speech_detect detection_tests speech_exact transport_tests capture_tests audio_converter_tests audio_queue_tests resource_tests review_barrier priority_tests enuncy_speech enuncy_review worker_tests enuncy_core enuncy enuncy_tests host_tests settings_tests session_tests shortcut_tests)
     target_compile_definitions(${target} PRIVATE UNICODE _UNICODE)
     target_compile_options(${target} PRIVATE /W4 /permissive- /utf-8)
 endforeach()
@@ -419,3 +423,7 @@ foreach(scenario IN ITEMS place selection empty override restore spoken units ad
     set_tests_properties(document_${scenario} PROPERTIES LABELS D3 TIMEOUT 120)
 endforeach()
 set_tests_properties(document_random PROPERTIES TIMEOUT 300)
+foreach(scenario IN ITEMS once order refused uncertain cancel late drafts text reopen suspend random)
+    add_test(NAME delivery_${scenario} COMMAND delivery_tests ${scenario})
+    set_tests_properties(delivery_${scenario} PROPERTIES LABELS E1 TIMEOUT 60)
+endforeach()

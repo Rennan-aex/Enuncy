@@ -10,7 +10,7 @@
 
 namespace enuncy {
 using Id = std::uint64_t;
-enum class Phase { idle, dictating, paused, reviewing, editing, pending, cancelled };
+enum class Phase { idle, dictating, paused, reviewing, editing, pending, cancelled, delivering };
 enum class Engine { speech, review };
 
 struct Task {
@@ -33,6 +33,32 @@ struct Segment {
     Id slot = 0;
 };
 
+// O que fazer com o texto confirmado.
+enum class Act { copy, insert, send };
+// Por que a entrega parou. As primeiras vêm do destino.
+enum class Barrier { none, closed, changed, secret, elevated, unsupported, unresponsive, cancelled, suspended };
+// refused: nada foi escrito. uncertain: pode ter sido, e ninguém confirmou.
+enum class Outcome { refused, uncertain, inserted, copied };
+// unsure: a tecla foi pedida, e o destino não respondeu.
+enum class Sent { no, yes, unsure };
+
+// Um pedido de entrega. O número nunca se repete na mesma sessão.
+struct Order {
+    Id number = 0, draft = 0, destination = 0, version = 0;
+    std::string text;
+    Act act = Act::insert;
+};
+
+// Como um pedido terminou.
+struct Receipt {
+    Id order = 0;
+    Act act = Act::insert;
+    Outcome outcome = Outcome::refused;
+    Sent sent = Sent::no;
+    Barrier barrier = Barrier::none;
+    bool operator==(const Receipt&) const = default;
+};
+
 struct Draft {
     Phase phase = Phase::idle;
     Id destination = 0;
@@ -49,6 +75,8 @@ struct Draft {
     Id serial = 0;
     // Um trecho falhou ou veio sem fala desde a última decisão. Impede confirmar enquanto houver espera.
     bool notice = false;
+    // Como terminou a última entrega que chegou a escrever. Continua depois de reabrir, para avisar antes de repetir.
+    std::optional<Receipt> delivered;
 };
 
 struct SimulatedIntent {
@@ -73,6 +101,15 @@ public:
     void require_pause(bool value) { require_pause_ = value; }
     // Regras locais sobre cada fala que chegar daqui em diante. O texto direto continua em original e no desfazer.
     void use_rules(bool value) { rules_ = value; }
+
+    // Com uma ação, confirmar cria um pedido e guarda o rascunho até settle. Sem ela, a confirmação é só simulada.
+    // Vale para a próxima confirmação.
+    void deliver(std::optional<Act> act) { act_ = act; }
+    // O pedido em entrega. Só há um por vez.
+    const std::optional<Order>& order() const { return order_; }
+    // Encerra o pedido. Uma recusa devolve o rascunho como estava. Os outros resultados o guardam para reabrir.
+    // Falso se o recibo não for deste pedido.
+    bool settle(const Receipt& receipt);
 
     const Draft& current() const { return drafts_.at(active_); }
     Id draft() const { return active_; }
@@ -149,8 +186,9 @@ public:
 private:
     Draft& active() { return drafts_.at(active_); }
     void invalidate(Phase next);
-    bool editing() const { return current().phase != Phase::idle && current().phase != Phase::dictating; }
-    bool writing() const { return current().phase != Phase::idle; }
+    bool editing() const { return writing() && current().phase != Phase::dictating; }
+    bool writing() const { return current().phase != Phase::idle && !delivering(current()); }
+    static bool delivering(const Draft& draft) { return draft.phase == Phase::delivering; }
     bool changed(bool done);
     static void refresh(Draft& draft);
     std::optional<SimulatedIntent> finish();
@@ -159,6 +197,9 @@ private:
 
     bool require_pause_, review_, keep_, rules_ = false;
     std::optional<Closed> closed_;
+    std::optional<Act> act_;
+    std::optional<Order> order_;
+    Id orders_ = 0;
     Id closings_ = 0, serials_ = 0, next_draft_ = 2;
     std::map<Id, Draft> drafts_{{1, Draft{}}};
     Id active_ = 1;
