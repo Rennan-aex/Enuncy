@@ -6,7 +6,6 @@
 #include <algorithm>
 #include <cmath>
 #include <future>
-#include <map>
 #include <string>
 #include <vector>
 #include <windowsx.h>
@@ -31,32 +30,6 @@ const wchar_t* explain(Refusal refusal) {
     case Refusal::unresolved: return L"Resolva antes os trechos sem texto dos outros rascunhos";
     default: return nullptr;
     }
-}
-
-// Nome do programa de uma janela, como o Gerenciador de Tarefas mostra. Nunca o título, que pode ter conteúdo pessoal.
-std::wstring program(HWND window) {
-    DWORD id = 0;
-    if (!GetWindowThreadProcessId(window, &id)) return {};
-    const auto process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, id);
-    if (!process) return {};
-    std::wstring path(32768, L'\0');
-    auto size = static_cast<DWORD>(path.size());
-    const bool found = QueryFullProcessImageNameW(process, 0, path.data(), &size) != FALSE;
-    CloseHandle(process);
-    if (!found) return {};
-    path.resize(size);
-    DWORD unused = 0;
-    std::vector<BYTE> data(GetFileVersionInfoSizeW(path.c_str(), &unused));
-    struct Language { WORD language, page; }* languages = nullptr;
-    UINT length = 0;
-    if (!data.empty() && GetFileVersionInfoW(path.c_str(), 0, static_cast<DWORD>(data.size()), data.data()) &&
-        VerQueryValueW(data.data(), L"\\VarFileInfo\\Translation", reinterpret_cast<void**>(&languages), &length) && length >= sizeof(Language)) {
-        wchar_t key[64]{};
-        swprintf_s(key, L"\\StringFileInfo\\%04x%04x\\FileDescription", languages->language, languages->page);
-        wchar_t* name = nullptr;
-        if (VerQueryValueW(data.data(), key, reinterpret_cast<void**>(&name), &length) && length > 1 && *name) return name;
-    }
-    return std::filesystem::path(path).stem().wstring();
 }
 
 // O fim do texto, que é a parte mais recente. breaks conserva as quebras de linha.
@@ -92,8 +65,8 @@ struct Host {
     std::unique_ptr<EditorWindow> editor{};
     Composer composer{};
     LookFile look{};
-    // Consultar o nome a cada quadro leria o executável do outro programa toda vez.
-    std::map<Id, std::wstring> places{};
+    // Onde cada ditado começou. Só existe com a janela do editor.
+    std::unique_ptr<Destinations> destinations{};
 
     bool local() const { return !shell.speech.model.empty(); }
     std::wstring title() const { return L"Enuncy LOCAL | " + shell.speech.model + L" | nada é enviado"; }
@@ -145,10 +118,33 @@ struct Host {
         return shell.indicate(indicator, text);
     }
 
+    // Guarda o destino depois de a fonte já ter sido pedida. Nada aqui espera o outro programa.
+    void follow(bool fresh = false) {
+        if (!destinations) return;
+        const auto& draft = input.draft();
+        const bool active = input.situation().active;
+        if (active) destinations->follow(draft.serial, reinterpret_cast<HWND>(draft.destination), fresh);
+        std::vector<Id> alive{active ? draft.serial : 0, input.closed_serial()};
+        for (const auto& kept : input.drafts()) alive.push_back(kept.serial);
+        destinations->keep(alive);
+        destinations->poll(active ? draft.serial : 0, GetTickCount64());
+    }
+    void execute(Action action) {
+        const auto dictating = [&] { return input.draft().phase == Phase::dictating; };
+        // Um rascunho ainda vazio vale para o campo em que a pessoa começar a falar.
+        const bool blank = !dictating() && (action == Action::start || input.pristine());
+        input.execute(action, focus(), GetTickCount64());
+        if (blank && dictating()) follow(true);
+    }
+
     void update_worker() {
         const bool monitor = input.maintain(GetTickCount64());
-        if (!input.busy() && !monitor) KillTimer(icon.hWnd, 1);
-        else if (!SetTimer(icon.hWnd, 1, input.busy() ? 20 : 500, nullptr)) close(1);
+        follow();
+        const bool soon = input.busy() || (destinations && destinations->busy());
+        // Com um ditado aberto, o destino continua sendo conferido.
+        const bool later = monitor || (destinations && input.situation().active);
+        if (!soon && !later) KillTimer(icon.hWnd, 1);
+        else if (!SetTimer(icon.hWnd, 1, soon ? 20 : 500, nullptr)) close(1);
         if (!display() && shell.source) input.interrupt(CaptureError::indicator);
     }
 
@@ -201,7 +197,7 @@ struct Host {
         const auto action = command == Command::confirm ? Action::confirm :
             command == Command::main && input.situation().opening ? Action::cancel : Action::pause;
         if (command == Command::recover) input.recover();
-        else if (allowed(action)) input.execute(action, focus(), GetTickCount64());
+        else if (allowed(action)) execute(action);
         update_worker();
         explain_refusal();
     }
@@ -396,10 +392,8 @@ LRESULT CALLBACK dispatch(HWND window, UINT message, WPARAM w, LPARAM l) {
                 reinterpret_cast<HWND>(l) != focus)) return 0;
             // Esc fecha primeiro a consulta aberta e só depois cancela.
             if (action == Action::cancel && host->editor && host->editor->dismiss()) return 0;
-            // O Windows reaproveita números de janela. O nome vale a partir deste ditado.
-            if (action == Action::start) host->places.erase(host->focus());
             if (action && host->allowed(*action)) {
-                host->input.execute(*action, host->focus(), GetTickCount64());
+                host->execute(*action);
                 host->update_worker();
                 host->explain_refusal();
             }
@@ -479,9 +473,10 @@ int serve(Host& host, HINSTANCE module) {
             host.editor->manage = [window](Command command, Id id, unsigned generation) {
                 PostMessageW(window, request, static_cast<WPARAM>(command) | static_cast<WPARAM>(id) << 8, generation);
             };
-            host.composer.place = [&host](Id destination) {
-                const auto known = host.places.find(destination);
-                return known != host.places.end() ? known->second : host.places[destination] = program(reinterpret_cast<HWND>(destination));
+            host.destinations = std::make_unique<Destinations>(host.shell.foreground, host.shell.aiming);
+            host.composer.place = [&host](Id serial) {
+                const auto* at = host.destinations->find(serial);
+                return at ? Aim{at->name, at->checked, !at->field.empty(), at->barrier} : Aim{};
             };
             host.editor->edit = [&host](Range range, std::wstring_view text, bool typed) {
                 if (!host.input.replace(range, text, typed)) return false;
@@ -531,6 +526,7 @@ int serve(Host& host, HINSTANCE module) {
     receiver = nullptr;
     if (hook) UnhookWindowsHookEx(hook);
     host.input.disable();
+    host.destinations.reset();
     if (host.editor) host.editor.reset();
     else if (host.indicator) DestroyWindow(host.indicator);
     host.shell.notify(NIM_DELETE, &icon);

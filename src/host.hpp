@@ -5,6 +5,7 @@
 #include <shellapi.h>
 
 #include "capture.hpp"
+#include "destination.hpp"
 #include "resources.hpp"
 
 #include <filesystem>
@@ -30,6 +31,8 @@ struct Shell {
     Memory (*memory)() = available_memory;
     // Auxiliar de fala e estimativa de memória. Com um motor real, é o modo local explícito.
     SpeechSetup speech{};
+    // Prazos da consulta ao destino. Os testes dão folga, para um computador ocupado não parecer um programa travado.
+    DestinationLimits aiming = {};
     // Tema, posição e tamanho da janela do editor. Vazio guarda só em memória.
     std::filesystem::path look{};
     // Só nos testes, para ver ou completar a cena antes de ela aparecer.

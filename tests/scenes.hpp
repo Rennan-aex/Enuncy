@@ -44,7 +44,7 @@ inline std::vector<Sample> all() {
         s.seconds = seconds;
         s.dictation = s.generation = 1;
         s.review = true;
-        s.place = L"Bloco de Notas";
+        s.aim.name = L"Bloco de Notas";
         const bool full = !s.text.empty();
         s.tools = {true, false, false, full || mood == Mood::recording, true, true};
         return s;

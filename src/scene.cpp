@@ -167,7 +167,7 @@ void Composer::list(Shortcuts& input, Scene& scene) const {
             if (entry.title.empty()) entry.title = draft.waiting || draft.failed ? L"Fala ainda sem texto" : L"Rascunho vazio";
             // O que pede atenção vem antes do destino.
             entry.place = draft.failed ? L"Um trecho não foi transcrito" : draft.waiting ? L"Transcrevendo" :
-                place ? place(draft.destination) : L"";
+                place ? place(draft.serial).name : L"";
             scene.drafts.push_back(std::move(entry));
         }
     }
@@ -216,6 +216,7 @@ Scene Composer::compose(Shortcuts& input) {
     }
     if (input.drafting()) dictation_ = draft.serial;
     scene.dictation = dictation_;
+    if (place) scene.aim = place(draft.serial);
 
     // Prévia do trecho em gravação, conservada até o texto dele chegar.
     const auto& preview = input.preview();
