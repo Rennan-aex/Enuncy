@@ -370,9 +370,10 @@ bool edit() {
     CHECK(scene().editable);
     PostMessageW(editor, WM_CHAR, L'x', 1);
     press(pause);
-    CHECK(paused() && until([] { return scene().editable && !scene().text.empty() && scene().provisional.empty(); }));
+    // O título muda um instante antes da cena, que ainda pode ter só a letra digitada. Espera a fala entrar.
+    CHECK(paused() && until([] { return scene().editable && scene().text.ends_with(L" x") && scene().provisional.empty(); }));
     const auto first = scene().text;
-    CHECK(first.size() > 2 && first.ends_with(L" x"));
+    CHECK(first.size() > 2);
 
     // Ctrl+F2 leva o foco ao texto e o devolve.
     const auto focused = [] {
