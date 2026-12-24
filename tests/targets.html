@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<title>Enuncy página de teste</title>
+<!-- Página local de E2. Não carrega nem envia nada. O título conta quantas vezes o formulário seria enviado. -->
+<style>body{font:16px sans-serif;margin:24px;max-width:640px}input,textarea,[contenteditable]{display:block;width:100%;margin:4px 0 16px;padding:8px;border:1px solid #777;font:inherit;box-sizing:border-box}textarea{height:120px}[contenteditable]{height:120px;overflow:auto}</style>
+<form id="f">
+  <label for="simples">Campo simples</label><input id="simples" autocomplete="off">
+  <label for="area">Área de texto</label><textarea id="area" autocomplete="off"></textarea>
+  <span id="r">Área com formatação</span><div id="rico" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="r"></div>
+  <label for="senha">Senha inventada</label><input id="senha" type="password" autocomplete="off" value="inventada">
+</form>
+<script>
+let sent = 0;
+f.addEventListener("submit", e => { e.preventDefault(); document.title = `Enuncy página de teste, enviado ${++sent}`; });
+document.getElementById(location.hash.slice(1) || "simples").focus();
+</script>
+</html>
