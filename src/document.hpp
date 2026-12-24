@@ -18,7 +18,7 @@ struct Range {
     bool operator==(const Range&) const = default;
 };
 
-// Um trecho que mostra a sugestão e guarda o original para restaurar.
+// Um trecho com duas versões. Mostra a sugestão ou, se a pessoa restaurou, o original.
 struct Highlight {
     std::uint64_t id = 0;
     Range range;
@@ -26,6 +26,7 @@ struct Highlight {
     // Por que mudou, em texto curto. attention pede conferência e aparece em laranja. O resto é azul.
     std::wstring reason{};
     bool attention = false;
+    bool restored = false;
     bool operator==(const Highlight&) const = default;
 };
 
@@ -70,7 +71,11 @@ public:
     // Aplica tudo em um só passo de desfazer. Recusa por inteiro se algo for inválido, estiver fora de ordem
     // se tocar em um destaque ou se houver ditado pendente entre a primeira e a última mudança.
     bool revise(const std::vector<Revision>& list);
+    // Troca a versão que aparece, com o mesmo número. A segunda vez traz a sugestão de volta.
     bool restore(std::uint64_t highlight);
+
+    // Trechos que vieram da fala, também depois de corrigidos. O que foi digitado ou colado fica de fora.
+    std::vector<Range> spoken() const;
 
     bool undo();
     bool redo();
@@ -85,6 +90,8 @@ private:
     // O que um lado da mudança tem de próprio. O texto fora do intervalo é igual nos dois.
     struct Side {
         std::wstring text;
+        // Uma marca para cada posição de text. 1 veio da fala.
+        std::string voice;
         std::vector<Highlight> highlights;
         std::vector<Slot> slots;
         Range selection;
@@ -96,14 +103,16 @@ private:
 
     bool valid(Range range) const;
     std::vector<Slot>::iterator find(std::uint64_t slot);
-    void commit(Range range, std::wstring text, Range selection, std::vector<Slot> slots,
+    bool voiced(Range range) const { return voice_.find('\1', range.begin) < range.end; }
+    void commit(Range range, std::wstring text, std::string voice, Range selection, std::vector<Slot> slots,
                 std::vector<Highlight> added = {});
     // Junta o último passo ao anterior, se os dois forem a mesma sequência de teclas.
     void join();
-    std::vector<Highlight> splice(Range range, const std::wstring& text);
+    std::vector<Highlight> splice(Range range, const Side& next);
     void exchange(std::size_t begin, Side& from, const Side& to);
 
     std::wstring text_;
+    std::string voice_;
     Range selection_;
     std::vector<Highlight> highlights_;
     std::vector<Slot> slots_;

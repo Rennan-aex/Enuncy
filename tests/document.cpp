@@ -6,6 +6,7 @@
 #include <cstdlib>
 #include <map>
 #include <random>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -159,15 +160,40 @@ void restore() {
     CHECK(id && suggested == L"antes " + suggestion + L" depois" && marks.size() == 1);
     CHECK(marks[0].original == original && marks[0].suggestion == suggestion);
     for (int i = 0; i < 3; ++i) {
-        CHECK(d.restore(*id) && d.text() == L"antes " + original + L" depois" && d.highlights().empty());
-        CHECK(!d.restore(*id));
+        CHECK(d.restore(*id) && d.text() == L"antes " + original + L" depois" && d.highlights().size() == 1);
+        const auto& mark = d.highlights()[0];
+        CHECK(mark.id == *id && mark.restored && mark.range == (Range{6, 6 + original.size()}) && mark.original == original && mark.suggestion == suggestion);
+        // Usar a sugestão de novo é a mesma troca, na direção contrária.
+        CHECK(d.restore(*id) && d.text() == suggested && d.highlights() == marks && d.undo() && d.highlights()[0].restored);
         CHECK(d.undo() && d.text() == suggested && d.highlights() == marks);
     }
-    CHECK(d.redo() && d.text() == L"antes " + original + L" depois" && d.highlights().empty());
+    CHECK(d.redo() && d.text() == L"antes " + original + L" depois" && d.highlights()[0].restored);
     CHECK(d.undo() && d.undo() && d.text() == L"antes " + original + L" depois" && d.highlights().empty());
     CHECK(d.redo() && d.text() == suggested && d.highlights() == marks);
     // Vale também depois de editar em volta.
     CHECK(d.replace({0, 5}, L"ontem,") && d.restore(*id) && d.text() == L"ontem, " + original + L" depois");
+    // Editar dentro do trecho restaurado encerra o destaque.
+    CHECK(d.replace({8, 9}, L"") && d.highlights().empty() && !d.restore(*id) && d.undo() && d.highlights()[0].restored);
+}
+
+// O que veio da fala continua sendo da fala depois de corrigir, restaurar e desfazer. O digitado nunca é.
+void spoken() {
+    using Parts = std::vector<Range>;
+    auto d = with(L"ab");
+    CHECK(d.spoken().empty() && d.fill(reserve(d, {1, 1}), L" fala dita ") && d.text() == L"a fala dita b" && d.spoken() == (Parts{{1, 12}}));
+    CHECK(d.replace({7, 7}, L"nova ") && d.spoken() == (Parts{{1, 7}, {12, 17}}));
+    const auto id = d.suggest({2, 6}, L"fala", L"conversa");
+    CHECK(id && d.spoken() == (Parts{{1, 11}, {16, 21}}) && d.restore(*id) && d.spoken() == (Parts{{1, 7}, {12, 17}}));
+    CHECK(d.revise({{{2, 6}, L"voz", L""}, {{7, 11}, L"velha", L""}}) == false && d.undo() && d.undo());
+    CHECK(d.revise({{{2, 6}, L"voz"}, {{7, 11}, L"velha"}}) && d.text() == L"a voz velha dita b" && d.spoken() == (Parts{{1, 6}, {12, 17}}));
+    CHECK(d.undo() && d.undo() && d.spoken() == (Parts{{1, 12}}) && d.undo() && d.spoken().empty() && d.redo() && d.spoken() == (Parts{{1, 12}}));
+    // Digitar e apagar letra por letra, em um só passo.
+    for (const auto* c : {L"x", L"y", L"z"}) CHECK(d.replace({d.selection().end, d.selection().end}, c, true));
+    CHECK(d.spoken().size() <= 2 && d.undo() && d.spoken() == (Parts{{1, 12}}));
+    CHECK(d.select({11, 11}));
+    for (std::size_t at = 11; at > 7; --at) CHECK(d.replace({at - 1, at}, L"", true));
+    CHECK(d.spoken() == (Parts{{1, 8}}) && d.undo() && d.spoken() == (Parts{{1, 12}}) && d.text() == L"a fala dita b");
+    CHECK(d.rewrite(L"outro") && d.spoken().empty() && d.undo() && d.spoken() == (Parts{{1, 12}}));
 }
 
 // Posições em UTF-16, com acento composto, emoji e quebra de linha.
@@ -209,8 +235,8 @@ void adjacent() {
     CHECK(d.replace({3, 4}, L"") && d.highlights().size() == 2);
     CHECK(d.fill(reserve(d, {3, 3}), L"+") && d.text() == L"AAA+Cef" && d.highlights().size() == 2);
     CHECK(d.undo() && d.text() == L"AAACef");
-    CHECK(d.restore(*left) && d.text() == L"abCef" && d.highlights().size() == 1);
-    CHECK(d.restore(*right) && d.text() == L"abcdef" && d.highlights().empty());
+    CHECK(d.restore(*left) && d.text() == L"abCef" && d.highlights().size() == 2 && d.highlights()[0].range == (Range{0, 2}));
+    CHECK(d.restore(*right) && d.text() == L"abcdef" && d.highlights()[0].restored && d.highlights()[1].restored && d.highlights()[1].range == (Range{2, 4}));
     CHECK(d.undo() && d.undo() && d.text() == L"AAACef" && d.highlights().size() == 2);
     // Seleções vizinhas guardadas por dois ditados.
     d = with(L"abcd");
@@ -273,8 +299,9 @@ void session() {
     CHECK(!s.complete(x.dictate(), "bom dia mundo"));
     CHECK(s.select_text({4, 7}));
     x.speak();
-    // Gravar não apaga a seleção nem aceita edição.
-    CHECK(s.current().editable == "bom dia mundo" && !s.replace({0, 3}, L"boa") && !s.undo());
+    // Gravar não apaga a seleção. Escrever e desfazer não encerram a gravação.
+    CHECK(s.current().editable == "bom dia mundo" && s.replace({0, 3}, L"boa") && s.current().phase == Phase::dictating && s.current().editable == "boa dia mundo");
+    CHECK(s.undo() && s.current().phase == Phase::dictating && s.current().editable == "bom dia mundo");
     const auto task = x.pause();
     CHECK(s.current().editable == "bom dia mundo");
     const auto version = s.current().version;
@@ -386,7 +413,7 @@ struct Shadow {
     std::vector<Cell> cells;
     // Unidades que o ditado vai substituir. Vazio para um ponto.
     std::map<Id, Units> slots;
-    struct Mark { Units units; std::wstring original, suggestion; };
+    struct Mark { Units units; std::wstring original, suggestion; bool restored = false; };
     std::map<Id, Mark> marks;
 };
 
@@ -394,7 +421,10 @@ struct Model {
     Shadow now;
     std::vector<std::pair<Shadow, Shadow>> done, undone;
     Id next = 1;
+    // Unidades que vieram da fala. Uma unidade nunca muda de origem.
+    std::set<Id> voice;
 
+    bool heard(const Units& units) const { return std::ranges::any_of(units, [&](Id unit) { return voice.contains(unit); }); }
     static bool whole(const std::vector<Cell>& cells, const Units& units) {
         Units seen;
         for (const auto& cell : cells) if (cell.unit) seen.push_back(cell.unit);
@@ -492,6 +522,7 @@ struct Model {
         auto before = now;
         const auto gone = now.slots.at(slot);
         const auto added = fresh(text);
+        for (const auto& cell : added) voice.insert(cell.unit);
         std::vector<Cell> result;
         // O texto entra no lugar do item. Itens entre as unidades trocadas ficam depois dele.
         for (const auto& cell : now.cells) {
@@ -503,13 +534,15 @@ struct Model {
         settle();
         record(std::move(before));
     }
-    void suggest(Id id, Range range, std::wstring_view original, std::wstring_view suggestion) {
+    void suggest(Id id, Range range, std::wstring original, std::wstring suggestion, bool restored = false) {
         auto before = now;
-        const auto added = fresh(suggestion);
+        const bool said = heard(units(range));
+        const auto added = fresh(restored ? original : suggestion);
         change(range, added);
         Units ids;
         for (const auto& cell : added) ids.push_back(cell.unit);
-        now.marks[id] = {ids, std::wstring(original), std::wstring(suggestion)};
+        if (said) voice.insert(ids.begin(), ids.end());
+        now.marks[id] = {ids, original, suggestion, restored};
         record(std::move(before));
     }
     // Volta à cópia guardada. Descarta lugares já usados e transporta os criados depois.
@@ -604,9 +637,20 @@ struct Run {
             const auto& mark = m.now.marks.at(h.id);
             CHECK(h.range.begin >= end && h.original == mark.original && h.suggestion == mark.suggestion);
             CHECK(m.units(h.range) == mark.units);
-            CHECK(d.text().substr(h.range.begin, h.range.end - h.range.begin) == h.suggestion);
+            CHECK(h.restored == mark.restored && d.text().substr(h.range.begin, h.range.end - h.range.begin) == (h.restored ? h.original : h.suggestion));
             end = h.range.end;
         }
+        std::vector<Range> said;
+        std::size_t place = 0;
+        for (const auto& cell : m.now.cells) {
+            if (!cell.unit) continue;
+            if (m.voice.contains(cell.unit)) {
+                if (said.empty() || said.back().end != place) said.push_back({place, place});
+                ++said.back().end;
+            }
+            ++place;
+        }
+        CHECK(d.spoken() == said);
         CHECK(slots.size() == m.now.slots.size());
         for (const auto id : slots) {
             const auto r = d.reserved(id);
@@ -680,8 +724,9 @@ struct Run {
             const auto h = d.highlights()[pick(d.highlights().size())];
             const auto before = d.text();
             CHECK(d.restore(h.id));
-            m.replace(h.range, h.original);
-            CHECK(d.text().substr(h.range.begin, h.original.size()) == h.original);
+            m.suggest(h.id, h.range, h.original, h.suggestion, !h.restored);
+            const auto& other = h.restored ? h.suggestion : h.original;
+            CHECK(d.text().substr(h.range.begin, other.size()) == other);
             CHECK(d.undo() && d.text() == before && d.redo());
             ++count["restaurações"];
         } else if (action < 95) {
@@ -853,6 +898,7 @@ int main(int argc, char** argv) {
     else if (scenario == "empty") empty();
     else if (scenario == "override") override_();
     else if (scenario == "restore") restore();
+    else if (scenario == "spoken") spoken();
     else if (scenario == "units") units();
     else if (scenario == "adjacent") adjacent();
     else if (scenario == "history") history();

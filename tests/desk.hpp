@@ -111,7 +111,7 @@ struct Desk {
         if (input.capture()) {
             if (!speak(Action::start)) return false;
             press(Action::pause);
-            if (!wait([&] { return !input.busy() && input.editable(); })) return false;
+            if (!wait([&] { return !input.busy() && stopped(); })) return false;
         } else {
             press(Action::start);
             press(Action::pause);
@@ -121,6 +121,9 @@ struct Desk {
         pump(700);
         return kept() == text && shown() == text;
     }
+    // A gravação terminou de fechar. O texto dela ainda pode estar a caminho.
+    bool stopped() const { return input.draft().phase != Phase::dictating; }
+    void move(POINT p) { SendMessageW(editor.window(), WM_MOUSEMOVE, 0, MAKELPARAM(p.x, p.y)); }
     const std::wstring& kept() const { return input.draft().document.text(); }
     const std::wstring& shown() { return editor.text().text(); }
     Range at() const { return input.draft().document.selection(); }

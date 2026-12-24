@@ -110,7 +110,7 @@ public:
     bool pause(Id now_ms);
     // Substitui o texto inteiro. Trechos pendentes entram só no original.
     void edit(std::string text);
-    // Edições por intervalo. Trechos pendentes conservam o lugar. Recusadas durante a gravação.
+    // Edições por intervalo. Trechos pendentes e o que está em gravação conservam o lugar.
     bool replace(Range range, std::wstring_view text, bool typed = false);
     // Lugar do trecho em gravação, que não acompanha o cursor.
     std::optional<Range> dictating_at() const {
@@ -150,6 +150,7 @@ private:
     Draft& active() { return drafts_.at(active_); }
     void invalidate(Phase next);
     bool editing() const { return current().phase != Phase::idle && current().phase != Phase::dictating; }
+    bool writing() const { return current().phase != Phase::idle; }
     bool changed(bool done);
     static void refresh(Draft& draft);
     std::optional<SimulatedIntent> finish();

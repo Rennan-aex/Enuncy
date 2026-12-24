@@ -1,0 +1,15 @@
+espera	60	Deixe tudo parado por um minuto. O microfone fica fechado.¶¶O próximo passo aparece sozinho.
+tarefa	0	Ditar. Ctrl + Mouse 4 começa. Espere aparecer Gravando, leia e aperte Mouse 4.¶¶> Vi a planta da cozinha ontem e a bancada ficou ótima.¶¶Não confirme. O mesmo texto continua nos próximos passos.
+tarefa	0	Corrigir à mão. No texto do Enuncy, troque a palavra bancada por parede.¶¶Depois escreva no fim do texto, com o teclado: Falta o rodapé.
+tarefa	0	Ditar no meio. Ponha o cursor logo antes de "Falta o rodapé" e dite a frase abaixo. Ela deve entrar nesse ponto.¶¶> O piso chega na sexta-feira.
+tarefa	0	Trocar falando. Selecione as palavras "Falta o rodapé" e dite por cima.¶¶> Falta comprar a tinta.
+tarefa	0	Digitar enquanto o texto chega. Continue ditando a frase abaixo, aperte Mouse 4 e comece a digitar qualquer coisa na mesma hora, sem esperar.¶¶> O pedreiro volta na segunda-feira de manhã.¶¶Nada do que você digitou ou falou pode sumir.
+colar	0	Copiar. Copie o texto inteiro do Enuncy e cole no campo aqui embaixo.¶¶Confira se é igual ao da janela e só então responda. O campo se limpa sozinho.
+tarefa	0	Confirmar e reabrir. Aperte Mouse 5 várias vezes seguidas. A janela deve se despedir uma vez só.¶¶Depois traga esse ditado de volta. Confira se está inteiro e encerre com Esc, sem confirmar.
+tarefa	0	Revisão do Enuncy. Comece um ditado, ligue a revisão pelo botão da janela e leia a frase.¶¶> Marque a visita na terça, não, na quinta.¶¶Deve ficar só quinta, com um destaque laranja. Se não aparecer, dite de novo. Não confirme.
+tarefa	0	Restaurar. No destaque laranja, veja o que você tinha falado e traga o original de volta.¶¶Depois desfaça, para voltar à versão corrigida.
+tarefa	0	Rascunhos. Crie um segundo rascunho e dite a frase.¶¶> Lista da feira, tomate, limão e pão.¶¶Volte ao primeiro, confira se ele está igual e confirme só ele. Depois descarte ou cancele o outro.
+tarefa	0	Só teclado. Comece com Ctrl + Mouse 4, leia e largue o mouse.¶> A reunião começa às nove horas.¶Ctrl+F2 entra no texto. Ctrl+Espaço pausa e retoma. Pause, corrija algo, retome, fale mais uma frase, pause, copie tudo e confirme com Ctrl+Enter.
+tarefa	0	Narrador. Dite uma frase, pause e ligue o Narrador com Ctrl + Windows + Enter. Entre no texto com Ctrl+F2, ande com as setas e passe pelos botões com Tab.¶¶Ele deve falar o texto e o nome dos botões, em português. Desligue com as mesmas teclas e cancele com Esc.
+teste	0	Silêncio. Ctrl + Mouse 4, fique cinco segundos calado e aperte Mouse 4.¶¶Não deve aparecer texto. Encerre com Esc.
+tarefa	0	Janela. Com um ditado aberto e pausado, mude a janela de lugar e de tamanho e use o modo pequeno. Troque o tema pelo botão direito no ícone perto do relógio.¶¶Compare a aparência com a imagem que mandei na conversa. Encerre com Esc.

@@ -1,0 +1,4 @@
+qwen	0	Primeiro ditado com o Qwen. Ctrl + Mouse 4, leia do jeito que está escrito e aperte Mouse 4.¶¶> Os documento está em cima da mesa.¶¶O texto direto aparece primeiro. A sugestão pode vir depois, com destaque. Confirme com Mouse 5.
+qwen	0	Leia do jeito que está escrito, pause, espere a sugestão e confirme.¶¶> A reunião ficou para terça, não, para quarta, às quatro horas.
+qwen	0	Leia do jeito que está escrito, pause, espere a sugestão e confirme.¶¶> Haviam três pessoa esperando na porta.
+tarefa	0	Interromper a revisão. Leia a primeira frase, aperte Mouse 4 e, na mesma hora, Mouse 4 de novo. Leia a segunda e pause.¶¶> A loja abre às oito e fecha às seis.¶> O estacionamento fica nos fundos.¶¶As duas devem aparecer inteiras. Edite uma palavra, copie e confirme.

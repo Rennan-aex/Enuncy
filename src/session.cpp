@@ -245,21 +245,23 @@ void Session::edit(std::string text) {
 }
 
 bool Session::changed(bool done) {
-    if (done) invalidate(Phase::editing);
+    // Escrever enquanto fala não encerra a gravação.
+    if (done) invalidate(current().phase == Phase::dictating ? Phase::dictating : Phase::editing);
     return done;
 }
 
 bool Session::replace(Range range, std::wstring_view text, bool typed) {
-    return editing() && changed(active().document.replace(range, text, typed));
+    return writing() && changed(active().document.replace(range, text, typed));
 }
 
 bool Session::restore(Id highlight) {
+    // A consulta fica fechada durante a gravação.
     return editing() && changed(active().document.restore(highlight));
 }
 
-bool Session::undo() { return editing() && changed(active().document.undo()); }
+bool Session::undo() { return writing() && changed(active().document.undo()); }
 
-bool Session::redo() { return editing() && changed(active().document.redo()); }
+bool Session::redo() { return writing() && changed(active().document.redo()); }
 
 bool Session::select_text(Range range) { return active().document.select(range); }
 

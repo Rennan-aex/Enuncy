@@ -1,6 +1,7 @@
 // Roteiro de D2 na tela em uso. Só roda com autorização, com a pessoa avisada, porque move o mouse, digita e usa a
 // área de transferência. As partes live-narrador, live-contraste e live-escala também mudam o Windows e desfazem no fim.
 // Se outra janela ficar na frente, o roteiro para sem digitar nela.
+#include "scale.hpp"
 #include "window.hpp"
 
 #include <algorithm>
@@ -522,60 +523,23 @@ bool contrast_part() {
     return true;
 }
 
-// O Windows não documenta como mudar a escala por código. Estes pedidos são os da tela Configurações.
-struct ScaleGet { DISPLAYCONFIG_DEVICE_INFO_HEADER header; INT32 least, current, most; };
-struct ScaleSet { DISPLAYCONFIG_DEVICE_INFO_HEADER header; INT32 relative; };
 bool scale_part() {
-    MONITORINFOEXW second{};
-    second.cbSize = sizeof(second);
-    HMONITOR monitor{};
-    EnumDisplayMonitors(nullptr, nullptr, [](HMONITOR item, HDC, LPRECT, LPARAM out) -> BOOL {
-        MONITORINFO info{sizeof(info)};
-        GetMonitorInfoW(item, &info);
-        if (!(info.dwFlags & MONITORINFOF_PRIMARY)) *reinterpret_cast<HMONITOR*>(out) = item;
-        return TRUE;
-    }, reinterpret_cast<LPARAM>(&monitor));
-    CHECK(monitor && GetMonitorInfoW(monitor, &second));
-    UINT32 paths = 0, modes = 0;
-    CHECK(!GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS, &paths, &modes));
-    std::vector<DISPLAYCONFIG_PATH_INFO> path(paths);
-    std::vector<DISPLAYCONFIG_MODE_INFO> mode(modes);
-    CHECK(!QueryDisplayConfig(QDC_ONLY_ACTIVE_PATHS, &paths, path.data(), &modes, mode.data(), nullptr));
-    ScaleGet now{};
-    bool found = false;
-    for (UINT32 i = 0; i < paths && !found; ++i) {
-        DISPLAYCONFIG_SOURCE_DEVICE_NAME name{};
-        name.header = {DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME, sizeof(name), path[i].sourceInfo.adapterId, path[i].sourceInfo.id};
-        if (DisplayConfigGetDeviceInfo(&name.header) || wcscmp(name.viewGdiDeviceName, second.szDevice)) continue;
-        now.header = {static_cast<DISPLAYCONFIG_DEVICE_INFO_TYPE>(-3), sizeof(now), path[i].sourceInfo.adapterId, path[i].sourceInfo.id};
-        found = !DisplayConfigGetDeviceInfo(&now.header);
-    }
-    CHECK(found);
-    constexpr int steps[]{100, 125, 150, 175, 200, 225, 250, 300, 350, 400, 450, 500};
-    const int recommended = -now.least;
-    const auto change = [&](INT32 relative) {
-        ScaleSet request{now.header, relative};
-        request.header.type = static_cast<DISPLAYCONFIG_DEVICE_INFO_TYPE>(-4);
-        request.header.size = sizeof(request);
-        const auto code = DisplayConfigSetDeviceInfo(&request.header);
-        if (code) std::printf("o Windows recusou a escala: erro %ld\n", code);
-        return code == ERROR_SUCCESS;
-    };
-    std::printf("segundo monitor: de %d%% a %d%%, agora em %d%%\n", steps[0], steps[recommended + now.most], steps[recommended + now.current]);
+    SecondScreen second;
+    CHECK(second.find());
+    std::printf("segundo monitor: de %d%% a %d%%, agora em %d%%\n", 100, second.largest(), second.current());
     ui([&] {
         decorate();
-        SetWindowPos(editor->window(), HWND_TOPMOST, second.rcMonitor.left + 100, second.rcMonitor.top + 100, 660, 340, SWP_NOACTIVATE);
+        SetWindowPos(editor->window(), HWND_TOPMOST, second.area().left + 100, second.area().top + 100, 660, 340, SWP_NOACTIVATE);
         ShowWindow(editor->window(), SW_SHOWNOACTIVATE);
     });
     Sleep(500);
     const auto lines = ask<LRESULT>([] { return editor->send(EM_GETLINECOUNT); });
     bool passed = true;
-    const int largest = std::min(200, steps[recommended + now.most]);
+    const int largest = std::min(200, second.largest());
     if (largest < 200) std::printf("200%% não é oferecido neste monitor, usando %d%%\n", largest);
     for (const int wanted : {150, largest}) {
-        const auto index = static_cast<int>(std::find(std::begin(steps), std::end(steps), wanted) - std::begin(steps));
-        const bool offered = index - recommended <= now.most;
-        const bool changed = offered && change(index - recommended) &&
+        const bool offered = wanted <= second.largest();
+        const bool changed = offered && second.change(wanted) &&
             until([&] { return ask<UINT>([] { return editor->dpi(); }) == static_cast<UINT>(wanted * 96 / 100); }, 8000);
         Sleep(1200);
         const auto r = frame(editor->window());
@@ -585,8 +549,8 @@ bool scale_part() {
                     r.right - r.left, r.bottom - r.top, count, lines, editor->scales.load());
         passed &= changed && count == lines && std::abs(r.right - r.left - 660 * wanted / 100) <= 2;
     }
-    const bool restored = change(now.current) && until([&] { return ask<UINT>([] { return editor->dpi(); }) ==
-        static_cast<UINT>(steps[recommended + now.current] * 96 / 100); }, 8000);
+    const bool restored = second.change(second.current()) && until([&] { return ask<UINT>([] { return editor->dpi(); }) ==
+        static_cast<UINT>(second.current() * 96 / 100); }, 8000);
     std::printf("escala original: %s\n", restored ? "restaurada" : "NÃO restaurada");
     CHECK(passed && restored);
     return true;

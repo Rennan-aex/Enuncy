@@ -366,12 +366,13 @@ bool window() {
 // Editar, retomar e confirmar com o editor na frente. O destino memorizado continua o mesmo.
 bool edit() {
     CHECK(dictate());
-    CHECK(!scene().editable);
+    // O que se digita durante a gravação fica depois da fala.
+    CHECK(scene().editable);
     PostMessageW(editor, WM_CHAR, L'x', 1);
     press(pause);
     CHECK(paused() && until([] { return scene().editable && !scene().text.empty() && scene().provisional.empty(); }));
     const auto first = scene().text;
-    CHECK(first.find(L'x') == std::wstring::npos);
+    CHECK(first.size() > 2 && first.ends_with(L" x"));
 
     // Ctrl+F2 leva o foco ao texto e o devolve.
     const auto focused = [] {
@@ -564,7 +565,7 @@ bool rules() {
     ask(Command::restore, marks[0].id + 50);
     CHECK(quiet() && scene().text.starts_with(ruled));
     ask(Command::restore, marks[0].id);
-    CHECK(shown(L"Marque na terça, não, na quinta. Houve problemas, viu.") && scene().marks.size() == 1);
+    CHECK(shown(L"Marque na terça, não, na quinta. Houve problemas, viu.") && scene().marks.size() == 2 && scene().marks[0].restored);
     PostMessageW(tray, WM_APP + 3, static_cast<WPARAM>(Command::undo), scene().generation);
     CHECK(shown(ruled) && scene().marks == marks);
     press(confirm);

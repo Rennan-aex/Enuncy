@@ -4,6 +4,7 @@
 #include "desk.hpp"
 
 #include <atomic>
+#include <functional>
 #include <map>
 #include <random>
 #include <string_view>
@@ -88,14 +89,15 @@ bool keys() {
     d.key('X');
     CHECK(d.kept() == L"x" && d.shown() == L"x");
 
-    // Durante a gravação nada muda, mas o cursor anda.
+    // Durante a gravação o texto aceita as mesmas teclas, e a gravação continua.
     d.press(Action::pause);
     CHECK(d.input.draft().phase == Phase::dictating);
     d.letters(L"abc");
     d.key(VK_BACK);
     d.key(VK_RETURN);
+    CHECK(d.kept() == L"xab\n" && d.shown() == d.kept());
     d.key('Z', false, true);
-    CHECK(d.kept() == L"x" && d.shown() == L"x" && !d.input.editable());
+    CHECK(d.kept() == L"xab" && d.shown() == L"xab" && d.input.draft().phase == Phase::dictating);
     d.key(VK_HOME);
     CHECK(d.at() == (Range{0, 0}));
     d.press(Action::cancel);
@@ -113,7 +115,7 @@ bool arrive() {
     d.select(7, 7);
     CHECK(d.speak(Action::pause));
     d.press(Action::pause);
-    CHECK(d.wait([&] { return d.input.editable(); }));
+    CHECK(d.wait([&] { return d.stopped(); }));
     d.select(15, 15);
     const std::wstring typed = L" e mais uma frase digitada";
     std::size_t sent = 0;
@@ -146,12 +148,105 @@ bool arrive() {
     d.select(1, 1);
     CHECK(d.speak(Action::pause));
     d.press(Action::pause);
-    CHECK(d.wait([&] { return d.input.editable(); }) && d.input.busy());
+    CHECK(d.wait([&] { return d.stopped(); }) && d.input.busy());
     d.letters(L"xyz");
     CHECK(d.kept() == L"[xyz]" && d.at() == (Range{4, 4}));
     CHECK(d.wait([&] { return !d.input.busy(); }));
     CHECK(d.kept().starts_with(L"[") && d.kept().ends_with(L" xyz]") && d.kept().size() > 10 && d.at().begin == d.kept().size() - 1);
     return !d.device.violations;
+}
+
+// Digitar sem parar enquanto fala, no fechamento e até o texto chegar. Nenhuma letra some nem muda de ordem.
+bool meanwhile() {
+    engine(L"spoken", L"250");
+    Desk d(true);
+    CHECK(d.ready && d.begin(L"[]"));
+    d.editor.enter();
+    d.select(1, 1);
+    CHECK(d.speak(Action::pause));
+    std::wstring typed;
+    std::map<std::wstring, int> during;
+    const auto type = [&] {
+        const auto c = static_cast<wchar_t>(typed.size() % 5 == 4 ? L' ' : L'a' + typed.size() % 26);
+        const auto live = !d.stopped();
+        d.letters(std::wstring(1, c));
+        typed += c;
+        ++during[live ? d.input.situation().stopping ? L"fechando" : L"gravando" : d.input.busy() ? L"transcrevendo" : L"pronto"];
+        return d.shown() == d.kept() && d.at() == Range{d.kept().size() - 1, d.kept().size() - 1};
+    };
+    for (int i = 0; i < 30; ++i) CHECK(type());
+    CHECK(d.kept() == L"[" + typed + L"]" && d.input.draft().phase == Phase::dictating && d.input.capture());
+    d.press(Action::pause);
+    bool good = true;
+    CHECK(d.wait([&] { good = good && type(); return !d.input.busy() && d.stopped(); }));
+    for (int i = 0; i < 5; ++i) CHECK(type());
+    for (const auto& [name, n] : during) std::printf("%s: %d letras\n", narrow(name).c_str(), n);
+    CHECK(good && during[L"gravando"] >= 30 && during[L"transcrevendo"] > 5);
+    // A fala fica no lugar onde começou, antes do que foi digitado.
+    CHECK(d.kept().starts_with(L"[") && d.kept().ends_with(L" " + typed + L"]") && d.kept().size() > typed.size() + 5);
+
+    // Escrever sobre a seleção que a fala ia trocar conserva os dois.
+    d.input.replace({0, d.kept().size()}, L"um dois tres", false);
+    d.show();
+    d.select(3, 7);
+    CHECK(d.speak(Action::pause));
+    d.letters(L"2");
+    CHECK(d.kept() == L"um 2 tres");
+    d.press(Action::pause);
+    CHECK(d.wait([&] { return !d.input.busy() && d.stopped(); }));
+    CHECK(d.kept().starts_with(L"um ") && d.kept().ends_with(L" 2 tres") && d.kept().size() > 12);
+    // Mouse 5 leva a fala e o que foi escrito durante ela.
+    d.select(static_cast<LONG>(d.kept().size()), static_cast<LONG>(d.kept().size()));
+    CHECK(d.speak(Action::pause));
+    d.letters(L" fim");
+    d.press(Action::confirm);
+    // Sem mostrar a janela, para o texto confirmado não ser usado na despedida.
+    for (const auto end = GetTickCount64() + 20000; !d.input.confirmations() && GetTickCount64() < end; Sleep(1)) d.input.poll(d.focus);
+    const auto out = widen(d.input.take_confirmed());
+    CHECK(out.starts_with(L"um ") && out.ends_with(L" fim") && out.find(L" 2 tres ") != out.npos);
+    return !d.device.violations;
+}
+
+// A linha do tempo só tem palavras ditas. As digitadas não ganham um trecho do áudio.
+bool timeline() {
+    engine(L"spoken");
+    Desk d(true);
+    CHECK(d.ready && d.begin(L"antes "));
+    d.editor.enter();
+    d.select(6, 6);
+    CHECK(d.speak(Action::pause));
+    pump(300);
+    d.press(Action::pause);
+    CHECK(d.wait([&] { return !d.input.busy() && d.stopped(); }));
+    const auto said = d.kept().substr(6);
+    d.letters(L" digitada");
+    pump(900);
+    d.show();
+    CHECK(d.kept() == L"antes " + said + L" digitada" && d.editor.history().size() > 4);
+    const auto word = [&](Range r) { return d.kept().substr(r.begin, r.end - r.begin); };
+    // Percorrer a linha inteira acende só o que foi dito, na ordem.
+    std::wstring seen;
+    std::size_t last = 0;
+    for (int i = 0; i <= 200; ++i) {
+        d.move(d.editor.timeline(i / 200.f));
+        const auto lit = d.editor.lit();
+        CHECK(lit && lit->begin >= last);
+        if (seen.empty() || lit->begin != last) seen += (seen.empty() ? L"" : L" ") + word(*lit);
+        last = lit->begin;
+    }
+    std::printf("dito \"%s\", na linha \"%s\"\n", narrow(said).c_str(), narrow(seen).c_str());
+    CHECK(seen == said);
+    // Apontar no texto: a palavra dita acende o trecho dela, e a digitada não acende nada.
+    const auto over = [&](std::size_t at) {
+        POINTL p{};
+        d.editor.text().send(EM_POSFROMCHAR, reinterpret_cast<WPARAM>(&p), static_cast<LPARAM>(at));
+        d.move({5, 5});
+        d.move({p.x + 3, p.y + 14});
+        return d.editor.lit();
+    };
+    const auto spoken = over(7);
+    CHECK(spoken && spoken->begin == 6 && !over(2) && !over(d.kept().size() - 4));
+    return true;
 }
 
 // Edições aleatórias nas teclas, com ditados chegando no meio. O rascunho e a tela nunca divergem.
@@ -176,10 +271,13 @@ bool random() {
         else if (action < 88) d.key('Z', false, true);
         else if (action < 92) d.key('Y', false, true);
         else if (action < 95) d.letters(L"\xD83D\xDE00");
-        else if (!d.input.busy()) {
-            if (d.input.editable()) { CHECK(d.speak(Action::pause, 20)); }
-            d.press(Action::pause);
-            CHECK(d.wait([&] { return d.input.editable(); }));
+        else if (!d.input.busy() || !d.stopped()) {
+            // Entre começar e parar, as teclas continuam chegando.
+            if (d.stopped()) { CHECK(d.speak(Action::pause, 20)); }
+            else {
+                d.press(Action::pause);
+                CHECK(d.wait([&] { return d.stopped(); }));
+            }
         }
         ++count[static_cast<int>(action / 10)];
         d.input.poll(42);
@@ -354,17 +452,15 @@ bool clipboard() {
     d.select(static_cast<LONG>(d.kept().size()), static_cast<LONG>(d.kept().size()));
     CHECK(d.speak(Action::pause));
     auto scene = d.composer.compose(d.input);
-    CHECK(scene.tools[3] && !scene.tools[1]);
+    CHECK(scene.tools[3] && scene.tools[1]);
     scene.text += L" prévia solta";
     scene.provisional = {{19, scene.text.size()}};
     scene.insets = {{{19, scene.text.size()}, 19}};
     d.editor.show(scene);
-    // Gravando, só Copiar, o modo pequeno e os dois botões de baixo estão ligados.
-    for (int i = 0; i < 3; ++i) d.key(VK_TAB);
+    // Gravando, Desfazer, Copiar, o modo pequeno e os dois botões de baixo estão ligados.
+    for (int i = 0; i < 4; ++i) d.key(VK_TAB);
     d.key(VK_RETURN);
-    d.key(VK_TAB, true);
-    d.key(VK_TAB, true);
-    d.key(VK_TAB, true);
+    for (int i = 0; i < 4; ++i) d.key(VK_TAB, true);
     CHECK(paste_text(window) == L"linha um\r\nlinha dois" && marked());
     d.press(Action::pause);
     CHECK(d.wait([&] { return !d.input.busy(); }));
@@ -381,7 +477,7 @@ bool clipboard() {
     while (!stage) Sleep(1);
     d.select(0, 5);
     d.key('X', false, true);
-    const bool intact = d.kept() == kept;
+    const bool intact = d.kept() == kept && d.editor.told().starts_with(L"Não foi possível copiar");
     d.key('V', false, true);
     stage = 2;
     holder.join();
@@ -462,6 +558,181 @@ bool access() {
     CHECK(d.input.confirmations() == 1 && d.input.take_confirmed().empty());
     return true;
 }
+struct Listener : IUIAutomationEventHandler, IUIAutomationFocusChangedEventHandler, IUIAutomationNotificationEventHandler {
+    std::atomic<int> moves = 0, focused = 0;
+    std::string read;
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID id, void** out) override {
+        *out = id == __uuidof(IUnknown) || id == __uuidof(IUIAutomationEventHandler) ? static_cast<IUIAutomationEventHandler*>(this) :
+            id == __uuidof(IUIAutomationFocusChangedEventHandler) ? static_cast<IUIAutomationFocusChangedEventHandler*>(this) :
+            id == __uuidof(IUIAutomationNotificationEventHandler) ? static_cast<IUIAutomationNotificationEventHandler*>(this) : static_cast<void*>(nullptr);
+        return *out ? S_OK : E_NOINTERFACE;
+    }
+    ULONG STDMETHODCALLTYPE AddRef() override { return 2; }
+    ULONG STDMETHODCALLTYPE Release() override { return 1; }
+    HRESULT STDMETHODCALLTYPE HandleAutomationEvent(IUIAutomationElement*, EVENTID) override {
+        ++moves;
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE HandleFocusChangedEvent(IUIAutomationElement*) override {
+        ++focused;
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE HandleNotificationEvent(IUIAutomationElement*, NotificationKind, NotificationProcessing, BSTR text, BSTR subject) override {
+        if (text && subject && std::wstring_view(subject) == L"Enuncy.Texto") read += "<" + narrow(text) + ">";
+        return S_OK;
+    }
+};
+// Roda em outro processo, como o Narrador. Escreve o que há no elemento com foco: tipo, letra, linha e texto.
+int peek(HWND window, bool hear) {
+    using Microsoft::WRL::ComPtr;
+    CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    {
+        ComPtr<IUIAutomation> automation;
+        ComPtr<IUIAutomationElement> root, at;
+        ComPtr<IUIAutomationTreeWalker> walker;
+        if (FAILED(CoCreateInstance(CLSID_CUIAutomation8, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&automation))) ||
+            FAILED(automation->ElementFromHandle(window, &root)) || FAILED(automation->get_RawViewWalker(&walker))) return 1;
+        walker->GetFirstChildElement(root.Get(), &at);
+        for (BOOL focus = FALSE; at;) {
+            at->get_CurrentHasKeyboardFocus(&focus);
+            if (focus) break;
+            ComPtr<IUIAutomationElement> next;
+            walker->GetNextSiblingElement(at.Get(), &next);
+            at = next;
+        }
+        if (!at) return 2;
+        int type = 0;
+        at->get_CurrentControlType(&type);
+        const auto grab = [](IUIAutomationTextRange* range) {
+            BSTR raw = nullptr;
+            std::wstring out = L"(falha)";
+            if (range && SUCCEEDED(range->GetText(-1, &raw)) && raw) out.assign(raw, SysStringLen(raw));
+            SysFreeString(raw);
+            for (auto& c : out) if (c < 32) c = L'/';
+            return out;
+        };
+        ComPtr<IUIAutomationTextPattern> pattern;
+        ComPtr<IUIAutomationTextRange> document, range;
+        ComPtr<IUIAutomationTextRangeArray> ranges;
+        at->GetCurrentPatternAs(UIA_TextPatternId, IID_PPV_ARGS(&pattern));
+        std::wstring letter = L"(falha)", line = letter;
+        if (pattern) {
+            pattern->get_DocumentRange(&document);
+            if (SUCCEEDED(pattern->GetSelection(&ranges)) && ranges && SUCCEEDED(ranges->GetElement(0, &range)) && range) {
+                range->ExpandToEnclosingUnit(TextUnit_Character);
+                letter = grab(range.Get());
+                range->ExpandToEnclosingUnit(TextUnit_Line);
+                line = grab(range.Get());
+            }
+        }
+        ComPtr<IUIAutomationValuePattern> value;
+        BSTR raw = nullptr;
+        at->GetCurrentPatternAs(UIA_ValuePatternId, IID_PPV_ARGS(&value));
+        if (value) value->get_CurrentValue(&raw);
+        if (hear) {
+            Listener own;
+            automation->AddAutomationEventHandler(UIA_Text_TextSelectionChangedEventId, at.Get(), TreeScope_Element, nullptr, &own);
+            automation->AddFocusChangedEventHandler(nullptr, &own);
+            ComPtr<IUIAutomation5> newer;
+            if (SUCCEEDED(automation.As(&newer))) newer->AddNotificationEventHandler(root.Get(), TreeScope_Subtree, nullptr, &own);
+            Sleep(4000);
+            std::printf("avisos %d de foco %d ", own.moves.load(), own.focused.load());
+            automation->RemoveAllEventHandlers();
+            for (auto& ch : own.read) if (ch == '\n' || ch == '\r') ch = '/';
+            std::printf("lido %s ", own.read.c_str());
+        }
+        std::printf("tipo %d letra [%s] linha [%s] texto [%s] valor [%s]", type, narrow(letter).c_str(), narrow(line).c_str(), narrow(grab(document.Get())).c_str(),
+            raw ? narrow(raw).c_str() : "sem");
+    }
+    CoUninitialize();
+    return 0;
+}
+std::string outside(HWND window, const wchar_t* mode = L"peek", std::function<void()> each = {}) {
+    SECURITY_ATTRIBUTES inherit{sizeof(inherit), nullptr, TRUE};
+    HANDLE from = nullptr, to = nullptr;
+    if (!CreatePipe(&from, &to, &inherit, 0)) return {};
+    wchar_t self[MAX_PATH]{}, name[64]{};
+    GetModuleFileNameW(nullptr, self, MAX_PATH);
+    DWORD size = 0;
+    GetUserObjectInformationW(GetThreadDesktop(GetCurrentThreadId()), UOI_NAME, name, sizeof(name), &size);
+    auto command = L"\"" + std::wstring(self) + L"\" " + mode + L" " + std::to_wstring(reinterpret_cast<std::uintptr_t>(window));
+    STARTUPINFOW startup{sizeof(startup)};
+    startup.lpDesktop = name;
+    startup.dwFlags = STARTF_USESTDHANDLES;
+    startup.hStdOutput = to;
+    PROCESS_INFORMATION process{};
+    const bool begun = CreateProcessW(nullptr, command.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW, nullptr, nullptr, &startup, &process) != FALSE;
+    CloseHandle(to);
+    std::string said;
+    if (begun) {
+        for (const auto end = GetTickCount64() + 15000; WaitForSingleObject(process.hProcess, 0) == WAIT_TIMEOUT && GetTickCount64() < end;) { desk::pump(); Sleep(1); if (each) each(); }
+        TerminateProcess(process.hProcess, 3);
+        char part[512];
+        for (DWORD read = 0; ReadFile(from, part, sizeof(part), &read, nullptr) && read;) said.append(part, read);
+        CloseHandle(process.hThread);
+        CloseHandle(process.hProcess);
+    }
+    CloseHandle(from);
+    return said;
+}
+// O Narrador lê de outro processo: ao entrar, por letra e por linha, com aviso a cada movimento do cursor.
+bool reader() {
+    Desk d;
+    CHECK(d.ready && d.begin(L"uma frase\noutra linha"));
+    d.editor.enter();
+    pump(100);
+    // Sem o estilo de barra de título, o Narrador se cala quando o cursor anda. A barra em si não ocupa espaço.
+    RECT whole{}, inner{};
+    GetWindowRect(d.editor.window(), &whole);
+    GetClientRect(d.editor.window(), &inner);
+    CHECK((GetWindowLongPtrW(d.editor.window(), GWL_STYLE) & WS_CAPTION) == WS_CAPTION);
+    CHECK(inner.right == whole.right - whole.left && inner.bottom == whole.bottom - whole.top);
+    const auto found = [&](const char* letter, const char* line, const wchar_t* mode = L"peek", std::function<void()> each = {}) {
+        const auto said = outside(d.editor.window(), mode, std::move(each));
+        std::printf("%s\n", said.c_str());
+        return said.find("tipo " + std::to_string(UIA_DocumentControlTypeId) + " letra [" + letter + "] linha [" + line + "] texto [uma frase/outra linha]") != said.npos &&
+            (mode[0] == L'p' || (said.find("avisos ") != said.npos && std::atoi(said.c_str() + said.find("avisos ") + 7) >= 6 && said.find("de foco 0 ") == said.npos &&
+                // Uma leitura por entrada. A segunda entrada foi interrompida por uma seta, e a pessoa não ouve o texto por cima da letra.
+                said.find("lido <uma frase/outra linha> ") != said.npos));
+    };
+    CHECK(found("", "outra linha"));
+    d.key(VK_HOME);
+    CHECK(found("o", "outra linha"));
+    d.key(VK_RIGHT);
+    CHECK(found("u", "outra linha"));
+    d.key(VK_UP);
+    CHECK(found("m", "uma frase/"));
+    const auto start = GetTickCount64();
+    int pressed = 0;
+    CHECK(found("m", "uma frase/", L"hear", [&] {
+        if (GetTickCount64() - start > 1200 + pressed * 150u && pressed < 6) { ++pressed; d.key(pressed % 2 ? VK_LEFT : VK_RIGHT); }
+        // Sair e voltar, como em Ctrl+F2.
+        if (pressed == 6 && GetTickCount64() - start > 2400) { ++pressed; desk::facing = nullptr; SetFocus(nullptr); }
+        if (pressed == 7 && GetTickCount64() - start > 2700) { ++pressed; d.editor.enter(); }
+        if (pressed == 8 && GetTickCount64() - start > 3300) { ++pressed; desk::facing = nullptr; SetFocus(nullptr); d.editor.enter(); }
+        if (pressed == 9 && GetTickCount64() - start > 3400) { ++pressed; d.key(VK_RIGHT); d.key(VK_LEFT); }
+    }));
+    return true;
+}
+// Com o microfone aberto, a voz do leitor de tela entraria no ditado.
+bool hushed() {
+    engine(L"spoken", L"250");
+    Desk d(true);
+    CHECK(d.ready && d.begin(L"uma frase"));
+    d.editor.enter();
+    d.select(0, 0);
+    CHECK(d.speak(Action::pause));
+    const auto start = GetTickCount64();
+    int step = 0;
+    const auto said = outside(d.editor.window(), L"hear", [&] {
+        if (step == 0 && GetTickCount64() - start > 1500) { ++step; desk::facing = nullptr; SetFocus(nullptr); }
+        if (step == 1 && GetTickCount64() - start > 1800) { ++step; d.editor.enter(); }
+    });
+    std::printf("%s\n", said.c_str());
+    CHECK(d.input.draft().phase == Phase::dictating && d.input.capture());
+    CHECK(said.find("de foco 1 lido  tipo") != said.npos);
+    return true;
+}
 } // namespace
 
 int wmain(int argc, wchar_t** argv) {
@@ -469,6 +740,8 @@ int wmain(int argc, wchar_t** argv) {
     setvbuf(stdout, nullptr, _IONBF, 0);
     SetConsoleOutputCP(CP_UTF8);
     const std::wstring_view which = argc > 1 ? argv[1] : L"";
+    if (which == L"peek" && argc == 3) return peek(reinterpret_cast<HWND>(std::wcstoull(argv[2], nullptr, 10)), false);
+    if (which == L"hear" && argc == 3) return peek(reinterpret_cast<HWND>(std::wcstoull(argv[2], nullptr, 10)), true);
     if (which == L"clipboard") {
         // Estação própria: a área de transferência pertence a ela, e não à sessão da pessoa.
         // Os outros cenários não copiam nem colam, e precisam do teclado e do mouse da estação comum.
@@ -483,7 +756,7 @@ int wmain(int argc, wchar_t** argv) {
     const auto desktop = CreateDesktopW(name.c_str(), nullptr, nullptr, 0, GENERIC_ALL, nullptr);
     if (!desktop || !SetThreadDesktop(desktop)) return 1;
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
-    const bool passed = which == L"keys" ? keys() : which == L"arrive" ? arrive() : which == L"random" ? random() : which == L"resume" ? resume() :
-        which == L"focus" ? focus() : which == L"clipboard" ? clipboard() : which == L"escape" ? escape() : which == L"access" && access();
+    const bool passed = which == L"keys" ? keys() : which == L"arrive" ? arrive() : which == L"meanwhile" ? meanwhile() : which == L"timeline" ? timeline() : which == L"random" ? random() : which == L"resume" ? resume() :
+        which == L"focus" ? focus() : which == L"clipboard" ? clipboard() : which == L"escape" ? escape() : which == L"access" ? access() : which == L"reader" ? reader() : which == L"hushed" && hushed();
     return passed ? 0 : 1;
 }

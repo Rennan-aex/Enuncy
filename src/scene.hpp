@@ -27,7 +27,9 @@ struct Underline {
     bool attention = false;
     // Para consultar e restaurar.
     Id id = 0;
-    std::wstring reason{}, original{};
+    std::wstring reason{}, original{}, suggestion{};
+    // A pessoa voltou ao original. Fica pontilhado e pode trazer a sugestão de novo.
+    bool restored = false;
     bool operator==(const Underline&) const = default;
 };
 struct DraftEntry {
@@ -42,7 +44,9 @@ struct Note {
 };
 struct Consult {
     std::size_t mark = 0;
+    // original é a versão que não está no texto.
     std::wstring reason, original;
+    bool restored = false;
     bool operator==(const Consult&) const = default;
 };
 
@@ -60,6 +64,8 @@ struct Scene {
     // Texto do rascunho com a prévia no lugar em que ela vai entrar. provisional diz o que ainda é prévia.
     std::wstring text;
     std::vector<Range> provisional;
+    // Trechos que vieram da fala, para a linha do tempo.
+    std::vector<Range> spoken;
     std::vector<Inset> insets;
     // Cursor ou seleção, em posições de text.
     Range selection;
