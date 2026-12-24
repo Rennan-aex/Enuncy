@@ -43,14 +43,32 @@ CaptureError translate(AudioStatus status) {
 }
 } // namespace
 
-Capture::Capture(SourceFactory factory, CaptureLimits limits)
-    : factory_(std::move(factory)), limits_(limits) {}
+Capture::Capture(SourceFactory factory, CaptureLimits limits, SourceWarmth warm)
+    : factory_(std::move(factory)), limits_(limits), warm_(std::move(warm)) {
+    try { hire(); }
+    // O início tenta de novo e mostra a falha.
+    catch (const std::exception&) {}
+}
 
 Capture::~Capture() {
     cancel();
     // Um driver travado não pode impedir a saída. O fim do processo fecha a fonte.
-    std::unique_lock lock(gate_->mutex);
-    gate_->ready.wait_for(lock, std::chrono::seconds(2), [&] { return !gate_->busy; });
+    std::unique_lock lock(booth_->mutex);
+    booth_->leaving = true;
+    booth_->ready.notify_all();
+    booth_->ready.wait_for(lock, std::chrono::seconds(2), [&] { return !booth_->working; });
+}
+
+void Capture::hire() {
+    std::lock_guard lock(booth_->mutex);
+    if (booth_->working) return;
+    std::thread(work, booth_, factory_, warm_).detach();
+    booth_->working = true;
+}
+
+bool Capture::withdraw() {
+    std::lock_guard lock(booth_->mutex);
+    return std::erase(booth_->line, run_) != 0;
 }
 
 void Capture::start() {
@@ -63,7 +81,10 @@ void Capture::start() {
         run->samples.reserve(limits_.samples);
         run->id = run->queue.open().value();
         run_ = run;
-        std::thread(record, std::move(run), gate_, factory_).detach();
+        hire();
+        std::lock_guard lock(booth_->mutex);
+        booth_->line.push_back(std::move(run));
+        booth_->ready.notify_all();
     } catch (const std::exception&) {
         run_.reset();
         view_ = {CaptureState::failed, CaptureError::failed};
@@ -73,6 +94,12 @@ void Capture::start() {
 void Capture::stop() {
     if (!run_) return;
     run_->stop.request_stop();
+    // A fonte anterior ainda fecha. Este trecho termina vazio sem esperar por ela.
+    if (withdraw()) {
+        (void)run_->queue.seal(run_->id);
+        std::lock_guard lock(run_->mutex);
+        run_->finished = true;
+    }
     view_.state = CaptureState::stopping;
 }
 
@@ -80,6 +107,7 @@ void Capture::cancel() {
     audio_.reset();
     if (!run_) return;
     run_->stop.request_stop();
+    withdraw();
     (void)run_->queue.cancel(run_->id);
     run_.reset();
     view_.state = CaptureState::idle;
@@ -170,22 +198,36 @@ CaptureError Capture::listen(Run& run, CaptureSource& source, std::optional<Audi
     return CaptureError::none;
 }
 
-void Capture::record(std::shared_ptr<Run> run, std::shared_ptr<Gate> gate, SourceFactory factory) {
-    const auto token = run->stop.get_token();
-    auto error = CaptureError::none;
-    {
-        std::unique_lock lock(gate->mutex);
-        gate->ready.wait(lock, token, [&] { return !gate->busy; });
-        if (token.stop_requested()) {
-            lock.unlock();
-            (void)run->queue.seal(run->id);
+void Capture::work(std::shared_ptr<Booth> booth, SourceFactory factory, SourceWarmth warm) {
+    // Sem o preparo, a primeira abertura só pode demorar mais.
+    try { if (warm) warm(); }
+    catch (...) {}
+    std::unique_lock lock(booth->mutex);
+    while (true) {
+        booth->ready.wait(lock, [&] { return booth->leaving || !booth->line.empty(); });
+        if (booth->line.empty()) break;
+        const auto run = std::move(booth->line.front());
+        booth->line.pop_front();
+        booth->busy = true;
+        lock.unlock();
+        record(*run, factory);
+        booth->busy = false;
+        {
             std::lock_guard guard(run->mutex);
             run->finished = true;
-            return;
         }
-        gate->busy = true;
+        lock.lock();
     }
+    booth->working = false;
+    booth->ready.notify_all();
+}
 
+void Capture::record(Run& run, const SourceFactory& factory) {
+    auto error = CaptureError::none;
+    if (run.stop.stop_requested()) {
+        (void)run.queue.seal(run.id);
+        return;
+    }
     std::unique_ptr<CaptureSource> source;
     std::optional<AudioConverter> converter;
     bool open = false;
@@ -195,15 +237,15 @@ void Capture::record(std::shared_ptr<Run> run, std::shared_ptr<Gate> gate, Sourc
         error = source ? source->open(format) : CaptureError::failed;
         open = error == CaptureError::none;
         if (open) {
-            converter.emplace(run->queue, run->id, format);
+            converter.emplace(run.queue, run.id, format);
             error = translate(converter->status().status);
         }
         if (open && error == CaptureError::none) {
             {
-                std::lock_guard lock(run->mutex);
-                run->recording = true;
+                std::lock_guard lock(run.mutex);
+                run.recording = true;
             }
-            error = listen(*run, *source, converter);
+            error = listen(run, *source, converter);
         }
     } catch (...) {
         error = CaptureError::failed;
@@ -219,20 +261,14 @@ void Capture::record(std::shared_ptr<Run> run, std::shared_ptr<Gate> gate, Sourc
     // Uma falha anterior da fila prevalece sobre estas chamadas.
     if (error != CaptureError::none) {
         if (converter) (void)converter->abort(AudioStatus::source_failed);
-        else (void)run->queue.fail(run->id, AudioStatus::source_failed);
+        else (void)run.queue.fail(run.id, AudioStatus::source_failed);
     } else if (converter) {
         error = translate(converter->finish().status);
     } else {
-        (void)run->queue.seal(run->id);
+        (void)run.queue.seal(run.id);
     }
 
-    {
-        std::lock_guard lock(gate->mutex);
-        gate->busy = false;
-    }
-    gate->ready.notify_all();
-    std::lock_guard lock(run->mutex);
-    run->error = error;
-    run->finished = true;
+    std::lock_guard lock(run.mutex);
+    run.error = error;
 }
 } // namespace enuncy

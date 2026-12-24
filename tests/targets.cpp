@@ -14,6 +14,7 @@ using namespace proof;
 namespace {
 constexpr int single_id = 101, multi_id = 102, rich_id = 103, secret_id = 104;
 constexpr UINT hang_message = WM_APP + 4;
+constexpr DWORD calm = 20;
 const std::wstring samples[] = {L"Texto inventado", L"Ação, coração e três pães \xD83D\xDE00 fim", L"linha um\nlinha dois\n\nlinha quatro", L"trecho novo"};
 
 // Janela com um campo simples, um de várias linhas, um com formatação e um de senha.
@@ -63,6 +64,7 @@ bool matches() {
 }
 // Vinte escritas diretas por campo, lidas por mensagem e pela automação.
 bool writes() {
+    patience = calm;
     Child child(L"Enuncy escrita");
     CHECK(child.window);
     Automation automation;
@@ -75,7 +77,7 @@ bool writes() {
             std::wstring expected = text;
             SetWindowTextW(field.focus, L"");
             DWORD_PTR unused{};
-            CHECK(SendMessageTimeoutW(field.focus, WM_SETTEXT, 0, reinterpret_cast<LPARAM>(i % 4 == 3 ? L"antes MEIO depois" : L""), SMTO_ABORTIFHUNG, 1000, &unused));
+            CHECK(SendMessageTimeoutW(field.focus, WM_SETTEXT, 0, reinterpret_cast<LPARAM>(i % 4 == 3 ? L"antes MEIO depois" : L""), SMTO_ABORTIFHUNG, 1000 * patience, &unused));
             if (i % 4 == 3) { SendMessageW(field.focus, EM_SETSEL, 6, 10); expected = L"antes trecho novo depois"; }
             CHECK(check(automation, field, false) == Refusal::none && proof::replace(field, text));
             const auto direct = proof::read(automation, field, true), other = proof::read(automation, field);
@@ -95,6 +97,7 @@ bool writes() {
     return true;
 }
 bool secret() {
+    patience = calm;
     Child child(L"Enuncy senha");
     CHECK(child.window);
     Automation automation;
@@ -105,6 +108,7 @@ bool secret() {
     return true;
 }
 bool closed() {
+    patience = calm;
     Automation automation;
     Field field;
     HWND window{};
@@ -124,11 +128,14 @@ bool closed() {
 }
 // Um destino travado não segura a janela da prova.
 bool hung() {
+    patience = calm;
     Child child(L"Enuncy travada");
     CHECK(child.window);
     Automation automation;
     Field field;
     CHECK(identify(automation, child.window, child.item(multi_id), field, false) == Refusal::none);
+    // Daqui em diante valem os prazos de verdade.
+    patience = 1;
     PostMessageW(child.window, hang_message, 60000, 0);
     Sleep(100);
     auto start = Clock::now();
@@ -140,6 +147,7 @@ bool hung() {
     CHECK(!proof::read(automation, field, false, 400) && since(start) < 1000);
     CHECK(automation.longest_gap < 200);
     // A consulta seguinte, a uma janela sadia, não espera a que ficou presa.
+    patience = calm;
     Child good(L"Enuncy sadia");
     Field fine;
     CHECK(good.window && identify(automation, good.window, good.item(multi_id), fine, false) == Refusal::none);

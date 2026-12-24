@@ -506,7 +506,7 @@ int serve(Host& host, HINSTANCE module) {
             // Sem a janela do editor não há como reabrir, então nada é guardado.
             host.input.use_drafts(host.editor != nullptr);
             if (host.editor) host.input.use_rules(host.editor->look().review);
-            if (host.shell.source) host.input.use_source(host.shell.source);
+            if (host.shell.source) host.input.use_source(host.shell.source, {}, host.shell.warm);
             host.input.use_preview(host.shell.preview);
             receiver = &host;
             if (host.shell.mouse) hook = SetWindowsHookExW(WH_MOUSE_LL, mouse_event_proc, module, 0);

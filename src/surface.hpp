@@ -61,11 +61,18 @@ public:
     float height(const std::wstring& text, Type type, float width);
     ID2D1Geometry* glyph(Glyph glyph);
     ID2D1StrokeStyle* round() const { return round_.Get(); }
+    // Um dispositivo só para todas as janelas. Criar outro espera threads do driver, que com o processador cheio podem
+    // demorar segundos, e a thread da janela pararia junto. Refaz se a placa se perdeu ou se spent ainda for o atual.
+    ID2D1Device* screen(ID2D1Device* spent = nullptr);
+    IDXGIDevice* dxgi() const { return dxgi_.Get(); }
+    int screens = 0; // Dispositivos já criados, só para medir.
 
 private:
     ComPtr<ID2D1Factory1> drawing_;
     ComPtr<IDWriteFactory> writing_;
     ComPtr<ID2D1StrokeStyle> round_;
+    ComPtr<IDXGIDevice> dxgi_;
+    ComPtr<ID2D1Device> screen_;
     std::array<ComPtr<ID2D1PathGeometry>, 19> glyphs_;
 };
 
@@ -119,6 +126,8 @@ private:
 
     Kit& kit_;
     UINT width_ = 0, height_ = 0;
+    // Fica depois de drop, para saber qual dispositivo falhou.
+    ComPtr<ID2D1Device> device_;
     ComPtr<ID2D1DeviceContext> context_, offline_;
     ComPtr<ID2D1Bitmap1> canvas_;
     ComPtr<IDXGISwapChain1> chain_;

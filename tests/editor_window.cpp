@@ -313,6 +313,21 @@ bool leave() {
     CHECK(bench.visible());
     return true;
 }
+
+// As janelinhas usam o dispositivo da janela. Criar outro na hora do aviso podia parar tudo por segundos.
+bool share() {
+    Kit kit;
+    CHECK(kit.create() && !kit.screens);
+    const auto window = [] { return CreateWindowExW(WS_EX_NOREDIRECTIONBITMAP, L"STATIC", L"", WS_POPUP, 0, 0, 80, 40, nullptr, nullptr, nullptr, nullptr); };
+    const auto draws = [](Surface& surface) { return surface.present(80, 40, [](ID2D1DeviceContext* target) { target->Clear(D2D1_COLOR_F{1, 0, 0, 1}); }); };
+    Surface first(kit), second(kit), third(kit);
+    CHECK(first.create(window()) && second.create(window()) && kit.screens == 1 && draws(first) && draws(second));
+    // Só quem falhou troca o dispositivo. A outra janela passa para o novo quando também falhar.
+    CHECK(first.create(window()) && kit.screens == 2 && draws(first) && draws(second));
+    CHECK(second.create(window()) && kit.screens == 2 && draws(second) && draws(first));
+    CHECK(third.create(window()) && kit.screens == 2 && draws(third));
+    return true;
+}
 } // namespace
 
 int wmain(int argc, wchar_t** argv) {
@@ -326,6 +341,6 @@ int wmain(int argc, wchar_t** argv) {
     const std::wstring_view which = argc > 1 ? argv[1] : L"";
     if (which == L"pictures" && argc > 2) return pictures(argv[2], argc > 3 ? _wtoi(argv[3]) : 96) ? 0 : 1;
     const bool passed = which == L"show" ? show() : which == L"buttons" ? buttons() : which == L"place" ? place() : which == L"layout" ? layout() :
-        which == L"theme" ? theme() : which == L"leave" ? leave() : which == L"marks" && marks();
+        which == L"theme" ? theme() : which == L"leave" ? leave() : which == L"share" ? share() : which == L"marks" && marks();
     return passed ? 0 : 1;
 }

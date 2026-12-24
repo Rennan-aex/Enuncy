@@ -182,4 +182,20 @@ CaptureError capture_error(HRESULT result) {
 }
 
 std::unique_ptr<CaptureSource> wasapi_source() { return std::make_unique<WasapiSource>(); }
+
+void wasapi_warm() {
+    if (FAILED(CoInitializeEx(nullptr, COINIT_MULTITHREADED))) return;
+    {
+        ComPtr<IMMDeviceEnumerator> devices;
+        ComPtr<IMMDevice> device;
+        ComPtr<IAudioClient> client;
+        WAVEFORMATEX* mix = nullptr;
+        if (SUCCEEDED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, IID_PPV_ARGS(&devices))) &&
+            SUCCEEDED(devices->GetDefaultAudioEndpoint(eRender, eConsole, &device)) &&
+            SUCCEEDED(device->Activate(__uuidof(IAudioClient), CLSCTX_ALL, nullptr, reinterpret_cast<void**>(client.GetAddressOf()))) &&
+            SUCCEEDED(client->GetMixFormat(&mix))) CoTaskMemFree(mix);
+    }
+    // O COM continua aberto nesta thread, que dura o programa inteiro. Fechado, e sem uma saída de som,
+    // ele descarrega as DLLs de áudio, e a abertura do microfone volta a esperar.
+}
 } // namespace enuncy

@@ -22,6 +22,8 @@
 namespace proof {
 using Microsoft::WRL::ComPtr;
 using Clock = std::chrono::steady_clock;
+// Multiplica os prazos. Só muda nos testes que não medem tempo, para um computador ocupado não parecer um programa travado.
+inline DWORD patience = 1;
 inline double since(Clock::time_point start) { return std::chrono::duration<double, std::milli>(Clock::now() - start).count(); }
 
 enum class Refusal { none, closed, changed, secret, elevated, silent };
