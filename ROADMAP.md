@@ -10,7 +10,9 @@
 
 **Bloco B encerrado com ressalvas.** O [plano da base nativa](docs/plans/b0.md) registra o aceite da bandeja, das preferências locais, da sessão simulada, dos atalhos, dos auxiliares, da prioridade da fala e dos três ciclos de inatividade e recarga. A auditoria offline de B10 cobriu os oito processos do Enuncy no desktop testado. O teto de VRAM por processo de B9 continua inconclusivo. O CI do Windows x64 compila e testa o host e o núcleo em Debug e Release.
 
-**Bloco C encerrado com ressalvas.** O [modo local](README.md#modo-local-com-motor-real-c10) dita com o microfone e o Turbo, sem conexão nem escrita de conteúdo na auditoria, em uma máquina e para uso experimental. A [decisão de C10](docs/plans/c0.md#resultado-de-c107) mantém reprovada a captura no instante exato do botão, que perde de 50 a 72 ms, e registra os itens inconclusivos. O texto exige conferência. O [plano de D0](docs/plans/d0.md) está em andamento, com o [visual aprovado](docs/ux/README.md) em D1. D2 começa só a pedido.
+**Bloco C encerrado com ressalvas.** O [modo local](README.md#modo-local-com-motor-real-c10) dita com o microfone e o Turbo, sem conexão nem escrita de conteúdo na auditoria, em uma máquina e para uso experimental. A [decisão de C10](docs/plans/c0.md#resultado-de-c107) mantém reprovada a captura no instante exato do botão, que perde de 50 a 72 ms, e registra os itens inconclusivos. O texto exige conferência.
+
+**Bloco D encerrado com ressalvas.** O [editor flutuante](docs/plans/d0.md#resultado-de-d10) dita, edita, guarda rascunhos em memória, corrige com regras locais e copia, com teclado e Narrador. O titular confirmou o encerramento em 24/12/2026. O revisor real segue experimental e desligado por padrão. A auditoria de rede e escrita não foi repetida depois das correções do Narrador.
 
 Cada bloco começa por uma etapa de planejamento. Em X0, leia os requisitos, defina escolhas, riscos, dependências e testes, e desdobre apenas esse bloco em X1, X2 e quantas entregas pequenas forem necessárias. Registre o plano aqui ou vincule um documento se for extenso. Planejamento termina com critérios verificáveis para X1. Aguarde uma tarefa de implementação para começar X1.
 
@@ -26,6 +28,14 @@ Cada bloco começa por uma etapa de planejamento. Em X0, leia os requisitos, def
 | [ ] H0 | Estabilização e distribuição | Testes de acessibilidade, desempenho, privacidade, instalação offline, atualização e documentação de compilação |
 
 Atualize o progresso na própria entrega, distinguindo plano pronto de bloco implementado. Na retomada, confirme o merge no GitHub antes de assumir que uma etapa entrou na main.
+
+## Etapa extra · Revisor que corrige mais
+
+Pedida pelo titular em 24/12/2026, ainda sem plano nem data. Hoje o filtro do Qwen barra também correções boas, como em [D9](docs/plans/d0.md#resultado-de-d9) e [D10](docs/plans/d0.md#resultado-de-d10). O titular aceita mais erros em troca de bem mais acertos, por exemplo 15 acertos para 5 erros, porque restaurar é fácil.
+
+- Medir acertos e erros em casos novos, separados dos usados para ajustar.
+- Valores, datas, negações e nomes continuam protegidos, sem troca de sentido.
+- Toda mudança continua marcada e reversível. O revisor só passa a ligado por padrão se o titular decidir.
 
 ## Bloco F · Etapa visual prevista
 

@@ -41,4 +41,4 @@ jobs:
           ninja --version || exit /b 1
           cmake --preset %PRESET% || exit /b 1
           cmake --build --preset %PRESET% || exit /b 1
-          ctest --preset %PRESET% || exit /b 1
+          ctest --preset %PRESET% --parallel 4 || exit /b 1
