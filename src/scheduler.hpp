@@ -13,7 +13,8 @@ constexpr unsigned speech_timeout(std::size_t samples) {
     return 45000 + static_cast<unsigned>(samples / (sample_rate / 200));
 }
 
-// Provisório. D9 mede a carga fria e textos longos. Nada espera por uma revisão, então o prazo só limita um motor travado.
+// Pior caso de D9: 2,3 s de carga e 8,5 s no maior trecho aceito. Na A5, com o PC ocupado, a primeira revisão chegou a 30,5 s.
+// Nada espera por uma revisão, então o prazo só limita um motor travado.
 constexpr unsigned review_timeout = 60000;
 
 // Apenas a thread do host modifica filas e sessão.

@@ -33,7 +33,8 @@ constexpr MemoryProfile simulated_profile{{16, 0}, {0, 0}, {16, 0}};
 // arredondados para cima em múltiplos de 64. Sem revisor medido, a revisão é dispensada.
 constexpr MemoryProfile turbo_profile{{704, 1920}, {64, 0}, {}};
 constexpr MemoryProfile large_profile{{704, 2240}, {64, 0}, {}};
-// llama.cpp b13519 com CUDA e Qwen3-4B-Instruct-2507 Q4_K_M. Picos da A4, arredondados do mesmo modo.
+// llama.cpp b13519 com CUDA e Qwen3-4B-Instruct-2507 Q4_K_M. Picos da A4, arredondados do mesmo modo e
+// confirmados em D9 com o Turbo na mesma placa.
 constexpr Estimate qwen_review{2944, 3200};
 
 // Tudo que muda com o motor. O executável nunca é trocado sem o perfil medido dele.

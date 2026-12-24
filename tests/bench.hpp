@@ -216,8 +216,8 @@ std::string joined(std::initializer_list<const char*> names) {
 void report(const Sampler& sampling, bool ok) {
     for (const auto& [step, times] : table) {
         const auto s = summarize(times);
-        std::printf("%-48s n %zu, falhas %zu, mediana %.0f, máximo %.0f ms\n", step.c_str(), s.n, s.failures,
-                    s.median.value_or(-1), s.max.value_or(-1));
+        std::printf("%-48s n %zu, falhas %zu, mediana %.0f, p95 %.0f, máximo %.0f ms\n", step.c_str(), s.n, s.failures,
+                    s.median.value_or(-1), s.p95.value_or(-1), s.max.value_or(-1));
     }
     Id ram = ~Id{0}, vram = ~Id{0}, dedicated = 0, shared = 0;
     for (const auto& sample : sampling.samples()) {

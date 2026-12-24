@@ -353,6 +353,8 @@ foreach(scenario IN ITEMS flow files device failures preview detector profile)
     add_test(NAME whisper_${scenario} COMMAND whisper_tests ${scenario})
     set_tests_properties(whisper_${scenario} PROPERTIES LABELS C9 TIMEOUT 60)
 endforeach()
+add_test(NAME budget_pair COMMAND budget_tests pair)
+set_tests_properties(budget_pair PROPERTIES LABELS D9 TIMEOUT 60)
 add_test(NAME host_margin COMMAND host_tests margin)
 set_tests_properties(host_margin PROPERTIES LABELS C9 TIMEOUT 20)
 

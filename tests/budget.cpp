@@ -51,10 +51,10 @@ void set_free(Memory memory) {
     free_memory = memory;
 }
 // A partir daqui, o processo index é o revisor e ocupa a memória prevista.
-void resident(std::size_t index) {
+void resident(std::size_t index, const Estimate& use = fiction.review) {
     std::lock_guard lock(gauge);
     reviewers = {index};
-    reviewer_use = {*fiction.review.ram, *fiction.review.vram};
+    reviewer_use = {*use.ram, *use.vram};
 }
 
 std::size_t launches() {
@@ -248,6 +248,42 @@ int yield() {
     return 0;
 }
 
+// Os perfis medidos do Turbo e do Qwen, com auxiliares fictícios e a folga da placa simulada.
+int pair() {
+    MemoryProfile real = turbo_profile;
+    real.review = qwen_review;
+    const auto speech = *real.speech.vram, review = *real.review.vram;
+    const auto card = [](Id vram) { return Memory{ram_floor + 8192, vram_floor + vram}; };
+    // Picos medidos em D9 com os dois na placa. O perfil nunca promete menos.
+    CHECK(speech >= 1918 && review >= 3140 && *real.review.ram >= 2878 && *(real.speech + real.preview).ram >= 573);
+    set_free(card(speech + review));
+    Rig rig(true, false, real);
+    const auto dictate = [&](Action action, std::wstring_view end) {
+        if (!rig.speak(action)) return false;
+        rig.press(Action::pause);
+        return rig.settle(end);
+    };
+    CHECK(dictate(Action::start, L"Pausa") && launches() == 2 && alive(1));
+    // No limite exato, o revisor fica e atende a fala seguinte.
+    resident(1, real.review);
+    CHECK(dictate(Action::pause, L"Pausa") && launches() == 3 && alive(1));
+    // Um MiB a menos, e ele sai para a fala. Outro carrega depois do texto direto.
+    set_free(card(speech + review - 1));
+    CHECK(rig.speak(Action::pause) && until([&] { return launches() == 4; }) && !alive(1));
+    rig.press(Action::pause);
+    CHECK(rig.settle(L"Pausa") && launches() == 5 && alive(4));
+    // Sem folga nem para ele sozinho, o ditado segue só com o texto direto.
+    resident(4, real.review);
+    set_free(card(review - 1));
+    CHECK(dictate(Action::pause, direct) && launches() == 6 && !alive(4));
+    CHECK(rig.input.draft().original == "teste teste teste teste " && !rig.input.retained());
+    rig.press(Action::confirm);
+    CHECK(rig.settle(L"Repouso") && rig.input.confirmations() == 1);
+    rig.input.disable();
+    CHECK(rig.clean());
+    return 0;
+}
+
 // Uma revisão em carga já reservou a memória, embora a consulta ainda não a mostre.
 int pending() {
     set_free(room(1200, 600));
@@ -383,6 +419,7 @@ int main(int argc, char** argv) {
     else if (mode == "preview") result = preview();
     else if (mode == "review") result = review();
     else if (mode == "yield") result = yield();
+    else if (mode == "pair") result = pair();
     else if (mode == "pending") result = pending();
     else if (mode == "overlap") result = overlap();
     else if (mode == "cycles") result = cycles();

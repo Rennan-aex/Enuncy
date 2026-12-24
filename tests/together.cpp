@@ -63,9 +63,10 @@ bool dictate(Bench& bench, const std::string& name, const char* kind, bool show 
 }
 
 // Passagens alternadas com e sem revisor. O primeiro ditado carrega o modelo e fica separado.
-bool pauses(int passes) {
+bool pauses(int passes, bool both) {
     for (int pass = 0; pass < passes; ++pass) {
         for (const bool review : {false, true}) {
+            if (!review && !both) continue;
             reviewer = review ? pair : std::filesystem::path{};
             Bench bench;
             for (std::size_t i = 0; i < everyday.size(); ++i)
@@ -204,7 +205,7 @@ bool cycles(int times) {
 bool floors(const Sampler& sampling) {
     Series ram, vram;
     std::size_t both = 0;
-    Id ram_both = ~Id{0}, vram_both = ~Id{0}, peak[2][2]{};
+    Id ram_both = ~Id{0}, vram_both = ~Id{0}, peak[2][2]{}, shared[2][2]{};
     std::map<DWORD, bool> kinds;
     {
         std::lock_guard lock(watch);
@@ -222,7 +223,12 @@ bool floors(const Sampler& sampling) {
             peak[kind->second][0] = (std::max)(peak[kind->second][0], usage.resident_peak.value_or(0));
             peak[kind->second][1] = (std::max)(peak[kind->second][1], usage.dedicated.value_or(0));
         }
-        if (!seen[0] || !seen[1]) continue;
+        // Memória compartilhada sozinho e em par. Um aumento em par indicaria migração.
+        const bool pair_seen = seen[0] && seen[1];
+        for (const auto& [pid, usage] : sample.processes)
+            if (const auto kind = kinds.find(pid); kind != kinds.end())
+                shared[kind->second][pair_seen] = (std::max)(shared[kind->second][pair_seen], usage.shared.value_or(0));
+        if (!pair_seen) continue;
         ++both;
         ram_both = (std::min)(ram_both, sample.ram_free.value_or(0));
         vram_both = (std::min)(vram_both, sample.vram_free.value_or(0));
@@ -232,7 +238,8 @@ bool floors(const Sampler& sampling) {
         name(low_ram), name(low_vram));
     if (both) std::printf("%zu amostras com os dois motores. Menor folga %llu MiB de RAM e %llu MiB de VRAM\n", both, ram_both / mib, vram_both / mib);
     for (const int kind : {0, 1})
-        std::printf("pico %s: %llu MiB de RAM e %llu MiB de VRAM\n", kind ? "do revisor" : "da fala", peak[kind][0] / mib, peak[kind][1] / mib);
+        std::printf("pico %s: %llu MiB de RAM e %llu MiB de VRAM. Compartilhada %llu MiB sozinho e %llu MiB em par\n", kind ? "do revisor" : "da fala",
+            peak[kind][0] / mib, peak[kind][1] / mib, shared[kind][0] / mib, shared[kind][1] / mib);
     return low_ram == Verdict::approved && low_vram == Verdict::approved;
 }
 } // namespace
@@ -267,7 +274,8 @@ int wmain(int argc, wchar_t** argv) {
     sampler = &sampling;
     sampling.watch(GetCurrentProcess());
     bool ok = false;
-    if (group == L"pauses") ok = pauses(times);
+    if (group == L"pauses") ok = pauses(times, true);
+    else if (group == L"reviewed") ok = pauses(times, false);
     else if (group == L"interrupt") ok = interruption(times);
     else if (group == L"priority") ok = priority(times);
     else if (group == L"cycles") ok = cycles(times);
