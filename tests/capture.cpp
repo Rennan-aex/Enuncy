@@ -1,10 +1,13 @@
 #include "fake_source.hpp"
+#include "loader.hpp"
 #include "shortcuts.hpp"
 #include "wasapi.hpp"
 
 #include <audioclient.h>
 #include <ks.h>
 #include <ksmedia.h>
+#include <mmdeviceapi.h>
+#include <wrl/client.h>
 
 #include <cstdio>
 #include <string_view>
@@ -352,6 +355,96 @@ int order() {
     return 0;
 }
 
+// Com o processador cheio, uma thread do driver de vídeo segura essa trava por segundos. O microfone abre assim mesmo.
+int loader() {
+    using Microsoft::WRL::ComPtr;
+    FakeDevice device;
+    std::atomic<bool> warm = false, rendered = false;
+    std::atomic<HRESULT> audio = E_PENDING;
+    const auto inner = device.factory();
+    // Os passos da abertura real, na saída de som e sem iniciar o fluxo. Nenhum microfone.
+    const auto factory = [&]() -> std::unique_ptr<CaptureSource> {
+        HRESULT result = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+        const bool com = SUCCEEDED(result);
+        {
+            ComPtr<IMMDeviceEnumerator> devices;
+            ComPtr<IMMDevice> output;
+            ComPtr<IAudioClient> client;
+            WAVEFORMATEX* mix = nullptr;
+            if (com) result = CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, IID_PPV_ARGS(&devices));
+            // O CI pode não ter saída de som.
+            if (SUCCEEDED(result) && SUCCEEDED(devices->GetDefaultAudioEndpoint(eRender, eConsole, &output))) {
+                result = output->Activate(__uuidof(IAudioClient), CLSCTX_ALL, nullptr, reinterpret_cast<void**>(client.GetAddressOf()));
+                if (SUCCEEDED(result)) result = client->GetMixFormat(&mix);
+                if (SUCCEEDED(result)) result = client->Initialize(AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_EVENTCALLBACK, 2'000'000, 0, mix, nullptr);
+                CoTaskMemFree(mix);
+                rendered = SUCCEEDED(result);
+            }
+        }
+        if (com) CoUninitialize();
+        audio = result;
+        return inner();
+    };
+    Capture capture(factory, {}, [&] {
+        wasapi_warm();
+        warm = true;
+    });
+    CHECK(until([&] { return warm.load(); }) && !device.attempts);
+    {
+        Loader busy;
+        CHECK(busy.held());
+        for (int round = 1; round <= 2; ++round) {
+            device.feed(10);
+            capture.start();
+            const bool heard = until([&] { return capture.poll().samples >= 1280; });
+            if (!heard) std::fprintf(stderr, "volta %d, áudio %08lx\n", round, static_cast<unsigned long>(audio.load()));
+            CHECK(heard && SUCCEEDED(audio.load()));
+            capture.stop();
+            CHECK(until([&] { return capture.poll().state == CaptureState::done; }));
+        }
+    }
+    CHECK(device.opens == 2 && device.closes == 2 && !device.violations);
+    std::printf("saída de som consultada: %s\n", rendered ? "sim" : "não");
+    return 0;
+}
+
+// Pausar um trecho que ainda espera a fonte anterior fechar não espera por ela.
+int queued() {
+    FakeDevice device;
+    device.hold_close = true;
+    Capture capture(device.factory());
+    capture.start();
+    CHECK(until([&] { return capture.poll().state == CaptureState::recording; }));
+    capture.cancel();
+    capture.start();
+    Sleep(30);
+    CHECK(device.attempts == 1 && capture.poll().state == CaptureState::opening);
+    capture.stop();
+    CHECK(until([&] { return capture.poll().state == CaptureState::done; }) && !capture.view().samples && !device.closes && capture.engaged());
+    // Os cancelados não ocupam a vez.
+    for (int i = 0; i < 20; ++i) { capture.start(); capture.cancel(); }
+    capture.start();
+    device.hold_close = false;
+    device.feed(10);
+    CHECK(until([&] { return capture.poll().samples >= 1280; }) && device.attempts == 2 && device.closes == 1);
+    capture.cancel();
+    CHECK(until([&] { return !capture.engaged(); }) && device.closes == 2 && !device.violations);
+
+    // Sair espera uma fonte que demora a fechar.
+    std::thread closer;
+    {
+        Capture last(device.factory());
+        last.start();
+        CHECK(until([&] { return last.poll().state == CaptureState::recording; }));
+        device.hold_close = true;
+        closer = std::thread([&] { Sleep(100); device.hold_close = false; });
+    }
+    const bool closed = device.closes == 3;
+    closer.join();
+    CHECK(closed && !device.violations);
+    return 0;
+}
+
 int plan() {
     WAVEFORMATEXTENSIBLE mix{};
     auto set = [&](DWORD rate, WORD channels, WORD bits, WORD valid, const GUID& type) {
@@ -408,6 +501,8 @@ int main(int argc, char** argv) {
     if (scenario == "stall") return stall();
     if (scenario == "overflow") return overflow();
     if (scenario == "order") return order();
+    if (scenario == "loader") return loader();
+    if (scenario == "queued") return queued();
     if (scenario == "plan") return plan();
     return 1;
 }

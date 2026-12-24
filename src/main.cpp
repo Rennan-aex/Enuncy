@@ -29,6 +29,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         enuncy::Shell shell;
         shell.test_profile = true;
         shell.source = enuncy::wasapi_source;
+        shell.warm = enuncy::wasapi_warm;
         shell.speech = enuncy::local_setup(folder);
         if (review) enuncy::add_reviewer(shell.speech, reviewer);
         shell.look = enuncy::user_profile().directory / L"editor.json";
@@ -37,7 +38,10 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     if (shortcuts || capture) {
         enuncy::Shell shell;
         shell.test_profile = true;
-        if (capture) shell.source = enuncy::wasapi_source;
+        if (capture) {
+            shell.source = enuncy::wasapi_source;
+            shell.warm = enuncy::wasapi_warm;
+        }
         return enuncy::run_host(shell);
     }
     if (argc == 1) {

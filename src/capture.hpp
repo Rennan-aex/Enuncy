@@ -5,6 +5,7 @@
 
 #include <atomic>
 #include <condition_variable>
+#include <deque>
 #include <functional>
 #include <memory>
 
@@ -33,6 +34,8 @@ public:
     virtual void close() = 0;
 };
 using SourceFactory = std::function<std::unique_ptr<CaptureSource>()>;
+// Roda uma vez na thread de captura, antes do primeiro ditado e sem abrir a fonte.
+using SourceWarmth = std::function<void()>;
 
 enum class CaptureState { idle, opening, recording, stopping, done, failed };
 
@@ -60,13 +63,15 @@ struct CaptureLimits {
 // Uso exclusivo da thread do host. Nenhum comando espera pela fonte.
 class Capture {
 public:
-    explicit Capture(SourceFactory factory, CaptureLimits limits = {});
+    // A thread de captura nasce aqui. O Windows só inicia uma thread quando a trava do carregador está livre, e com o
+    // processador cheio uma thread do driver de vídeo pode segurá-la por segundos.
+    explicit Capture(SourceFactory factory, CaptureLimits limits = {}, SourceWarmth warm = {});
     // Aguarda o fechamento por até dois segundos.
     ~Capture();
     Capture(const Capture&) = delete;
     Capture& operator=(const Capture&) = delete;
 
-    // Arma a fila e só então abre a fonte em outra thread.
+    // Arma a fila e só então pede à thread de captura que abra a fonte.
     void start();
     // Fecha a fonte e mantém o áudio aceito até a drenagem.
     void stop();
@@ -81,22 +86,29 @@ public:
     const CaptureView& view() const { return view_; }
     bool active() const { return run_ != nullptr; }
     // Verdadeiro também enquanto uma captura cancelada ainda fecha a fonte.
-    bool engaged() const { return active() || gate_->busy; }
+    bool engaged() const { return active() || booth_->busy; }
 
 private:
     struct Run;
-    struct Gate {
+    // Entre o host e a thread de captura, que atende um pedido por vez. Assim não há duas fontes abertas.
+    struct Booth {
         std::mutex mutex;
-        std::condition_variable_any ready;
-        // Impede duas fontes abertas ao mesmo tempo.
+        std::condition_variable ready;
+        std::deque<std::shared_ptr<Run>> line;
+        bool working = false, leaving = false;
         std::atomic<bool> busy = false;
     };
-    static void record(std::shared_ptr<Run> run, std::shared_ptr<Gate> gate, SourceFactory factory);
+    void hire();
+    // Tira da fila um pedido que ainda não começou.
+    bool withdraw();
+    static void work(std::shared_ptr<Booth> booth, SourceFactory factory, SourceWarmth warm);
+    static void record(Run& run, const SourceFactory& factory);
     static CaptureError listen(Run& run, CaptureSource& source, std::optional<AudioConverter>& converter);
 
     SourceFactory factory_;
     CaptureLimits limits_;
-    std::shared_ptr<Gate> gate_ = std::make_shared<Gate>();
+    SourceWarmth warm_;
+    std::shared_ptr<Booth> booth_ = std::make_shared<Booth>();
     std::shared_ptr<Run> run_;
     Audio audio_;
     CaptureView view_;

@@ -60,8 +60,8 @@ public:
     void unload() { resources_.request(); }
     bool maintain(Id now);
     // Troca os quadros fictícios por uma fonte real ou de teste.
-    void use_source(SourceFactory factory, CaptureLimits limits = {}) {
-        capture_ = std::make_unique<Capture>(std::move(factory), limits);
+    void use_source(SourceFactory factory, CaptureLimits limits = {}, SourceWarmth warm = {}) {
+        capture_ = std::make_unique<Capture>(std::move(factory), limits, std::move(warm));
     }
     const Capture* capture() const { return capture_.get(); }
     // Fecha a fonte e conserva o rascunho.

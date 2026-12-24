@@ -19,4 +19,6 @@ CaptureError capture_error(HRESULT result);
 // Dispositivo padrão de entrada no momento da abertura, em modo compartilhado.
 // Criar a fonte não acessa o microfone.
 std::unique_ptr<CaptureSource> wasapi_source();
+// Carrega agora o que a primeira abertura carregaria. Só consulta a saída de som, sem fluxo e sem microfone.
+void wasapi_warm();
 } // namespace enuncy

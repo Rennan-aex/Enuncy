@@ -95,16 +95,17 @@ void trace(const char* at, ID2D1GeometrySink* sink) {
     close(D2D1_FIGURE_END_OPEN);
 }
 
-bool make_device(ID2D1Factory1* factory, bool software, ComPtr<IDXGIDevice>& dxgi, ComPtr<ID2D1DeviceContext>& context) {
+bool make_device(ID2D1Factory1* factory, bool software, ComPtr<IDXGIDevice>& dxgi, ComPtr<ID2D1Device>& device) {
     ComPtr<ID3D11Device> d3d;
-    ComPtr<ID2D1Device> device;
     const auto make = [&](D3D_DRIVER_TYPE type) {
         return SUCCEEDED(D3D11CreateDevice(nullptr, type, nullptr, D3D11_CREATE_DEVICE_BGRA_SUPPORT,
                                            nullptr, 0, D3D11_SDK_VERSION, &d3d, nullptr, nullptr));
     };
     return ((!software && make(D3D_DRIVER_TYPE_HARDWARE)) || make(D3D_DRIVER_TYPE_WARP)) && SUCCEEDED(d3d.As(&dxgi)) &&
-        SUCCEEDED(factory->CreateDevice(dxgi.Get(), &device)) &&
-        SUCCEEDED(device->CreateDeviceContext(D2D1_DEVICE_CONTEXT_OPTIONS_NONE, &context));
+        SUCCEEDED(factory->CreateDevice(dxgi.Get(), &device));
+}
+bool make_context(ID2D1Device* device, ComPtr<ID2D1DeviceContext>& context) {
+    return device && SUCCEEDED(device->CreateDeviceContext(D2D1_DEVICE_CONTEXT_OPTIONS_NONE, &context));
 }
 D2D1_BITMAP_PROPERTIES1 pixels(D2D1_BITMAP_OPTIONS options) {
     return {{DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED}, 96, 96, options, nullptr};
@@ -157,6 +158,20 @@ bool Kit::create() {
     return SUCCEEDED(D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, IID_PPV_ARGS(&drawing_))) &&
         SUCCEEDED(drawing_.As(&base)) && SUCCEEDED(base->CreateStrokeStyle(style, nullptr, 0, &round_)) &&
         SUCCEEDED(DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory), &writing_));
+}
+ID2D1Device* Kit::screen(ID2D1Device* spent) {
+    ComPtr<ID3D11Device> d3d;
+    const bool lost = screen_ && (screen_.Get() == spent || FAILED(dxgi_.As(&d3d)) || FAILED(d3d->GetDeviceRemovedReason()));
+    if (screen_ && !lost) return screen_.Get();
+    dxgi_.Reset();
+    screen_.Reset();
+    if (!make_device(drawing(), false, dxgi_, screen_)) {
+        dxgi_.Reset();
+        screen_.Reset();
+        return nullptr;
+    }
+    ++screens;
+    return screen_.Get();
 }
 ID2D1Geometry* Kit::glyph(Glyph glyph) {
     const auto index = static_cast<std::size_t>(glyph);
@@ -274,7 +289,7 @@ void Surface::drop() {
 }
 bool Surface::create(HWND window) {
     drop();
-    ComPtr<IDXGIDevice> dxgi;
+    device_ = kit_.screen(device_.Get());
     ComPtr<IDXGIFactory2> maker;
     width_ = height_ = 64;
     DXGI_SWAP_CHAIN_DESC1 desc{};
@@ -287,9 +302,9 @@ bool Surface::create(HWND window) {
     desc.BufferCount = 3;
     desc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
     desc.AlphaMode = DXGI_ALPHA_MODE_PREMULTIPLIED;
-    return make_device(kit_.drawing(), false, dxgi, context_) && SUCCEEDED(CreateDXGIFactory2(0, IID_PPV_ARGS(&maker))) &&
-        SUCCEEDED(maker->CreateSwapChainForComposition(dxgi.Get(), &desc, nullptr, &chain_)) &&
-        SUCCEEDED(DCompositionCreateDevice(dxgi.Get(), IID_PPV_ARGS(&composition_))) &&
+    return make_context(device_.Get(), context_) && SUCCEEDED(CreateDXGIFactory2(0, IID_PPV_ARGS(&maker))) &&
+        SUCCEEDED(maker->CreateSwapChainForComposition(kit_.dxgi(), &desc, nullptr, &chain_)) &&
+        SUCCEEDED(DCompositionCreateDevice(kit_.dxgi(), IID_PPV_ARGS(&composition_))) &&
         SUCCEEDED(composition_->CreateTargetForHwnd(window, TRUE, &target_)) &&
         SUCCEEDED(composition_->CreateVisual(&visual_)) && SUCCEEDED(visual_->SetContent(chain_.Get())) &&
         SUCCEEDED(target_->SetRoot(visual_.Get())) && SUCCEEDED(composition_->Commit());
@@ -319,7 +334,8 @@ bool Surface::finish() {
 }
 bool Surface::sketch(UINT width, UINT height) {
     ComPtr<IDXGIDevice> dxgi;
-    if (!offline_ && !make_device(kit_.drawing(), true, dxgi, offline_)) return false;
+    ComPtr<ID2D1Device> device;
+    if (!offline_ && (!make_device(kit_.drawing(), true, dxgi, device) || !make_context(device.Get(), offline_))) return false;
     if (FAILED(offline_->CreateBitmap({width, height}, nullptr, 0, pixels(D2D1_BITMAP_OPTIONS_TARGET), &canvas_))) return false;
     offline_->SetTarget(canvas_.Get());
     offline_->BeginDraw();
