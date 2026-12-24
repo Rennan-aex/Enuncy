@@ -341,8 +341,10 @@ bool trial(int index, int packets, const wchar_t* mode, Trial& times) {
     const auto pause = Clock::now();
     bench.press(Action::pause);
     if (!until([&] {
+            // O pedido pode sair nesta consulta. O instante vem de antes dela, para uma pausa do teste não inverter a ordem.
+            const auto before = Clock::now();
             bench.poll();
-            if (!drained && !bench.input.capture()->active()) drained = Clock::now();
+            if (!drained && !bench.input.capture()->active()) drained = before;
             return !bench.input.busy();
         }) || bench.received.size() != 1 || pids.size() != made + 1) return false;
     const auto& done = bench.received.front();
