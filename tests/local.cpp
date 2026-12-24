@@ -6,6 +6,7 @@
 #include "settings.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -65,13 +66,31 @@ std::wstring transcript() {
 Memory simulated_free() { return {ram_left.load(), vram_left.load()}; }
 // A janela da frente. O destino de sempre é a 42.
 std::atomic<HWND> facing = reinterpret_cast<HWND>(42);
-HWND WINAPI foreground() { return facing; }
+// Segura a consulta do destino até a fonte abrir. Só a thread da janela e a do teste passam direto.
+std::atomic<bool> holding = false;
+std::atomic<int> held = 0, starved = 0;
+std::atomic<DWORD> window_thread = 0, driver_thread = 0;
+HWND WINAPI foreground() {
+    const auto self = GetCurrentThreadId();
+    if (holding && self != window_thread && self != driver_thread) {
+        ++held;
+        const auto end = GetTickCount64() + 5000;
+        while (device.opens == device.closes && GetTickCount64() < end) Sleep(1);
+        if (device.opens == device.closes) ++starved;
+        holding = false;
+    }
+    return scenario == "live" ? GetForegroundWindow() : facing.load();
+}
 // O que a janela do editor recebeu, com uma consulta por cima se o teste pedir.
 Scene staged;
 // A despedida chega à janela uma vez só. Procurar por ela em intervalos poderia perdê-la.
 Scene parting;
 std::atomic<bool> asking = false;
+// O título da outra janela apareceu em algum texto.
+std::atomic<bool> particular = false;
 void stage(Scene& scene) {
+    for (const auto* text : {&scene.text, &scene.hint, &scene.aim.name}) if (text->find(L"articular") != text->npos) particular = true;
+    for (const auto& entry : scene.drafts) if ((entry.title + entry.place).find(L"articular") != std::wstring::npos) particular = true;
     if (asking && scene.text.size() > 3) {
         scene.marks = {{{0, 3}, true}};
         scene.consult = Consult{0, L"Atenção: teste", L"original"};
@@ -135,7 +154,9 @@ std::size_t created(const wchar_t* image = nullptr) {
 }
 // Só a geração vigente do mapa aceita a mensagem interna de atalho.
 void press(unsigned action) {
-    for (WPARAM generation = 0; generation < 32; ++generation)
+    // A bancada na tela passa das 32 primeiras. Ali o pedido vale só para a cena à vista.
+    const WPARAM from = scenario == "live" ? scene().generation : 0, beyond = scenario == "live" ? from + 1 : 32;
+    for (WPARAM generation = from; generation < beyond; ++generation)
         PostMessageW(tray, WM_APP + 2, generation << 8 | action, reinterpret_cast<LPARAM>(foreground()));
 }
 
@@ -468,14 +489,14 @@ bool drafts() {
     CHECK(paused() && settled());
     const auto first = scene().text;
     const auto one = scene().drafts.at(0).id;
-    // O texto ainda não vai para outro programa, e a janela não promete isso.
-    CHECK(scene().drafts.size() == 1 && scene().tools[4] && scene().tools[5] && scene().place.empty());
+    // A janela 42 não existe. Sem um programa conhecido, nenhum nome aparece.
+    CHECK(scene().drafts.size() == 1 && scene().tools[4] && scene().tools[5] && scene().aim.name.empty());
 
     // O segundo pertence a outra janela. O nome é o do programa, nunca o título.
     facing = tray.load();
     manage(Command::add, 0);
     CHECK(until([] { return scene().drafts.size() == 2 && scene().draft == 1; }) && scene().text.empty());
-    CHECK(scene().drafts[1].place == L"local_tests" && scene().drafts[1].title == L"Rascunho vazio");
+    CHECK(until([] { return scene().drafts[1].place == L"local_tests"; }) && scene().drafts[1].title == L"Rascunho vazio");
     for (const wchar_t c : std::wstring_view(L"segundo")) PostMessageW(editor, WM_CHAR, c, 1);
     CHECK(until([] { return scene().text == L"segundo"; }));
     CHECK(dictate(pause));
@@ -587,6 +608,141 @@ bool rules() {
     return true;
 }
 
+// O destino pelo programa inteiro, com a janela de outro processo.
+struct Outside {
+    PROCESS_INFORMATION info{};
+    HWND window{};
+    Outside() {
+        wchar_t self[32768], station[128]{}, desk[128]{};
+        GetModuleFileNameW(nullptr, self, 32768);
+        auto line = L"\"" + (fs::path(self).parent_path() / L"destination_tests.exe").wstring() + L"\" fields";
+        SECURITY_ATTRIBUTES shared{sizeof(shared), nullptr, TRUE};
+        HANDLE read{}, write{};
+        CreatePipe(&read, &write, &shared, 0);
+        SetHandleInformation(read, HANDLE_FLAG_INHERIT, 0);
+        GetUserObjectInformationW(GetProcessWindowStation(), UOI_NAME, station, sizeof(station), nullptr);
+        GetUserObjectInformationW(GetThreadDesktop(GetCurrentThreadId()), UOI_NAME, desk, sizeof(desk), nullptr);
+        auto where = std::wstring(station) + L"\\" + desk;
+        STARTUPINFOW start{sizeof(start)};
+        start.lpDesktop = where.data();
+        start.dwFlags = STARTF_USESTDHANDLES;
+        start.hStdOutput = write;
+        const bool ok = CreateProcessW(nullptr, line.data(), nullptr, nullptr, TRUE, 0, nullptr, nullptr, &start, &info);
+        CloseHandle(write);
+        char text[32]{};
+        DWORD size = 0;
+        if (ok && ReadFile(read, text, sizeof(text) - 1, &size, nullptr)) window = reinterpret_cast<HWND>(static_cast<ULONG_PTR>(std::strtoull(text, nullptr, 10)));
+        CloseHandle(read);
+    }
+    ~Outside() { TerminateProcess(info.hProcess, 0); WaitForSingleObject(info.hProcess, 5000); CloseHandle(info.hThread); CloseHandle(info.hProcess); }
+    // 101 é um campo, 102 é outro e 103 é o de senha.
+    bool focus(int id) const { return SendMessageW(window, WM_APP + 1, id, 0) == 1; }
+};
+bool destination() {
+    driver_thread = GetCurrentThreadId();
+    const auto knows = [](Barrier barrier) { return until([&] { return scene().aim.checked && scene().aim.barrier == barrier; }); };
+    Outside outside;
+    CHECK(outside.window && outside.focus(101));
+    facing = outside.window;
+    // A consulta só anda depois de o microfone abrir. Se ele esperasse por ela, os dois ficariam parados.
+    holding = true;
+    CHECK(dictate() && until([] { return held == 1 && !holding; }) && !starved);
+    CHECK(until([] { return scene().aim.name == L"destination_tests"; }) && until([] { return scene().aim.checked; }));
+    press(cancel);
+    CHECK(until([] { return shows(L"| Repouso |"); }));
+
+    CHECK(dictate());
+    // A fonte continua entregando áudio. Sem ele, um computador lento encerraria a gravação antes da consulta.
+    device.flowing = true;
+    CHECK(knows(Barrier::none) && scene().aim.field);
+    // O motivo chega durante a gravação, antes de confirmar.
+    CHECK(outside.focus(103) && knows(Barrier::secret) && shows(L"| Gravando |"));
+    CHECK(outside.focus(102) && knows(Barrier::changed) && shows(L"| Gravando |"));
+    CHECK(outside.focus(101) && knows(Barrier::none) && shows(L"| Gravando |"));
+    press(pause);
+    device.flowing = false;
+    CHECK(paused() && until([] { return scene().editable && scene().mood == Mood::paused; }));
+    // Pausado também.
+    CHECK(outside.focus(102) && knows(Barrier::changed));
+    // Um rascunho novo e vazio vale para o campo em que a fala começar.
+    for (LPARAM generation = 0; generation < 200; ++generation) PostMessageW(tray, WM_APP + 3, static_cast<WPARAM>(Command::add), generation);
+    CHECK(until([] { return scene().drafts.size() == 2 && scene().draft == 1; }) && knows(Barrier::none));
+    CHECK(outside.focus(101) && knows(Barrier::changed));
+    CHECK(dictate(pause));
+    device.flowing = true;
+    CHECK(knows(Barrier::none));
+    press(pause);
+    device.flowing = false;
+    CHECK(paused() && until([] { return scene().editable && scene().mood == Mood::paused; }));
+    // O primeiro ditado também começou neste campo. Cada um conserva o seu.
+    const auto open = [](Id id) {
+        for (LPARAM generation = 0; generation < 200; ++generation)
+            PostMessageW(tray, WM_APP + 3, static_cast<WPARAM>(Command::open) | static_cast<WPARAM>(id) << 8, generation);
+    };
+    open(scene().drafts[0].id);
+    CHECK(until([] { return scene().draft == 0; }) && knows(Barrier::none) && scene().drafts[0].place == L"destination_tests");
+    // Confirmar continua só simulado, mesmo com o destino pronto.
+    press(confirm);
+    CHECK(until([] { return confirmations == 1; }) && until([] { return scene().closed != 0; }));
+    CHECK(scene().aim == Aim{} && until([] { return !visible(); }, 5000));
+    // Reaberto, ele continua no campo em que começou, e não no que está com o foco.
+    CHECK(outside.focus(102));
+    PostMessageW(tray, WM_APP + 3, static_cast<WPARAM>(Command::reopen) | static_cast<WPARAM>(scene().closed) << 8, 0);
+    CHECK(until([] { return visible(); }) && knows(Barrier::changed) && outside.focus(101) && knows(Barrier::none) && scene().aim.name == L"destination_tests");
+    CHECK(!particular);
+    return true;
+}
+
+// Bancada de E4 na tela em uso, com as janelas verdadeiras e a fonte falsa. Só roda com a pessoa avisada.
+// Recebe um comando por linha e mostra o que se sabe do destino. Não escreve, não copia e não envia.
+bool live() {
+    const auto now = [] { return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count(); };
+    std::atomic<bool> over = false;
+    std::atomic<double> origin = now();
+    std::thread watcher([&] {
+        for (Aim before; !over; Sleep(1)) {
+            const auto aim = scene().aim;
+            if (aim == before) continue;
+            before = aim;
+            std::printf("destino %.0f ms | %ls | %s | %s | %d\n", now() - origin, aim.name.c_str(), aim.checked ? "consultado" : "consultando",
+                        aim.field ? "campo" : "janela", static_cast<int>(aim.barrier));
+            std::fflush(stdout);
+        }
+    });
+    const auto open = [&]() -> double {
+        const int opens = device.opens;
+        origin = now();
+        press(start);
+        return until([&] { return device.opens > opens; }) ? now() - origin : -1;
+    };
+    char line[64]{};
+    while (std::fgets(line, sizeof(line), stdin)) {
+        const std::string_view command(line, std::strcspn(line, "\r\n"));
+        origin = now();
+        if (command == "start") std::printf("microfone falso aberto em %.1f ms\n", open());
+        else if (command == "pause") press(pause);
+        else if (command == "cancel") press(cancel);
+        else if (command == "measure") {
+            std::vector<double> times;
+            for (int i = 0; i < 40; ++i) {
+                times.push_back(open());
+                Sleep(60);
+                press(cancel);
+                if (!until([] { return shows(L"| Repouso |") && device.closed(); })) break;
+                Sleep(60);
+            }
+            std::sort(times.begin(), times.end());
+            std::printf("abertura em %zu vezes: mediana %.1f, p95 %.1f, maior %.1f ms\n", times.size(), times[times.size() / 2], times[times.size() * 19 / 20], times.back());
+        } else break;
+        std::fflush(stdout);
+    }
+    press(cancel);
+    Sleep(200);
+    over = true;
+    watcher.join();
+    return true;
+}
+
 bool idle() {
     PostMessageW(tray, WM_APP + 1, 0, MAKELPARAM(NIN_SELECT, 1));
     Sleep(100);
@@ -693,6 +849,8 @@ bool drive() {
     if (scenario == "rules") return rules();
     if (scenario == "review") return review();
     if (scenario == "isolation") return isolation();
+    if (scenario == "destination") return destination();
+    if (scenario == "live") return live();
     return false;
 }
 } // namespace
@@ -720,6 +878,8 @@ int main(int argc, char** argv) {
     }
     shell.look = engine.root / L"editor.json";
     shell.staged = stage;
+    if (scenario != "live") shell.aiming = {5000, 300, 20000, 0, 100};
+    window_thread = GetCurrentThreadId();
     bool driven = false;
     std::thread driver([&] {
         driven = drive();

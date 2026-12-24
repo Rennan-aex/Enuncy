@@ -1,0 +1,350 @@
+// Destino do ditado com janelas de outro processo, em área de trabalho separada da pessoa. Nada é escrito nelas.
+#include "destination.hpp"
+
+#include <algorithm>
+#include <atomic>
+#include <cstdio>
+#include <functional>
+#include <string_view>
+
+using namespace enuncy;
+#define CHECK(expr) do { if (!(expr)) { std::fprintf(stderr, "falha na linha %d: %s\n", __LINE__, #expr); return false; } } while (false)
+
+namespace {
+constexpr int first = 101, second = 102, secret = 103, button = 104, fixed = 105;
+// Pedidos do teste à janela: foco, trocar a aba, liberar a escrita e segurar a automação.
+constexpr UINT focus = WM_APP + 1, tab = WM_APP + 3, release = WM_APP + 4, hold = WM_APP + 5;
+constexpr wchar_t title[] = L"Título particular";
+
+LRESULT CALLBACK slow(HWND window, UINT message, WPARAM w, LPARAM l) {
+    // Responde às mensagens comuns, mas não à automação.
+    if (message == WM_GETOBJECT) Sleep(10000);
+    return CallWindowProcW(reinterpret_cast<WNDPROC>(GetWindowLongPtrW(window, GWLP_USERDATA)), window, message, w, l);
+}
+HWND field(HWND window, const wchar_t* kind, int id, DWORD style, const wchar_t* text) {
+    return CreateWindowExW(0, kind, text, WS_CHILD | WS_VISIBLE | WS_TABSTOP | style, 10, (id - 100) * 40, 400, 30, window,
+                           reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)), GetModuleHandleW(nullptr), nullptr);
+}
+LRESULT CALLBACK procedure(HWND window, UINT message, WPARAM w, LPARAM l) {
+    const auto item = GetDlgItem(window, static_cast<int>(w));
+    switch (message) {
+    case focus: SetFocus(item); return GetFocus() == item;
+    case tab: DestroyWindow(item); SetFocus(field(window, L"EDIT", static_cast<int>(w), 0, L"outra aba")); return 1;
+    case release: SendMessageW(item, EM_SETREADONLY, FALSE, 0); return 1;
+    case hold: SetWindowLongPtrW(item, GWLP_USERDATA, SetWindowLongPtrW(item, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(slow))); return 1;
+    case WM_DESTROY: PostQuitMessage(0); return 0;
+    }
+    return DefWindowProcW(window, message, w, l);
+}
+int fields() {
+    WNDCLASSW type{};
+    type.lpfnWndProc = procedure;
+    type.hInstance = GetModuleHandleW(nullptr);
+    type.lpszClassName = L"Enuncy.Teste.Destino";
+    RegisterClassW(&type);
+    const auto window = CreateWindowExW(WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW, type.lpszClassName, title, WS_POPUP, 0, 0, 440, 260, nullptr, nullptr, type.hInstance, nullptr);
+    field(window, L"EDIT", first, 0, L"conteúdo particular");
+    field(window, L"EDIT", second, ES_MULTILINE, L"");
+    field(window, L"EDIT", secret, ES_PASSWORD, L"segredo");
+    field(window, L"BUTTON", button, 0, L"ação");
+    field(window, L"EDIT", fixed, ES_READONLY, L"");
+    // A primeira linha da saída é o número da janela.
+    std::printf("%llu\n", static_cast<unsigned long long>(reinterpret_cast<ULONG_PTR>(window)));
+    std::fflush(stdout);
+    MSG message;
+    while (GetMessageW(&message, nullptr, 0, 0) > 0) { TranslateMessage(&message); DispatchMessageW(&message); }
+    return 0;
+}
+
+struct Child {
+    PROCESS_INFORMATION info{};
+    HWND window{};
+    Child() {
+        wchar_t path[1024]{}, station[128]{}, desk[128]{};
+        GetModuleFileNameW(nullptr, path, ARRAYSIZE(path));
+        auto line = L"\"" + std::wstring(path) + L"\" fields";
+        GetUserObjectInformationW(GetProcessWindowStation(), UOI_NAME, station, sizeof(station), nullptr);
+        GetUserObjectInformationW(GetThreadDesktop(GetCurrentThreadId()), UOI_NAME, desk, sizeof(desk), nullptr);
+        auto where = std::wstring(station) + L"\\" + desk;
+        SECURITY_ATTRIBUTES shared{sizeof(shared), nullptr, TRUE};
+        HANDLE read{}, write{};
+        CreatePipe(&read, &write, &shared, 0);
+        SetHandleInformation(read, HANDLE_FLAG_INHERIT, 0);
+        STARTUPINFOW start{sizeof(start)};
+        start.lpDesktop = where.data();
+        start.dwFlags = STARTF_USESTDHANDLES;
+        start.hStdOutput = start.hStdError = write;
+        const bool ok = CreateProcessW(nullptr, line.data(), nullptr, nullptr, TRUE, 0, nullptr, nullptr, &start, &info);
+        CloseHandle(write);
+        char text[32]{};
+        DWORD size = 0;
+        if (ok && ReadFile(read, text, sizeof(text) - 1, &size, nullptr)) window = reinterpret_cast<HWND>(static_cast<ULONG_PTR>(std::strtoull(text, nullptr, 10)));
+        CloseHandle(read);
+    }
+    ~Child() { end(); CloseHandle(info.hThread); CloseHandle(info.hProcess); }
+    void end() { TerminateProcess(info.hProcess, 0); WaitForSingleObject(info.hProcess, 5000); }
+    // Um programa travado não atende a janela.
+    void freeze(bool on) const { if (on) SuspendThread(info.hThread); else ResumeThread(info.hThread); }
+    bool ask(UINT message, WPARAM value) const { return SendMessageW(window, message, value, 0) == 1; }
+    HWND item(int id) const { return GetDlgItem(window, id); }
+};
+
+std::atomic<HWND> facing = nullptr;
+HWND WINAPI front() { return facing; }
+
+struct Bench {
+    // Folga para um computador ocupado. Os prazos do produto são conferidos em limits.
+    Destinations all{front, {2000, 300, 10000, 0, 20}};
+    Id shown = 1;
+    // A maior espera de quem chama.
+    double longest = 0;
+    Bench() = default;
+    explicit Bench(DestinationLimits limits) : all(front, limits) {}
+    void step() {
+        LARGE_INTEGER a, b, unit;
+        QueryPerformanceFrequency(&unit);
+        QueryPerformanceCounter(&a);
+        all.poll(shown, GetTickCount64());
+        QueryPerformanceCounter(&b);
+        longest = std::max(longest, 1000. * (b.QuadPart - a.QuadPart) / unit.QuadPart);
+    }
+    const Destination& at(Id serial = 1) const { return *all.find(serial); }
+    bool until(const std::function<bool()>& check, DWORD limit = 15000) {
+        for (const auto end = GetTickCount64() + limit; !check(); Sleep(2)) { if (GetTickCount64() > end) return false; step(); }
+        return true;
+    }
+    bool settles(Barrier barrier, Id serial = 1) { return until([&] { return at(serial).checked && at(serial).barrier == barrier; }); }
+    // Duas conferências inteiras depois, o resultado é o mesmo.
+    bool stays(Barrier barrier) {
+        for (const auto end = GetTickCount64() + 300; GetTickCount64() < end; Sleep(2)) { step(); if (at().barrier != barrier) return false; }
+        return true;
+    }
+};
+
+bool same() {
+    Child child;
+    CHECK(child.window && child.ask(focus, first));
+    facing = child.window;
+    Bench bench;
+    bench.all.follow(1, child.window);
+    CHECK(!bench.at().checked && bench.at().window == child.window && bench.at().focus == child.item(first) && bench.at().process == child.info.dwProcessId);
+    CHECK(bench.settles(Barrier::none) && !bench.at().field.empty() && bench.at().started);
+    // O nome é o do programa. O título e o conteúdo não aparecem em lugar nenhum.
+    CHECK(bench.at().name == L"destination_tests");
+    // Cursor, seleção e texto novo no mesmo campo não são outro destino.
+    const auto kept = bench.at().field;
+    SendMessageW(child.item(first), EM_SETSEL, 3, 9);
+    CHECK(bench.stays(Barrier::none));
+    SendMessageW(child.item(first), EM_REPLACESEL, TRUE, reinterpret_cast<LPARAM>(L"novo"));
+    CHECK(bench.stays(Barrier::none) && bench.at().field == kept);
+    // Outro campo da mesma janela é. A volta ao primeiro também é reconhecida.
+    CHECK(child.ask(focus, second) && bench.settles(Barrier::changed));
+    CHECK(child.ask(focus, secret) && bench.settles(Barrier::secret));
+    CHECK(child.ask(focus, first) && bench.settles(Barrier::none) && bench.at().field == kept);
+    // Com outra janela na frente, vale o que já se sabia.
+    CHECK(child.ask(focus, second) && bench.settles(Barrier::changed) && child.ask(focus, first) && bench.settles(Barrier::none));
+    facing = nullptr;
+    CHECK(child.ask(focus, second) && bench.stays(Barrier::none));
+    // Outra aba troca o campo por um igual, no mesmo lugar.
+    CHECK(child.ask(focus, first));
+    facing = child.window;
+    CHECK(bench.stays(Barrier::none) && child.ask(tab, first) && bench.settles(Barrier::changed));
+    return true;
+}
+bool refused() {
+    Child child;
+    CHECK(child.window && child.ask(focus, secret));
+    facing = child.window;
+    Bench bench;
+    bench.all.follow(1, child.window);
+    CHECK(bench.settles(Barrier::secret) && bench.at().field.empty() && bench.at().name == L"destination_tests");
+    // Sem um campo reconhecido, só a janela é o destino. Um campo que apareça depois não é escolhido sozinho.
+    CHECK(child.ask(focus, button));
+    bench.all.follow(1, child.window, true);
+    CHECK(bench.settles(Barrier::unsupported) && bench.at().field.empty());
+    CHECK(child.ask(focus, first) && bench.stays(Barrier::unsupported) && bench.at().field.empty());
+    // Um campo que não aceita texto não serve.
+    CHECK(child.ask(focus, fixed));
+    bench.all.follow(1, child.window, true);
+    CHECK(bench.settles(Barrier::unsupported) && bench.at().field.empty());
+    // Começar a falar em outro campo vale para o campo novo.
+    CHECK(child.ask(focus, second));
+    bench.all.follow(1, child.window, true);
+    CHECK(bench.settles(Barrier::none) && bench.at().focus == child.item(second));
+    return true;
+}
+// O navegador recém-ligado mostra o campo um pouco depois.
+bool late() {
+    Child child;
+    CHECK(child.window && child.ask(focus, fixed));
+    facing = child.window;
+    Bench bench({2000, 5000, 20000, 0, 20});
+    bench.all.follow(1, child.window);
+    CHECK(bench.until([&] { return !bench.at().name.empty(); }));
+    for (int i = 0; i < 50; ++i) { bench.step(); Sleep(2); }
+    CHECK(!bench.at().checked && child.ask(release, fixed) && bench.settles(Barrier::none) && !bench.at().field.empty());
+    return true;
+}
+bool closed() {
+    Child child, other;
+    CHECK(child.window && other.window && child.ask(focus, first) && other.ask(focus, first));
+    facing = child.window;
+    Bench bench;
+    for (const Id serial : {1, 2, 3}) { bench.all.follow(serial, child.window); CHECK(bench.settles(Barrier::none, serial)); }
+    // O Windows deu o número desta janela, ou deste processo, a outro programa.
+    auto& reused = const_cast<Destination&>(bench.at(2));
+    reused.window = other.window;
+    facing = other.window;
+    bench.shown = 2;
+    CHECK(bench.settles(Barrier::changed, 2) && bench.at(2).name == L"destination_tests");
+    facing = child.window;
+    ++const_cast<Destination&>(bench.at(3)).started;
+    bench.shown = 3;
+    CHECK(bench.settles(Barrier::changed, 3));
+    bench.shown = 1;
+    CHECK(bench.settles(Barrier::none));
+    child.end();
+    CHECK(bench.settles(Barrier::closed) && bench.at().name == L"destination_tests");
+    // Um destino que já nem existe no começo.
+    bench.all.follow(4, child.window);
+    CHECK(bench.at(4).checked && bench.at(4).barrier == Barrier::closed);
+    return true;
+}
+bool hung() {
+    Child child;
+    CHECK(child.window && child.ask(focus, first));
+    facing = child.window;
+    Bench bench({200, 300, 10000, 5000, 20});
+    // Uma parada curta logo no começo não perde o campo. As seguintes já são avisadas em 200 ms.
+    child.freeze(true);
+    bench.all.follow(1, child.window);
+    for (const auto end = GetTickCount64() + 600; GetTickCount64() < end; Sleep(2)) bench.step();
+    CHECK(!bench.at().checked && !bench.at().name.empty());
+    child.freeze(false);
+    CHECK(bench.settles(Barrier::none) && !bench.at().field.empty());
+    child.freeze(true);
+    CHECK(bench.settles(Barrier::unresponsive));
+    // O nome aparece mesmo para um programa que já estava travado.
+    bench.all.follow(2, child.window);
+    CHECK(bench.settles(Barrier::unresponsive, 2) && bench.at(2).name == L"destination_tests");
+    child.freeze(false);
+    // Quando ele volta, o campo memorizado continua valendo, e o que não foi visto não é inventado.
+    CHECK(bench.settles(Barrier::none) && !bench.all.abandoned());
+    bench.shown = 2;
+    CHECK(bench.settles(Barrier::unsupported, 2));
+    std::printf("maior espera de quem chama: %.2f ms\n", bench.longest);
+    return true;
+}
+// Atende às mensagens, mas prende a automação. A consulta fica para trás, e a seguinte não espera por ela.
+bool stuck() {
+    Child child, good;
+    CHECK(child.window && good.window && child.ask(hold, first) && child.ask(focus, first) && good.ask(focus, first));
+    facing = child.window;
+    Bench bench({200, 300, 300, 0, 100000});
+    bench.all.follow(1, child.window);
+    CHECK(bench.settles(Barrier::unresponsive) && bench.all.abandoned() == 1 && bench.at().name == L"destination_tests");
+    facing = good.window;
+    bench.all.follow(2, good.window);
+    CHECK(bench.until([&] { return bench.at(2).checked; }) && bench.at(2).name == L"destination_tests");
+    CHECK(bench.at().barrier == Barrier::unresponsive);
+    std::printf("maior espera de quem chama: %.2f ms\n", bench.longest);
+    return true;
+}
+// Cada rascunho mantém o seu, mesmo na mesma janela.
+bool drafts() {
+    Child child, other;
+    CHECK(child.window && other.window && child.ask(focus, first) && other.ask(focus, first));
+    facing = child.window;
+    Bench bench;
+    bench.all.follow(1, child.window);
+    CHECK(bench.settles(Barrier::none) && child.ask(focus, second));
+    bench.all.follow(2, child.window);
+    CHECK(bench.settles(Barrier::none, 2) && bench.at(1).field != bench.at(2).field);
+    CHECK(bench.settles(Barrier::changed, 1));
+    bench.shown = 2;
+    CHECK(bench.settles(Barrier::none, 2));
+    // Voltar a um rascunho não troca o destino dele.
+    const auto kept = bench.at(1).field;
+    bench.all.follow(1, child.window);
+    CHECK(bench.at(1).field == kept);
+    // Com o editor na frente, um rascunho novo segue para onde o anterior ia.
+    facing = nullptr;
+    bench.all.follow(3, child.window);
+    CHECK(bench.at(3).field == kept && bench.at(3).checked);
+    // Sem anterior, o campo só é escolhido quando a janela vem para a frente.
+    bench.all.follow(4, other.window);
+    bench.shown = 4;
+    CHECK(bench.settles(Barrier::unsupported, 4) && bench.at(4).field.empty());
+    facing = other.window;
+    CHECK(bench.settles(Barrier::none, 4) && !bench.at(4).field.empty());
+    bench.all.keep({2, 4});
+    CHECK(!bench.all.find(1) && bench.all.find(2) && !bench.all.find(3) && bench.all.find(4));
+    // Uma resposta que chega depois de o ditado sair não volta a guardá-lo.
+    bench.all.follow(5, other.window);
+    bench.step();
+    bench.all.keep({4});
+    bench.shown = 4;
+    for (int i = 0; i < 100; ++i) { bench.step(); Sleep(2); }
+    CHECK(!bench.all.find(5) && bench.at(4).barrier == Barrier::none);
+    return true;
+}
+// Este processo desce de nível. A janela comum passa a ser, para ele, a de um administrador.
+bool elevated() {
+    Child child;
+    CHECK(child.window && child.ask(focus, first));
+    HANDLE token{};
+    CHECK(OpenProcessToken(GetCurrentProcess(), TOKEN_ADJUST_DEFAULT | TOKEN_QUERY, &token));
+    SID_IDENTIFIER_AUTHORITY authority = SECURITY_MANDATORY_LABEL_AUTHORITY;
+    TOKEN_MANDATORY_LABEL label{};
+    label.Label.Attributes = SE_GROUP_INTEGRITY;
+    CHECK(AllocateAndInitializeSid(&authority, 1, SECURITY_MANDATORY_LOW_RID, 0, 0, 0, 0, 0, 0, 0, &label.Label.Sid));
+    CHECK(SetTokenInformation(token, TokenIntegrityLevel, &label, sizeof(label) + GetLengthSid(label.Label.Sid)));
+    FreeSid(label.Label.Sid);
+    CloseHandle(token);
+    facing = child.window;
+    Bench bench;
+    bench.all.follow(1, child.window);
+    CHECK(bench.settles(Barrier::elevated) && bench.at().field.empty() && bench.at().name == L"destination_tests");
+    CHECK(bench.stays(Barrier::elevated));
+    return true;
+}
+} // namespace
+
+int wmain(int argc, wchar_t** argv) {
+    if (argc == 2 && std::wstring_view(argv[1]) == L"fields") return fields();
+    if (argc == 2) {
+        // Todas as threads precisam nascer na área separada, inclusive a da consulta. Por isso é outro processo.
+        const auto name = L"Enuncy.Destino." + std::to_wstring(GetCurrentProcessId());
+        const auto desktop = CreateDesktopW(name.c_str(), nullptr, nullptr, 0, GENERIC_ALL, nullptr);
+        if (!desktop) return 3;
+        wchar_t path[1024]{}, station[128]{};
+        GetModuleFileNameW(nullptr, path, ARRAYSIZE(path));
+        GetUserObjectInformationW(GetProcessWindowStation(), UOI_NAME, station, sizeof(station), nullptr);
+        auto line = L"\"" + std::wstring(path) + L"\" run " + argv[1], where = std::wstring(station) + L"\\" + name;
+        STARTUPINFOW start{sizeof(start)};
+        start.lpDesktop = where.data();
+        PROCESS_INFORMATION info{};
+        // Se este processo for encerrado, o outro sai junto.
+        const auto job = CreateJobObjectW(nullptr, nullptr);
+        JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
+        limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+        SetInformationJobObject(job, JobObjectExtendedLimitInformation, &limits, sizeof(limits));
+        if (!CreateProcessW(nullptr, line.data(), nullptr, nullptr, TRUE, CREATE_SUSPENDED, nullptr, nullptr, &start, &info)) return 3;
+        AssignProcessToJobObject(job, info.hProcess);
+        ResumeThread(info.hThread);
+        WaitForSingleObject(info.hProcess, INFINITE);
+        DWORD code = 3;
+        GetExitCodeProcess(info.hProcess, &code);
+        return static_cast<int>(code);
+    }
+    if (argc != 3) return 2;
+    const std::pair<std::wstring_view, bool (*)()> scenarios[] = {{L"same", same}, {L"refused", refused}, {L"late", late}, {L"closed", closed},
+        {L"hung", hung}, {L"stuck", stuck}, {L"drafts", drafts}, {L"elevated", elevated}};
+    for (const auto& [key, scenario] : scenarios) if (key == argv[2]) {
+        const bool ok = scenario();
+        std::fflush(stdout);
+        // Uma consulta presa a um programa travado não pode segurar a saída.
+        TerminateProcess(GetCurrentProcess(), ok ? 0 : 1);
+    }
+    return 2;
+}

@@ -49,7 +49,7 @@ O [plano de E0](docs/plans/e0.md) define dez etapas, seis autorizações e três
 - [x] E1 — [Entrega no núcleo](docs/plans/e0.md#resultado-de-e1), com destino falso. O programa ainda não insere texto
 - [x] E2 — [Prova nos sete programas](docs/plans/e0.md#resultado-de-e2) escolhidos pelo titular. Seis podem ser conferidos. Digitar por programa foi descartado
 - [x] E3 — [Visual dos estados que faltam](docs/plans/e0.md#resultado-de-e3), aprovado pelo titular. Só protótipo
-- [ ] E4 — Memorizar e reconhecer o destino
+- [x] E4 — [Memorizar e reconhecer o destino](docs/plans/e0.md#resultado-de-e4). A janela mostra só o nome do programa, e ainda não insere
 - [ ] E5 — Inserir, conferir e proteger a área de transferência
 - [ ] E6 — Recuperar e desfazer a inserção
 - [ ] E7 — Perfis por programa

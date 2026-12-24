@@ -1070,7 +1070,7 @@ void EditorWindow::paint_bottom(Pen& pen) {
     if (layout_.hint.w > 90) {
         const auto& box = layout_.hint;
         pen.text(scene_.hint, {box.x, box.y, box.w, 17.55f}, hint_type, tint(p.dim));
-        pen.text(scene_.place.empty() ? L"O texto ainda não é inserido" : L"Destino: " + scene_.place, {box.x, box.y + 17.55f, box.w, 17.55f}, hint_type, tint(p.dim));
+        pen.text(scene_.aim.name.empty() ? L"O texto ainda não é inserido" : L"Destino: " + scene_.aim.name + L". Ainda não insere", {box.x, box.y + 17.55f, box.w, 17.55f}, hint_type, tint(p.dim));
     }
     const auto button = [&](Box box, Glyph glyph, const wchar_t* name, const wchar_t* key, COLORREF back, COLORREF ink, float opacity) {
         if (opacity < 1) pen.fade(box, opacity);

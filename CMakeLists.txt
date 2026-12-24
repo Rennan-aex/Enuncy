@@ -16,8 +16,8 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-add_library(enuncy_core STATIC src/preview.cpp src/capture.cpp src/audio_converter.cpp src/audio_queue.cpp src/resources.cpp src/core.cpp src/settings.cpp src/document.cpp src/rules.cpp src/pattern.cpp src/review.cpp src/session.cpp src/delivery.cpp src/shortcuts.cpp src/scene.cpp src/scheduler.cpp src/worker.cpp)
-target_link_libraries(enuncy_core PUBLIC dxgi pdh shell32 ole32 advapi32 version)
+add_library(enuncy_core STATIC src/preview.cpp src/capture.cpp src/audio_converter.cpp src/audio_queue.cpp src/resources.cpp src/core.cpp src/settings.cpp src/document.cpp src/rules.cpp src/pattern.cpp src/review.cpp src/session.cpp src/delivery.cpp src/destination.cpp src/shortcuts.cpp src/scene.cpp src/scheduler.cpp src/worker.cpp)
+target_link_libraries(enuncy_core PUBLIC dxgi pdh shell32 ole32 oleaut32 advapi32 version)
 target_include_directories(enuncy_core PUBLIC src)
 # Janela do editor. Só quem monta o host precisa dela.
 add_library(enuncy_editor STATIC src/editor_window.cpp src/surface.cpp src/text_box.cpp src/clipboard.cpp)
@@ -184,7 +184,7 @@ add_dependencies(whisper_tests speech_whisper enuncy_whisper fake_whisper)
 add_executable(local_tests tests/local.cpp src/host.cpp src/local.cpp src/engine_files.cpp tests/fake_files.cpp tests/fake_review_files.cpp src/worker.cpp)
 target_compile_definitions(local_tests PRIVATE WORKER_TEST)
 target_link_libraries(local_tests PRIVATE enuncy_editor)
-add_dependencies(local_tests speech_whisper fake_whisper review_llama fake_llama enuncy enuncy_speech enuncy_review)
+add_dependencies(local_tests destination_tests speech_whisper fake_whisper review_llama fake_llama enuncy enuncy_speech enuncy_review)
 # O conjunto verdadeiro, só com nomes e tamanhos.
 add_executable(setup_tests tests/setup.cpp src/local.cpp src/whisper_files.cpp src/llama_files.cpp src/engine_files.cpp)
 target_link_libraries(setup_tests PRIVATE enuncy_core)
@@ -230,6 +230,10 @@ target_link_libraries(window_tests PRIVATE d2d1 d3d11 dcomp dwmapi dwrite dxgi i
 add_executable(targets_tests tests/targets.cpp tests/targets_core.cpp tests/targets_live.cpp)
 target_link_libraries(targets_tests PRIVATE advapi32 gdi32 ole32 oleaut32 psapi uiautomationcore user32)
 
+# Destino do ditado em janelas de outro processo. Usa uma área de trabalho própria.
+add_executable(destination_tests tests/destination.cpp)
+target_link_libraries(destination_tests PRIVATE enuncy_core)
+
 # A janela do produto em uma área de trabalho própria, e a cena montada sem janela.
 add_executable(editor_tests tests/editor_window.cpp tests/editor_live.cpp src/worker.cpp)
 target_compile_definitions(editor_tests PRIVATE WORKER_TEST)
@@ -256,7 +260,7 @@ target_compile_definitions(scene_tests PRIVATE WORKER_TEST)
 target_link_libraries(scene_tests PRIVATE enuncy_core)
 add_dependencies(scene_tests speech_engine enuncy_speech)
 
-foreach(target IN ITEMS together_tests enuncy_llama review_llama fake_llama llama_tests review_tests real_review_tests enuncy_editor editor_tests edit_tests drafts_tests rules_tests scene_tests document_tests delivery_tests targets_tests window_tests onset_tests audit_tests contention_tests gpu_occupier overlap_tests local_tests setup_tests whisper_measured resident_tests real_tests enuncy_whisper speech_whisper fake_whisper whisper_tests budget_tests speech_measured measure_tests resume_tests preview_tests speech_engine engine_tests speech_detect detection_tests speech_exact transport_tests capture_tests audio_converter_tests audio_queue_tests resource_tests review_barrier priority_tests enuncy_speech enuncy_review worker_tests enuncy_core enuncy enuncy_tests host_tests settings_tests session_tests shortcut_tests)
+foreach(target IN ITEMS together_tests enuncy_llama review_llama fake_llama llama_tests review_tests real_review_tests enuncy_editor editor_tests edit_tests drafts_tests rules_tests scene_tests document_tests delivery_tests destination_tests targets_tests window_tests onset_tests audit_tests contention_tests gpu_occupier overlap_tests local_tests setup_tests whisper_measured resident_tests real_tests enuncy_whisper speech_whisper fake_whisper whisper_tests budget_tests speech_measured measure_tests resume_tests preview_tests speech_engine engine_tests speech_detect detection_tests speech_exact transport_tests capture_tests audio_converter_tests audio_queue_tests resource_tests review_barrier priority_tests enuncy_speech enuncy_review worker_tests enuncy_core enuncy enuncy_tests host_tests settings_tests session_tests shortcut_tests)
     target_compile_definitions(${target} PRIVATE UNICODE _UNICODE)
     target_compile_options(${target} PRIVATE /W4 /permissive- /utf-8)
 endforeach()
@@ -437,3 +441,9 @@ foreach(scenario IN ITEMS once order refused uncertain cancel late drafts text r
     add_test(NAME delivery_${scenario} COMMAND delivery_tests ${scenario})
     set_tests_properties(delivery_${scenario} PROPERTIES LABELS E1 TIMEOUT 60)
 endforeach()
+foreach(scenario IN ITEMS same refused late closed hung stuck drafts elevated)
+    add_test(NAME destination_${scenario} COMMAND destination_tests ${scenario})
+    set_tests_properties(destination_${scenario} PROPERTIES LABELS E4 TIMEOUT 60)
+endforeach()
+add_test(NAME local_destination COMMAND local_tests destination)
+set_tests_properties(local_destination PROPERTIES LABELS E4 TIMEOUT 60)

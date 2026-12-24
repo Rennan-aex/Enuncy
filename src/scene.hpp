@@ -57,6 +57,19 @@ struct Inset {
     bool operator==(const Inset&) const = default;
 };
 
+// O que se sabe do destino de um ditado.
+struct Aim {
+    // Nome do programa. Nunca o título da janela nem um endereço.
+    std::wstring name{};
+    // Falso até a primeira consulta terminar.
+    bool checked = false;
+    // Falso quando só a janela foi reconhecida.
+    bool field = false;
+    // Por que o texto não poderia ser escrito ali. A janela ainda não mostra, porque nada é inserido nem copiado sozinho.
+    Barrier barrier = Barrier::none;
+    bool operator==(const Aim&) const = default;
+};
+
 struct Scene {
     Mood mood = Mood::idle;
     // Nenhum ditado aberto e nada a avisar. A janela não aparece.
@@ -99,8 +112,8 @@ struct Scene {
     // O último ditado encerrado pode ser reaberto. O número muda a cada encerramento.
     Id closed = 0;
     std::wstring farewell;
-    // Nome do destino. Vazio enquanto o texto não é inserido em outro programa.
-    std::wstring place;
+    // Destino do ditado à vista. Sem nome, a janela diz só que o texto não é inserido.
+    Aim aim;
     bool operator==(const Scene&) const = default;
 };
 
@@ -121,8 +134,8 @@ Scene opening_scene();
 class Composer {
 public:
     Scene compose(Shortcuts& input);
-    // Nome do programa em que um rascunho começou.
-    std::function<std::wstring(Id)> place;
+    // Destino de um ditado, pelo número dele.
+    std::function<Aim(Id serial)> place;
 
 private:
     void list(Shortcuts& input, Scene& scene) const;
