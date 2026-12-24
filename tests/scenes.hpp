@@ -56,7 +56,7 @@ inline std::vector<Sample> all() {
     const auto* kept = L"Seu texto está guardado";
     add(L"idle", base(Mood::idle, L"Mouse 4 para falar"));
     add(L"opening", base(Mood::opening, L"Espere \"Gravando\" para falar"));
-    auto rec = base(Mood::recording, L"Mouse 4 pausa. Mouse 5 confirma", spoken, 5);
+    auto rec = base(Mood::recording, L"Mouse 4 pausa. Mouse 5 insere", spoken, 5);
     rec.provisional = {{0, spoken.size()}};
     rec.level = .5f;
     add(L"rec", rec);
@@ -117,10 +117,39 @@ inline std::vector<Sample> all() {
     auto learned = base(Mood::paused, ready, both, 12);
     learned.note = Note{Glyph::book, L"Thayná entrou no dicionário", L"As próximas vezes já saem assim", L"Desfazer"};
     add(L"dic", learned, 240);
-    auto spoke = base(Mood::recording, L"Mouse 4 pausa. Mouse 5 confirma", both, 14);
+    auto spoke = base(Mood::recording, L"Mouse 4 pausa. Mouse 5 insere", both, 14);
     spoke.level = .5f;
     spoke.note = Note{Glyph::voice, L"Novo parágrafo", L"Comando de voz reconhecido", L""};
     add(L"cmd", spoke, 240);
+
+    // Entrega de E3. As imagens param em um ponto da animação.
+    auto put = base(Mood::delivering, L"Esc cancela", both, 12);
+    put.tools = {};
+    add(L"put", put, 240);
+    add(L"p-put", put, 240, true);
+    put.act = Act::copy;
+    put.hint = L"O texto já foi copiado";
+    add(L"copiando", put, 240);
+    add(L"p-copiando", put, 240, true);
+    auto blocked = base(Mood::paused, L"Campo não reconhecido. Vai copiar", both, 12);
+    blocked.act = Act::copy;
+    blocked.warning = true;
+    add(L"ff", blocked, 240);
+    add(L"p-ff", blocked, 240, true);
+    auto again = base(Mood::paused, L"Já inserido antes", both, 12);
+    again.again = again.warning = true;
+    add(L"re", again, 240);
+    auto refused = base(Mood::error, kept, both, 12);
+    refused.act = Act::copy;
+    refused.refused = true;
+    refused.card = Card{L"Programa aberto como administrador", L"O Windows não deixa o Enuncy escrever nele. Copie e cole você.", L"Copiar o texto", Command::copy};
+    add(L"e-admin", refused, 240);
+    add(L"p-e-admin", refused, 240, true);
+    auto unsure = base(Mood::idle, L"Mouse 4 para falar");
+    unsure.note = Note{Glyph::eye, L"Não conferido no Bloco de Notas", L"O texto pode ter entrado. Olhe antes de repetir", L"Reabrir", true, L"Não conferido. Olhe lá"};
+    add(L"n-nc", unsure);
+    unsure.note->title = unsure.note->brief;
+    add(L"p-n-nc", unsure, 0, true);
     return list;
 }
 } // namespace scenes

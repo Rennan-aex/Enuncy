@@ -23,6 +23,8 @@ struct Palette {
     COLORREF back, ink, dim, line, button, live, blue, attention, selection, selected, voice, inverse, inverted, solid;
     // Só a palavra Gravando. No claro, a cor do fio não tem contraste para texto.
     COLORREF recording;
+    // Atenção sobre o fundo dos avisos.
+    COLORREF alert;
     float opacity;
     bool contrast;
 };
@@ -73,7 +75,7 @@ private:
     ComPtr<ID2D1StrokeStyle> round_;
     ComPtr<IDXGIDevice> dxgi_;
     ComPtr<ID2D1Device> screen_;
-    std::array<ComPtr<ID2D1PathGeometry>, 19> glyphs_;
+    std::array<ComPtr<ID2D1PathGeometry>, 20> glyphs_;
 };
 
 // Desenha em pixels a 100%. O alvo já vem com a escala da tela.

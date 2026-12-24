@@ -36,6 +36,7 @@ constexpr const char* paths[]{
     "M5 5.5A2.5 2.5 0 0 1 7.5 3H19v15H7.5A2.5 2.5 0 0 0 5 20.5zM5 20.5A2.5 2.5 0 0 0 7.5 21H19M9 8h6",
     "M5 6h14v14H5zM5 10h14M9 3v4M15 3v4m-6.5 8l2.5 2.5l4.5 -4.5",
     "M4 10v4M8 7v10M12 4v16M16 8v8M20 10.5v3",
+    "M2.5 12C2.5 12 6 5.5 12 5.5C18 5.5 21.5 12 21.5 12C21.5 12 18 18.5 12 18.5C6 18.5 2.5 12 2.5 12zM9.2 12A2.8 2.8 0 0 1 14.8 12A2.8 2.8 0 0 1 9.2 12z",
 };
 
 void trace(const char* at, ID2D1GeometrySink* sink) {
@@ -115,17 +116,17 @@ D2D1_BITMAP_PROPERTIES1 pixels(D2D1_BITMAP_OPTIONS options) {
 Palette light_palette() {
     return {RGB(255, 255, 255), RGB(0x15, 0x17, 0x1b), RGB(0x5c, 0x63, 0x6e), RGB(0xdf, 0xe2, 0xe7), RGB(0xf0, 0xf2, 0xf5),
             RGB(0xe0, 0x36, 0x1f), RGB(0x0b, 0x63, 0xd8), RGB(0xbe, 0x41, 0x00), RGB(0xcf, 0xe1, 0xfb), RGB(0x15, 0x17, 0x1b),
-            RGB(0xff, 0xd9, 0xd2), RGB(0x15, 0x17, 0x1b), RGB(255, 255, 255), RGB(255, 255, 255), RGB(0xc2, 0x18, 0x2b), .93f, false};
+            RGB(0xff, 0xd9, 0xd2), RGB(0x15, 0x17, 0x1b), RGB(255, 255, 255), RGB(255, 255, 255), RGB(0xc2, 0x18, 0x2b), RGB(0xff, 0x9d, 0x52), .93f, false};
 }
 Palette dark_palette() {
     return {RGB(0x14, 0x15, 0x17), RGB(0xf3, 0xf3, 0xf1), RGB(0xa8, 0xac, 0xb3), RGB(0x34, 0x37, 0x3c), RGB(0x2a, 0x2d, 0x31),
             RGB(0xff, 0x6a, 0x52), RGB(0x78, 0xb0, 0xff), RGB(0xff, 0x9d, 0x52), RGB(0x1f, 0x44, 0x7a), RGB(0xf3, 0xf3, 0xf1),
-            RGB(0x6a, 0x2a, 0x20), RGB(0xf3, 0xf3, 0xf1), RGB(0x15, 0x17, 0x1b), RGB(0x1f, 0x21, 0x24), RGB(0xff, 0x6a, 0x52), .92f, false};
+            RGB(0x6a, 0x2a, 0x20), RGB(0xf3, 0xf3, 0xf1), RGB(0x15, 0x17, 0x1b), RGB(0x1f, 0x21, 0x24), RGB(0xff, 0x6a, 0x52), RGB(0xbe, 0x41, 0x00), .92f, false};
 }
 Palette contrast_palette() {
     const auto back = GetSysColor(COLOR_WINDOW), ink = GetSysColor(COLOR_WINDOWTEXT);
     const auto chosen = GetSysColor(COLOR_HIGHLIGHT), over = GetSysColor(COLOR_HIGHLIGHTTEXT);
-    return {back, ink, ink, ink, back, ink, GetSysColor(COLOR_HOTLIGHT), ink, chosen, over, back, chosen, over, back, ink, 1, true};
+    return {back, ink, ink, ink, back, ink, GetSysColor(COLOR_HOTLIGHT), ink, chosen, over, back, chosen, over, back, ink, over, 1, true};
 }
 bool windows_dark() { return !personalize(L"AppsUseLightTheme", 1); }
 bool windows_transparency() { return personalize(L"EnableTransparency", 1) != 0; }

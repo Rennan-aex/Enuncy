@@ -34,6 +34,9 @@ bool Shortcuts::maintain(Id now) {
 void Shortcuts::suspend() {
     if (sleeping_ || !enabled_) return;
     sleeping_ = true;
+    // O que já começou a ser escrito vira não conferido. O resto nem começa.
+    if (delivery_) delivery_->suspend(GetTickCount64());
+    conclude();
     release();
     if (keep_) salvage();
     enabled_ = false;
@@ -122,7 +125,7 @@ std::vector<Id> Shortcuts::expected() const {
 }
 
 void Shortcuts::add_draft(Id focus) {
-    if (!keep_ || !active_ || !enabled_) return;
+    if (!keep_ || !active_ || !enabled_ || delivering()) return;
     if (session_.current().phase == Phase::dictating) { refusal_ = Refusal::recording; return; }
     if (session_.pristine()) return;
     if (drafts().size() >= draft_limit) { refusal_ = Refusal::crowded; return; }
@@ -132,7 +135,7 @@ void Shortcuts::add_draft(Id focus) {
 }
 
 void Shortcuts::open_draft(Id draft) {
-    if (!keep_ || !active_ || !enabled_ || draft == session_.draft() || !session_.drafts().contains(draft)) return;
+    if (!keep_ || !active_ || !enabled_ || delivering() || draft == session_.draft() || !session_.drafts().contains(draft)) return;
     if (session_.current().phase == Phase::dictating) { refusal_ = Refusal::recording; return; }
     scheduler_.sync(session_, current_audio());
     session_.select(draft);
@@ -140,7 +143,7 @@ void Shortcuts::open_draft(Id draft) {
 }
 
 void Shortcuts::drop_draft(Id draft) {
-    if (!keep_ || !active_ || !enabled_ || !session_.drafts().contains(draft)) return;
+    if (!keep_ || !active_ || !enabled_ || delivering() || !session_.drafts().contains(draft)) return;
     if (session_.current().phase == Phase::dictating) { refusal_ = Refusal::recording; return; }
     session_.discard(draft);
     prune();
@@ -164,7 +167,7 @@ bool Shortcuts::open_drafts() {
 }
 
 bool Shortcuts::reopen() {
-    if (!enabled_ || !closed()) return false;
+    if (!enabled_ || delivering() || !closed()) return false;
     if (session_.current().phase == Phase::dictating) { refusal_ = Refusal::recording; return false; }
     // Um rascunho aberto e vazio dá lugar a ele.
     const bool replaces = session_.current().phase != Phase::idle && session_.pristine();
@@ -198,6 +201,8 @@ void Shortcuts::wake() {
 
 void Shortcuts::disable() {
     sleeping_ = false;
+    if (delivery_) delivery_->suspend(GetTickCount64());
+    conclude();
     unload();
     release();
     // Desligar os atalhos não apaga o que foi falado. Tudo continua nos rascunhos.
@@ -253,7 +258,7 @@ bool Shortcuts::summoned(WPARAM id, LPARAM key) const {
 
 bool Shortcuts::editable() const {
     const auto phase = session_.current().phase;
-    return active_ && phase != Phase::idle && phase != Phase::cancelled;
+    return active_ && !delivering() && phase != Phase::idle && phase != Phase::cancelled;
 }
 
 std::optional<Action> Shortcuts::keyboard(WPARAM id, LPARAM key) const {
@@ -284,6 +289,7 @@ void Shortcuts::execute(Action action, Id focus, Id now) {
         }
         forget();
         confirmed_.clear();
+        conclusion_.reset();
         begin_ = now;
         if (!keep_) renew();
         // Depois de desligar os atalhos, o rascunho aberto continua guardado.
@@ -297,6 +303,14 @@ void Shortcuts::execute(Action action, Id focus, Id now) {
         return;
     }
     aim(focus);
+    if (delivering()) {
+        // Só dá para desistir antes de o texto começar a ser escrito.
+        if (action == Action::cancel && delivery_ && delivery_->cancel(now)) {
+            refusal_ = Refusal::cancelled;
+            conclude();
+        }
+        return;
+    }
     if (action == Action::cancel && keep_) {
         // Um rascunho novo e vazio só devolve a tela ao anterior.
         const bool back = session_.pristine() && drafts().size() > 1;
@@ -363,6 +377,7 @@ void Shortcuts::execute(Action action, Id focus, Id now) {
     }
     if (auto next = advance()) intent = std::move(next);
     if (intent) confirmed(std::move(*intent));
+    deliver_on(now);
 }
 
 Refusal Shortcuts::full() const {
@@ -449,7 +464,7 @@ bool Shortcuts::recoverable() const {
 }
 
 void Shortcuts::recover() {
-    if (enabled_) repeat(true, [](const Piece& p) {
+    if (enabled_ && !delivering()) repeat(true, [](const Piece& p) {
         return p.state == Piece::State::silent || p.failure == Failure::detector;
     });
 }
@@ -549,6 +564,37 @@ void Shortcuts::listen() {
 
 void Shortcuts::confirmed(SimulatedIntent intent) {
     confirmed_ = std::move(intent.text);
+    gone();
+}
+
+void Shortcuts::deliver_on(Id now) {
+    if (!delivery_) return;
+    if (delivering() && !ordered_) {
+        ordered_ = session_.order();
+        excuse();
+        conclusion_.reset();
+    }
+    delivery_->poll(now);
+    conclude();
+}
+
+void Shortcuts::conclude() {
+    if (!ordered_ || delivering()) return;
+    const auto order = *std::exchange(ordered_, std::nullopt);
+    // Um pedido que nem chegou ao destino, como ao suspender, não tem resultado.
+    if (!delivery_->last() || delivery_->last()->order != order.number) return;
+    const auto receipt = *delivery_->last();
+    if (receipt.outcome == Outcome::refused) {
+        signs().refused = receipt.barrier;
+        signs().version = session_.current().version;
+        if (declined) declined(order.serial, receipt.barrier);
+        return;
+    }
+    gone();
+    conclusion_ = Conclusion{receipt, order.serial, closed(), order.text};
+}
+
+void Shortcuts::gone() {
     ++confirmations_;
     forget();
     if (keep_) {
@@ -589,6 +635,7 @@ void Shortcuts::poll(Id focus) {
         settle(*done);
         if (done->intent) confirmed(std::move(*done->intent));
     }
+    deliver_on(GetTickCount64());
 }
 
 Situation Shortcuts::situation() const {
@@ -603,6 +650,9 @@ Situation Shortcuts::situation() const {
     now.capture = signs().capture;
     now.failure = signs().failure;
     now.begin_ms = begin_;
+    now.delivering = delivering();
+    now.act = now.delivering ? session_.order()->act : act_;
+    if (signs().version == session_.current().version) now.refused = signs().refused;
     for (const auto& piece : pieces_) {
         if (!here(piece) || piece.state != Piece::State::failed) continue;
         if (!now.retained) now.failure = piece.failure;

@@ -23,6 +23,10 @@ struct Destination {
     std::uint64_t started = 0;
     // Nome do programa, como o Gerenciador de Tarefas mostra.
     std::wstring name;
+    // Arquivo do programa, sem pasta nem extensão. Só para saber como ele trata textos longos.
+    std::wstring program;
+    // Uma quebra de linha ali poderia executar um comando.
+    bool terminal = false;
     // Identidade do campo para a automação. Vazia quando só a janela foi reconhecida.
     std::vector<int> field;
     // Falso enquanto a primeira consulta não termina.
@@ -57,6 +61,8 @@ public:
     void follow(Id serial, HWND window, bool fresh = false);
     // Esquece os destinos dos ditados que não existem mais.
     void keep(const std::vector<Id>& serials);
+    // A entrega acabou de ver que não dá para escrever. Vale até a próxima conferência.
+    void report(Id serial, Barrier barrier);
     // Recolhe respostas, encerra uma consulta vencida e começa a próxima. Só o atual é conferido de novo.
     void poll(Id current, Id now_ms);
     bool busy() const;

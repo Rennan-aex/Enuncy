@@ -106,7 +106,7 @@ private:
         std::array<Box, 7> tools{};
         std::vector<Hit> hits;
         float rest = 0;
-        bool keys = true;
+        bool keys = true, narrow = false;
     };
     struct Arrival { LONG begin, end; double start; };
     struct Spot { LONG begin = 0, end = 0; float at = 0, length = 0; };
@@ -150,9 +150,15 @@ private:
     // De 0 a 1, quanto da lista já se abriu.
     float unfolded(double time) const;
     void fold(bool open);
-    // Aviso de ditado encerrado. Fica fora da janela e continua depois que ela sai.
+    // Aviso de ditado encerrado ou de entrega. Fica fora da janela e continua depois que ela sai.
     void offer(const Scene& scene);
+    // Quanto do fio a entrega já levou, de 0 a 1, e quando o aviso dela pode aparecer.
+    double eaten(double time) const;
+    double parting() const;
+    void paint_word(Pen& pen, double time);
     void paint_offer();
+    double staying() const;
+    void paint_note(Pen& pen, const Note& note, float width, float drawn);
     void paint_compact(Pen& pen);
     void bubbles(bool visible);
 
@@ -216,6 +222,12 @@ private:
     std::optional<Turn> turn_;
     std::unique_ptr<Bubble> offer_;
     Id offered_ = 0;
+    std::optional<Note> notice_;
+    // Início da animação da entrega, e a cena que espera por ela.
+    double put_ = 0;
+    std::optional<Scene> later_;
+    // O modo pequeno mostra o resultado no lugar do fio.
+    Id parked_ = 0;
     std::optional<double> offered_at_;
     std::wstring farewell_, said_;
     float room_ = 0;

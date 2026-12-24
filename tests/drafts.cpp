@@ -580,6 +580,110 @@ bool access() {
     CHECK(!d.editor.listing() && d.open());
     return true;
 }
+
+// A entrega vista pela janela: trava, animação, aviso e cartão. O foco nunca é tomado.
+bool deliver(bool tiny) {
+    const auto front = CreateWindowExW(0, L"EDIT", L"", WS_POPUP | WS_VISIBLE, 0, 0, 200, 40, nullptr, nullptr, nullptr, nullptr);
+    desk::raise(front);
+    desk::Script target;
+    Look look;
+    look.compact = tiny;
+    Rig d(false, look);
+    d.input.disable();
+    d.input.use_target(target);
+    d.clocked = true;
+    d.input.enable(nullptr, {});
+    const auto text = L"frase que vai embora";
+    const auto start = [&] {
+        d.press(Action::start);
+        d.press(Action::pause);
+        d.write(text);
+        pump(700);
+        return d.open() && d.kept() == text && d.composer.compose(d.input).mood == Mood::paused;
+    };
+    const auto low = [&] { RECT r{}; GetClientRect(d.editor.window(), &r); return r.bottom < 100; };
+    CHECK(d.ready && start() && low() == tiny);
+    const auto confirm = d.editor.middle(Command::confirm), main = d.editor.middle(Command::main);
+    // Segurado antes de escrever: nenhum botão faz nada, e o texto não muda.
+    target.hold = true;
+    d.click(confirm);
+    CHECK(d.input.delivering() && d.asked.back() == Command::confirm);
+    const auto asked = d.asked.size();
+    d.click(d.editor.middle(Command::confirm));
+    d.click(d.editor.middle(Command::main));
+    d.letters(L"abc");
+    CHECK(d.asked.size() == asked && d.kept() == text && d.open());
+    d.press(Action::cancel);
+    CHECK(!d.input.delivering() && d.open() && d.kept() == text && target.written.empty());
+    // Um cartão com a saída. No modo pequeno, o alerta leva até ele.
+    target.hold = false;
+    target.check = Barrier::elevated;
+    pump(400);
+    d.press(Action::confirm);
+    CHECK(d.wait([&] { return !d.input.delivering(); }));
+    pump(500);
+    if (tiny) {
+        CHECK(d.editor.middle(Command::retry).x < 0);
+        d.click({28, 28});
+        pump(900);
+    }
+    CHECK(!low() && d.editor.middle(Command::retry).x > 0);
+    d.click(d.editor.middle(Command::retry));
+    CHECK(d.asked.back() == Command::copy);
+    if (tiny) { d.click(d.editor.middle(Command::none)); pump(900); CHECK(low()); }
+    // Aceito, o texto sai aos poucos e só depois vem o aviso.
+    target.check = Barrier::none;
+    d.press(Action::confirm);
+    const auto began = GetTickCount64();
+    CHECK(d.wait([&] { return !d.input.delivering(); }) && target.written.size() == 1 && target.written[0] == enuncy::narrow(text));
+    CHECK(GetTickCount64() - began < 500 && d.open() && !d.editor.farewell());
+    const auto over = [&] { return tiny ? d.editor.told() == L"Inserido" : d.editor.farewell() != nullptr; };
+    CHECK(d.wait(over, 4000));
+    const auto lasted = GetTickCount64() - began;
+    CHECK(lasted >= 700 && lasted < 2500);
+    pump(400);
+    // No modo pequeno, o resultado ocupa o lugar do fio.
+    CHECK(d.open() == tiny && desk::facing == front && !d.input.situation().active);
+    CHECK(d.wait([&] { return !d.open() && !d.editor.farewell(); }, 12000));
+    // O resultado incerto espera a pessoa.
+    target.seen = false;
+    CHECK(start());
+    d.press(Action::confirm);
+    CHECK(d.wait([&] { return !d.input.delivering() && (tiny ? d.editor.told() == L"Não conferido. Olhe lá" : d.editor.farewell() != nullptr); }, 4000));
+    const auto end = GetTickCount64() + 8500;
+    while (GetTickCount64() < end) { d.show(); pump(20); }
+    CHECK(tiny ? d.open() : d.editor.farewell() != nullptr);
+    // Um ditado novo tira o aviso.
+    target.seen = true;
+    CHECK(start() && !d.editor.farewell());
+    // Um ditado começado durante a animação aparece na hora, sem o aviso do anterior por cima.
+    d.press(Action::confirm);
+    CHECK(d.wait([&] { return !d.input.delivering(); }) && d.open());
+    CHECK(start() && d.shown() == text && !d.editor.farewell());
+    DestroyWindow(front);
+    return true;
+}
+
+// As regras de largura aprovadas em E3. Os botões e a dica cabem, e nada sai da janela.
+bool widths() {
+    int before = 0;
+    for (const int width : {660, 521, 520, 380}) {
+        Look look;
+        look.width = width;
+        Rig d(false, look);
+        CHECK(d.ready && d.begin(L"uma frase"));
+        RECT r{};
+        GetClientRect(d.editor.window(), &r);
+        const auto main = d.editor.middle(Command::main), confirm = d.editor.middle(Command::confirm);
+        CHECK(PtInRect(&r, main) && PtInRect(&r, confirm) && confirm.x - main.x > 80 && r.right == width);
+        // Até 520, a dica ganha uma linha, e os botões dividem a largura.
+        if (width == 660) before = r.bottom;
+        CHECK(r.bottom == (width <= 520 ? before + 28 : before));
+        const auto names = desk::names(desk::read(d.editor.window(), nullptr));
+        CHECK((names.find(L"Desfazer") == names.npos) == (width <= 520) && names.find(L"Copiar") != names.npos && names.find(L"Rascunhos") != names.npos);
+    }
+    return true;
+}
 } // namespace
 
 int wmain(int argc, wchar_t** argv) {
@@ -593,6 +697,6 @@ int wmain(int argc, wchar_t** argv) {
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     const bool passed = which == L"isolate" ? isolate() : which == L"queue" ? queue() : which == L"confirm" ? confirm() :
         which == L"review" ? review() : which == L"recover" ? recover() : which == L"memory" ? memory() :
-        which == L"limit" ? limit() : which == L"panel" ? panel() : which == L"offer" ? offer() : which == L"access" && access();
+        which == L"limit" ? limit() : which == L"panel" ? panel() : which == L"offer" ? offer() : which == L"deliver" ? deliver(false) : which == L"shrunk" ? deliver(true) : which == L"narrow" ? widths() : which == L"access" && access();
     return passed ? 0 : 1;
 }

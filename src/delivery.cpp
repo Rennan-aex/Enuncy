@@ -10,8 +10,10 @@ void Delivery::ask(Step step, Id now_ms) {
 
 void Delivery::finish(Outcome outcome, Sent sent, Barrier barrier) {
     last_ = Receipt{order_->number, order_->act, outcome, sent, barrier};
+    const auto number = order_->number;
     order_.reset();
     session_.settle(*last_);
+    target_.end(number);
 }
 
 void Delivery::arrive(Sent sent, Barrier barrier) {
@@ -37,8 +39,12 @@ bool Delivery::take() {
 }
 
 void Delivery::poll(Id now_ms) {
+    const auto collect = [&] { while (auto reply = target_.take()) answer(*reply, now_ms); };
+    collect();
     expire(now_ms);
-    if (!order_ && take()) ask(Step::check, now_ms);
+    if (order_ || !take()) return;
+    ask(Step::check, now_ms);
+    collect();
 }
 
 bool Delivery::answer(const Reply& reply, Id now_ms) {
@@ -53,7 +59,7 @@ bool Delivery::answer(const Reply& reply, Id now_ms) {
         break;
     case Step::write:
         if (ready) ask(Step::verify, now_ms);
-        else finish(Outcome::uncertain, Sent::no, reply.barrier);
+        else finish(reply.intact ? Outcome::refused : Outcome::uncertain, Sent::no, reply.barrier);
         break;
     case Step::verify:
         if (!ready || reply.found != order_->text) finish(Outcome::uncertain, Sent::no, reply.barrier);

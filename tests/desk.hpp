@@ -31,13 +31,36 @@ inline HWND facing = nullptr;
 inline HWND WINAPI front() { return facing; }
 inline BOOL WINAPI raise(HWND window) { facing = window; SetFocus(window); return TRUE; }
 
+// Um destino que responde o que o teste mandar, na atualização seguinte. Segurado, não responde.
+struct Script : Target {
+    Barrier check = Barrier::none, write = Barrier::none;
+    bool intact = true, seen = true, hold = false;
+    std::vector<std::string> written;
+    std::vector<Id> ended;
+    std::optional<Reply> ready;
+    void ask(Step step, Order order) override {
+        Reply reply{order.number, step};
+        if (step == Step::check) reply.barrier = check;
+        if (step == Step::write) {
+            reply.barrier = write;
+            reply.intact = write != Barrier::none && intact;
+            if (!reply.intact) written.push_back(order.text);
+        }
+        if (step == Step::verify) reply.found = seen ? order.text : "";
+        ready = std::move(reply);
+    }
+    void end(Id number) override { ended.push_back(number); ready.reset(); }
+    std::optional<Reply> take() override { return hold ? std::nullopt : std::exchange(ready, std::nullopt); }
+};
+
 struct Desk {
     FakeDevice device;
     Shortcuts input;
     Composer composer;
     EditorWindow editor;
     Id now = 100, focus = 42;
-    bool ready = false;
+    // Com destino, o relógio é o do computador, porque os prazos da entrega contam nele.
+    bool ready = false, clocked = false;
     std::vector<Command> asked;
 
     // Completa a cena com o que o produto só terá nas próximas etapas.
@@ -58,7 +81,7 @@ struct Desk {
             if (command == Command::rules) { input.use_rules(!*input.rules()); editor.review(*input.rules()); }
             else if (command == Command::undo) input.undo();
             else if (command == Command::redo) input.redo();
-            else press(command == Command::confirm ? Action::confirm : Action::pause);
+            else if (command != Command::copy) press(command == Command::confirm ? Action::confirm : Action::pause);
             show();
         };
         editor.edit = [this](Range range, std::wstring_view text, bool typed) {
@@ -86,6 +109,7 @@ struct Desk {
     }
     void press(Action action) {
         now += 10 + (input.capture() ? input.capture()->view().samples / 16 : 0);
+        if (clocked) now = (std::max)(now, Id(GetTickCount64()));
         input.execute(action, focus, now);
         show();
     }

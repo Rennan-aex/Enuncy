@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <exception>
+#include <map>
 
 using namespace enuncy;
 #define CHECK(expr) do { if (!(expr)) { \
@@ -249,6 +250,174 @@ int limit() {
     CHECK(rig.wait([&] { return rig.scene.mood == Mood::paused; }) && !rig.scene.left && rig.scene.hint.starts_with(L"Limite de dez minutos"));
     return 0;
 }
+
+// O destino responde o que o teste mandar.
+struct Script : Target {
+    std::map<Step, Barrier> says;
+    bool intact = true, seen = true, hold = false;
+    int written = 0;
+    std::optional<Reply> ready;
+    void ask(Step step, Order order) override {
+        Reply reply{order.number, step, says[step]};
+        reply.intact = step == Step::write && reply.barrier != Barrier::none && intact;
+        if (step == Step::write && !reply.intact) ++written;
+        if (step == Step::verify && seen) reply.found = order.text;
+        ready = std::move(reply);
+    }
+    void end(Id) override { ready.reset(); }
+    std::optional<Reply> take() override { return hold ? std::nullopt : std::exchange(ready, std::nullopt); }
+};
+
+// O que a janela diz antes, durante e depois de entregar o texto.
+int delivery() {
+    Script target;
+    Shortcuts input({bind_key, release_key}, roomy);
+    Composer composer;
+    Aim aim{L"Bloco de Notas", true, true};
+    std::vector<std::pair<Id, Barrier>> declined;
+    composer.place = [&](Id) { return aim; };
+    input.use_drafts(true);
+    input.use_target(target);
+    input.declined = [&](Id serial, Barrier barrier) { declined.push_back({serial, barrier}); };
+    input.enable(nullptr, {});
+    Id now = 100;
+    Scene scene;
+    const auto look = [&] {
+        // Como no programa: a escolha segue o que se sabe do destino.
+        scene = composer.compose(input);
+        input.deliver(scene.act);
+        return scene = composer.compose(input);
+    };
+    const auto press = [&](Action action) { input.execute(action, 42, now = (std::max)(now + 1, Id(GetTickCount64()))); look(); };
+    const auto settle = [&] { for (int i = 0; i < 20; ++i) { input.poll(42); look(); } };
+    const auto begin = [&](std::wstring_view text) {
+        press(Action::start);
+        press(Action::pause);
+        const bool put = input.replace({0, input.draft().document.text().size()}, text, false);
+        look();
+        return put;
+    };
+
+    // Antes. Só o que já se sabe muda a dica e o botão.
+    CHECK(begin(L"uma frase") && scene.mood == Mood::paused && scene.act == Act::insert && !scene.warning);
+    for (const auto& [barrier, hint] : {std::pair{Barrier::secret, L"Campo de senha. Vai copiar"}, {Barrier::elevated, L"Administrador. Vai copiar"},
+                                        {Barrier::unsupported, L"Campo não reconhecido. Vai copiar"}, {Barrier::changed, L"O destino mudou. Vai copiar"},
+                                        {Barrier::closed, L"O destino mudou. Vai copiar"}}) {
+        aim.barrier = barrier;
+        CHECK(look().act == Act::copy && scene.warning && scene.hint == hint);
+        // Sem a consulta terminada, nada se sabe ainda.
+        aim.checked = false;
+        CHECK(look().act == Act::insert && !scene.warning);
+        aim.checked = true;
+    }
+    // Uma demora passa. Ela não troca inserir por copiar.
+    aim.barrier = Barrier::unresponsive;
+    CHECK(look().act == Act::insert && !scene.warning);
+    aim.barrier = Barrier::none;
+    aim.terminal = true;
+    CHECK(look().act == Act::insert);
+    CHECK(input.replace({3, 4}, L"\n", false));
+    CHECK(look().act == Act::copy && scene.hint == L"Tem quebra de linha. Vai copiar");
+    aim.terminal = false;
+    CHECK(look().act == Act::insert && input.replace({3, 4}, L" ", false));
+
+    // Cada recusa vira um cartão, e o texto continua inteiro e editável.
+    struct Case { Barrier barrier; const wchar_t* title; Command command; };
+    for (const auto& c : {Case{Barrier::closed, L"A janela de destino mudou", Command::copy}, {Barrier::changed, L"A janela de destino mudou", Command::copy},
+                          {Barrier::secret, L"Campo de senha", Command::copy}, {Barrier::elevated, L"Programa aberto como administrador", Command::copy},
+                          {Barrier::unsupported, L"Campo não reconhecido", Command::copy}, {Barrier::unresponsive, L"O Bloco de Notas não respondeu", Command::confirm},
+                          {Barrier::behind, L"O destino não veio para a frente", Command::confirm}, {Barrier::held, L"Uma tecla ficou presa", Command::confirm},
+                          {Barrier::breaks, L"Quebra de linha no terminal", Command::copy}, {Barrier::clipboard, L"Inserir apagaria o que você copiou", Command::copy}})
+        // Na conferência ou na hora de escrever, sem nada escrito, dá no mesmo.
+        for (const auto step : {Step::check, Step::write}) {
+            target.says = {{step, c.barrier}};
+            target.hold = true;
+            press(Action::confirm);
+            CHECK(scene.mood == Mood::delivering && scene.hint == L"Esc cancela" && !scene.editable && !scene.card);
+            target.hold = false;
+            settle();
+            CHECK(scene.mood == Mood::error && scene.refused && scene.card && scene.card->title == c.title && scene.card->command == c.command);
+            CHECK(scene.text == L"uma frase" && scene.editable && !target.written && !input.confirmations() && declined.back().second == c.barrier);
+            // Mudar o texto tira o cartão.
+            CHECK(input.replace({0, 0}, L"x", false) && !look().card && scene.mood == Mood::paused && input.replace({0, 1}, L"", false));
+        }
+    CHECK(declined.size() == 20);
+    // Copiar também pode falhar. O cartão não oferece o que acabou de falhar.
+    aim.barrier = Barrier::secret;
+    look();
+    target.says = {{Step::write, Barrier::clipboard}};
+    target.hold = true;
+    press(Action::confirm);
+    CHECK(scene.mood == Mood::delivering && scene.act == Act::copy);
+    target.hold = false;
+    settle();
+    CHECK(scene.card && scene.card->title == L"Não foi possível copiar" && scene.card->command == Command::confirm);
+    aim.barrier = Barrier::none;
+    target.says.clear();
+
+    // Durante, nada muda o rascunho. Esc desiste antes de escrever, sem cartão.
+    target.hold = true;
+    press(Action::confirm);
+    const auto version = input.generation();
+    press(Action::confirm);
+    press(Action::pause);
+    CHECK(!input.replace({0, 0}, L"x", true) && !input.undo() && !input.redo());
+    input.add_draft(7);
+    input.drop_draft(input.draft().serial);
+    CHECK(input.drafts().size() == 1 && input.generation() == version && look().mood == Mood::delivering);
+    press(Action::cancel);
+    CHECK(scene.mood == Mood::paused && !scene.card && scene.text == L"uma frase" && !target.written);
+    // Suspender o computador antes de escrever também mantém o texto.
+    press(Action::confirm);
+    input.suspend();
+    target.hold = false;
+    settle();
+    CHECK(!target.written && !input.confirmations() && !input.delivering());
+    input.enable(nullptr, {});
+    input.open_drafts();
+    look();
+    CHECK(input.draft().document.text() == L"uma frase");
+
+    // Depois. Os três resultados, e a cópia.
+    press(Action::confirm);
+    settle();
+    CHECK(target.written == 1 && input.confirmations() == 1 && scene.rest && scene.note && scene.note->glyph == Glyph::check);
+    CHECK(scene.note->title == L"Inserido no Bloco de Notas" && scene.note->detail == L"2 palavras" && scene.note->button.empty() && !scene.note->attention);
+    // Reaberto, avisa que já entrou e pede para inserir de novo.
+    CHECK(input.reopen() && look().again && scene.warning && scene.hint == L"Já inserido antes");
+    target.seen = false;
+    press(Action::confirm);
+    settle();
+    CHECK(target.written == 2 && scene.note && scene.note->glyph == Glyph::eye && scene.note->title == L"Não conferido no Bloco de Notas");
+    CHECK(scene.note->attention && scene.note->button == L"Reabrir" && !scene.note->brief.empty());
+    CHECK(input.reopen() && look().again && scene.hint == L"Pode já estar no destino");
+    // Uma falha no meio da escrita nunca é recusa.
+    target.says = {{Step::write, Barrier::unresponsive}};
+    target.intact = false;
+    press(Action::confirm);
+    settle();
+    CHECK(target.written == 3 && scene.rest && scene.note && scene.note->attention && input.confirmations() == 3);
+    target = {};
+    // Um texto que vira anexo é avisado antes, e o aviso depois diz isso.
+    aim.longest = 5;
+    target.seen = false;
+    CHECK(begin(L"longo demais") && scene.hint == L"Longo. Pode virar anexo" && scene.act == Act::insert);
+    press(Action::confirm);
+    settle();
+    CHECK(scene.note && scene.note->title == L"Pode ter virado anexo no Bloco de Notas");
+    target.seen = true;
+    aim = {L"Bloco de Notas", true, true, Barrier::secret};
+    CHECK(begin(L"outra") && scene.act == Act::copy);
+    press(Action::confirm);
+    settle();
+    CHECK(scene.note && scene.note->title == L"Copiado, não inserido" && scene.note->button == L"Reabrir" && !scene.note->attention);
+    // O aviso não passa para o ditado seguinte.
+    aim.barrier = Barrier::none;
+    CHECK(begin(L"nova") && !scene.note && !scene.again && !input.conclusion());
+    press(Action::cancel);
+    CHECK(scene.rest && !scene.note && scene.farewell == L"Ditado cancelado");
+    return 0;
+}
 } // namespace
 
 int main(int argc, char** argv) {
@@ -257,5 +426,5 @@ int main(int argc, char** argv) {
     std::set_terminate([] { try { throw; } catch (const std::exception& e) { std::fprintf(stderr, "exceção: %s\n", e.what()); } catch (...) {} std::_Exit(3); });
     if (argc != 2) return 1;
     const std::string_view scenario = argv[1];
-    return scenario == "words" ? words() : scenario == "places" ? places() : scenario == "flow" ? flow() : scenario == "errors" ? errors() : scenario == "limit" ? limit() : 1;
+    return scenario == "words" ? words() : scenario == "places" ? places() : scenario == "flow" ? flow() : scenario == "errors" ? errors() : scenario == "limit" ? limit() : scenario == "delivery" ? delivery() : 1;
 }
