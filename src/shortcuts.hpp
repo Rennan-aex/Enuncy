@@ -37,6 +37,9 @@ struct Situation {
     Act act = Act::insert;
     // Por que a última entrega não aconteceu. Some quando o texto muda ou em outra tentativa.
     Barrier refused = Barrier::none;
+    // O que foi recusado. Um desfazer pode também ficar sem confirmação.
+    Act tried = Act::insert;
+    bool unsure = false;
 };
 
 // Como terminou a última entrega, para o aviso que fica depois da janela.
@@ -45,6 +48,8 @@ struct Conclusion {
     // O ditado, e o número com que ele pode ser reaberto.
     Id serial = 0, closed = 0;
     std::string text;
+    // O texto ainda pode ser tirado do destino.
+    bool undoable = false;
 };
 // Passar disto é defeito. Os prazos de cada passo são do destino.
 constexpr Id delivery_limit = 10000;
@@ -158,6 +163,12 @@ public:
     // Volta como estava, pausado, com o destino, o histórico e a fala sem texto.
     bool reopen();
     void forget_closed();
+    // Reabre o ditado que acabou de ser inserido e tira o texto do destino. Se não der, nada muda lá, e o rascunho fica aberto com o motivo.
+    bool withdraw(Id closed);
+    // O último ditado inserido ainda pode ser desfeito.
+    bool undoable() const { return conclusion_ && conclusion_->undoable && conclusion_->closed == closed(); }
+    // Leva o rascunho aberto para esta janela. O campo é escolhido por quem guarda os destinos.
+    bool move(Id focus);
     bool enabled() const { return enabled_; }
     Refusal take_refusal() { return std::exchange(refusal_, Refusal::none); }
     // Tecla que leva o foco ao editor, só com ditado aberto. Ocupada por outro programa, o ditado segue sem ela.
@@ -211,6 +222,8 @@ private:
         CaptureError capture = CaptureError::none;
         // A última entrega recusada, e a versão do texto dela.
         Barrier refused = Barrier::none;
+        Act tried = Act::insert;
+        bool unsure = false;
         Id version = 0;
     };
     // Cada rascunho tem os próprios avisos.
@@ -237,6 +250,10 @@ private:
     // Leva a entrega adiante e trata o resultado, uma vez só.
     void deliver_on(Id now);
     void conclude();
+    // Guarda o motivo no rascunho atual, para a janela explicar.
+    void refuse(const Receipt& receipt);
+    // O resultado da última entrega deixa de valer, e com ele o desfazer.
+    void dismiss() { conclusion_.reset(); if (delivery_) delivery_->forget(); }
     void forget() { std::erase_if(pieces_, [&](const Piece& p) { return here(p); }); signs_.erase(session_.draft()); }
     void aim(Id focus);
     // Por que não cabe mais um trecho.

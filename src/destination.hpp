@@ -59,6 +59,8 @@ public:
 
     // Garante o destino do ditado serial. fresh diz que ele começou a ser falado agora, e o campo de agora vale.
     void follow(Id serial, HWND window, bool fresh = false);
+    // O ditado vai para outro lugar. O próximo follow escolhe de novo.
+    void forget(Id serial) { records_.erase(serial); }
     // Esquece os destinos dos ditados que não existem mais.
     void keep(const std::vector<Id>& serials);
     // A entrega acabou de ver que não dá para escrever. Vale até a próxima conferência.

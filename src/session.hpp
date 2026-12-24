@@ -33,15 +33,17 @@ struct Segment {
     Id slot = 0;
 };
 
-// O que fazer com o texto confirmado.
-enum class Act { copy, insert, send };
+// O que fazer com o texto confirmado. undo tira do destino o que acabou de entrar.
+enum class Act { copy, insert, send, undo };
 // Por que a entrega parou. As primeiras vêm do destino.
 enum class Barrier { none, closed, changed, secret, elevated, unsupported, unresponsive, cancelled, suspended,
     // O Windows não trouxe o destino para a frente. Uma tecla continuou presa. Quebra de linha em um terminal.
     // A área de transferência não pode ser usada sem perder o que estava nela.
-    behind, held, breaks, clipboard };
-// refused: nada foi escrito. uncertain: pode ter sido, e ninguém confirmou.
-enum class Outcome { refused, uncertain, inserted, copied };
+    behind, held, breaks, clipboard,
+    // Só ao desfazer. O trecho não está mais lá, igual e no mesmo lugar.
+    edited };
+// refused: nada foi escrito. uncertain: pode ter sido, e ninguém confirmou. undone: o trecho saiu do destino.
+enum class Outcome { refused, uncertain, inserted, copied, undone };
 // unsure: a tecla foi pedida, e o destino não respondeu.
 enum class Sent { no, yes, unsure };
 
@@ -112,7 +114,9 @@ public:
     void deliver(std::optional<Act> act) { act_ = act; }
     // O pedido em entrega. Só há um por vez.
     const std::optional<Order>& order() const { return order_; }
-    // Encerra o pedido. Uma recusa devolve o rascunho como estava. Os outros resultados o guardam para reabrir.
+    // Pede para tirar do destino o texto do rascunho atual, reaberto logo depois de inserido. Falso se isso não vale para ele.
+    bool withdraw();
+    // Encerra o pedido. Uma recusa ou um desfazer mantém o rascunho aberto. Os outros resultados o guardam para reabrir.
     // Falso se o recibo não for deste pedido.
     bool settle(const Receipt& receipt);
 
@@ -131,6 +135,8 @@ public:
     // Sem texto, fala nem histórico. Pode mudar de destino.
     bool pristine() const;
     void retarget(Id destination) { if (pristine()) active().destination = destination; }
+    // Leva o rascunho atual para outra janela, com o texto, a pedido da pessoa. Falso durante a gravação ou a entrega.
+    bool move(Id destination);
     // Apaga da memória, sem volta. O atual dá lugar ao vizinho. Recusado durante a gravação.
     bool discard(Id draft);
     // Encerra a gravação e as tarefas de todos os rascunhos. Os textos continuam.

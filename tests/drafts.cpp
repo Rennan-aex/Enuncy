@@ -665,6 +665,94 @@ bool deliver(bool tiny, bool moving) {
     return true;
 }
 
+// O botão da nota desfaz, sem tomar o foco, e o rascunho volta com o motivo quando não dá.
+bool withdraw(bool tiny) {
+    const auto front = CreateWindowExW(0, L"EDIT", L"", WS_POPUP | WS_VISIBLE, 0, 0, 200, 40, nullptr, nullptr, nullptr, nullptr);
+    desk::raise(front);
+    desk::Script target;
+    target.known = true;
+    Look look;
+    look.compact = tiny;
+    Rig d(false, look, +[] { return false; });
+    d.input.disable();
+    d.input.use_target(target);
+    d.clocked = true;
+    d.input.enable(nullptr, {});
+    const auto text = L"frase que volta";
+    const auto put = [&] {
+        d.press(Action::start);
+        d.press(Action::pause);
+        d.write(text);
+        d.press(Action::confirm);
+        return d.wait([&] { return !d.input.delivering() && (tiny ? d.editor.told() == L"Inserido" : d.editor.farewell() != nullptr); }, 4000);
+    };
+    for (const auto refused : {Barrier::none, Barrier::edited}) {
+        target.undo = refused;
+        CHECK(d.ready && put());
+        if (tiny) {
+            // No modo pequeno não há botão. A bandeja oferece a mesma ação.
+            CHECK(d.input.undoable() && d.input.withdraw(d.input.closed()));
+            d.show();
+        } else {
+            const auto notice = d.editor.farewell();
+            RECT r{};
+            GetClientRect(notice, &r);
+            d.click(notice, {r.right - 50, r.bottom / 2});
+            CHECK(d.asked.back() == Command::withdraw);
+        }
+        CHECK(d.wait([&] { return !d.input.delivering(); }) && target.undos == (refused == Barrier::none ? 1 : 2));
+        pump(500);
+        d.show();
+        CHECK(d.open() && !d.editor.farewell() && d.kept() == text && d.shown() == text && desk::facing == front && GetFocus() == front && !d.input.closed());
+        const auto scene = d.composer.compose(d.input);
+        CHECK(scene.editable && scene.refused == (refused != Barrier::none) && scene.card.has_value() == scene.refused);
+        d.press(Action::cancel);
+        pump(100);
+    }
+    // Sem como conferir, o botão volta a não existir.
+    target.known = false;
+    CHECK(put() && !d.input.undoable() && !d.input.withdraw(d.input.closed()));
+    DestroyWindow(front);
+    return true;
+}
+
+// Com outra janela em uso, o botão de texto leva o rascunho para lá. Só ele faz isso.
+bool elsewhere() {
+    for (const int width : {660, 380}) {
+        Look look;
+        look.width = width;
+        Rig d(false, look);
+        CHECK(d.ready && d.begin(L"uma frase"));
+        d.composer.strayed = [&] { return d.focus != d.input.draft().destination; };
+        const auto first = d.input.draft().destination;
+        const auto names = [&](const wchar_t* press) { return desk::names(desk::read(d.editor.window(), press)); };
+        d.show();
+        CHECK(d.editor.middle(Command::move).x < 0 && !has(names(nullptr), L"Usar este campo"));
+        d.focus = 77;
+        d.show();
+        pump(50);
+        CHECK(d.input.draft().destination == first && has(names(nullptr), L"Usar este campo como destino|"));
+        const auto at = d.editor.middle(Command::move), main = d.editor.middle(Command::main), confirm = d.editor.middle(Command::confirm);
+        RECT r{};
+        GetClientRect(d.editor.window(), &r);
+        // Na janela estreita, a dica tem uma linha só dela, acima dos botões.
+        CHECK(PtInRect(&r, at) && PtInRect(&r, confirm) && (width == 380 ? at.y < main.y : at.x < main.x));
+        d.click(at);
+        CHECK(d.asked.back() == Command::move && d.input.draft().destination == 77 && d.kept() == L"uma frase" && d.editor.middle(Command::move).x < 0);
+        // Pelo leitor de tela.
+        d.focus = 78;
+        d.show();
+        names(L"Usar este campo como destino");
+        CHECK(d.input.draft().destination == 78);
+        // Gravando, não.
+        d.press(Action::pause);
+        d.focus = 79;
+        d.show();
+        CHECK(d.input.draft().destination == 78 && d.editor.middle(Command::move).x < 0);
+    }
+    return true;
+}
+
 // As regras de largura aprovadas em E3. Os botões e a dica cabem, e nada sai da janela.
 bool widths() {
     int before = 0;
@@ -698,6 +786,6 @@ int wmain(int argc, wchar_t** argv) {
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     const bool passed = which == L"isolate" ? isolate() : which == L"queue" ? queue() : which == L"confirm" ? confirm() :
         which == L"review" ? review() : which == L"recover" ? recover() : which == L"memory" ? memory() :
-        which == L"limit" ? limit() : which == L"panel" ? panel() : which == L"offer" ? offer() : which == L"deliver" ? deliver(false, true) : which == L"deliver_still" ? deliver(false, false) : which == L"shrunk" ? deliver(true, true) : which == L"shrunk_still" ? deliver(true, false) : which == L"narrow" ? widths() : which == L"access" && access();
+        which == L"limit" ? limit() : which == L"panel" ? panel() : which == L"offer" ? offer() : which == L"deliver" ? deliver(false, true) : which == L"deliver_still" ? deliver(false, false) : which == L"shrunk" ? deliver(true, true) : which == L"shrunk_still" ? deliver(true, false) : which == L"withdraw" ? withdraw(false) : which == L"withdraw_small" ? withdraw(true) : which == L"elsewhere" ? elsewhere() : which == L"narrow" ? widths() : which == L"access" && access();
     return passed ? 0 : 1;
 }

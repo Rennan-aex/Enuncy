@@ -3,8 +3,8 @@
 
 namespace enuncy {
 // O caminho até o destino, nesta ordem. Um passo nunca se repete no mesmo pedido, então o passo identifica a resposta.
-// recheck é a validação feita de novo antes de enviar.
-enum class Step { check, write, verify, recheck, send };
+// recheck é a validação feita de novo antes de enviar. undo é o único passo de um pedido de desfazer.
+enum class Step { check, write, verify, recheck, send, undo };
 
 struct Reply {
     Id order = 0;
@@ -13,7 +13,7 @@ struct Reply {
     Barrier barrier = Barrier::none;
     // Só em verify. O que está no destino, no lugar em que o texto foi escrito e com \n nas quebras de linha.
     std::string found{};
-    // Só em write. A falha veio antes de qualquer tentativa, então nada foi escrito.
+    // Só em write e undo. A falha veio antes de qualquer tentativa, então nada foi escrito nem apagado.
     bool intact = false;
 };
 
@@ -26,6 +26,10 @@ public:
     virtual void end(Id) {}
     // Uma resposta pronta, para quem não responde dentro da chamada.
     virtual std::optional<Reply> take() { return {}; }
+    // O texto deste ditado, já conferido, ainda pode ser procurado e tirado de lá.
+    virtual bool undoable(Id) const { return false; }
+    // Esquece onde o último texto ficou.
+    virtual void forget() {}
 };
 
 // Conduz um pedido da sessão por vez, do começo ao fim. Nada é tentado de novo.
@@ -46,6 +50,9 @@ public:
     std::optional<Step> step() const { return order_ ? std::optional(step_) : std::nullopt; }
     // Como terminou o último pedido, inclusive uma recusa.
     const std::optional<Receipt>& last() const { return last_; }
+    // Vale uma vez, e nunca depois de um envio.
+    bool undoable(Id serial) const { return last_ && last_->outcome == Outcome::inserted && last_->sent == Sent::no && last_->act == Act::insert && target_.undoable(serial); }
+    void forget() { target_.forget(); }
 
 private:
     // Assume o pedido da sessão, se houver.

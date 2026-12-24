@@ -10,6 +10,11 @@
 #include <functional>
 #include <shlobj.h>
 #include <string_view>
+#include <uiautomation.h>
+#pragma warning(push)
+#pragma warning(disable : 4459)
+#include <wrl/implements.h>
+#pragma warning(pop)
 
 using namespace enuncy;
 #include <thread>
@@ -18,11 +23,110 @@ using namespace enuncy;
 
 namespace {
 // Os dois primeiros atendem mensagens diretas. pasted e other só recebem texto por colagem, como um navegador.
+// pasted diz o texto e as posições a quem pergunta, como um navegador. other só diz o texto.
 constexpr int single = 101, multi = 102, secret = 103, fixed = 104, pasted = 105, other = 106, brittle = 107;
-constexpr UINT focus = WM_APP + 1, mode = WM_APP + 2, paste = WM_APP + 3, grab = WM_APP + 4, answers = WM_APP + 5;
-enum Mode { normal, twice, swallow, cut, spaced, missing, nameless, later, unread };
+constexpr UINT focus = WM_APP + 1, mode = WM_APP + 2, paste = WM_APP + 3, grab = WM_APP + 4, answers = WM_APP + 5, erase = WM_APP + 6;
+enum Mode { normal, twice, swallow, cut, spaced, missing, nameless, later, unread, deaf, greedy };
+
+// O campo como um navegador o mostra: uma quebra é só \n, e um emoji vale um passo, embora ocupe duas letras.
+struct Range : Microsoft::WRL::RuntimeClass<Microsoft::WRL::RuntimeClassFlags<Microsoft::WRL::ClassicCom>, ITextRangeProvider> {
+    HWND window;
+    int begin, end;
+    Range(HWND field, int from, int to) : window(field), begin(from), end(to) {}
+    static std::wstring all(HWND window) {
+        std::wstring text(GetWindowTextLengthW(window) + 1, L'\0');
+        text.resize(GetWindowTextW(window, text.data(), static_cast<int>(text.size())));
+        return text;
+    }
+    // Do campo para a posição mostrada, e de volta.
+    static int shown(HWND window, int at) { const auto text = all(window).substr(0, at); return at - static_cast<int>(std::ranges::count(text, L'\r')); }
+    static int kept(HWND window, int at) {
+        const auto text = all(window);
+        int i = 0;
+        for (int seen = 0; i < static_cast<int>(text.size()) && (seen < at || (text[i] == L'\r' && seen < at)); ++i) if (text[i] != L'\r') ++seen;
+        return i;
+    }
+    static std::wstring view(HWND window) { auto text = all(window); std::erase(text, L'\r'); return text; }
+    int& point(TextPatternRangeEndpoint which) { return which == TextPatternRangeEndpoint_Start ? begin : end; }
+    STDMETHODIMP Clone(ITextRangeProvider** out) override { *out = Microsoft::WRL::Make<Range>(window, begin, end).Detach(); return S_OK; }
+    STDMETHODIMP Compare(ITextRangeProvider* with, BOOL* same) override { const auto* to = static_cast<Range*>(with); *same = begin == to->begin && end == to->end; return S_OK; }
+    STDMETHODIMP CompareEndpoints(TextPatternRangeEndpoint a, ITextRangeProvider* with, TextPatternRangeEndpoint b, int* order) override { *order = point(a) - static_cast<Range*>(with)->point(b); return S_OK; }
+    STDMETHODIMP GetText(int limit, BSTR* out) override {
+        const auto text = view(window);
+        const auto from = std::min<std::size_t>(begin, text.size());
+        auto part = text.substr(from, std::max(0, end - static_cast<int>(from)));
+        if (limit >= 0 && part.size() > static_cast<std::size_t>(limit)) part.resize(limit);
+        *out = SysAllocStringLen(part.data(), static_cast<UINT>(part.size()));
+        return S_OK;
+    }
+    STDMETHODIMP MoveEndpointByUnit(TextPatternRangeEndpoint which, TextUnit, int count, int* moved) override {
+        const auto text = view(window);
+        const int size = static_cast<int>(text.size());
+        auto& at = point(which);
+        *moved = 0;
+        for (; count > 0 && at < size; --count, ++*moved) at += IS_HIGH_SURROGATE(text[at]) && at + 1 < size ? 2 : 1;
+        for (; count < 0 && at > 0; ++count, --*moved) at -= at > 1 && IS_LOW_SURROGATE(text[at - 1]) ? 2 : 1;
+        if (begin > end) (which == TextPatternRangeEndpoint_Start ? end : begin) = at;
+        return S_OK;
+    }
+    STDMETHODIMP MoveEndpointByRange(TextPatternRangeEndpoint a, ITextRangeProvider* with, TextPatternRangeEndpoint b) override {
+        const int at = point(a) = static_cast<Range*>(with)->point(b);
+        if (begin > end) begin = end = at;
+        return S_OK;
+    }
+    STDMETHODIMP Select() override { CallWindowProcW(edit_of(), window, EM_SETSEL, kept(window, begin), kept(window, end)); return S_OK; }
+    STDMETHODIMP Move(TextUnit, int, int*) override { return E_NOTIMPL; }
+    STDMETHODIMP ExpandToEnclosingUnit(TextUnit) override { return E_NOTIMPL; }
+    STDMETHODIMP FindAttribute(TEXTATTRIBUTEID, VARIANT, BOOL, ITextRangeProvider**) override { return E_NOTIMPL; }
+    STDMETHODIMP FindText(BSTR, BOOL, BOOL, ITextRangeProvider**) override { return E_NOTIMPL; }
+    STDMETHODIMP GetAttributeValue(TEXTATTRIBUTEID, VARIANT*) override { return E_NOTIMPL; }
+    STDMETHODIMP GetBoundingRectangles(SAFEARRAY**) override { return E_NOTIMPL; }
+    STDMETHODIMP GetEnclosingElement(IRawElementProviderSimple**) override { return E_NOTIMPL; }
+    STDMETHODIMP AddToSelection() override { return E_NOTIMPL; }
+    STDMETHODIMP RemoveFromSelection() override { return E_NOTIMPL; }
+    STDMETHODIMP ScrollIntoView(BOOL) override { return E_NOTIMPL; }
+    STDMETHODIMP GetChildren(SAFEARRAY**) override { return E_NOTIMPL; }
+    static WNDPROC edit_of();
+};
+struct Field : Microsoft::WRL::RuntimeClass<Microsoft::WRL::RuntimeClassFlags<Microsoft::WRL::ClassicCom>, IRawElementProviderSimple, ITextProvider, IValueProvider> {
+    HWND window;
+    explicit Field(HWND field) : window(field) {}
+    STDMETHODIMP get_ProviderOptions(ProviderOptions* out) override { *out = static_cast<ProviderOptions>(ProviderOptions_ServerSideProvider | ProviderOptions_UseComThreading); return S_OK; }
+    STDMETHODIMP GetPatternProvider(PATTERNID id, IUnknown** out) override {
+        *out = id == UIA_TextPatternId ? static_cast<ITextProvider*>(this) : id == UIA_ValuePatternId ? static_cast<IUnknown*>(static_cast<IValueProvider*>(this)) : nullptr;
+        if (*out) AddRef();
+        return S_OK;
+    }
+    STDMETHODIMP GetPropertyValue(PROPERTYID id, VARIANT* out) override {
+        out->vt = VT_EMPTY;
+        const auto flag = [&](bool on) { out->vt = VT_BOOL; out->boolVal = on ? VARIANT_TRUE : VARIANT_FALSE; };
+        if (id == UIA_ControlTypePropertyId) { out->vt = VT_I4; out->lVal = UIA_EditControlTypeId; }
+        else if (id == UIA_IsPasswordPropertyId) flag(false);
+        else if (id == UIA_IsKeyboardFocusablePropertyId || id == UIA_IsEnabledPropertyId) flag(true);
+        else if (id == UIA_HasKeyboardFocusPropertyId) flag(GetFocus() == window);
+        return S_OK;
+    }
+    STDMETHODIMP get_HostRawElementProvider(IRawElementProviderSimple** out) override { return UiaHostProviderFromHwnd(window, out); }
+    STDMETHODIMP get_DocumentRange(ITextRangeProvider** out) override { *out = Microsoft::WRL::Make<Range>(window, 0, static_cast<int>(Range::view(window).size())).Detach(); return S_OK; }
+    STDMETHODIMP GetSelection(SAFEARRAY** out) override {
+        DWORD from = 0, to = 0;
+        CallWindowProcW(Range::edit_of(), window, EM_GETSEL, reinterpret_cast<WPARAM>(&from), reinterpret_cast<LPARAM>(&to));
+        const auto range = Microsoft::WRL::Make<Range>(window, Range::shown(window, from), Range::shown(window, to));
+        *out = SafeArrayCreateVector(VT_UNKNOWN, 0, 1);
+        LONG at = 0;
+        return SafeArrayPutElement(*out, &at, static_cast<IUnknown*>(range.Get()));
+    }
+    STDMETHODIMP GetVisibleRanges(SAFEARRAY** out) override { return GetSelection(out); }
+    STDMETHODIMP RangeFromChild(IRawElementProviderSimple*, ITextRangeProvider**) override { return E_NOTIMPL; }
+    STDMETHODIMP RangeFromPoint(UiaPoint, ITextRangeProvider**) override { return E_NOTIMPL; }
+    STDMETHODIMP get_SupportedTextSelection(SupportedTextSelection* out) override { *out = SupportedTextSelection_Single; return S_OK; }
+    STDMETHODIMP SetValue(LPCWSTR) override { return E_NOTIMPL; }
+    STDMETHODIMP get_Value(BSTR* out) override { *out = SysAllocString(Range::view(window).c_str()); return S_OK; }
+    STDMETHODIMP get_IsReadOnly(BOOL* out) override { *out = FALSE; return S_OK; }
+};
 
 WNDPROC edit = nullptr;
+WNDPROC Range::edit_of() { return edit; }
 int how = normal;
 std::wstring again;
 LRESULT CALLBACK odd(HWND window, UINT message, WPARAM w, LPARAM l) {
@@ -45,6 +149,18 @@ LRESULT CALLBACK odd(HWND window, UINT message, WPARAM w, LPARAM l) {
         for (int i = 0; i < (how == twice ? 2 : 1); ++i) CallWindowProcW(edit, window, EM_REPLACESEL, TRUE, reinterpret_cast<LPARAM>(text.c_str()));
         return 0;
     }
+    // Backspace, que apaga a seleção. Um campo pode ignorar a tecla ou apagar mais do que devia.
+    if (message == erase) {
+        if (how == greedy) CallWindowProcW(edit, window, EM_SETSEL, 0, -1);
+        // Sem seleção, a tecla apaga a letra anterior, como em qualquer campo.
+        DWORD from = 0, to = 0;
+        CallWindowProcW(edit, window, EM_GETSEL, reinterpret_cast<WPARAM>(&from), reinterpret_cast<LPARAM>(&to));
+        if (from == to && from) CallWindowProcW(edit, window, EM_SETSEL, from - 1, to);
+        if (how != deaf) CallWindowProcW(edit, window, EM_REPLACESEL, TRUE, reinterpret_cast<LPARAM>(L""));
+        return 0;
+    }
+    if (message == WM_GETOBJECT && static_cast<long>(l) == static_cast<long>(UiaRootObjectId) && GetDlgCtrlID(window) == pasted)
+        return UiaReturnRawElementProvider(window, w, l, Microsoft::WRL::Make<Field>(window).Get());
     if (message == WM_TIMER && w == 1) {
         KillTimer(window, 1);
         CallWindowProcW(edit, window, EM_REPLACESEL, TRUE, reinterpret_cast<LPARAM>(again.c_str()));
@@ -61,12 +177,13 @@ LRESULT CALLBACK procedure(HWND window, UINT message, WPARAM w, LPARAM l) {
     // Quantas vezes perguntaram se esta janela responde. Só quem devolve a área pergunta a ela, e não ao campo.
     case answers: { static int count = 0; if (w) return ++count; return std::exchange(count, 0); }
     case WM_NULL: SendMessageW(window, answers, 1, 0); return 0;
-    case paste: PostMessageW(GetFocus(), paste, 0, 0); return 1;
+    case paste: case erase: PostMessageW(GetFocus(), message, 0, 0); return 1;
     case WM_DESTROY: PostQuitMessage(0); return 0;
     }
     return DefWindowProcW(window, message, w, l);
 }
 int fields() {
+    CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     WNDCLASSW type{};
     GetClassInfoW(nullptr, L"EDIT", &type);
     edit = std::exchange(type.lpfnWndProc, odd);
@@ -154,6 +271,11 @@ BOOL WINAPI raise(HWND window) { ++raises; if (obeys) facing = window; return ob
 SHORT WINAPI key(int code) { return key_down && code == key_down ? static_cast<SHORT>(0x8000) : 0; }
 UINT WINAPI press(UINT count, LPINPUT keys, int) {
     ++sends;
+    // Para desfazer, só Backspace.
+    if (count == 2 && keys[0].ki.wVk == VK_BACK && keys[1].ki.wVk == VK_BACK && !keys[0].ki.dwFlags && keys[1].ki.dwFlags == KEYEVENTF_KEYUP) {
+        PostMessageW(facing, erase, 0, 0);
+        return count;
+    }
     // Só Ctrl+V, e as duas teclas soltas no fim.
     const bool good = count == 4 && keys[0].ki.wVk == VK_CONTROL && keys[1].ki.wVk == 'V' && keys[2].ki.wVk == 'V' && keys[3].ki.wVk == VK_CONTROL &&
         !keys[0].ki.dwFlags && !keys[1].ki.dwFlags && keys[2].ki.dwFlags == KEYEVENTF_KEYUP && keys[3].ki.dwFlags == KEYEVENTF_KEYUP;
@@ -216,6 +338,13 @@ struct Bench {
     }
     bool ends() { return until([&] { return !delivery.step() && !session.order(); }); }
     bool insert(std::wstring_view text, Act act = Act::insert) { start(text, act); return ends(); }
+    // Reabre o que acabou de ser inserido e tira de lá, como o botão faz.
+    bool undoable() const { return delivery.undoable(serial); }
+    bool undo() {
+        if (!undoable() || !session.reopen() || !session.withdraw()) return false;
+        delivery.poll(GetTickCount64());
+        return ends();
+    }
     bool result(Outcome outcome, Barrier barrier = Barrier::none) const {
         const auto& last = delivery.last();
         const bool ok = last && last->outcome == outcome && last->barrier == barrier && last->sent == Sent::no;
@@ -680,6 +809,254 @@ bool copy() {
     CHECK(bench.aim(pasted) && bench.insert(samples[0]) && bench.result(Outcome::inserted) && bench.returned() && same_content(before, keep_clipboard()));
     return true;
 }
+// O texto sai, o resto do campo fica igual, e o ditado volta como rascunho.
+bool undo() {
+    Bench bench;
+    CHECK(copy_formats(contents()[0]));
+    for (const int place : {multi, pasted}) for (const std::wstring around : {L"", L"antes 😀|depois", L"um dois\ntrês|\nquatro"}) for (const auto& text : samples) {
+        const auto cut = around.find(L'|');
+        auto whole = around;
+        if (cut != around.npos) whole.erase(cut, 1);
+        std::wstring lines;
+        for (const auto c : whole) { if (c == L'\n') lines += L'\r'; lines += c; }
+        bench.child.set(place, lines.c_str());
+        const auto at = cut == around.npos ? 0 : cut + std::count(whole.begin(), whole.begin() + cut, L'\n');
+        SendMessageW(bench.child.item(place), EM_SETSEL, at, at);
+        CHECK(bench.aim(place) && bench.insert(text) && bench.result(Outcome::inserted));
+        const auto full = bench.child.text(place);
+        CHECK(full != whole);
+        // A pessoa pode mover o cursor e escrever depois do trecho.
+        SendMessageW(bench.child.item(place), EM_SETSEL, 0, 1);
+        CHECK(bench.returned());
+        // Desfazer não passa pela área de transferência.
+        const auto sequence = GetClipboardSequenceNumber();
+        CHECK(bench.undo() && bench.result(Outcome::undone) && bench.child.text(place) == whole && GetClipboardSequenceNumber() == sequence);
+        CHECK(bench.session.current().editable == narrow(text) && !bench.session.current().delivered && !bench.session.closed());
+        // Uma vez só.
+        CHECK(!bench.undoable() && !bench.session.withdraw());
+        // E pode ser inserido de novo.
+        CHECK(bench.insert(text) && bench.result(Outcome::inserted) && bench.child.text(place) != whole);
+    }
+    CHECK(bench.returned());
+    // Só emojis, em que contar letras e contar passos dá diferente.
+    for (const int place : {multi, pasted}) {
+        bench.child.set(place, L"😀😀😀😀");
+        SendMessageW(bench.child.item(place), EM_SETSEL, 4, 4);
+        CHECK(bench.aim(place) && bench.insert(L"🎉🎉🎉") && bench.result(Outcome::inserted) && bench.undo() && bench.result(Outcome::undone) && bench.child.text(place) == L"😀😀😀😀");
+    }
+    // O que foi escrito depois do trecho continua lá.
+    for (const int place : {multi, pasted}) {
+        bench.child.set(place, L"");
+        CHECK(bench.aim(place) && bench.insert(samples[1]) && bench.result(Outcome::inserted));
+        const auto now = bench.child.text(place) + L" e mais";
+        bench.child.set(place, now.c_str());
+        CHECK(bench.undo() && bench.result(Outcome::undone) && bench.child.text(place) == L" e mais");
+    }
+    // Com outra janela na frente, a do destino volta, porque a pessoa pediu.
+    Child other_window;
+    CHECK(bench.aim(multi) && bench.insert(samples[0]) && bench.result(Outcome::inserted));
+    facing = other_window.window;
+    raises = 0;
+    CHECK(bench.undo() && bench.result(Outcome::undone) && raises == 1 && facing == bench.child.window && other_window.text(multi).empty());
+    CHECK(bench.returned());
+    std::printf("maior espera de quem chama: %.2f ms\n", bench.longest);
+    return true;
+}
+
+// Diferente, fora do lugar ou inalcançável: nada é apagado, e o motivo volta.
+bool kept() {
+    Bench bench({300, 300, 200, 400, 5000, 3000, 700, 100, 400});
+    CHECK(copy_formats(contents()[0]));
+    const auto put = [&](int place, const wchar_t* before = L"") {
+        bench.child.set(place, before);
+        SendMessageW(bench.child.item(place), EM_SETSEL, 1000, 1000);
+        return bench.aim(place) && bench.insert(L"um texto") && bench.result(Outcome::inserted);
+    };
+    const auto refused = [&](int place, Barrier barrier, std::wstring_view left) {
+        const int before = sends;
+        const bool ok = bench.undo() && bench.result(Outcome::refused, barrier) && sends == before && bench.child.text(place) == left;
+        return ok && bench.session.current().editable == "um texto" && bench.session.current().delivered;
+    };
+    for (const int place : {multi, pasted}) {
+        // Mudou por dentro, andou, saiu ou ganhou uma quebra.
+        for (const wchar_t* now : {L"um Texto", L"um  texto", L"xum texto", L"", L"um\r\n texto", L"um text", L"outra coisa qualquer"}) {
+            CHECK(put(place));
+            bench.child.set(place, now);
+            auto left = std::wstring(now);
+            std::erase(left, L'\r');
+            CHECK(refused(place, Barrier::edited, left));
+        }
+        // Continua lá, igual, mas em outro lugar. E outra cópia igual não serve.
+        CHECK(put(place, L"abc "));
+        bench.child.set(place, L"ab um texto");
+        CHECK(refused(place, Barrier::edited, L"ab um texto"));
+        // Outro campo da mesma janela, mesmo com o mesmo texto.
+        bench.child.set(other, L"um texto");
+        CHECK(put(place) && bench.child.ask(focus, other) && refused(place, Barrier::changed, L"um texto") && bench.child.text(other) == L"um texto");
+        CHECK(put(place) && bench.child.ask(focus, secret) && refused(place, Barrier::secret, L"um texto"));
+        // Tecla presa.
+        CHECK(put(place));
+        key_down = VK_SHIFT;
+        const bool held_back = refused(place, Barrier::held, L"um texto");
+        key_down = 0;
+        CHECK(held_back);
+        // O Windows não traz a janela.
+        CHECK(put(place));
+        facing = nullptr;
+        obeys = false;
+        const bool behind = refused(place, Barrier::behind, L"um texto");
+        obeys = true;
+        facing = bench.child.window;
+        CHECK(behind);
+        // Travado.
+        CHECK(put(place) && bench.undoable() && bench.session.reopen() && bench.session.withdraw());
+        bench.child.freeze(true);
+        const bool ended = bench.ends();
+        bench.child.freeze(false);
+        CHECK(ended && bench.result(Outcome::refused, Barrier::unresponsive) && bench.child.text(place) == L"um texto");
+        // Sobre uma seleção, apagar não devolveria o que saiu. O desfazer nem é oferecido.
+        for (const wchar_t* old : {L"antes velho", L"antes\r\n"}) {
+            bench.child.set(place, old);
+            SendMessageW(bench.child.item(place), EM_SETSEL, 5, 100);
+            CHECK(bench.aim(place) && bench.insert(L"um texto") && bench.result(Outcome::inserted) && !bench.undoable());
+        }
+    }
+    // A seleção da pessoa não muda quando o pedido para depois de marcar o trecho.
+    CHECK(put(multi));
+    SendMessageW(bench.child.item(multi), EM_SETSEL, 1, 3);
+    static std::atomic<bool> pressed;
+    pressed = false;
+    watching = [&](int) {
+        if (!pressed && LOWORD(SendMessageW(bench.child.item(multi), EM_GETSEL, 0, 0)) == 0) { pressed = true; key_down = VK_SHIFT; }
+    };
+    const bool stopped = refused(multi, Barrier::held, L"um texto");
+    watching = {};
+    key_down = 0;
+    CHECK(stopped && pressed && SendMessageW(bench.child.item(multi), EM_GETSEL, 0, 0) == MAKELRESULT(1, 3));
+    // A tecla não fez efeito, ou fez mais do que devia. Nunca vira desfeito.
+    for (const auto wrong : {deaf, greedy}) {
+        CHECK(bench.child.ask(mode, normal) && put(pasted, L"abc ") && bench.child.ask(mode, wrong));
+        CHECK(bench.undo() && bench.result(Outcome::uncertain, Barrier::unresponsive) && bench.session.current().editable == "um texto");
+        CHECK(bench.session.current().delivered && bench.session.current().delivered->outcome == Outcome::uncertain && !bench.session.withdraw());
+    }
+    CHECK(bench.child.ask(mode, normal));
+    // Copiado, sem conferência ou esquecido não se desfaz.
+    CHECK(bench.aim(multi));
+    bench.start(L"um texto", Act::copy);
+    CHECK(bench.result(Outcome::copied) && !bench.undoable());
+    CHECK(put(multi) && bench.undoable());
+    bench.delivery.forget();
+    CHECK(!bench.undoable());
+    // Fechado.
+    CHECK(put(multi) && bench.undoable());
+    bench.child.end();
+    CHECK(bench.undo() && bench.delivery.last()->outcome == Outcome::refused && bench.session.current().editable == "um texto");
+    return bench.returned();
+}
+
+// A janela ou o campo muda, ou o pedido é encerrado, em cada consulta da janela da frente. Só o trecho pode sair, e só dito como desfeito.
+bool raced(int way) {
+    static std::atomic<int> seen, reached, go;
+    static DWORD caller;
+    caller = GetCurrentThreadId();
+    Child elsewhere;
+    CHECK(elsewhere.window && elsewhere.ask(focus, pasted));
+    elsewhere.set(pasted, L"um texto");
+    int stayed = 0, gone = 0;
+    for (const int place : {multi, pasted}) for (int at = 1; at < 30; ++at) {
+        Bench bench({200, 200, 3000, 200, 5000, 3000, 300, 50, 200});
+        bench.child.set(place, L"fica ");
+        SendMessageW(bench.child.item(place), EM_SETSEL, 100, 100);
+        bench.child.set(other, L"fica um texto");
+        CHECK(copy_formats(contents()[0]) && bench.aim(place) && bench.insert(L"um texto") && bench.result(Outcome::inserted) && bench.returned());
+        CHECK(bench.undoable() && bench.session.reopen() && bench.session.withdraw());
+        seen = reached = go = 0;
+        watching = [&](int) {
+            if (GetCurrentThreadId() == caller || ++seen != at) return;
+            reached = 1;
+            if (way == 0) facing = elsewhere.window;
+            else if (way == 1) bench.child.ask(focus, other);
+            else while (!go) Sleep(1);
+        };
+        bench.delivery.poll(GetTickCount64());
+        CHECK(bench.until([&] { return reached || !bench.delivery.step(); }));
+        // Outra consulta pode chegar depois do fim. Ela não conta.
+        const bool within = reached && (way != 2 || bench.delivery.step());
+        if (way == 2 && within) bench.delivery.suspend(GetTickCount64());
+        go = 1;
+        CHECK(bench.ends());
+        for (int i = 0; i < 20; ++i) { bench.step(); Sleep(2); }
+        watching = {};
+        const auto left = bench.child.text(place);
+        const auto outcome = bench.delivery.last()->outcome;
+        CHECK(left == L"fica " || left == L"fica um texto");
+        if (outcome == Outcome::undone) CHECK(left == L"fica ");
+        if (outcome == Outcome::refused || (way == 2 && within)) CHECK(left == L"fica um texto");
+        CHECK(elsewhere.text(pasted) == L"um texto" && bench.child.text(other) == L"fica um texto" && bench.session.current().editable == "um texto");
+        ++(left == L"fica " ? gone : stayed);
+        if (!within) break;
+    }
+    std::printf("ficaram %d, sairam %d\n", stayed, gone);
+    return stayed > 4 && gone;
+}
+
+// Insere na janela dada e fica à espera do fim, para ser encerrado no meio.
+bool victim(HWND window) {
+    Bench bench;
+    facing = window;
+    const auto to = reinterpret_cast<Id>(window);
+    bench.session.create(to);
+    bench.session.focus_changed(to);
+    bench.places.follow(bench.serial = bench.session.current().serial, window, true);
+    CHECK(bench.until([&] { return bench.places.find(bench.serial)->checked; }));
+    bench.start(samples[0]);
+    std::puts("começou");
+    std::fflush(stdout);
+    return bench.ends() && bench.returned();
+}
+// Encerrado à força em qualquer ponto da entrega, o programa aberto de novo não escreve nada.
+bool killed() {
+    int before = 0, after = 0;
+    wchar_t path[1024]{};
+    GetModuleFileNameW(nullptr, path, ARRAYSIZE(path));
+    for (const int place : {multi, pasted}) for (int wait = 0; wait < 150; wait += 15) {
+        Child target;
+        CHECK(copy_formats(contents()[0]) && target.ask(focus, place));
+        SECURITY_ATTRIBUTES shared{sizeof(shared), nullptr, TRUE};
+        HANDLE read{}, write{};
+        CreatePipe(&read, &write, &shared, 0);
+        SetHandleInformation(read, HANDLE_FLAG_INHERIT, 0);
+        auto line = L"\"" + std::wstring(path) + L"\" victim " + std::to_wstring(reinterpret_cast<ULONG_PTR>(target.window));
+        STARTUPINFOW start{sizeof(start)};
+        start.dwFlags = STARTF_USESTDHANDLES;
+        start.hStdOutput = write;
+        start.hStdError = GetStdHandle(STD_ERROR_HANDLE);
+        PROCESS_INFORMATION info{};
+        CHECK(CreateProcessW(nullptr, line.data(), nullptr, nullptr, TRUE, 0, nullptr, nullptr, &start, &info));
+        CloseHandle(write);
+        char text[32]{};
+        DWORD size = 0;
+        const bool began = ReadFile(read, text, sizeof(text) - 1, &size, nullptr) && size;
+        Sleep(wait);
+        TerminateProcess(info.hProcess, 9);
+        WaitForSingleObject(info.hProcess, 5000);
+        CloseHandle(info.hThread);
+        CloseHandle(info.hProcess);
+        CloseHandle(read);
+        // O que já estava na fila do destino ainda chega.
+        Sleep(60);
+        const auto left = target.text(place);
+        CHECK(began && (left.empty() || left == samples[0]));
+        // Aberto de novo, com o mesmo campo em uso.
+        Bench next;
+        facing = target.window;
+        for (int i = 0; i < 60; ++i) { next.step(); Sleep(2); }
+        CHECK(!next.session.closed() && !next.session.order() && !next.delivery.last() && !next.undoable() && target.text(place) == left && !sends);
+        ++(left.empty() ? before : after);
+    }
+    std::printf("encerrado antes de escrever %d, depois %d\n", before, after);
+    return before && after;
+}
 } // namespace
 
 int wmain(int argc, wchar_t** argv) {
@@ -718,9 +1095,14 @@ int wmain(int argc, wchar_t** argv) {
     wchar_t own[128]{};
     GetUserObjectInformationW(GetProcessWindowStation(), UOI_NAME, own, sizeof(own), nullptr);
     if (!_wcsicmp(own, L"WinSta0")) return 4;
+    if (std::wstring_view(argv[1]) == L"victim") {
+        const bool ok = victim(reinterpret_cast<HWND>(static_cast<ULONG_PTR>(_wcstoui64(argv[2], nullptr, 10))));
+        TerminateProcess(GetCurrentProcess(), ok ? 0 : 1);
+    }
     const std::pair<std::wstring_view, bool (*)()> scenarios[] = {{L"matches", matches}, {L"message", message}, {L"paste", paste_path},
         {L"switched", switched}, {L"held", held}, {L"raised", raised}, {L"refused", refused}, {L"elevated", elevated}, {L"clipboard", clipboard},
-        {L"copied", copied}, {L"unnamed", unnamed}, {L"blind", blind}, {L"frozen", frozen}, {L"cancel", cancel}, {L"halted", halted}, {L"copy", copy}};
+        {L"copied", copied}, {L"unnamed", unnamed}, {L"blind", blind}, {L"frozen", frozen}, {L"cancel", cancel}, {L"halted", halted}, {L"copy", copy},
+        {L"undo", undo}, {L"kept", kept}, {L"raced_window", [] { return raced(0); }}, {L"raced_field", [] { return raced(1); }}, {L"raced_end", [] { return raced(2); }}, {L"killed", killed}};
     for (const auto& [key, scenario] : scenarios) if (key == argv[2]) {
         const bool ok = scenario();
         std::fflush(stdout);

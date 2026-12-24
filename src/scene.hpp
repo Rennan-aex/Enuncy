@@ -17,7 +17,8 @@ enum class Command : unsigned { none, main, confirm, retry, recover, undo, redo,
     // Copia o texto e tira o aviso da recusa. A janela copia antes de pedir.
     copy,
     // Os de baixo levam também qual rascunho, qual ditado encerrado ou qual destaque.
-    add, open, drop, reopen, restore };
+    // withdraw desfaz a última inserção, e move leva o rascunho para o campo em uso.
+    add, open, drop, reopen, restore, withdraw, move };
 
 struct Card {
     std::wstring title, body, button;
@@ -46,6 +47,7 @@ struct Note {
     bool attention = false;
     // Título do modo pequeno, quando o outro não cabe.
     std::wstring brief{};
+    Command command = Command::reopen;
     bool operator==(const Note&) const = default;
 };
 struct Consult {
@@ -104,8 +106,11 @@ struct Scene {
     // A dica pede atenção.
     bool warning = false;
     std::optional<Card> card;
-    // O cartão explica por que o texto não foi inserido.
+    // O cartão explica por que o texto não foi inserido, ou por que não foi desfeito.
     bool refused = false;
+    Act tried = Act::insert;
+    // O rascunho pode ir para o campo em uso, que não é o dele.
+    bool movable = false;
     // O que confirmar faz, e se este texto já foi ou pode ter ido para o destino.
     Act act = Act::insert;
     bool again = false;
@@ -157,6 +162,8 @@ public:
     Scene compose(Shortcuts& input);
     // Destino de um ditado, pelo número dele.
     std::function<Aim(Id serial)> place;
+    // A janela em uso não é a do ditado à vista.
+    std::function<bool()> strayed;
 
 private:
     void list(Shortcuts& input, Scene& scene) const;

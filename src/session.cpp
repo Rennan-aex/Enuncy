@@ -336,13 +336,38 @@ std::optional<SimulatedIntent> Session::finish() {
     return intent;
 }
 
+bool Session::move(Id destination) {
+    auto& d = active();
+    if (!destination || !editing()) return false;
+    revoke(d);
+    d.destination = destination;
+    // O que foi entregue ficou no outro lugar.
+    d.delivered.reset();
+    return true;
+}
+
+bool Session::withdraw() {
+    auto& d = active();
+    if (order_ || !editing() || !d.delivered || d.delivered->outcome != Outcome::inserted || d.delivered->sent != Sent::no) return false;
+    order_ = Order{++orders_, active_, d.destination, d.version, trimmed(d.document.text()), Act::undo, d.serial};
+    d.phase = Phase::delivering;
+    return true;
+}
+
 bool Session::settle(const Receipt& receipt) {
     if (!order_ || receipt.order != order_->number) return false;
     const auto id = order_->draft;
+    const bool undo = order_->act == Act::undo;
     order_.reset();
     auto& d = drafts_.at(id);
     d.phase = Phase::editing;
     if (receipt.outcome == Outcome::refused) return true;
+    if (undo) {
+        // O ditado volta a ser um rascunho comum. Sem confirmação, ele ainda pode estar lá.
+        if (receipt.outcome == Outcome::undone) d.delivered.reset();
+        else d.delivered->outcome = Outcome::uncertain;
+        return true;
+    }
     d.suggestion.clear();
     d.delivered = receipt;
     const auto version = d.version;

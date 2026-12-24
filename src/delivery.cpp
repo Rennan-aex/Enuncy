@@ -25,7 +25,8 @@ void Delivery::expire(Id now_ms) {
     switch (step_) {
     case Step::check: return finish(Outcome::refused, Sent::no, Barrier::unresponsive);
     case Step::write:
-    case Step::verify: return finish(Outcome::uncertain, Sent::no, Barrier::unresponsive);
+    case Step::verify:
+    case Step::undo: return finish(Outcome::uncertain, Sent::no, Barrier::unresponsive);
     case Step::recheck: return arrive(Sent::no, Barrier::unresponsive);
     case Step::send: return arrive(Sent::unsure, Barrier::unresponsive);
     }
@@ -33,7 +34,7 @@ void Delivery::expire(Id now_ms) {
 
 bool Delivery::take() {
     order_ = session_.order();
-    step_ = Step::check;
+    step_ = order_ && order_->act == Act::undo ? Step::undo : Step::check;
     hushed_ = false;
     return order_.has_value();
 }
@@ -43,7 +44,7 @@ void Delivery::poll(Id now_ms) {
     collect();
     expire(now_ms);
     if (order_ || !take()) return;
-    ask(Step::check, now_ms);
+    ask(step_, now_ms);
     collect();
 }
 
@@ -74,6 +75,9 @@ bool Delivery::answer(const Reply& reply, Id now_ms) {
     case Step::send:
         arrive(ready ? Sent::yes : Sent::unsure, reply.barrier);
         break;
+    case Step::undo:
+        finish(ready ? Outcome::undone : reply.intact ? Outcome::refused : Outcome::uncertain, Sent::no, reply.barrier);
+        break;
     }
     return true;
 }
@@ -91,8 +95,10 @@ bool Delivery::cancel(Id now_ms) {
 
 void Delivery::suspend(Id now_ms) {
     expire(now_ms);
-    if (!order_ && !take()) return;
-    if (step_ == Step::check) finish(Outcome::refused, Sent::no, Barrier::suspended);
+    const bool waiting = !order_;
+    if (waiting && !take()) return;
+    // Um pedido que ainda não começou não tocou em nada.
+    if (step_ == Step::check || waiting) finish(Outcome::refused, Sent::no, Barrier::suspended);
     else finish(Outcome::uncertain, step_ == Step::send ? Sent::unsure : Sent::no, Barrier::suspended);
 }
 } // namespace enuncy

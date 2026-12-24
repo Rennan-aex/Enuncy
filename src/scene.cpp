@@ -94,6 +94,23 @@ std::optional<Card> refusal_card(Barrier barrier, Act act, const std::wstring& p
     }
 }
 
+// Por que o texto continua no destino. O ditado já voltou como rascunho.
+Card undo_card(Barrier barrier, bool unsure, const std::wstring& program) {
+    const auto name = program.empty() ? std::wstring(L"programa") : program;
+    const auto card = [](const wchar_t* title, const std::wstring& body) { return Card{title, body, L"Copiar o texto", Command::copy}; };
+    if (unsure) return card(L"Desfazer não conferido", L"O texto pode ter saído do " + name + L". Olhe lá antes de repetir.");
+    const auto kept = [&](const std::wstring& why) { return card(L"Não deu para desfazer", why + L" Nada foi apagado lá."); };
+    switch (barrier) {
+    case Barrier::edited: return kept(L"O texto no " + name + L" mudou ou saiu do lugar.");
+    case Barrier::closed: return kept(L"O " + name + L" foi fechado.");
+    case Barrier::changed: case Barrier::secret: return kept(L"O cursor não está mais no mesmo campo.");
+    case Barrier::unresponsive: return kept(L"O " + name + L" não respondeu.");
+    case Barrier::behind: return kept(L"O " + name + L" não veio para a frente.");
+    case Barrier::held: return kept(L"Uma tecla ficou presa.");
+    default: return kept(L"O " + name + L" não deixou conferir o texto.");
+    }
+}
+
 // O que já se sabe antes de confirmar.
 const wchar_t* obstacle(const Aim& aim) {
     switch (aim.barrier) {
@@ -109,7 +126,12 @@ Note outcome_note(const Conclusion& done, const Aim& aim) {
     const auto text = widen(done.text);
     const auto at = aim.name.empty() ? std::wstring() : L" no " + aim.name;
     switch (done.receipt.outcome) {
-    case Outcome::inserted: return {Glyph::check, L"Inserido" + at, words(text), L""};
+    case Outcome::inserted: {
+        // Sem ter como conferir o trecho de novo, o botão não aparece.
+        Note note{Glyph::check, L"Inserido" + at, words(text), done.undoable ? L"Desfazer" : L""};
+        note.command = Command::withdraw;
+        return note;
+    }
     case Outcome::copied: return {Glyph::copy, L"Copiado, não inserido", L"Cole" + at + L" com Ctrl + V", L"Reabrir"};
     default: break;
     }
@@ -362,10 +384,11 @@ Scene Composer::compose(Shortcuts& input) {
     scene.act = now.delivering ? now.act : planned(scene.aim, document);
     const auto before = draft.delivered ? draft.delivered->outcome : Outcome::refused;
     scene.again = kept_text && scene.act == Act::insert && (before == Outcome::inserted || before == Outcome::uncertain);
-    const auto refusal = now.refused == Barrier::none ? std::nullopt : refusal_card(now.refused, scene.act, scene.aim.name);
+    const auto refusal = now.refused == Barrier::none ? std::nullopt : now.tried == Act::undo ? std::optional(undo_card(now.refused, now.unsure, scene.aim.name)) :
+        refusal_card(now.refused, scene.act, scene.aim.name);
     if (now.delivering) {
         scene.mood = Mood::delivering;
-        scene.hint = scene.act == Act::copy ? L"O texto já foi copiado" : L"Esc cancela";
+        scene.hint = scene.act == Act::copy ? L"O texto já foi copiado" : scene.act == Act::undo ? L"Conferindo o texto no destino" : L"Esc cancela";
         scene.tools = {};
     } else if (dictating) {
         scene.mood = now.opening ? Mood::opening : now.stopping ? Mood::transcribing : Mood::recording;
@@ -388,6 +411,7 @@ Scene Composer::compose(Shortcuts& input) {
         scene.hint = L"Seu texto está guardado";
         scene.card = refusal;
         scene.refused = true;
+        scene.tried = now.tried;
     } else if (draft.task && draft.task->engine == Engine::speech) {
         scene.mood = Mood::transcribing;
         scene.hint = now.limited ? L"Limite de dez minutos" : L"Seu texto já aparece aqui";
@@ -409,6 +433,13 @@ Scene Composer::compose(Shortcuts& input) {
             scene.hint = known;
             scene.warning = true;
         }
+    }
+    // Trocar o destino de um rascunho com conteúdo é sempre um pedido da pessoa. Um rascunho vazio muda sozinho.
+    if (scene.editable && !dictating && !input.pristine()) {
+        const bool lost = scene.aim.checked && (scene.aim.barrier == Barrier::changed || scene.aim.barrier == Barrier::closed || scene.aim.barrier == Barrier::unsupported);
+        const bool away = strayed && strayed();
+        scene.movable = lost || away;
+        if (away && !scene.warning && scene.mood != Mood::error && !scene.aim.name.empty()) scene.hint = L"Destino: " + scene.aim.name;
     }
     seconds_ = scene.seconds;
     return scene;

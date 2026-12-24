@@ -1,5 +1,6 @@
 #pragma once
 // Escreve o texto no destino do ditado, confere se ele chegou e devolve a área de transferência.
+// Também tira de lá o último texto conferido, se ele ainda estiver igual e no mesmo lugar.
 // Nunca aperta Enter, nunca envia e nunca tenta de novo.
 #include "clipboard.hpp"
 #include "delivery.hpp"
@@ -57,6 +58,9 @@ public:
     void ask(Step step, Order order) override;
     void end(Id order) override;
     std::optional<Reply> take() override;
+    // Falso se o texto entrou sobre uma seleção, porque apagar não devolveria o que estava nela.
+    bool undoable(Id serial) const override { return trace_ && trace_->serial == serial; }
+    void forget() override { trace_.reset(); }
     // Devolve a área de transferência quando for seguro.
     void tend(Id now_ms);
     // A área ainda está emprestada.
@@ -65,6 +69,13 @@ public:
     int abandoned() const { return abandoned_; }
 
 private:
+    // Onde ficou o último texto conferido, contado do começo do campo. Só o trecho é guardado, e nada do que está em volta.
+    struct Trace {
+        Id serial = 0;
+        std::size_t at = 0;
+        // Como o campo mostra o trecho, com as quebras de linha dele.
+        std::wstring part;
+    };
     struct Desk;
     struct Work;
     static void work(std::shared_ptr<Desk> desk, Hands hands, InsertionLimits limits, std::function<void()> wake);
@@ -85,6 +96,7 @@ private:
     Id waiting_ms_ = 0;
     bool raised_ = false;
     Id current_ = 0;
+    std::optional<Trace> trace_;
 
     // O caminho escolhido em check.
     bool paste_ = false;

@@ -30,6 +30,8 @@ struct Fake : Target {
         return static_cast<int>(std::count_if(calls.begin(), calls.end(), [&](const Call& c) {
             return c.step == step && (!order || c.order.number == order); }));
     }
+    // Saber onde o texto está não basta. O resultado também conta.
+    bool undoable(Id) const override { return true; }
     int writes() const { return count(Step::write); }
     int sends() const { return count(Step::send); }
 };
@@ -533,6 +535,78 @@ void suspend() {
 }
 
 // Quantas vezes cada fim aconteceu, para o sorteio não passar sem exercitar nada.
+// Desfazer é um pedido só, que nunca é repetido, e o ditado volta como rascunho aconteça o que acontecer.
+void undo() {
+    const auto again = [](Rig& r) {
+        r.write("texto");
+        r.confirm();
+        for (int i = 0; i < 3; ++i) { CHECK(r.d.answer(r.reply(), r.now)); }
+        CHECK(r.s.closed() && r.d.last()->outcome == Outcome::inserted && r.d.undoable(1) && !r.s.withdraw() && r.s.reopen());
+        r.target.calls.clear();
+        CHECK(r.s.withdraw() && !r.s.withdraw());
+        r.d.poll(r.now);
+        CHECK(r.d.step() == Step::undo && r.target.calls.size() == 1 && r.target.calls[0].order.text == "texto" && r.target.calls[0].order.act == Act::undo);
+        CHECK(!r.s.move(11) && !r.s.reopen() && !r.s.confirm(r.now));
+    };
+    const auto ended = [](Rig& r, Outcome outcome, Barrier barrier = Barrier::none) {
+        r.d.poll(r.now + 50 * limit);
+        CHECK(!r.d.step() && r.target.calls.size() == 1 && r.d.last()->outcome == outcome && r.d.last()->barrier == barrier && r.d.last()->sent == Sent::no);
+        CHECK(!r.s.closed() && r.s.current().editable == "texto" && !r.s.order());
+    };
+    { Rig r; again(r); CHECK(r.d.answer(r.reply(), r.now) && !r.d.answer(r.reply(), r.now)); ended(r, Outcome::undone); CHECK(!r.s.current().delivered && !r.s.withdraw()); }
+    for (const auto barrier : {Barrier::edited, Barrier::closed, Barrier::changed, Barrier::held, Barrier::unresponsive}) {
+        Rig r;
+        again(r);
+        auto reply = r.reply(barrier);
+        reply.intact = true;
+        CHECK(r.d.answer(reply, r.now));
+        ended(r, Outcome::refused, barrier);
+        CHECK(r.s.current().delivered->outcome == Outcome::inserted);
+    }
+    // Se a tentativa já começou, ninguém sabe se o texto saiu.
+    { Rig r; again(r); CHECK(r.d.answer(r.reply(Barrier::unresponsive), r.now)); ended(r, Outcome::uncertain, Barrier::unresponsive); CHECK(r.s.current().delivered->outcome == Outcome::uncertain && !r.s.withdraw()); }
+    { Rig r; again(r); CHECK(!r.d.cancel(r.now)); r.d.poll(r.now + limit); ended(r, Outcome::uncertain, Barrier::unresponsive); }
+    { Rig r; again(r); r.d.suspend(r.now); ended(r, Outcome::uncertain, Barrier::suspended); }
+    // Só depois de inserido e conferido, e nunca depois de um envio.
+    for (const int way : {0, 1, 2}) {
+        Rig r(way == 0 ? Act::copy : way == 1 ? Act::send : Act::insert);
+        r.write("texto");
+        r.confirm();
+        while (r.d.step()) {
+            auto reply = r.reply();
+            if (way == 2 && r.d.step() == Step::verify) reply.found.clear();
+            CHECK(r.d.answer(reply, r.now));
+        }
+        CHECK(!r.d.undoable(1) && r.s.reopen() && !r.s.withdraw());
+    }
+    // Suspender antes de o pedido sair não toca em nada.
+    Rig r;
+    r.write("texto");
+    r.confirm();
+    for (int i = 0; i < 3; ++i) CHECK(r.d.answer(r.reply(), r.now));
+    r.target.calls.clear();
+    CHECK(r.s.reopen() && r.s.withdraw());
+    r.d.suspend(r.now);
+    CHECK(r.target.calls.empty() && r.d.last()->outcome == Outcome::refused && r.d.last()->barrier == Barrier::suspended && r.s.current().delivered->outcome == Outcome::inserted);
+}
+
+// Só um pedido da pessoa muda o destino de um rascunho com texto.
+void moved() {
+    Rig r;
+    r.write("texto");
+    const auto serial = r.s.current().serial;
+    r.s.focus_changed(20);
+    CHECK(r.s.current().destination == 10 && !r.s.confirm(r.now));
+    r.d.poll(r.now);
+    CHECK(r.target.calls.empty() && !r.s.move(0) && r.s.move(20));
+    CHECK(r.s.current().serial == serial && r.s.current().destination == 20 && r.s.current().editable == "texto");
+    r.confirm();
+    CHECK(r.target.calls.size() == 1 && r.target.calls[0].order.destination == 20 && !r.s.move(10));
+    for (int i = 0; i < 3; ++i) CHECK(r.d.answer(r.reply(), r.now));
+    // Levado para outro lugar, o ditado já inserido não está lá ainda.
+    CHECK(r.s.reopen() && r.s.current().delivered && r.s.move(10) && !r.s.current().delivered && !r.s.withdraw());
+}
+
 int endings[4]{}, sends = 0;
 
 // O teste guarda o próprio registro do que deve existir e confere tudo a cada passo.
@@ -673,6 +747,8 @@ int main(int argc, char** argv) {
     else if (scenario == "text") text();
     else if (scenario == "reopen") reopen();
     else if (scenario == "suspend") suspend();
+    else if (scenario == "undo") undo();
+    else if (scenario == "moved") moved();
     else if (scenario == "random") many(argc, argv);
     else return 2;
 }

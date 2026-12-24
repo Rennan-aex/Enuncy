@@ -84,7 +84,7 @@ Destino, inserção e comando de voz pertencem a E. Palavra aprendida pertence a
 
 ## Destinos e envio (E3)
 
-**Aprovado por Rennan em 24/12/2026**, após três rodadas. O [complemento](fio-destinos.html) mostra só o que faltava para inserir, copiar e enviar. Vale a mesma regra de mudança, e ele também abre sem internet. Nada é inserido ou enviado de verdade. O botão **Copiar** usa a área de transferência. O programa já tem a inserção, a cópia quando não dá para inserir e os avisos delas, desde [E5](../plans/e0.md#resultado-de-e5). Escolher a ação, enviar e **Desfazer** no aviso ainda não existem.
+**Aprovado por Rennan em 24/12/2026**, após três rodadas. O [complemento](fio-destinos.html) mostra só o que faltava para inserir, copiar e enviar. Vale a mesma regra de mudança, e ele também abre sem internet. Nada é inserido ou enviado de verdade. O botão **Copiar** usa a área de transferência. O programa já tem a inserção, a cópia quando não dá para inserir e os avisos delas, desde [E5](../plans/e0.md#resultado-de-e5), e **Desfazer** no aviso, desde [E6](../plans/e0.md#resultado-de-e6). Escolher a ação e enviar ainda não existem.
 
 **Antes de confirmar**
 

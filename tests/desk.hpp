@@ -33,7 +33,10 @@ inline BOOL WINAPI raise(HWND window) { facing = window; SetFocus(window); retur
 
 // Um destino que responde o que o teste mandar, na atualização seguinte. Segurado, não responde.
 struct Script : Target {
-    Barrier check = Barrier::none, write = Barrier::none;
+    Barrier check = Barrier::none, write = Barrier::none, undo = Barrier::none;
+    bool known = false;
+    int undos = 0;
+    bool undoable(Id) const override { return known; }
     bool intact = true, seen = true, hold = false;
     std::vector<std::string> written;
     std::vector<Id> ended;
@@ -46,6 +49,7 @@ struct Script : Target {
             reply.intact = write != Barrier::none && intact;
             if (!reply.intact) written.push_back(order.text);
         }
+        if (step == Step::undo) { reply.barrier = undo; reply.intact = undo != Barrier::none && intact; ++undos; }
         if (step == Step::verify) reply.found = seen ? order.text : "";
         ready = std::move(reply);
     }
@@ -93,8 +97,10 @@ struct Desk {
             asked.push_back(command);
             if (command == Command::reopen) {
                 if (id == input.closed()) input.reopen();
-            } else if (generation != input.generation()) return;
+            } else if (command == Command::withdraw) input.withdraw(id);
+            else if (generation != input.generation()) return;
             else if (command == Command::add) input.add_draft(focus);
+            else if (command == Command::move) input.move(focus);
             else if (command == Command::restore) input.restore(id);
             else if (command == Command::open) input.open_draft(id);
             else input.drop_draft(id);
