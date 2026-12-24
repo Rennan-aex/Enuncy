@@ -82,6 +82,58 @@ Com as animações desligadas no Windows, tudo aparece direto no estado final.
 
 Destino, inserção e comando de voz pertencem a E. Palavra aprendida pertence a F e conquistas a G. Aqui está só a aparência.
 
+## Destinos e envio (E3)
+
+**Aprovado por Rennan em 24/12/2026**, após três rodadas. O [complemento](fio-destinos.html) mostra só o que faltava para inserir, copiar e enviar. Vale a mesma regra de mudança, e ele também abre sem internet. Nada é inserido ou enviado de verdade. O botão **Copiar** usa a área de transferência. O programa ainda não tem nada disto.
+
+**Antes de confirmar**
+
+O botão do Mouse 5 deixa de se chamar **Confirmar** e passa a dizer o que vai fazer.
+
+| Ação | Botão | Dica | Modo pequeno |
+| --- | --- | --- | --- |
+| Inserir | **Inserir**, com o sinal de certo | A de sempre | Sinal de certo |
+| Copiar | **Copiar**, com duas folhas | **Só copia. Não insere** | Duas folhas |
+| Inserir e enviar | **Inserir e enviar**, com um avião em bloco laranja de 36 × 34 | **Insere e aperta Enter**, ou a tecla escolhida | Avião em bloco laranja e a palavra **Enviar** |
+
+- **Já se sabe que não dá para inserir.** O botão vira **Copiar** e a dica explica em laranja, como **Campo não reconhecido. Vai copiar**. No modo pequeno aparece o triângulo. Depois de copiar, a nota diz **Copiado, não inserido** e oferece **Reabrir**.
+- **Texto longo** em um destino que cria anexos: **Longo. Pode virar anexo**. Se a ação for enviar, **Texto longo. Pode não enviar**.
+- **Ditado reaberto:** **Já inserido antes** ou **Pode já estar no destino**, e o botão diz **Inserir de novo**.
+
+**Escolher a ação.** **Destino** vira um botão, também em Alt + D. Ele abre uma lista de 372 de largura com as três ações e, no envio, as teclas Enter, Ctrl + Enter e Alt + Enter. A escolha vale para o programa ou site mostrado no título. Quando o envio não é seguro, a opção fica desligada e diz o motivo. Setas, Enter e Esc funcionam.
+
+**Animações da entrega**
+
+| Ação | O que acontece | Duração |
+| --- | --- | --- |
+| Inserir | O vermelho anda da esquerda para a direita, e as ondas somem atrás dele | 0,65 s. No pequeno, 0,9 s |
+| Inserir e enviar | O vermelho anda igual, mas as ondas **ficam**, todas vermelhas. Só depois elas descem e viram uma linha vermelha, que sai pela direita. As ondas nunca voltam ao cinza no meio | 0,65 s, 0,34 s e 0,56 s. No pequeno, a saída leva 0,72 s |
+| Copiar | O vermelho anda **da direita para a esquerda** e vai até o fim. A cópia vale desde o começo, e o aviso só chega depois da animação | 0,65 s. No pequeno, 0,9 s |
+
+No modo pequeno, **Inserindo**, **Enviando** e **Copiando** chegam letra por letra, com a animação das palavras ditadas. Cada letra espera a onda ou a linha sair daquele ponto. **Copiando** fica à direita, porque é por ali que a onda começa a sumir. As durações são da aparência: a escrita no destino não espera por elas.
+
+**Resultados**
+
+| Resultado | Nota |
+| --- | --- |
+| Inserido | A já aprovada, com **Desfazer** |
+| Copiado | **Copiado**, com a contagem e **Cole com Ctrl + V** |
+| Enviado | **Inserido e Enter enviado**, com o pedido de conferir se a mensagem saiu. Sem **Desfazer** |
+| Não conferido | **Não conferido no OpenCode**, com olho laranja, fio **ondulado** e **Reabrir** |
+| Possível anexo | **Pode ter virado anexo no Claude Code**, na mesma forma |
+| Inserido sem enviar | **Inserido, mas não enviado**, com triângulo e o motivo |
+| Envio incerto | **Enter sem confirmação**, com olho e o pedido de olhar antes de enviar de novo |
+
+Notas com olho ou triângulo ficam até a próxima ação. As outras somem em 7 s.
+
+**Recusas.** Usam o cartão de erro, com **Não inserido** no lugar de **Atenção**, e o texto continua visível. São oito: campo não reconhecido, senha, programa de administrador, quebra de linha no terminal, programa sem resposta, área de transferência que não pode ser devolvida, tecla presa e destino que mudou. No modo pequeno, só o triângulo.
+
+**Comandos de voz.** A chave fica no topo, ao lado da revisão, e começa desligada e riscada. Ligada, fica azul.
+
+**Janela estreita.** Até 600 de largura, saem os nomes das teclas. Até 520, a dica ganha uma linha própria, e saem do topo o tempo, a contagem e os botões Desfazer e Refazer, que continuam no teclado.
+
+**Cores novas.** Laranja sobre o preto dos botões e notas: `#ff9d52` no tema claro e `#be4100` no escuro. As demais são as já aprovadas.
+
 ## Conferência
 
 Feita no Edge, com um roteiro automático e leitura das telas. São 60 verificações de uso, todas aprovadas: gravar, pausar, revisar, restaurar, desfazer, ditar no cursor, confirmar uma vez, cancelar, reabrir, rascunhos, erros nos dois tamanhos, notas e revisão desligada. A janela coube em 1366 × 768 a 100% e 150% e em 1920 × 1080 a 100% e 200%. Nenhum erro e nenhuma requisição de rede.
@@ -93,6 +145,18 @@ Feita no Edge, com um roteiro automático e leitura das telas. São 60 verifica�
 | Azul | 4,7 | 6,2 |
 | Laranja | 4,5 | 6,7 |
 | Vermelho | **3,8** no fio e no cursor, 5,2 na palavra **Gravando** | 4,9 |
+
+**Complemento de E3.** Conferido no Edge em 24/12/2026, com 335 verificações sem falha: uso, teclado, sentido e fim das animações e encaixe de cada cena em 1366 × 768 a 100% e 150%, em 1920 × 1080 a 100% e 200% e com 500 e 380 de largura. Nenhum erro e nenhuma requisição de rede. Contraste calculado pelas cores, no pior fundo:
+
+| Contraste | Claro | Escuro |
+| --- | --- | --- |
+| Dica e destino | 5,2 | 6,5 |
+| Aviso em laranja | 4,6 | 7,2 |
+| Apoio da lista de ações | 5,4 | 6,1 |
+| Avião no bloco laranja, e ícone das notas | 8,7 | 4,8 |
+| Chave de voz ligada | 4,7 | 6,7 |
+
+Botões desligados ficam a 40% e não entram nessa conta. Leitor de tela, alto contraste e escala real só podem ser conferidos na janela do programa.
 
 **Decisões de 23/12/2026, antes da D4**
 
