@@ -22,6 +22,8 @@ public:
         // Trocados nos testes, que rodam em uma área sem janela da frente.
         decltype(&GetForegroundWindow) front = GetForegroundWindow;
         decltype(&SetForegroundWindow) raise = SetForegroundWindow;
+        // A pessoa pode desligar as animações do Windows. Aí o aviso vem na hora.
+        decltype(&windows_motion) motion = windows_motion;
     };
     struct Shot { Image image; POINT at{}; };
 

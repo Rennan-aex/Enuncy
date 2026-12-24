@@ -422,7 +422,7 @@ bool EditorWindow::create(const Look& look, Options options) {
     if (!window_ || !kit_.create() || !box_.create(window_, kit_.writing(), synced)) return false;
     root_ = new EditorRoot(this);
     root_->child(box_.provider(root_));
-    motion_ = windows_motion();
+    motion_ = options_.motion();
     recolor();
     // O primeiro ditado não pode esperar a placa de vídeo, então tudo fica pronto aqui.
     return !options.screen || surface_.create(window_);
@@ -455,7 +455,7 @@ void EditorWindow::theme(Theme value) {
 }
 // Escala, cores ou monitores mudaram.
 void EditorWindow::refresh() {
-    motion_ = windows_motion();
+    motion_ = options_.motion();
     recolor();
     adopt(scene_, false);
 }

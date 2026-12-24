@@ -28,7 +28,7 @@ std::wstring said(int packets) { return std::to_wstring(packets * 320) + L" "; }
 bool has(const std::wstring& text, std::wstring_view part) { return text.find(part) != text.npos; }
 
 struct Rig : Desk {
-    explicit Rig(bool voice = false, const Look& look = {}) : Desk(voice, {false, 96, desk::front, desk::raise}, look, true) {}
+    explicit Rig(bool voice = false, const Look& look = {}, decltype(&windows_motion) motion = windows_motion) : Desk(voice, {false, 96, desk::front, desk::raise, motion}, look, true) {}
     void ten() { for (int i = 0; i < 10; ++i) press(Action::confirm); }
     // Uma fala inteira, que segue para a transcrição.
     bool say(Action action, int packets) {
@@ -582,13 +582,14 @@ bool access() {
 }
 
 // A entrega vista pela janela: trava, animação, aviso e cartão. O foco nunca é tomado.
-bool deliver(bool tiny) {
+// Com e sem as animações do Windows, qualquer que seja a escolha neste computador.
+bool deliver(bool tiny, bool moving) {
     const auto front = CreateWindowExW(0, L"EDIT", L"", WS_POPUP | WS_VISIBLE, 0, 0, 200, 40, nullptr, nullptr, nullptr, nullptr);
     desk::raise(front);
     desk::Script target;
     Look look;
     look.compact = tiny;
-    Rig d(false, look);
+    Rig d(false, look, moving ? +[] { return true; } : +[] { return false; });
     d.input.disable();
     d.input.use_target(target);
     d.clocked = true;
@@ -636,11 +637,11 @@ bool deliver(bool tiny) {
     d.press(Action::confirm);
     const auto began = GetTickCount64();
     CHECK(d.wait([&] { return !d.input.delivering(); }) && target.written.size() == 1 && target.written[0] == enuncy::narrow(text));
-    CHECK(GetTickCount64() - began < 500 && d.open() && !d.editor.farewell());
+    if (moving) CHECK(GetTickCount64() - began < 500 && d.open() && !d.editor.farewell());
     const auto over = [&] { return tiny ? d.editor.told() == L"Inserido" : d.editor.farewell() != nullptr; };
     CHECK(d.wait(over, 4000));
     const auto lasted = GetTickCount64() - began;
-    CHECK(lasted >= 700 && lasted < 2500);
+    CHECK(moving ? lasted >= 700 && lasted < 2500 : lasted < 500);
     pump(400);
     // No modo pequeno, o resultado ocupa o lugar do fio.
     CHECK(d.open() == tiny && desk::facing == front && !d.input.situation().active);
@@ -658,7 +659,7 @@ bool deliver(bool tiny) {
     CHECK(start() && !d.editor.farewell());
     // Um ditado começado durante a animação aparece na hora, sem o aviso do anterior por cima.
     d.press(Action::confirm);
-    CHECK(d.wait([&] { return !d.input.delivering(); }) && d.open());
+    CHECK(d.wait([&] { return !d.input.delivering(); }) && d.open() == (moving || tiny));
     CHECK(start() && d.shown() == text && !d.editor.farewell());
     DestroyWindow(front);
     return true;
@@ -697,6 +698,6 @@ int wmain(int argc, wchar_t** argv) {
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     const bool passed = which == L"isolate" ? isolate() : which == L"queue" ? queue() : which == L"confirm" ? confirm() :
         which == L"review" ? review() : which == L"recover" ? recover() : which == L"memory" ? memory() :
-        which == L"limit" ? limit() : which == L"panel" ? panel() : which == L"offer" ? offer() : which == L"deliver" ? deliver(false) : which == L"shrunk" ? deliver(true) : which == L"narrow" ? widths() : which == L"access" && access();
+        which == L"limit" ? limit() : which == L"panel" ? panel() : which == L"offer" ? offer() : which == L"deliver" ? deliver(false, true) : which == L"deliver_still" ? deliver(false, false) : which == L"shrunk" ? deliver(true, true) : which == L"shrunk_still" ? deliver(true, false) : which == L"narrow" ? widths() : which == L"access" && access();
     return passed ? 0 : 1;
 }
