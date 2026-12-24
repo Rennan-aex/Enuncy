@@ -730,5 +730,7 @@ int main(int argc, char** argv) {
     const bool clean = until(exited) && device.closed() && !device.violations && !invalid && !uncovered;
     if (!clean) std::fprintf(stderr, "saída com processo, fonte ou texto fora de hora\n");
     for (const auto child : children) CloseHandle(child);
+    // A pasta espera os processos ao sair. Com identificadores já fechados, ela esperaria dez segundos à toa.
+    children.clear();
     return result || !driven || !clean;
 }
