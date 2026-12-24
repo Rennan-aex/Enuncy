@@ -6,6 +6,7 @@
 
 #include "capture.hpp"
 #include "destination.hpp"
+#include "insertion.hpp"
 #include "resources.hpp"
 
 #include <filesystem>
@@ -33,6 +34,9 @@ struct Shell {
     SpeechSetup speech{};
     // Prazos da consulta ao destino. Os testes dão folga, para um computador ocupado não parecer um programa travado.
     DestinationLimits aiming = {};
+    // Janela da frente, teclas e prazos de quem escreve no destino. A janela da frente é a de foreground.
+    Hands hands = {};
+    InsertionLimits inserting = {};
     // Tema, posição e tamanho da janela do editor. Vazio guarda só em memória.
     std::filesystem::path look{};
     // Só nos testes, para ver ou completar a cena antes de ela aparecer.

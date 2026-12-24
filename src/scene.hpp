@@ -10,10 +10,12 @@
 
 namespace enuncy {
 // O que a janela do editor mostra. Sem ligação com o Windows, para o teste montar cada estado.
-enum class Mood { idle, opening, recording, transcribing, reviewing, paused, error, done };
-enum class Glyph { none, mic, pause, check, cross, copy, undo, redo, plus, layers, mini, spark, warn, down, flag, star, book, calendar, voice };
+enum class Mood { idle, opening, recording, transcribing, reviewing, paused, error, done, delivering };
+enum class Glyph { none, mic, pause, check, cross, copy, undo, redo, plus, layers, mini, spark, warn, down, flag, star, book, calendar, voice, eye };
 // O que a pessoa pede pelos botões que já funcionam. O host decide se vale.
 enum class Command : unsigned { none, main, confirm, retry, recover, undo, redo, rules,
+    // Copia o texto e tira o aviso da recusa. A janela copia antes de pedir.
+    copy,
     // Os de baixo levam também qual rascunho, qual ditado encerrado ou qual destaque.
     add, open, drop, reopen, restore };
 
@@ -40,6 +42,10 @@ struct DraftEntry {
 struct Note {
     Glyph glyph = Glyph::none;
     std::wstring title, detail, button;
+    // Pede para olhar o destino. Fica até a próxima ação.
+    bool attention = false;
+    // Título do modo pequeno, quando o outro não cabe.
+    std::wstring brief{};
     bool operator==(const Note&) const = default;
 };
 struct Consult {
@@ -65,10 +71,18 @@ struct Aim {
     bool checked = false;
     // Falso quando só a janela foi reconhecida.
     bool field = false;
-    // Por que o texto não poderia ser escrito ali. A janela ainda não mostra, porque nada é inserido nem copiado sozinho.
+    // Por que o texto não poderia ser escrito ali.
     Barrier barrier = Barrier::none;
+    // Uma quebra de linha ali poderia executar um comando.
+    bool terminal = false;
+    // Letras a partir das quais o programa troca o texto por um anexo. Zero se não troca.
+    std::size_t longest = 0;
     bool operator==(const Aim&) const = default;
 };
+// O que confirmar faz com este texto. Só copia quando já se sabe que não dá para inserir.
+Act planned(const Aim& aim, std::wstring_view text);
+// Limite medido em E2, pelo arquivo do programa.
+std::size_t longest_paste(std::wstring_view program);
 
 struct Scene {
     Mood mood = Mood::idle;
@@ -87,7 +101,14 @@ struct Scene {
     // Segundos que faltam para o limite do trecho, só no fim.
     std::optional<unsigned> left;
     std::wstring hint;
+    // A dica pede atenção.
+    bool warning = false;
     std::optional<Card> card;
+    // O cartão explica por que o texto não foi inserido.
+    bool refused = false;
+    // O que confirmar faz, e se este texto já foi ou pode ter ido para o destino.
+    Act act = Act::insert;
+    bool again = false;
     // Muda a cada ditado novo, para recomeçar a linha do tempo.
     std::uint64_t dictation = 0;
     // Devolvido com cada pedido. O host recusa o que veio de uma cena antiga.
@@ -112,7 +133,7 @@ struct Scene {
     // O último ditado encerrado pode ser reaberto. O número muda a cada encerramento.
     Id closed = 0;
     std::wstring farewell;
-    // Destino do ditado à vista. Sem nome, a janela diz só que o texto não é inserido.
+    // Destino do ditado à vista.
     Aim aim;
     bool operator==(const Scene&) const = default;
 };

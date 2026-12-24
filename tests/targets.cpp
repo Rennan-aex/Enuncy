@@ -215,6 +215,8 @@ bool clipboard() {
 bool isolated(int argc, wchar_t** argv) {
     // Área de transferência própria: nesta estação, nada alcança a da pessoa.
     if (std::wstring_view(argv[1]) == L"clipboard") {
+        // A estação é a mesma dos testes de inserção.
+        WaitForSingleObject(CreateMutexW(nullptr, FALSE, L"Local\\Enuncy.D5.Area"), INFINITE);
         const auto station = CreateWindowStationW(nullptr, 0, GENERIC_ALL, nullptr);
         CHECK(station && SetProcessWindowStation(station));
     }

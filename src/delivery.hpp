@@ -13,6 +13,8 @@ struct Reply {
     Barrier barrier = Barrier::none;
     // Só em verify. O que está no destino, no lugar em que o texto foi escrito e com \n nas quebras de linha.
     std::string found{};
+    // Só em write. A falha veio antes de qualquer tentativa, então nada foi escrito.
+    bool intact = false;
 };
 
 // Quem alcança o outro programa. ask não espera: a resposta volta por Delivery::answer, na thread da sessão.
@@ -20,6 +22,10 @@ class Target {
 public:
     virtual ~Target() = default;
     virtual void ask(Step step, Order order) = 0;
+    // O pedido terminou, com ou sem resposta. Nada dele pode ser escrito daqui em diante.
+    virtual void end(Id) {}
+    // Uma resposta pronta, para quem não responde dentro da chamada.
+    virtual std::optional<Reply> take() { return {}; }
 };
 
 // Conduz um pedido da sessão por vez, do começo ao fim. Nada é tentado de novo.
@@ -28,7 +34,7 @@ class Delivery {
 public:
     // limit_ms é o prazo de cada passo.
     Delivery(Session& session, Target& target, Id limit_ms) : session_(session), target_(target), limit_ms_(limit_ms) {}
-    // Começa o pedido que estiver na sessão e encerra um passo vencido.
+    // Recolhe as respostas prontas, encerra um passo vencido e começa o pedido que estiver na sessão.
     void poll(Id now_ms);
     // Falso se a resposta for repetida, atrasada ou de outro pedido.
     bool answer(const Reply& reply, Id now_ms);

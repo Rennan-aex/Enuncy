@@ -36,7 +36,10 @@ struct Segment {
 // O que fazer com o texto confirmado.
 enum class Act { copy, insert, send };
 // Por que a entrega parou. As primeiras vêm do destino.
-enum class Barrier { none, closed, changed, secret, elevated, unsupported, unresponsive, cancelled, suspended };
+enum class Barrier { none, closed, changed, secret, elevated, unsupported, unresponsive, cancelled, suspended,
+    // O Windows não trouxe o destino para a frente. Uma tecla continuou presa. Quebra de linha em um terminal.
+    // A área de transferência não pode ser usada sem perder o que estava nela.
+    behind, held, breaks, clipboard };
 // refused: nada foi escrito. uncertain: pode ter sido, e ninguém confirmou.
 enum class Outcome { refused, uncertain, inserted, copied };
 // unsure: a tecla foi pedida, e o destino não respondeu.
@@ -47,6 +50,8 @@ struct Order {
     Id number = 0, draft = 0, destination = 0, version = 0;
     std::string text;
     Act act = Act::insert;
+    // O ditado, que tem o destino memorizado.
+    Id serial = 0;
 };
 
 // Como um pedido terminou.

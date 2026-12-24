@@ -17,6 +17,8 @@ constexpr UINT callback = WM_APP + 1;
 constexpr UINT shortcut = WM_APP + 2;
 // Botão da janela do editor. wParam traz o pedido e lParam a geração da cena.
 constexpr UINT request = WM_APP + 3;
+// O destino respondeu.
+constexpr UINT delivered = WM_APP + 4;
 constexpr UINT toggle = 1, quit = 2, startup = 3, pause = 4, unload = 5, discard = 6, recover = 7, preview = 8;
 constexpr UINT themes = 9;
 constexpr UINT reopen = 12, erase = 13, drafts = 14;
@@ -27,6 +29,7 @@ const wchar_t* explain(Refusal refusal) {
     case Refusal::crowded: return L"Limite de cinco rascunhos. Descarte um";
     case Refusal::elsewhere: return L"Clique no texto para continuar este rascunho aqui";
     case Refusal::waiting: return L"Aguarde a transcrição para voltar a falar";
+    case Refusal::cancelled: return L"Cancelado. Nada foi inserido";
     case Refusal::unresolved: return L"Resolva antes os trechos sem texto dos outros rascunhos";
     default: return nullptr;
     }
@@ -67,9 +70,15 @@ struct Host {
     LookFile look{};
     // Onde cada ditado começou. Só existe com a janela do editor.
     std::unique_ptr<Destinations> destinations{};
+    // Quem escreve no destino. Usa destinations e editor, então sai antes deles.
+    std::unique_ptr<Insertion> insertion{};
 
     bool local() const { return !shell.speech.model.empty(); }
     std::wstring title() const { return L"Enuncy LOCAL | " + shell.speech.model + L" | nada é enviado"; }
+    Aim aim(Id serial) const {
+        const auto* at = destinations ? destinations->find(serial) : nullptr;
+        return at ? Aim{at->name, at->checked, !at->field.empty(), at->barrier, at->terminal, longest_paste(at->program)} : Aim{};
+    }
 
     // Falso quando o usuário pode não estar vendo o estado do microfone.
     bool display() {
@@ -127,7 +136,10 @@ struct Host {
         std::vector<Id> alive{active ? draft.serial : 0, input.closed_serial()};
         for (const auto& kept : input.drafts()) alive.push_back(kept.serial);
         destinations->keep(alive);
-        destinations->poll(active ? draft.serial : 0, GetTickCount64());
+        // Durante a entrega, só ela pergunta ao destino.
+        destinations->poll(active && !input.delivering() ? draft.serial : 0, GetTickCount64());
+        if (active) input.deliver(planned(aim(draft.serial), draft.document.text()));
+        if (insertion) insertion->tend(GetTickCount64());
     }
     void execute(Action action) {
         const auto dictating = [&] { return input.draft().phase == Phase::dictating; };
@@ -140,7 +152,7 @@ struct Host {
     void update_worker() {
         const bool monitor = input.maintain(GetTickCount64());
         follow();
-        const bool soon = input.busy() || (destinations && destinations->busy());
+        const bool soon = input.busy() || (destinations && destinations->busy()) || (insertion && insertion->lending());
         // Com um ditado aberto, o destino continua sendo conferido.
         const bool later = monitor || (destinations && input.situation().active);
         if (!soon && !later) KillTimer(icon.hWnd, 1);
@@ -181,6 +193,11 @@ struct Host {
         if (generation != input.generation() || menu_open || !input.situation().active) return;
         if (command == Command::undo || command == Command::redo) {
             if (command == Command::undo ? input.undo() : input.redo()) update_worker();
+            return;
+        }
+        if (command == Command::copy) {
+            input.excuse();
+            update_worker();
             return;
         }
         if (command == Command::rules) {
@@ -405,6 +422,11 @@ LRESULT CALLBACK dispatch(HWND window, UINT message, WPARAM w, LPARAM l) {
             else host->obey(command, static_cast<unsigned>(l));
             return 0;
         }
+        if (message == delivered) {
+            if (host->input.delivering()) host->input.poll(host->focus());
+            host->update_worker();
+            return 0;
+        }
         if (message == WM_TIMER && w == 1) {
             // Sem indicador, uma retomada que espera a drenagem não abre a fonte.
             if (host->input.resuming() && !host->display()) host->input.stay();
@@ -474,9 +496,15 @@ int serve(Host& host, HINSTANCE module) {
                 PostMessageW(window, request, static_cast<WPARAM>(command) | static_cast<WPARAM>(id) << 8, generation);
             };
             host.destinations = std::make_unique<Destinations>(host.shell.foreground, host.shell.aiming);
-            host.composer.place = [&host](Id serial) {
-                const auto* at = host.destinations->find(serial);
-                return at ? Aim{at->name, at->checked, !at->field.empty(), at->barrier} : Aim{};
+            host.composer.place = [&host](Id serial) { return host.aim(serial); };
+            auto hands = host.shell.hands;
+            hands.front = host.shell.foreground;
+            host.insertion = std::make_unique<Insertion>(hands, host.shell.inserting, [window] { PostMessageW(window, delivered, 0, 0); });
+            host.insertion->where = [&host](Id serial) { return host.destinations->find(serial); };
+            host.insertion->editor = [&host] { return host.editor->window(); };
+            // O botão passa a oferecer a cópia sem esperar a próxima conferência.
+            host.input.declined = [&host](Id serial, Barrier barrier) {
+                if (planned({.checked = true, .barrier = barrier}, L"") == Act::copy) host.destinations->report(serial, barrier);
             };
             host.editor->edit = [&host](Range range, std::wstring_view text, bool typed) {
                 if (!host.input.replace(range, text, typed)) return false;
@@ -500,6 +528,7 @@ int serve(Host& host, HINSTANCE module) {
             host.input.use_workers(host.shell.test_profile && (!host.local() || host.shell.speech.review.present), host.shell.source != nullptr);
             // Sem a janela do editor não há como reabrir, então nada é guardado.
             host.input.use_drafts(host.editor != nullptr);
+            if (host.insertion) host.input.use_target(*host.insertion);
             if (host.editor) host.input.use_rules(host.editor->look().review);
             if (host.shell.source) host.input.use_source(host.shell.source, {}, host.shell.warm);
             host.input.use_preview(host.shell.preview);
@@ -526,6 +555,7 @@ int serve(Host& host, HINSTANCE module) {
     receiver = nullptr;
     if (hook) UnhookWindowsHookEx(hook);
     host.input.disable();
+    host.insertion.reset();
     host.destinations.reset();
     if (host.editor) host.editor.reset();
     else if (host.indicator) DestroyWindow(host.indicator);

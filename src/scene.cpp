@@ -66,6 +66,58 @@ Card retained_card(const Situation& now) {
     return {L"Um trecho não foi transcrito", (seconds == 1 ? L"Falta 1 segundo" : L"Faltam " + std::to_wstring(seconds) + L" segundos") +
         L" da sua fala." + reason + L" O áudio ainda está na memória.", L"Repetir trecho", Command::retry};
 }
+std::wstring words(std::wstring_view text) {
+    const auto count = count_words(text);
+    return count == 1 ? L"1 palavra" : std::to_wstring(count) + L" palavras";
+}
+
+// Por que nada foi escrito. O texto continua na janela.
+std::optional<Card> refusal_card(Barrier barrier, Act act, const std::wstring& program) {
+    const auto name = program.empty() ? std::wstring(L"programa") : program;
+    const auto copy = [](const wchar_t* title, std::wstring body, const wchar_t* button = L"Copiar o texto") { return Card{title, std::move(body), button, Command::copy}; };
+    const auto again = [](std::wstring title, const wchar_t* body) { return Card{std::move(title), body, L"Tentar de novo", Command::confirm}; };
+    if (act == Act::copy && barrier == Barrier::clipboard)
+        return again(L"Não foi possível copiar", L"Outro programa está usando a área de transferência. Tente de novo.");
+    switch (barrier) {
+    case Barrier::closed: return copy(L"A janela de destino mudou", L"O " + name + L" foi fechado. Escolha outro campo ou copie o texto, que está guardado.");
+    case Barrier::changed: return copy(L"A janela de destino mudou", L"O cursor não está mais no mesmo campo. Volte a ele ou copie o texto, que está guardado.");
+    case Barrier::secret: return copy(L"Campo de senha", L"O Enuncy não lê nem escreve em senhas. Seu texto está guardado aqui.");
+    case Barrier::elevated: return copy(L"Programa aberto como administrador", L"O Windows não deixa o Enuncy escrever nele. Copie e cole você.");
+    case Barrier::unsupported: return copy(L"Campo não reconhecido", L"O " + name + L" ainda não informou onde está o cursor. Copie e cole no campo.");
+    case Barrier::unresponsive: return again(L"O " + name + L" não respondeu", L"Nada foi inserido. Espere o programa voltar e tente de novo.");
+    case Barrier::behind: return again(L"O destino não veio para a frente", L"Nada foi inserido. Clique no campo e tente de novo.");
+    case Barrier::held: return again(L"Uma tecla ficou presa", L"Solte Ctrl, Shift, Alt e Windows. Nada foi inserido.");
+    case Barrier::breaks: return copy(L"Quebra de linha no terminal", L"Ela poderia executar um comando. Deixe tudo em uma linha ou copie o texto.");
+    case Barrier::clipboard: return copy(L"Inserir apagaria o que você copiou", L"O item copiado antes não pode ser guardado e devolvido.", L"Copiar mesmo assim");
+    // Cancelar foi escolha da pessoa, e o repouso não pede nada a ela.
+    default: return {};
+    }
+}
+
+// O que já se sabe antes de confirmar.
+const wchar_t* obstacle(const Aim& aim) {
+    switch (aim.barrier) {
+    case Barrier::secret: return L"Campo de senha. Vai copiar";
+    case Barrier::elevated: return L"Administrador. Vai copiar";
+    case Barrier::unsupported: return L"Campo não reconhecido. Vai copiar";
+    case Barrier::changed: case Barrier::closed: return L"O destino mudou. Vai copiar";
+    default: return L"Tem quebra de linha. Vai copiar";
+    }
+}
+
+Note outcome_note(const Conclusion& done, const Aim& aim) {
+    const auto text = widen(done.text);
+    const auto at = aim.name.empty() ? std::wstring() : L" no " + aim.name;
+    switch (done.receipt.outcome) {
+    case Outcome::inserted: return {Glyph::check, L"Inserido" + at, words(text), L""};
+    case Outcome::copied: return {Glyph::copy, L"Copiado, não inserido", L"Cole" + at + L" com Ctrl + V", L"Reabrir"};
+    default: break;
+    }
+    if (aim.longest && text.size() > aim.longest)
+        return {Glyph::eye, L"Pode ter virado anexo" + at, L"Textos longos entram assim. Olhe antes de repetir", L"Reabrir", true, L"Pode ser anexo. Olhe lá"};
+    return {Glyph::eye, L"Não conferido" + at, L"O texto pode ter entrado. Olhe antes de repetir", L"Reabrir", true, L"Não conferido. Olhe lá"};
+}
+
 // O texto direto continua pronto. O aviso não pede nada à pessoa.
 const wchar_t* unrevised(Failure why) {
     switch (why) {
@@ -110,6 +162,19 @@ std::wstring excerpt(const Scene& scene, Range shown) {
     }
     if (from < shown.end) text.append(scene.text, from, shown.end - from);
     return text;
+}
+
+Act planned(const Aim& aim, std::wstring_view text) {
+    // Sem a consulta terminada, nada se sabe. A entrega confere de qualquer jeito.
+    switch (aim.checked ? aim.barrier : Barrier::none) {
+    case Barrier::closed: case Barrier::changed: case Barrier::secret: case Barrier::elevated: case Barrier::unsupported: return Act::copy;
+    // Um programa ocupado pode voltar a tempo. A entrega confere de novo.
+    default: return aim.terminal && clean(text).find(L'\n') != std::wstring::npos ? Act::copy : Act::insert;
+    }
+}
+std::size_t longest_paste(std::wstring_view program) {
+    const auto is = [&](std::wstring_view name) { return program.size() == name.size() && !_wcsnicmp(program.data(), name.data(), name.size()); };
+    return is(L"Codex") || is(L"ChatGPT") ? 4200 : is(L"Claude") ? 1800 : 0;
 }
 
 std::size_t count_words(std::wstring_view text) {
@@ -191,13 +256,13 @@ Scene Composer::compose(Shortcuts& input) {
                               L"Um dos atalhos do ditado está ocupado. Feche o outro programa e retome os atalhos na bandeja.", L"", Command::none};
             scene.dictation = dictation_;
             scene.fleeting = 8000;
-        } else if (active_ && input.confirmations() != confirmations_) {
+        } else if (active_ && input.confirmations() != confirmations_ && !input.conclusion()) {
             // Uma vez só. A janela mostra o texto confirmado por um instante e sai.
             scene.mood = Mood::done;
             scene.text = widen(input.take_confirmed());
             scene.seconds = seconds_;
             scene.dictation = dictation_;
-            scene.hint = L"Texto confirmado. Ainda sem inserção";
+            scene.hint = L"Texto confirmado";
             scene.fleeting = 2200;
         } else {
             scene.rest = true;
@@ -205,6 +270,8 @@ Scene Composer::compose(Shortcuts& input) {
         active_ = false;
         scene.closed = input.closed();
         if (scene.closed) scene.farewell = input.closed_confirmed() ? L"Confirmado" : L"Ditado cancelado";
+        if (const auto& done = input.conclusion(); done && done->closed == scene.closed && scene.rest)
+            scene.note = outcome_note(*done, place ? place(done->serial) : Aim{});
         list(input, scene);
         return scene;
     }
@@ -292,10 +359,19 @@ Scene Composer::compose(Shortcuts& input) {
     scene.seconds = static_cast<unsigned>(spoken / 1000);
 
     const bool kept_text = !std::all_of(document.begin(), document.end(), space);
-    if (dictating) {
+    scene.act = now.delivering ? now.act : planned(scene.aim, document);
+    const auto before = draft.delivered ? draft.delivered->outcome : Outcome::refused;
+    scene.again = kept_text && scene.act == Act::insert && (before == Outcome::inserted || before == Outcome::uncertain);
+    const auto refusal = now.refused == Barrier::none ? std::nullopt : refusal_card(now.refused, scene.act, scene.aim.name);
+    if (now.delivering) {
+        scene.mood = Mood::delivering;
+        scene.hint = scene.act == Act::copy ? L"O texto já foi copiado" : L"Esc cancela";
+        scene.tools = {};
+    } else if (dictating) {
         scene.mood = now.opening ? Mood::opening : now.stopping ? Mood::transcribing : Mood::recording;
         scene.hint = now.opening ? L"Espere \"Gravando\" para falar" : now.stopping ? L"Seu texto já aparece aqui" :
-            now.retained || now.silent || now.failure != Failure::none ? L"Confira o trecho anterior ao pausar" : L"Mouse 4 pausa. Mouse 5 confirma";
+            now.retained || now.silent || now.failure != Failure::none ? L"Confira o trecho anterior ao pausar" :
+            scene.act == Act::copy ? L"Mouse 4 pausa. Mouse 5 copia" : L"Mouse 4 pausa. Mouse 5 insere";
         if (scene.mood != Mood::recording) scene.level = 0;
     } else if (now.retained || now.capture != CaptureError::none || now.failure != Failure::none || now.silent) {
         scene.mood = Mood::error;
@@ -307,6 +383,11 @@ Scene Composer::compose(Shortcuts& input) {
         else scene.card = Card{L"Nenhuma fala detectada", L"O áudio deste trecho ainda está na memória. Se você falou, transcreva sem o detector.",
                                L"Transcrever assim mesmo", Command::recover};
         if (!kept_text) scene.hint = L"Retome ou cancele com Esc";
+    } else if (refusal) {
+        scene.mood = Mood::error;
+        scene.hint = L"Seu texto está guardado";
+        scene.card = refusal;
+        scene.refused = true;
     } else if (draft.task && draft.task->engine == Engine::speech) {
         scene.mood = Mood::transcribing;
         scene.hint = now.limited ? L"Limite de dez minutos" : L"Seu texto já aparece aqui";
@@ -318,6 +399,16 @@ Scene Composer::compose(Shortcuts& input) {
         scene.hint = now.limited ? L"Limite de dez minutos. Confira e retome" : unrevised(now.waived);
     } else {
         scene.hint = L"Mouse 4 para falar";
+    }
+    // O que se sabe antes de confirmar vale mais do que a dica de sempre.
+    if (scene.mood == Mood::recording || ((scene.mood == Mood::transcribing || scene.mood == Mood::reviewing || scene.mood == Mood::paused) && kept_text)) {
+        const wchar_t* known = scene.act == Act::copy ? obstacle(scene.aim) :
+            scene.again ? before == Outcome::inserted ? L"Já inserido antes" : L"Pode já estar no destino" :
+            scene.aim.longest && document.size() > scene.aim.longest ? L"Longo. Pode virar anexo" : nullptr;
+        if (known) {
+            scene.hint = known;
+            scene.warning = true;
+        }
     }
     seconds_ = scene.seconds;
     return scene;

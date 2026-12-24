@@ -1,4 +1,5 @@
 #pragma once
+#include "delivery.hpp"
 #include "scheduler.hpp"
 #include "resources.hpp"
 #include "settings.hpp"
@@ -31,10 +32,25 @@ struct Situation {
     bool retained = false;
     // Início do trecho em gravação.
     Id begin_ms = 0;
+    // O texto está indo para o destino, ou sendo copiado. act diz qual dos dois.
+    bool delivering = false;
+    Act act = Act::insert;
+    // Por que a última entrega não aconteceu. Some quando o texto muda ou em outra tentativa.
+    Barrier refused = Barrier::none;
 };
 
+// Como terminou a última entrega, para o aviso que fica depois da janela.
+struct Conclusion {
+    Receipt receipt;
+    // O ditado, e o número com que ele pode ser reaberto.
+    Id serial = 0, closed = 0;
+    std::string text;
+};
+// Passar disto é defeito. Os prazos de cada passo são do destino.
+constexpr Id delivery_limit = 10000;
+
 // Motivo de um comando sem efeito, para a janela explicar.
-enum class Refusal { none, elsewhere, recording, crowded, waiting, unresolved };
+enum class Refusal { none, elsewhere, recording, crowded, waiting, unresolved, cancelled };
 // Rascunhos abertos ao mesmo tempo. A lista inteira cabe na menor janela.
 constexpr std::size_t draft_limit = 5;
 // Fala mais curta que isto, sem texto nenhum, não substitui o último ditado guardado.
@@ -101,6 +117,21 @@ public:
     bool redo() { return editable() && session_.redo(); }
     // Volta ao que a pessoa falou em um destaque.
     bool restore(Id highlight) { return editable() && session_.restore(highlight); }
+    // Confirmar passa a entregar neste destino. Sem isto, só simula. Chamar antes de enable.
+    void use_target(Target& target) {
+        delivery_ = std::make_unique<Delivery>(session_, target, delivery_limit);
+        session_.deliver(act_);
+    }
+    // O que a próxima confirmação faz.
+    void deliver(Act act) { act_ = act; if (delivery_) session_.deliver(act); }
+    // O rascunho não muda enquanto isto for verdade.
+    bool delivering() const { return session_.order().has_value(); }
+    // Vale até o próximo ditado.
+    const std::optional<Conclusion>& conclusion() const { return conclusion_; }
+    // O destino recusou o texto deste ditado.
+    std::function<void(Id serial, Barrier)> declined;
+    // Tira o aviso da última recusa.
+    void excuse() { signs().refused = Barrier::none; }
     // O próximo ditado entra aqui. Vale também durante a gravação, sem mover o trecho em curso.
     bool select(Range range) { return active_ && session_.select_text(range); }
     std::optional<Range> dictating_at() const { return session_.dictating_at(); }
@@ -139,7 +170,7 @@ public:
             std::string_view{} : session_.current().original;
     }
     const Draft& draft() const { return session_.current(); }
-    bool busy() const { return scheduler_.busy() || (capture_ && capture_->engaged()); }
+    bool busy() const { return delivering() || scheduler_.busy() || (capture_ && capture_->engaged()); }
     // Recebe cada resultado antes da sessão, só para medir em bancada.
     void observe(std::function<void(const Scheduler::Completion&)> observer) { observer_ = std::move(observer); }
     void poll(Id focus);
@@ -159,6 +190,7 @@ private:
     void renew() {
         session_ = Session(settings_.require_pause, review_, keep_);
         session_.use_rules(rules_.value_or(false));
+        if (delivery_) session_.deliver(act_);
     }
     // Trecho gravado cujo texto ainda não entrou no rascunho.
     struct Piece {
@@ -177,6 +209,9 @@ private:
         Failure waived = Failure::none;
         bool limited = false;
         CaptureError capture = CaptureError::none;
+        // A última entrega recusada, e a versão do texto dela.
+        Barrier refused = Barrier::none;
+        Id version = 0;
     };
     // Cada rascunho tem os próprios avisos.
     Signs& signs() { return signs_[session_.draft()]; }
@@ -197,6 +232,11 @@ private:
     void context(bool active);
     void release();
     void confirmed(SimulatedIntent intent);
+    // O ditado saiu da tela, confirmado.
+    void gone();
+    // Leva a entrega adiante e trata o resultado, uma vez só.
+    void deliver_on(Id now);
+    void conclude();
     void forget() { std::erase_if(pieces_, [&](const Piece& p) { return here(p); }); signs_.erase(session_.draft()); }
     void aim(Id focus);
     // Por que não cabe mais um trecho.
@@ -245,6 +285,10 @@ private:
     HWND window_{};
     Settings settings_;
     Session session_{false};
+    std::unique_ptr<Delivery> delivery_;
+    Act act_ = Act::insert;
+    std::optional<Order> ordered_;
+    std::optional<Conclusion> conclusion_;
     std::array<UINT, 4> registered_{};
     unsigned generation_ = 0, confirmations_ = 0;
     std::string confirmed_;

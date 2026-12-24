@@ -172,11 +172,11 @@ bool place() {
         if (anchor[0] == area.left + 400) CHECK(r.left == area.left + 140 && r.top == area.top + 120);
         // Voltar à tela não apaga a posição lembrada, para quando o monitor voltar.
         CHECK(other.editor.look().anchor == look.anchor && other.kept.empty());
-        // Outra escala muda o tamanho e mantém o meio da borda de cima.
+        // Outra escala muda o tamanho e mantém o meio da borda de cima. Sem altura na tela, a janela sobe só o que falta.
         other.editor.scale(144);
         const auto big = frame(other.editor);
         CHECK(big.right - big.left == 780 && inside(big, desk(other.editor.window())));
-        if (anchor[0] == area.left + 400) CHECK(big.left == area.left + 10 && big.top == r.top);
+        if (anchor[0] == area.left + 400) CHECK(big.left == area.left + 10 && big.top == (std::min)(r.top, area.bottom - (big.bottom - big.top)));
         SendMessageW(other.editor.window(), WM_DISPLAYCHANGE, 32, 0);
         CHECK(same(frame(other.editor), big) && !other.editor.activations);
     }

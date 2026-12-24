@@ -29,7 +29,7 @@ LRESULT CALLBACK procedure(HWND window, UINT message, WPARAM w, LPARAM l) {
     const auto item = GetDlgItem(window, static_cast<int>(w));
     switch (message) {
     case focus: SetFocus(item); return GetFocus() == item;
-    case tab: DestroyWindow(item); SetFocus(field(window, L"EDIT", static_cast<int>(w), 0, L"outra aba")); return 1;
+    case tab: DestroyWindow(item); SetFocus(field(window, L"EDIT", static_cast<int>(w), ES_AUTOHSCROLL, L"outra aba")); return 1;
     case release: SendMessageW(item, EM_SETREADONLY, FALSE, 0); return 1;
     case hold: SetWindowLongPtrW(item, GWLP_USERDATA, SetWindowLongPtrW(item, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(slow))); return 1;
     case WM_DESTROY: PostQuitMessage(0); return 0;
@@ -43,11 +43,11 @@ int fields() {
     type.lpszClassName = L"Enuncy.Teste.Destino";
     RegisterClassW(&type);
     const auto window = CreateWindowExW(WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW, type.lpszClassName, title, WS_POPUP, 0, 0, 440, 260, nullptr, nullptr, type.hInstance, nullptr);
-    field(window, L"EDIT", first, 0, L"conteúdo particular");
+    field(window, L"EDIT", first, ES_AUTOHSCROLL, L"conteúdo particular");
     field(window, L"EDIT", second, ES_MULTILINE, L"");
     field(window, L"EDIT", secret, ES_PASSWORD, L"segredo");
     field(window, L"BUTTON", button, 0, L"ação");
-    field(window, L"EDIT", fixed, ES_READONLY, L"");
+    field(window, L"EDIT", fixed, ES_READONLY | ES_AUTOHSCROLL, L"");
     // A primeira linha da saída é o número da janela.
     std::printf("%llu\n", static_cast<unsigned long long>(reinterpret_cast<ULONG_PTR>(window)));
     std::fflush(stdout);

@@ -4,6 +4,8 @@
 #include "local.hpp"
 #include "scene.hpp"
 #include "settings.hpp"
+#include <ole2.h>
+#include "targets.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -81,10 +83,24 @@ HWND WINAPI foreground() {
     }
     return scenario == "live" ? GetForegroundWindow() : facing.load();
 }
+// Copiar não toca na área de transferência da pessoa, e nenhuma tecla é apertada de verdade.
+std::wstring copied;
+std::atomic<int> typed = 0, key_down = 0;
+bool copy_aside(HWND, std::wstring_view text) {
+    std::lock_guard lock(text_mutex);
+    copied = text;
+    return true;
+}
+std::optional<std::wstring> paste_aside(HWND) {
+    std::lock_guard lock(text_mutex);
+    return copied;
+}
+std::wstring taken() { return *paste_aside(nullptr); }
+UINT WINAPI type_aside(UINT, LPINPUT, int) { ++typed; return 0; }
+SHORT WINAPI key_aside(int code) { return key_down && code == key_down ? static_cast<SHORT>(0x8000) : 0; }
+BOOL WINAPI raise_aside(HWND) { return FALSE; }
 // O que a janela do editor recebeu, com uma consulta por cima se o teste pedir.
 Scene staged;
-// A despedida chega à janela uma vez só. Procurar por ela em intervalos poderia perdê-la.
-Scene parting;
 std::atomic<bool> asking = false;
 // O título da outra janela apareceu em algum texto.
 std::atomic<bool> particular = false;
@@ -97,14 +113,14 @@ void stage(Scene& scene) {
     }
     std::lock_guard lock(text_mutex);
     staged = scene;
-    if (scene.mood == Mood::done) parting = scene;
 }
 Scene scene() {
     std::lock_guard lock(text_mutex);
     return staged;
 }
-BOOL WINAPI bind_key(HWND, int, UINT, UINT) { return TRUE; }
-BOOL WINAPI release_key(HWND, int) { return TRUE; }
+// Na tela, só Ctrl+F2 é de verdade: o Windows deixa a janela pegar o foco porque a pessoa apertou uma tecla.
+BOOL WINAPI bind_key(HWND window, int id, UINT with, UINT key) { return scenario != "live" || key != VK_F2 || RegisterHotKey(window, id, with, key); }
+BOOL WINAPI release_key(HWND window, int id) { return scenario != "live" || UnregisterHotKey(window, id) || TRUE; }
 UINT WINAPI register_message(LPCWSTR) { return WM_APP + 50; }
 BOOL WINAPI notify(DWORD action, PNOTIFYICONDATAW icon) {
     if (action == NIM_SETVERSION) tray = icon->hWnd;
@@ -518,12 +534,9 @@ bool drafts() {
     facing = tray.load();
     for (int i = 0; i < 10; ++i) press(confirm);
     CHECK(until([] { return shows(L"| Repouso |") && scene().rest; }));
-    const auto last_seen = [] {
-        std::lock_guard lock(text_mutex);
-        return parting;
-    }();
-    CHECK(last_seen.text == second && last_seen.hint == L"Texto confirmado. Ainda sem inserção");
-    CHECK(quiet() && confirmations == 1 && scene().closed && scene().farewell == L"Confirmado");
+    // A janela do rascunho não é de ninguém, então o texto é copiado, e o aviso diz isso.
+    CHECK(taken() == second.substr(0, second.find_last_not_of(L" \n") + 1) && scene().note && scene().note->title == L"Copiado, não inserido" && scene().note->button == L"Reabrir");
+    CHECK(quiet() && confirmations == 1 && scene().closed && !typed);
     CHECK(until([] { return !visible(); }, 5000));
 
     // O que sobrou volta pela bandeja, e o confirmado também. Um pedido com número antigo não vale.
@@ -600,11 +613,7 @@ bool rules() {
     CHECK(dictate());
     press(confirm);
     CHECK(until([] { return confirmations == 2; }) && until([] { return !visible(); }, 5000));
-    const auto last_seen = [] {
-        std::lock_guard lock(text_mutex);
-        return parting.text;
-    }();
-    CHECK(last_seen.starts_with(direct));
+    CHECK(taken().starts_with(direct));
     return true;
 }
 
@@ -637,6 +646,11 @@ struct Outside {
     ~Outside() { TerminateProcess(info.hProcess, 0); WaitForSingleObject(info.hProcess, 5000); CloseHandle(info.hThread); CloseHandle(info.hProcess); }
     // 101 é um campo, 102 é outro e 103 é o de senha.
     bool focus(int id) const { return SendMessageW(window, WM_APP + 1, id, 0) == 1; }
+    std::wstring text(int id) const {
+        std::wstring value(4096, L'\0');
+        value.resize(static_cast<std::size_t>(SendMessageW(GetDlgItem(window, id), WM_GETTEXT, value.size(), reinterpret_cast<LPARAM>(value.data()))));
+        return value;
+    }
 };
 bool destination() {
     driver_thread = GetCurrentThreadId();
@@ -681,21 +695,117 @@ bool destination() {
     };
     open(scene().drafts[0].id);
     CHECK(until([] { return scene().draft == 0; }) && knows(Barrier::none) && scene().drafts[0].place == L"destination_tests");
-    // Confirmar continua só simulado, mesmo com o destino pronto.
+    // Uma tecla presa impede a escrita, e o texto continua na janela.
+    const auto said = scene().text, before = outside.text(101);
+    CHECK(scene().act == Act::insert && !scene().again);
+    key_down = VK_SHIFT;
     press(confirm);
+    CHECK(until([] { return scene().mood == Mood::delivering; }) && until([] { return scene().refused; }));
+    CHECK(scene().card->title == L"Uma tecla ficou presa" && scene().card->command == Command::confirm && scene().text == said && scene().editable);
+    // Cancelar enquanto espera também não escreve nada.
+    press(confirm);
+    CHECK(until([] { return scene().mood == Mood::delivering; }));
+    press(cancel);
+    CHECK(until([] { return scene().mood == Mood::paused; }) && !scene().card && scene().text == said);
+    key_down = 0;
+    CHECK(quiet() && !confirmations && outside.text(101) == before && outside.text(102).empty());
+    // O texto entra uma vez no campo de outro programa, por mais que se confirme.
+    for (int i = 0; i < 10; ++i) press(confirm);
     CHECK(until([] { return confirmations == 1; }) && until([] { return scene().closed != 0; }));
+    CHECK(scene().note && scene().note->title == L"Inserido no destination_tests" && scene().note->button.empty());
+    const auto trimmed = said.substr(0, said.find_last_not_of(L" \n") + 1);
+    CHECK(quiet() && confirmations == 1 && outside.text(101) == trimmed + before && outside.text(102).empty() && taken().empty() && !typed);
     CHECK(scene().aim == Aim{} && until([] { return !visible(); }, 5000));
     // Reaberto, ele continua no campo em que começou, e não no que está com o foco.
     CHECK(outside.focus(102));
     PostMessageW(tray, WM_APP + 3, static_cast<WPARAM>(Command::reopen) | static_cast<WPARAM>(scene().closed) << 8, 0);
     CHECK(until([] { return visible(); }) && knows(Barrier::changed) && outside.focus(101) && knows(Barrier::none) && scene().aim.name == L"destination_tests");
+    CHECK(until([] { return scene().again; }) && scene().hint == L"Já inserido antes" && scene().warning);
+    // Já se sabe que é senha, então confirmar só copia.
+    CHECK(outside.focus(103) && until([] { return scene().act == Act::copy; }) && scene().hint == L"Campo de senha. Vai copiar");
+    const auto secret = outside.text(103);
+    press(confirm);
+    CHECK(until([] { return confirmations == 2; }) && until([] { return scene().note.has_value(); }) && scene().note->title == L"Copiado, não inserido");
+    CHECK(taken() == trimmed && outside.text(103) == secret && outside.text(101) == trimmed + before && !typed);
     CHECK(!particular);
     return true;
 }
 
+// Uma inserção de verdade na janela em uso, conferida por outra leitura que não a do produto.
+void insertion(int number, std::string_view kind, HWND expected) {
+    static proof::Automation reader;
+    static proof::Board board;
+    const auto window = GetForegroundWindow();
+    if (window != expected) {
+        std::printf("%02d | outra janela na frente\n", number);
+        return;
+    }
+    const auto focus = [&] {
+        GUITHREADINFO info{sizeof(info)};
+        return GetGUIThreadInfo(GetWindowThreadProcessId(window, nullptr), &info) ? info.hwndFocus : nullptr;
+    };
+    const auto read = [&]() -> std::optional<std::wstring> {
+        proof::Field field;
+        if (proof::identify(reader, window, focus(), field) != proof::Refusal::none || !field.editable()) return {};
+        return proof::read(reader, field);
+    };
+    // Sem os espaços, porque o campo pode trocar as quebras de linha.
+    const auto times = [](std::wstring all, std::wstring part) {
+        const auto tight = [](std::wstring& s) { std::erase_if(s, [](wchar_t c) { return c <= L' ' || c == 0xA0; }); };
+        tight(all);
+        tight(part);
+        int count = 0;
+        for (auto at = all.find(part); at != all.npos; at = all.find(part, at + 1)) ++count;
+        return count;
+    };
+    const auto settled = [] { return until([] { return scene().editable && scene().provisional.empty() && scene().mood == Mood::paused; }); };
+    const auto say = [&](const char* what) { std::printf("%02d | %s\n", number, what); std::fflush(stdout); };
+    press(start);
+    speak();
+    if (!spoken()) return say("a fala falsa falhou");
+    press(pause);
+    if (!paused() || !settled() || !until([] { return scene().aim.checked && scene().mood == Mood::paused; })) return say("sem texto");
+    const auto barrier = scene().aim.barrier;
+    auto more = (kind == "lines" ? L"\r" : L" ") + std::wstring(L"Teste ") + std::to_wstring(number / 10) + std::to_wstring(number % 10) + L" à noite.";
+    for (const auto c : more) PostMessageW(editor, WM_CHAR, c, 1);
+    if (!until([&] { return scene().text.ends_with(L"à noite."); })) return say("edição perdida");
+    const auto text = scene().text;
+    const auto before = read();
+    const auto kept = board.keep();
+    if (kind == "front") {
+        INPUT keys[4]{};
+        for (int i = 0; i < 4; ++i) {
+            keys[i].type = INPUT_KEYBOARD;
+            keys[i].ki.wVk = i == 0 || i == 3 ? VK_CONTROL : VK_F2;
+            keys[i].ki.dwFlags = i > 1 ? KEYEVENTF_KEYUP : 0;
+        }
+        SendInput(4, keys, sizeof(INPUT));
+        if (!until([] { return GetForegroundWindow() == editor; }, 2000)) return say("o editor não veio para a frente");
+    }
+    const auto began = proof::Clock::now();
+    press(confirm);
+    const bool ended = until([] { return scene().note || scene().refused; }, 9000);
+    const auto took = proof::since(began);
+    const auto now = scene();
+    const char* result = !ended ? "SEM FIM" : now.refused ? "não inserido" : now.note->glyph == Glyph::check ? "inserido" : now.note->glyph == Glyph::eye ? "não conferido" : "copiado";
+    // Sem confirmação, a área demora mais a voltar.
+    Sleep(ended && !now.refused && now.note->glyph == Glyph::eye ? 2200 : 300);
+    const bool returned = GetForegroundWindow() == window;
+    const auto after = read();
+    const auto left = board.keep();
+    std::printf("%02d | %s | motivo %d, antes %d | %.0f ms | %d vez | área %s | foco %s\n", number, result, static_cast<int>(now.refused ? now.aim.barrier : Barrier::none),
+                static_cast<int>(barrier), took, before && after ? times(*after, text) - times(*before, text) : -1,
+                proof::Board::same(kept, left) ? "igual" : "DIFERENTE", returned ? "certo" : "ERRADO");
+    std::fflush(stdout);
+    if (now.refused) { press(cancel); until([] { return shows(L"| Repouso |"); }); }
+    Sleep(900);
+}
+
 // Bancada de E4 na tela em uso, com as janelas verdadeiras e a fonte falsa. Só roda com a pessoa avisada.
-// Recebe um comando por linha e mostra o que se sabe do destino. Não escreve, não copia e não envia.
+// Recebe um comando por linha e mostra o que se sabe do destino. Só insert escreve. Nada é enviado.
 bool live() {
+    SetEnvironmentVariableW(L"ENUNCY_FAKE", L"rules");
+    CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     const auto now = [] { return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count(); };
     std::atomic<bool> over = false;
     std::atomic<double> origin = now();
@@ -722,6 +832,15 @@ bool live() {
         if (command == "start") std::printf("microfone falso aberto em %.1f ms\n", open());
         else if (command == "pause") press(pause);
         else if (command == "cancel") press(cancel);
+        else if (command.starts_with("insert ")) {
+            // insert número tipo janela
+            int number = 0;
+            char kind[16]{};
+            unsigned long long window = 0;
+            if (sscanf_s(line, "insert %d %15s %llu", &number, kind, static_cast<unsigned>(sizeof(kind)), &window) == 3)
+                insertion(number, kind, reinterpret_cast<HWND>(static_cast<ULONG_PTR>(window)));
+            std::printf("pronto\n");
+        }
         else if (command == "measure") {
             std::vector<double> times;
             for (int i = 0; i < 40; ++i) {
@@ -767,6 +886,10 @@ bool review() {
     SetEnvironmentVariableW(L"ENUNCY_FAKE", L"rules");
     const std::wstring said = L"Marque na terça, não, na quinta. Houveram problemas , viu.";
     const auto hint = [](const wchar_t* text) { return until([&] { return scene().hint == text; }); };
+    // Com um campo pronto, a dica fala do revisor. Sem ele, falaria do destino.
+    Outside outside;
+    CHECK(outside.window && outside.focus(101));
+    facing = outside.window;
     fs::rename(file, aside);
     CHECK(dictate());
     press(pause);
@@ -878,7 +1001,13 @@ int main(int argc, char** argv) {
     }
     shell.look = engine.root / L"editor.json";
     shell.staged = stage;
-    if (scenario != "live") shell.aiming = {5000, 300, 20000, 0, 100};
+    // Na tela, só o teclado e a área de transferência da inserção são de verdade. Copiar a pedido continua de lado.
+    if (scenario == "live") shell.hands.copy = copy_aside, shell.hands.paste = paste_aside;
+    if (scenario != "live") {
+        shell.aiming = {5000, 300, 20000, 0, 100};
+        shell.hands = {nullptr, raise_aside, key_aside, type_aside, copy_aside, paste_aside};
+        shell.inserting = {1000, 1000, 5000, 5000, 5000, 1000, 5000, 100, 10000};
+    }
     window_thread = GetCurrentThreadId();
     bool driven = false;
     std::thread driver([&] {

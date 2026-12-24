@@ -525,7 +525,7 @@ bool access() {
     const auto ask = [&](const wchar_t* press) { return desk::read(d.editor.window(), press); };
     const auto names = desk::names;
     auto list = ask(nullptr);
-    CHECK(names(list) == L"Revisão automática*|Desfazer|Refazer*|Copiar|Novo rascunho*|Rascunhos*|Só o indicador|Texto do ditado<|Retomar|Confirmar|");
+    CHECK(names(list) == L"Revisão automática*|Desfazer|Refazer*|Copiar|Novo rascunho*|Rascunhos*|Só o indicador|Texto do ditado<|Retomar|Inserir|");
     for (const auto& s : list) CHECK(s.name == L"Texto do ditado" ? s.type != UIA_ButtonControlTypeId : s.type == UIA_ButtonControlTypeId && s.invoke);
     // Tab percorre o que está ligado e volta ao texto. Letras em um botão não escrevem.
     std::wstring order;
@@ -534,7 +534,7 @@ bool access() {
         if (i == 0) d.letters(L"zz");
         for (const auto& s : ask(nullptr)) if (s.focus) order += s.name + L"|";
     }
-    CHECK(order == L"Retomar|Confirmar|Desfazer|Copiar|Só o indicador|Texto do ditado|Retomar|" && d.kept() == L"uma frase");
+    CHECK(order == L"Retomar|Inserir|Desfazer|Copiar|Só o indicador|Texto do ditado|Retomar|" && d.kept() == L"uma frase");
     // Espaço aciona o botão com foco. O nome acompanha o estado.
     d.key(VK_SPACE);
     CHECK(d.input.draft().phase == Phase::dictating && names(ask(nullptr)).find(L"Pausar<|") != std::wstring::npos);
