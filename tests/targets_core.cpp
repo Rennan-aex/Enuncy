@@ -106,6 +106,7 @@ Seen look(IUIAutomation* api, HWND focus, bool focused, bool deep) {
     return s;
 }
 std::wstring window_text(HWND focus, DWORD limit, bool& ok) {
+    limit *= patience;
     DWORD_PTR size{};
     ok = SendMessageTimeoutW(focus, WM_GETTEXTLENGTH, 0, 0, SMTO_ABORTIFHUNG, limit, &size) != 0;
     std::wstring text(size + 1, L'\0');
@@ -147,6 +148,7 @@ struct Automation::State {
     bool stop{};
 };
 bool Automation::run(Work work, DWORD limit) {
+    limit *= patience;
     if (!state_) {
         state_ = std::make_shared<State>();
         std::thread([state = state_] {
@@ -207,6 +209,7 @@ bool Field::classic() const {
     return _wcsicmp(window_class.c_str(), L"Edit") == 0 || _wcsnicmp(window_class.c_str(), L"RichEdit", 8) == 0;
 }
 bool responds(HWND window, DWORD limit) {
+    limit *= patience;
     DWORD_PTR result{};
     return SendMessageTimeoutW(window, WM_NULL, 0, 0, SMTO_ABORTIFHUNG, limit, &result) != 0;
 }
@@ -278,6 +281,7 @@ std::optional<std::wstring> read(Automation& automation, const Field& f, bool di
     return seen && seen->first ? std::optional(plain(seen->second)) : std::nullopt;
 }
 bool replace(const Field& f, std::wstring_view text, DWORD limit) {
+    limit *= patience;
     if (f.secret || f.elevated || !f.classic()) return false;
     std::wstring value;
     for (const auto c : text) { if (c == L'\n') value += L'\r'; value += c; }
