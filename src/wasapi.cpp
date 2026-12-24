@@ -190,12 +190,12 @@ void wasapi_warm() {
         ComPtr<IMMDevice> device;
         ComPtr<IAudioClient> client;
         WAVEFORMATEX* mix = nullptr;
-        // Sem saída de som, a abertura carrega o resto quando precisar.
         if (SUCCEEDED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, IID_PPV_ARGS(&devices))) &&
             SUCCEEDED(devices->GetDefaultAudioEndpoint(eRender, eConsole, &device)) &&
             SUCCEEDED(device->Activate(__uuidof(IAudioClient), CLSCTX_ALL, nullptr, reinterpret_cast<void**>(client.GetAddressOf()))) &&
             SUCCEEDED(client->GetMixFormat(&mix))) CoTaskMemFree(mix);
     }
-    CoUninitialize();
+    // O COM continua aberto nesta thread, que dura o programa inteiro. Fechado, e sem uma saída de som,
+    // ele descarrega as DLLs de áudio, e a abertura do microfone volta a esperar.
 }
 } // namespace enuncy
