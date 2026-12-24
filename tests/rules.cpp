@@ -65,7 +65,9 @@ bool parity(const std::filesystem::path& path, std::size_t least) {
         CHECK(d.replace({0, 0}, in) && d.revise(local_rules(in)) == !still && d.text() == out);
         if (still) continue;
         CHECK(d.undo() && d.text() == in && d.highlights().empty() && d.redo() && d.text() == out);
-        while (!d.highlights().empty()) CHECK(d.restore(d.highlights().back().id));
+        std::vector<Id> all;
+        for (const auto& h : d.highlights()) all.push_back(h.id);
+        for (const auto id : all) CHECK(d.restore(id));
         // Só o espaço antes da vírgula não tem destaque para restaurar.
         std::wstring spaced = in, left = d.text();
         std::erase(spaced, L' ');
@@ -110,9 +112,11 @@ bool highlights() {
     CHECK(!two.attention && two.reason == L"Concordância" && two.original == L"Houveram" && two.suggestion == L"Houve");
     CHECK(d.text().substr(one.range.begin, one.range.end - one.range.begin) == L"na quinta" && d.text().substr(two.range.begin, 5) == L"Houve");
     // Restaurar um não mexe no outro. Desfazer traz o destaque de volta, igual.
-    CHECK(d.restore(one.id) && d.text() == L"Marque na terça, não, na quinta. Houve problemas, viu." && d.highlights().size() == 1 && !d.restore(one.id));
+    CHECK(d.restore(one.id) && d.text() == L"Marque na terça, não, na quinta. Houve problemas, viu." && d.highlights().size() == 2 && d.highlights()[0].restored && !d.highlights()[1].restored);
+    // A segunda vez traz a sugestão de volta, com o mesmo destaque.
+    CHECK(d.restore(one.id) && d.text() == ruled && d.highlights()[0] == one && d.highlights()[1] == two && d.undo());
     CHECK(d.undo() && d.text() == ruled && d.highlights()[0] == one && d.highlights()[1] == two);
-    CHECK(d.redo() && d.restore(two.id) && d.text() == L"Marque na terça, não, na quinta. Houveram problemas, viu." && d.highlights().empty());
+    CHECK(d.redo() && d.restore(two.id) && d.text() == L"Marque na terça, não, na quinta. Houveram problemas, viu." && d.highlights()[0].restored && d.highlights()[1].restored);
     CHECK(d.undo() && d.undo() && d.undo() && d.text() == direct && !d.highlights().size());
     CHECK(d.redo() && d.text() == ruled && d.highlights()[0] == one);
     // Editar dentro acaba com o destaque, e escrever ao lado não.
@@ -209,11 +213,10 @@ struct Rig : Desk {
     bool say(Action action = Action::start) {
         if (!speak(action)) return false;
         press(Action::pause);
-        if (!wait([&] { return !input.busy() && input.editable(); })) return false;
+        if (!wait([&] { return !input.busy() && stopped(); })) return false;
         pump(700);
         return true;
     }
-    void move(POINT p) { SendMessageW(editor.window(), WM_MOUSEMOVE, 0, MAKELPARAM(p.x, p.y)); }
     void click(HWND window, POINT p) {
         SendMessageW(window, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(p.x, p.y));
         SendMessageW(window, WM_LBUTTONUP, 0, MAKELPARAM(p.x, p.y));
@@ -226,6 +229,7 @@ struct Rig : Desk {
         pump();
     }
     const std::vector<Highlight>& marks() const { return input.draft().document.highlights(); }
+    std::ptrdiff_t restored() const { return std::ranges::count_if(marks(), [](const Highlight& h) { return h.restored; }); }
 };
 void engine() {
     fixture = L"engine";
@@ -281,10 +285,22 @@ bool mouse() {
     d.click(bubble, button);
     CHECK(d.kept() == L"Marque na terça, não, na quinta. Houve problemas, viu." && d.shown() == d.kept() && !d.editor.consultation());
     d.click(bubble, button);
-    CHECK(d.marks().size() == 1 && d.asked.back() == Command::restore);
+    CHECK(d.marks().size() == 2 && d.restored() == 1 && d.marks()[0].restored && d.asked.back() == Command::restore);
+    // O trecho restaurado continua marcado. Apontar para ele oferece a sugestão, e o clique a traz de volta.
+    const auto undone = d.kept();
+    d.move({5, 5});
+    d.move(d.editor.middle(0));
+    CHECK(d.editor.consulting() == one && d.kept() == undone && d.editor.consultation(&button));
+    d.click(bubble, button);
+    CHECK(d.kept() == ruled && d.shown() == ruled && !d.restored() && !d.editor.consultation());
+    d.move({5, 5});
+    d.move(d.editor.middle(0));
+    d.editor.consultation(&button);
+    d.click(bubble, button);
+    CHECK(d.kept() == undone && d.restored() == 1);
     // Desfazer pelo botão da janela traz a sugestão e o destaque.
     d.click(d.editor.window(), [&] { desk::read(d.editor.window(), L"Desfazer"); return POINT{-1, -1}; }());
-    CHECK(d.kept() == ruled && d.marks().size() == 2);
+    CHECK(d.kept() == ruled && d.marks().size() == 2 && !d.restored());
 
     // O contador leva a cada correção e volta à primeira.
     d.click(d.editor.window(), d.editor.counter());
@@ -339,11 +355,11 @@ bool keys() {
 
     d.hop(VK_DOWN);
     d.key(VK_RETURN);
-    CHECK(d.kept() == L"Marque na terça, não, na quinta. Houve problemas, viu." && !d.editor.consulting() && d.marks().size() == 1);
+    CHECK(d.kept() == L"Marque na terça, não, na quinta. Houve problemas, viu." && !d.editor.consulting() && d.marks().size() == 2 && d.restored() == 1);
     d.key('Z', false, true);
-    CHECK(d.kept() == ruled && d.marks().size() == 2 && d.marks()[0].id == one);
+    CHECK(d.kept() == ruled && !d.restored() && d.marks()[0].id == one);
     d.key('Y', false, true);
-    CHECK(d.marks().size() == 1);
+    CHECK(d.marks().size() == 2 && d.restored() == 1);
     d.key('Z', false, true);
     // Mais uma volta e o texto direto inteiro reaparece.
     d.key('Z', false, true);
@@ -394,7 +410,7 @@ bool option() {
     for (int i = 0; i < 2; ++i) {
         CHECK(plain.speak(Action::start));
         plain.press(Action::pause);
-        CHECK(plain.wait([&] { return !plain.input.busy() && plain.input.editable(); }) && plain.kept() == ruled);
+        CHECK(plain.wait([&] { return !plain.input.busy() && plain.stopped(); }) && plain.kept() == ruled);
         plain.press(Action::confirm);
     }
     return true;
@@ -422,12 +438,17 @@ bool access() {
     d.key(VK_TAB);
     CHECK(has(desk::names(ask(nullptr)), L"Restaurar o original<|") && d.kept() == ruled);
     d.key(VK_SPACE);
-    CHECK(d.kept() == L"Marque na quinta. Houveram problemas, viu." && d.marks().size() == 1);
+    CHECK(d.kept() == L"Marque na quinta. Houveram problemas, viu." && d.marks().size() == 2 && d.restored() == 1);
     CHECK(has(desk::names(ask(nullptr)), L"Texto do ditado<|1 correção. Ir para a próxima|Retomar|"));
     ask(L"1 correção. Ir para a próxima");
     ask(L"Restaurar o original");
-    CHECK(d.kept() == L"Marque na terça, não, na quinta. Houveram problemas, viu." && d.marks().empty());
+    CHECK(d.kept() == L"Marque na terça, não, na quinta. Houveram problemas, viu." && d.restored() == 2);
+    // Sem correções em uso, o contador sai. As setas ainda chegam aos trechos restaurados.
     CHECK(!has(desk::names(ask(nullptr)), L"corre"));
+    d.hop(VK_DOWN);
+    CHECK(d.editor.consulting() == d.marks()[0].id && has(desk::names(ask(nullptr)), L"Usar a sugestão|"));
+    ask(L"Usar a sugestão");
+    CHECK(d.kept() == L"Marque na quinta. Houveram problemas, viu." && d.restored() == 1);
     return true;
 }
 } // namespace

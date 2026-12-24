@@ -76,6 +76,11 @@ public:
     // Um ponto do destaque, em posições da janela.
     POINT middle(std::size_t mark);
     POINT counter() const;
+    // A palavra acesa na linha do tempo e um ponto da linha, de 0 a 1.
+    std::optional<Range> lit() const { return spot_ ? std::optional(Range{static_cast<std::size_t>(spot_->begin), static_cast<std::size_t>(spot_->end)}) : std::nullopt; }
+    POINT timeline(float ratio) const;
+    // O último aviso curto, mesmo com a janela escondida.
+    const std::wstring& told() const { return said_; }
     // Aviso com Reabrir. Nulo quando não está à vista.
     HWND farewell() const;
     const std::vector<float>& history() const { return history_; }
@@ -162,6 +167,8 @@ private:
     void linger(bool on);
     void hover(POINT point, bool inside);
     std::optional<Spot> word(float ratio) const;
+    std::vector<LONG> voiced() const;
+    Spot word(const std::vector<LONG>& heard, LONG at) const;
     void press(Hit hit);
     void pull(int x, int y);
     void toggle();

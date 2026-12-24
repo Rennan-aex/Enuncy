@@ -1,5 +1,6 @@
-// Parte comum da auditoria de C10, sem elevação. Não abre fluxo de microfone nem lê amostras.
-// Em --live, quem dita é a pessoa, com os botões dela. A bancada só mostra os passos e observa.
+// Parte comum das auditorias de C10 e D10, sem elevação. Não abre fluxo de microfone nem lê amostras.
+// Em --live e --accept, quem dita é a pessoa, com os botões dela. A bancada só mostra os passos e observa.
+// --accept também dirige o perfil simulado com o mouse e o teclado, e por isso só roda com a pessoa avisada.
 // Mostra só contagens e nunca o texto do indicador ou da voz sintética.
 #include <winsock2.h>
 #include <ws2tcpip.h>
@@ -13,6 +14,7 @@
 #include <wrl/implements.h>
 
 #include <atomic>
+#include <future>
 #include <map>
 #include <set>
 #include <sstream>
@@ -206,6 +208,16 @@ public:
         }, 5000);
         return ended && clean ? std::optional(code) : std::nullopt;
     }
+    // Entre duas partes nada deveria continuar aberto. Encerra o que sobrou, para não atrapalhar a seguinte, e conta.
+    int sweep() {
+        int left = 0;
+        for (const auto& s : seen()) left += WaitForSingleObject(s.handle, 0) == WAIT_TIMEOUT;
+        if (left) {
+            TerminateJobObject(job_, 92);
+            until([&] { return empty_.load(); }, 5000);
+        }
+        return left;
+    }
     std::vector<Seen> seen() const { std::lock_guard guard(lock_); return seen_; }
     int unknown() const { std::lock_guard guard(lock_); return unknown_; }
 };
@@ -297,7 +309,33 @@ bool broken_voice() {
     CHECK(bench.settle() && !bench.input.retained() && !bench.input.draft().original.empty());
     return true;
 }
-int speech(const wchar_t* folder, const wchar_t* sounds, bool broken) {
+// Três ditados com o revisor real, que fica residente. No último, ele cai no meio da revisão e o texto direto fica.
+bool reviewed_voice() {
+    Bench bench;
+    for (const auto* name : {"curto", "cotidiano"}) {
+        const auto first = bench.received.size();
+        CHECK(bench.speak(Action::start, name, 10) && bench.pause() && bench.settle());
+        CHECK(bench.received.size() == first + 2 && !bench.received[first].review && bench.received[first + 1].review);
+        CHECK(bench.received[first + 1].response.failure == Failure::none && bench.input.draft().original == clips.at(name).expected);
+        bench.press(Action::confirm);
+        CHECK(bench.settle());
+    }
+    const auto first = bench.received.size();
+    CHECK(bench.speak(Action::start, "longo", 10) && bench.pause() && bench.wait([&] { return bench.received.size() > first; }, 60000));
+    bench.rest(300);
+    HANDLE process = nullptr;
+    {
+        std::lock_guard lock(watch);
+        for (const auto& c : children) if (c.review && alive(c)) process = c.process;
+    }
+    CHECK(process && bench.input.busy() && shatter(process) && bench.settle());
+    DWORD code = 0;
+    CHECK(until([&] { return WaitForSingleObject(process, 0) == WAIT_OBJECT_0; }) && GetExitCodeProcess(process, &code) && code == STATUS_ACCESS_VIOLATION);
+    CHECK(bench.received.back().review && bench.received.back().response.failure != Failure::none && !bench.input.retained());
+    CHECK(bench.input.draft().original == clips.at("longo").expected);
+    return true;
+}
+int speech(const wchar_t* folder, const wchar_t* sounds, bool broken, const wchar_t* review = nullptr) {
     engine = folder;
     helper = L"enuncy_whisper.exe";
     for (const auto name : {L"ENUNCY_ENGINE_DIR", L"ENUNCY_MODEL", L"ENUNCY_VAD"}) SetEnvironmentVariableW(name, nullptr);
@@ -305,12 +343,19 @@ int speech(const wchar_t* folder, const wchar_t* sounds, bool broken) {
     SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX);
     for (const auto name : {"curto", "cotidiano", "longo"}) cut(sounds, name, name, 0, 0);
     arm(0);
-    const bool ok = (broken ? broken_voice() : voice()) && until(exited) && !together;
+    bool ok = false;
+    if (review) {
+        // As referências saem sem revisor, para comparar o texto direto.
+        if (!references({"curto", "cotidiano", "longo"}, 10)) return 1;
+        reviewer = review;
+        ok = reviewed_voice();
+    } else ok = broken ? broken_voice() : voice();
+    ok = ok && until(exited) && !together;
     std::fflush(stdout);
     return ok ? 0 : 1;
 }
 
-struct Windows { DWORD pid; HWND host = nullptr, indicator = nullptr, menu = nullptr; };
+struct Windows { DWORD pid; HWND host = nullptr, indicator = nullptr, menu = nullptr, plain = nullptr; };
 Windows windows(DWORD pid) {
     Windows result{pid};
     EnumWindows([](HWND window, LPARAM value) -> BOOL {
@@ -323,6 +368,7 @@ Windows windows(DWORD pid) {
         if (!std::wcscmp(name, L"Enuncy.Host")) found.host = window;
         if (!std::wcscmp(name, L"Enuncy.Editor")) found.indicator = window;
         if (!std::wcscmp(name, L"#32768")) found.menu = window;
+        if (!_wcsicmp(name, L"Static")) found.plain = window;
         return TRUE;
     }, reinterpret_cast<LPARAM>(&result));
     return result;
@@ -336,15 +382,23 @@ bool shows(DWORD pid, const wchar_t* state) {
     return shown.starts_with(L"Enuncy LOCAL | Turbo |") && shown.find(state) != shown.npos;
 }
 
-PROCESS_INFORMATION open_local(Jobs& jobs, const std::filesystem::path& program, const std::wstring& folder) {
-    return jobs.start(program.wstring(), L"--local \"" + folder + L"\"");
+// O perfil simulado mostra só o estado e o contador.
+bool simulated(DWORD pid, const wchar_t* state, int confirmations) {
+    const auto indicator = windows(pid).plain;
+    wchar_t text[256]{};
+    return indicator && InternalGetWindowText(indicator, text, 256) &&
+        std::wstring_view(text) == std::wstring(L"Enuncy TESTE | ") + state + L" | Confirmações: " + std::to_wstring(confirmations);
+}
+
+PROCESS_INFORMATION open_local(Jobs& jobs, const std::filesystem::path& program, const std::wstring& folder, const std::wstring& review = {}) {
+    return jobs.start(program.wstring(), L"--local \"" + folder + L"\"" + (review.empty() ? L"" : L" --review \"" + review + L"\""));
 }
 
 // Sem ditado: abrir, menu, suspensão e retorno simulados, completar o tempo e sair.
-bool dry(Jobs& jobs, const std::filesystem::path& program, const std::wstring& folder, int seconds) {
+bool dry(Jobs& jobs, const std::filesystem::path& program, const std::wstring& folder, int seconds, const std::wstring& review = {}) {
     const auto before = jobs.seen().size();
     const auto end = Clock::now() + std::chrono::seconds(seconds);
-    auto process = open_local(jobs, program, folder);
+    auto process = open_local(jobs, program, folder, review);
     const auto pid = process.dwProcessId;
     CHECK(process.hProcess && until([&] { return shows(pid, L"| Repouso |"); }));
     const auto host = windows(pid).host;
@@ -366,12 +420,76 @@ bool dry(Jobs& jobs, const std::filesystem::path& program, const std::wstring& f
     CHECK(jobs.seen().size() == before + 1);
     return true;
 }
-bool broken_host(Jobs& jobs, const std::filesystem::path& program, const std::wstring& folder) {
-    auto process = open_local(jobs, program, folder);
+bool broken_host(Jobs& jobs, const std::filesystem::path& program, const std::wstring& folder, const std::wstring& review = {}) {
+    auto process = open_local(jobs, program, folder, review);
     CHECK(process.hProcess && until([&] { return shows(process.dwProcessId, L"| Repouso |"); }));
     CHECK(shatter(process.hProcess));
     const auto code = jobs.finish(process, 20000);
     CHECK(code && *code == static_cast<DWORD>(STATUS_ACCESS_VIOLATION));
+    return true;
+}
+
+// Botões e teclas de verdade, pelo Windows, com o mouse sobre a janela do roteiro.
+void press_button(DWORD button, bool ctrl = false) {
+    std::vector<INPUT> list;
+    const auto key = [&](WORD code, DWORD flags) { INPUT i{}; i.type = INPUT_KEYBOARD; i.ki.wVk = code; i.ki.dwFlags = flags; list.push_back(i); };
+    const auto mouse = [&](DWORD flags) { INPUT i{}; i.type = INPUT_MOUSE; i.mi.dwFlags = flags; i.mi.mouseData = button; list.push_back(i); };
+    if (ctrl) key(VK_CONTROL, 0);
+    mouse(MOUSEEVENTF_XDOWN);
+    mouse(MOUSEEVENTF_XUP);
+    if (ctrl) key(VK_CONTROL, KEYEVENTF_KEYUP);
+    SendInput(UINT(list.size()), list.data(), sizeof(INPUT));
+    Sleep(120);
+}
+// O perfil simulado inteiro: repouso, menu, dois ditados fictícios, dez toques para confirmar, Esc, suspensão e saída.
+// front é a janela do roteiro, que faz o papel do outro programa. Sem ela na frente, para sem apertar nada.
+bool fictional(Jobs& jobs, const std::filesystem::path& program, int seconds, HWND front) {
+    const auto before = jobs.seen().size();
+    const auto count = [&](const wchar_t* image) {
+        int total = 0;
+        const auto seen = jobs.seen();
+        for (std::size_t i = before; i < seen.size(); ++i) total += seen[i].image.ends_with(image);
+        return total;
+    };
+    auto process = jobs.start(program.wstring(), L"--shortcut-test");
+    const auto pid = process.dwProcessId;
+    const auto shown = [&](const wchar_t* state, int confirmations) { return until([&] { return simulated(pid, state, confirmations); }); };
+    CHECK(process.hProcess && shown(L"Repouso", 0));
+    const auto end = Clock::now() + std::chrono::seconds(seconds);
+    while (Clock::now() < end) {
+        CHECK(simulated(pid, L"Repouso", 0));
+        Sleep(200);
+    }
+    CHECK(jobs.seen().size() == before + 1);
+    const auto host = windows(pid).host;
+    CHECK(host && GetForegroundWindow() == front);
+    press_button(XBUTTON1, true);
+    CHECK(shown(L"Ditando", 0));
+    Sleep(400);
+    press_button(XBUTTON1);
+    CHECK(shown(L"Pausa", 0) && count(L"\\enuncy_speech.exe") > 0 && count(L"\\enuncy_review.exe") > 0);
+    press_button(XBUTTON1);
+    CHECK(shown(L"Ditando", 0));
+    Sleep(400);
+    press_button(XBUTTON1);
+    CHECK(shown(L"Pausa", 0) && GetForegroundWindow() == front);
+    for (int i = 0; i < 10; ++i) press_button(XBUTTON2);
+    CHECK(shown(L"Repouso", 1));
+    press_button(XBUTTON1, true);
+    CHECK(shown(L"Ditando", 1) && GetForegroundWindow() == front);
+    INPUT escape[2]{};
+    escape[0].type = escape[1].type = INPUT_KEYBOARD;
+    escape[0].ki.wVk = escape[1].ki.wVk = VK_ESCAPE;
+    escape[1].ki.dwFlags = KEYEVENTF_KEYUP;
+    SendInput(2, escape, sizeof(INPUT));
+    CHECK(shown(L"Repouso", 1));
+    PostMessageW(host, WM_POWERBROADCAST, PBT_APMSUSPEND, 0);
+    CHECK(shown(L"Atalhos suspensos", 1));
+    PostMessageW(host, WM_POWERBROADCAST, PBT_APMRESUMEAUTOMATIC, 0);
+    CHECK(shown(L"Repouso", 1));
+    PostMessageW(host, WM_CLOSE, 0, 0);
+    CHECK(jobs.finish(process, 15000) == DWORD{0});
+    std::printf("simulado: falas %d, revisões %d, uma confirmação em dez toques\n", count(L"\\enuncy_speech.exe"), count(L"\\enuncy_review.exe"));
     return true;
 }
 
@@ -499,6 +617,8 @@ private:
                 const bool heard = all && active(all.Get(), ours, foreign);
                 const auto seen = glance(indicator);
                 const auto now = Clock::now();
+                // Pelo teclado, Ctrl+Espaço ou um botão com foco também retomam. Só o instante, nunca a tecla de um texto.
+                if ((GetAsyncKeyState(VK_SPACE) | GetAsyncKeyState(VK_RETURN)) & 0x8001) press();
                 {
                     std::lock_guard guard(lock_);
                     auto& t = tally_;
@@ -539,6 +659,7 @@ private:
 public:
     Watch(Jobs& jobs, DWORD pid) : jobs_(jobs), pid_(pid), thread_([this](std::stop_token stop) { run(stop); }) {}
     void press() { std::lock_guard guard(lock_); pressed_ = Clock::now(); }
+    DWORD pid() const { return pid_; }
     void arm(bool value) { drop_ = value; }
     int dropped() const { return dropped_; }
     Tally tally() const { std::lock_guard guard(lock_); return tally_; }
@@ -553,17 +674,26 @@ struct Guide {
     std::size_t at = 0;
     std::vector<std::string> answers;
     std::vector<int> changes;
-    int edits = 0, browsed = 0;
+    // Colagens do texto copiado, com e sem as três marcas do Enuncy.
+    int edits = 0, browsed = 0, marked = 0, unmarked = 0;
+    bool clearing = false;
     Clock::time_point since = Clock::now();
 };
 Guide* guide = nullptr;
 constexpr const char* reading[] = {"igual", "erro leve", "erro grave", "pulado"};
 constexpr const char* working[] = {"funcionou", "não funcionou", "", "pulado"};
+constexpr const char* alone[] = {"sozinho", "com dificuldade", "não conseguiu", "pulado"};
+constexpr const char* reviewing_answers[] = {"corrigiu bem", "não mudou", "mudou errado", "pulado"};
+bool pasting() { return guide->at < guide->steps.size() && guide->steps[guide->at].kind == "colar"; }
 
 LRESULT CALLBACK count_button(int code, WPARAM w, LPARAM l) {
-    // Só o instante do Mouse 4, para saber se cada abertura veio da pessoa.
-    if (code == HC_ACTION && w == WM_XBUTTONDOWN && guide && HIWORD(reinterpret_cast<MSLLHOOKSTRUCT*>(l)->mouseData) == XBUTTON1)
-        guide->watcher->press();
+    // Só o instante do Mouse 4 ou de um clique na janela do programa, para saber se cada abertura veio da pessoa.
+    if (code == HC_ACTION && guide && guide->watcher) {
+        const auto& event = *reinterpret_cast<MSLLHOOKSTRUCT*>(l);
+        DWORD owner = 0;
+        if (w == WM_LBUTTONUP) GetWindowThreadProcessId(WindowFromPoint(event.pt), &owner);
+        if ((w == WM_XBUTTONDOWN && HIWORD(event.mouseData) == XBUTTON1) || (owner && owner == guide->watcher->pid())) guide->watcher->press();
+    }
     return CallNextHookEx(nullptr, code, w, l);
 }
 void present() {
@@ -571,14 +701,17 @@ void present() {
     g.since = Clock::now();
     const bool last = g.at == g.steps.size();
     const auto kind = last ? std::string{} : g.steps[g.at].kind;
-    g.watcher->arm(kind == "queda");
+    if (g.watcher) g.watcher->arm(kind == "queda");
     const auto title = last ? std::wstring(L"Fim. Saia do Enuncy pelo ícone perto do relógio, na opção Sair. Esta janela fecha sozinha.") :
         L"Passo " + std::to_wstring(g.at + 1) + L" de " + std::to_wstring(g.steps.size()) + L"\r\n\r\n" + g.steps[g.at].text;
     SetWindowTextW(g.label, title.c_str());
     const wchar_t* read[] = {L"Igual", L"Erro leve", L"Erro grave", L"Pular"};
     const wchar_t* test[] = {L"Funcionou", L"Não funcionou", L"", L"Pular"};
+    const wchar_t* task[] = {L"Consegui sozinho", L"Com dificuldade", L"Não consegui", L"Pular"};
+    const wchar_t* qwen[] = {L"Corrigiu bem", L"Não mudou", L"Mudou errado", L"Pular"};
+    const wchar_t* go[] = {L"Continuar", L"", L"", L""};
     for (int i = 0; i < 4; ++i) {
-        const auto text = (kind == "leitura" ? read : test)[i];
+        const auto text = (kind == "leitura" ? read : kind == "tarefa" || kind == "colar" ? task : kind == "qwen" ? qwen : kind == "continuar" ? go : test)[i];
         SetWindowTextW(g.buttons[i], text);
         ShowWindow(g.buttons[i], !last && kind != "espera" && *text ? SW_SHOW : SW_HIDE);
     }
@@ -587,14 +720,30 @@ void present() {
 void answer(int index) {
     auto& g = *guide;
     if (g.at == g.steps.size()) return;
-    g.answers.push_back((g.steps[g.at].kind == "leitura" ? reading : working)[index]);
+    const auto& kind = g.steps[g.at].kind;
+    if (pasting()) {
+        // O texto colado sai da tela e da área de transferência, sem ser lido.
+        g.clearing = true;
+        SetWindowTextW(g.field, L"");
+        g.clearing = false;
+        if (g.marked && OpenClipboard(g.window)) { EmptyClipboard(); CloseClipboard(); }
+    }
+    g.answers.push_back((kind == "leitura" ? reading : kind == "tarefa" || kind == "colar" ? alone : kind == "qwen" ? reviewing_answers : working)[index]);
     g.changes.push_back(g.edits);
     ++g.at;
     present();
 }
 LRESULT CALLBACK guide_proc(HWND window, UINT message, WPARAM w, LPARAM l) {
     if (guide && message == WM_COMMAND) {
-        if (HIWORD(w) == EN_CHANGE && LOWORD(w) == 20) ++guide->edits;
+        if (HIWORD(w) == EN_CHANGE && LOWORD(w) == 20 && !guide->clearing) {
+            if (!pasting()) ++guide->edits;
+            else if (GetWindowTextLengthW(guide->field) > 5) {
+                bool all = IsClipboardFormatAvailable(CF_UNICODETEXT) != FALSE;
+                for (const auto* mark : {L"ExcludeClipboardContentFromMonitorProcessing", L"CanIncludeInClipboardHistory", L"CanUploadToCloudClipboard"})
+                    all = all && IsClipboardFormatAvailable(RegisterClipboardFormatW(mark));
+                ++(all ? guide->marked : guide->unmarked);
+            }
+        }
         if (HIWORD(w) == BN_CLICKED && LOWORD(w) >= 10 && LOWORD(w) < 14) answer(LOWORD(w) - 10);
         return 0;
     }
@@ -608,13 +757,16 @@ bool build(Guide& g) {
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     wc.hbrBackground = reinterpret_cast<HBRUSH>(COLOR_WINDOW + 1);
     wc.lpszClassName = L"Enuncy.Guide";
-    if (!RegisterClassW(&wc)) return false;
-    // Logo abaixo do indicador.
+    if (!RegisterClassW(&wc) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) return false;
+    // Embaixo e à esquerda, para a janela do editor caber em cima.
+    RECT area{};
+    SystemParametersInfoW(SPI_GETWORKAREA, 0, &area, 0);
     g.window = CreateWindowExW(0, wc.lpszClassName, L"Enuncy — roteiro do teste", WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX,
-                               20, 250, 900, 520, nullptr, nullptr, wc.hInstance, nullptr);
+                               area.left + 20, (std::max)(area.top, area.bottom - 540), 900, 520, nullptr, nullptr, wc.hInstance, nullptr);
     const auto font = CreateFontW(-20, 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
     g.label = CreateWindowExW(0, L"STATIC", L"", WS_CHILD | WS_VISIBLE | SS_NOPREFIX, 20, 16, 845, 310, g.window, nullptr, wc.hInstance, nullptr);
-    g.field = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"", WS_CHILD | WS_VISIBLE | ES_MULTILINE, 20, 335, 845, 60, g.window,
+    // Sem a rolagem, o campo recusa inteiro um texto maior que as linhas à vista.
+    g.field = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"", WS_CHILD | WS_VISIBLE | WS_VSCROLL | ES_MULTILINE | ES_AUTOVSCROLL, 20, 335, 845, 60, g.window,
                               reinterpret_cast<HMENU>(20), wc.hInstance, nullptr);
     for (int i = 0; i < 4; ++i) {
         g.buttons[i] = CreateWindowExW(0, L"BUTTON", L"", WS_CHILD, 20 + i * 215, 412, 200, 48, g.window,
@@ -626,12 +778,17 @@ bool build(Guide& g) {
     return g.window && g.label && g.field && g.buttons[3];
 }
 
+// Verdadeiro em --accept, o roteiro de D10.
+bool accepting = false;
+// Verdadeiro com accept_again.txt: só os passos que falharam, sem o revisor.
+bool again = false;
 // Ditado com a pessoa. O ensaio passa os passos sozinho, não aperta atalho e sai.
-bool live(Jobs& jobs, const std::filesystem::path& program, const std::wstring& folder, const std::filesystem::path& path, bool rehearsal) {
+bool live(Jobs& jobs, const std::filesystem::path& program, const std::wstring& folder, const std::filesystem::path& path, bool rehearsal,
+          const std::wstring& review = {}) {
     Guide g;
     g.steps = script(path);
     CHECK(!g.steps.empty());
-    auto process = open_local(jobs, program, folder);
+    auto process = open_local(jobs, program, folder, review);
     const auto pid = process.dwProcessId;
     CHECK(process.hProcess && until([&] { return shows(pid, L"| Repouso |"); }));
     Watch watcher(jobs, pid);
@@ -677,7 +834,8 @@ bool live(Jobs& jobs, const std::filesystem::path& program, const std::wstring& 
         g.steps[i].kind.c_str(), g.answers[i].c_str(), g.changes[i] - (i ? g.changes[i - 1] : 0));
     std::printf("passos respondidos %zu de %zu, botões comuns recebidos %d, confirmações %u, motor derrubado %d\n", g.answers.size(), g.steps.size(),
         g.browsed, t.confirmations, watcher.dropped());
-    std::printf("microfone: aberturas %d, sem Mouse 4 antes %d, aberto %.1f s, aberto sem indicador %d, indicador sem sessão %d, "
+    if (g.marked || g.unmarked) std::printf("cópias coladas com as três marcas %d, sem elas %d\n", g.marked, g.unmarked);
+    std::printf("microfone: aberturas %d, sem pedido antes %d, aberto %.1f s, aberto sem indicador %d, indicador sem sessão %d, "
                 "em outro processo %d, duração andando fechada %d\n", t.openings, t.alone, std::chrono::duration<double>(t.open).count(),
         t.unseen, t.hidden, t.foreign, t.moved);
     std::printf("amostras sem leitura %d, maior intervalo %lld ms, campo externo: alterações %d, caracteres %d\n", t.blind,
@@ -692,8 +850,51 @@ bool live(Jobs& jobs, const std::filesystem::path& program, const std::wstring& 
     }
     CHECK(code == DWORD{0});
     CHECK(rehearsal ? !t.openings : t.openings > 0);
-    CHECK(!t.alone && !t.unseen && !t.hidden && !t.foreign && !t.moved && !g.edits && !left);
+    CHECK(!t.alone && !t.unseen && !t.hidden && !t.foreign && !t.moved && !g.unmarked);
+    // Em D10, a pessoa edita texto e pode digitar neste campo por engano. O número acima separa os passos.
+    CHECK(accepting || (!g.edits && !left));
     return true;
+}
+
+// Mostra um texto na janela do roteiro enquanto work roda em outra thread. Sem work, espera a pessoa clicar em Continuar.
+bool meanwhile(const std::wstring& text, std::function<bool(HWND)> work, bool rehearsal) {
+    Guide g;
+    g.steps = {{work ? "espera" : "continuar", 0, text}};
+    guide = &g;
+    CHECK(build(g));
+    SetWindowTextW(g.label, text.c_str());
+    if (!work) { SetWindowTextW(g.buttons[0], L"Continuar"); ShowWindow(g.buttons[0], SW_SHOW); }
+    SetWindowPos(g.window, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | (rehearsal ? SWP_NOACTIVATE : 0) | SWP_SHOWWINDOW);
+    if (!rehearsal) SetForegroundWindow(g.window);
+    std::future<bool> result;
+    if (work) result = std::async(std::launch::async, [&] { return work(g.window); });
+    const auto begin = Clock::now();
+    while (work ? result.wait_for(std::chrono::milliseconds(0)) != std::future_status::ready : g.at == 0) {
+        MsgWaitForMultipleObjects(0, nullptr, FALSE, 50, QS_ALLINPUT);
+        for (MSG message{}; PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE);) { TranslateMessage(&message); DispatchMessageW(&message); }
+        if (!work && ((rehearsal && Clock::now() - begin > std::chrono::seconds(1)) || Clock::now() - begin > std::chrono::minutes(15))) break;
+    }
+    const bool ok = work ? result.get() : g.at == 1 || rehearsal;
+    if (g.edits || GetWindowTextLengthW(g.field)) std::printf("o campo da janela do roteiro mudou %d vezes\n", g.edits);
+    const bool clean = !g.edits;
+    guide = nullptr;
+    DestroyWindow(g.window);
+    return ok && clean;
+}
+// Clica no campo do roteiro, para ele ficar na frente como o programa em uso.
+bool take_front(HWND window) {
+    const auto field = GetDlgItem(window, 20);
+    RECT r{};
+    GetWindowRect(field, &r);
+    SetCursorPos((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+    Sleep(150);
+    if (GetAncestor(WindowFromPoint({(r.left + r.right) / 2, (r.top + r.bottom) / 2}), GA_ROOT) != window) return false;
+    INPUT click[2]{};
+    click[0].type = click[1].type = INPUT_MOUSE;
+    click[0].mi.dwFlags = MOUSEEVENTF_LEFTDOWN;
+    click[1].mi.dwFlags = MOUSEEVENTF_LEFTUP;
+    SendInput(2, click, sizeof(INPUT));
+    return until([&] { return GetForegroundWindow() == window; }, 3000);
 }
 
 bool controls(Jobs& jobs, Ears& ears, const std::filesystem::path& output, const char* moment, bool blocked) {
@@ -725,14 +926,60 @@ std::string lifetime(HANDLE process) {
     return value(created) + '\t' + value(ended);
 }
 
-bool audit(const std::filesystem::path& output, const std::wstring& folder, const std::wstring& sounds, int seconds, bool blocked, bool dictated,
-           bool rehearsal) {
+struct Plan {
+    std::filesystem::path output;
+    // Em --live e --accept, sounds é o roteiro. review e voices só valem em --accept.
+    std::wstring folder, sounds, review, voices;
+    int seconds = 60;
+    bool blocked = false, dictated = false, rehearsal = false;
+};
+
+// D10: o perfil simulado, a sessão da pessoa sem revisor e, só depois que ela fechar tudo, a parte com o revisor.
+// Uma parte reprovada não interrompe as outras, para não desperdiçar a sessão.
+bool accept(Jobs& jobs, const std::filesystem::path& program, const Plan& plan) {
+    const auto note = [&](const char* name, bool ok) {
+        const int left = jobs.sweep();
+        std::printf("%s: %s, processos restantes %d\n", name, ok ? "concluído" : "reprovado", left);
+        ok = ok && !left;
+        std::fflush(stdout);
+        return ok;
+    };
+    jobs.phase("simulado");
+    bool ok = note("perfil simulado", meanwhile(std::wstring(L"Não mexa no mouse nem no teclado por cerca de ") + (again ? L"meio minuto" : L"um minuto e meio") + L".\r\n\r\n"
+            L"O Enuncy está aberto no modo de teste, sem microfone e sem motor de verdade. O roteiro vai apertar os botões sozinho. "
+            L"A próxima parte aparece aqui.",
+            [&](HWND window) { return take_front(window) && fictional(jobs, program, plan.rehearsal || again ? 5 : plan.seconds, window); }, false));
+    jobs.phase("ditado");
+    ok = note("ditado sem revisor", live(jobs, program, plan.folder, plan.sounds, plan.rehearsal)) && ok;
+    if (again) return ok;
+    ok = meanwhile(L"A parte sem o Qwen terminou.\r\n\r\nAgora feche tudo o que puder no computador: navegador, jogos e outras IAs. "
+        L"Salve antes o que for importante. Deixe aberta só esta janela.\r\n\r\nQuando terminar, clique em Continuar.", {}, plan.rehearsal) && ok;
+    jobs.phase("revisor");
+    ok = note("revisor em repouso, voz sintética e falhas", meanwhile(L"Agora com o Qwen. Espere cerca de dois minutos sem usar o computador.\r\n\r\n"
+        L"Primeiro o Enuncy fica parado. Depois a placa de vídeo trabalha com uma voz sintética, sem som e sem microfone.",
+        [&](HWND) {
+            if (!dry(jobs, program, plan.folder, plan.rehearsal ? 5 : plan.seconds, plan.review)) return false;
+            // O ensaio não carrega modelo nenhum.
+            if (plan.rehearsal) return true;
+            auto process = jobs.start(self(), L"--reviewed \"" + plan.folder + L"\" \"" + plan.voices + L"\" \"" + plan.review + L"\"");
+            const bool voiced = jobs.finish(process, 300000) == DWORD{0};
+            return broken_host(jobs, program, plan.folder, plan.review) && voiced;
+        }, plan.rehearsal)) && ok;
+    jobs.phase("ditado com revisor");
+    auto second = std::filesystem::path(plan.sounds);
+    second.replace_filename(L"accept_review.txt");
+    return note("ditado com revisor", live(jobs, program, plan.folder, second, plan.rehearsal, plan.review)) && ok;
+}
+
+bool audit(const Plan& plan) {
+    const auto& [output, folder, sounds, review, voices, seconds, blocked, dictated, rehearsal] = plan;
     const auto program = std::filesystem::path(self()).replace_filename(L"enuncy.exe");
     Ears ears;
     Jobs jobs;
     jobs.phase("controle");
     bool ok = controls(jobs, ears, output, "antes", blocked);
-    if (dictated) {
+    if (accepting) ok = accept(jobs, program, plan) && ok;
+    else if (dictated) {
         jobs.phase("ditado");
         ok = ok && live(jobs, program, folder, sounds, rehearsal);
         std::printf("ditado: %s\n", ok ? "concluído" : "reprovado");
@@ -762,7 +1009,7 @@ bool audit(const std::filesystem::path& output, const std::wstring& folder, cons
     const auto samples = sampler->samples();
     const auto seen = jobs.seen();
     std::ofstream list(output / "processos.txt");
-    bool used = false;
+    bool used = false, reviewed = !accepting || again;
     for (const auto& process : seen) {
         Id dedicated = 0;
         double gpu = 0;
@@ -774,15 +1021,18 @@ bool audit(const std::filesystem::path& output, const std::wstring& folder, cons
         const auto name = std::filesystem::path(process.image).filename().string();
         list << process.phase << '\t' << process.pid << '\t' << name << '\t' << ears.count(process.pid) << '\t' << dedicated / mib << '\t'
              << gpu << '\t' << lifetime(process.handle) << '\n';
-        if (name == "enuncy.exe") ok = ok && !dedicated && gpu == 0;
+        // A janela é desenhada na placa. O teto só garante que nenhum modelo foi carregado no programa.
+        if (name == "enuncy.exe") ok = ok && dedicated < 128 * mib;
         // O motor derrubado na carga pode não ter chegado à placa.
         if (name == "enuncy_whisper.exe") ok = ok && (dictated || dedicated), used = used || dedicated;
+        if (name == "enuncy_llama.exe") reviewed = reviewed || dedicated;
         // Com ditado, só o programa pode ter sessão de entrada.
-        if (name.starts_with("enuncy")) ok = ok && (dictated && !rehearsal && name == "enuncy.exe") == (ears.count(process.pid) > 0);
+        const bool listening = dictated && !rehearsal && name == "enuncy.exe" && process.phase.starts_with("ditado");
+        if (name.starts_with("enuncy")) ok = ok && listening == (ears.count(process.pid) > 0);
     }
     std::printf("processos %zu, não identificados %d, entradas %d, avisos sem PID %d, renovações %d\n", seen.size(), jobs.unknown(),
         ears.inputs(), ears.unknown(), ears.renewals());
-    return ok && (used || rehearsal) && list.good() && !jobs.unknown() && !ears.unknown();
+    return ok && (used || rehearsal) && (reviewed || rehearsal) && list.good() && !jobs.unknown() && !ears.unknown();
 }
 } // namespace
 
@@ -793,17 +1043,27 @@ int wmain(int argc, wchar_t** argv) {
     if (mode == L"--write" && argc == 3) return write_once(argv[2]);
     if (mode == L"--dump" && argc == 4) return dump(argv[2], argv[3]);
     if ((mode == L"--voice" || mode == L"--broken") && argc == 4) return speech(argv[2], argv[3], mode == L"--broken");
-    // Sem o bloqueio do monitor, o controle de rede não roda, para nada sair do computador.
-    const bool blocked = argc == 7 && std::wstring_view(argv[6]) == L"--blocked";
-    // Em --live e --rehearse, o quarto argumento é o roteiro, e os segundos não valem.
-    const bool rehearsal = mode == L"--rehearse", dictated = mode == L"--live" || rehearsal;
-    if ((mode != L"--audit" && !dictated) || (argc != 6 && !blocked)) return 2;
-    const auto seconds = _wtoi(argv[5]);
-    if (seconds < 5 || seconds > 600) return 2;
+    if (mode == L"--reviewed" && argc == 5) return speech(argv[2], argv[3], false, argv[4]);
+    // Em --live, --rehearse e --accept, o quarto argumento é o roteiro. Só --accept recebe a pasta do revisor e a da voz.
+    // --blocked diz que o monitor bloqueia a saída. Sem ele, o controle de rede não roda, para nada sair do computador.
+    Plan plan;
+    accepting = mode == L"--accept" || mode == L"--rehearse-accept";
+    plan.rehearsal = mode == L"--rehearse" || mode == L"--rehearse-accept";
+    plan.dictated = mode == L"--live" || plan.rehearsal || accepting;
+    const int fixed = accepting ? 8 : 6;
+    plan.blocked = argc == fixed + 1 && std::wstring_view(argv[fixed]) == L"--blocked";
+    if ((mode != L"--audit" && !plan.dictated) || (argc != fixed && !plan.blocked)) return 2;
+    plan.output = argv[2];
+    plan.folder = argv[3];
+    plan.sounds = argv[4];
+    plan.seconds = _wtoi(argv[5]);
+    if (accepting) plan.review = argv[6], plan.voices = argv[7];
+    again = accepting && std::filesystem::path(plan.sounds).filename() == L"accept_again.txt";
+    if (plan.seconds < 5 || plan.seconds > 600) return 2;
     SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED);
     Sampler sampling;
     sampler = &sampling;
-    const bool ok = audit(argv[2], argv[3], argv[4], seconds, blocked, dictated, rehearsal);
+    const bool ok = audit(plan);
     sampler = nullptr;
     std::printf("%s\n", ok ? "aprovado" : "reprovado");
     return ok ? 0 : 1;

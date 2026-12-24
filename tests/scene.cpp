@@ -109,14 +109,14 @@ int places() {
         for (auto end = begin; end <= 7; ++end) CHECK(to_document(scene, to_scene(scene.insets, {begin, end})) == (Range{begin, end}));
     CHECK(excerpt(scene, {0, 16}) == L"um tres" && excerpt(scene, {3, 6}).empty() && excerpt(scene, {1, 9}) == L"m t" && excerpt(scene, {8, 12}) == L"tres");
 
-    // No rascunho de verdade, a seleção acompanha a prévia e a edição só vale fora da gravação.
+    // No rascunho de verdade, a seleção acompanha a prévia e a edição vale também durante a gravação.
     use(L"0");
     SetEnvironmentVariableW(L"ENUNCY_RUN_MS", L"0");
     Rig rig(true);
     CHECK(rig.speak(Action::start, 100));
-    CHECK(!rig.scene.editable && !rig.scene.tools[1] && !rig.scene.tools[3]);
+    CHECK(rig.scene.editable && !rig.scene.tools[1] && !rig.scene.tools[3]);
     rig.press(Action::pause);
-    CHECK(rig.wait([&] { return !rig.input.busy() && rig.scene.editable; }));
+    CHECK(rig.wait([&] { return !rig.input.busy() && rig.input.draft().phase != Phase::dictating; }));
     CHECK(rig.input.replace({0, rig.input.draft().document.text().size()}, L"um tres", false) && rig.input.select({3, 3}));
     rig.look();
     CHECK(rig.scene.text == L"um tres" && rig.scene.selection == (Range{3, 3}) && rig.scene.tools[1] && !rig.scene.tools[2] && rig.scene.tools[3]);
@@ -125,11 +125,20 @@ int places() {
     rig.press(Action::pause);
     CHECK(rig.wait([&] { return rig.scene.mood == Mood::recording && rig.scene.provisional.size() == 1; }));
     CHECK(rig.scene.text.starts_with(L"um ") && rig.scene.text.ends_with(L" tres") && excerpt(rig.scene, {0, rig.scene.text.size()}) == L"um tres");
-    CHECK(!rig.scene.editable && !rig.scene.tools[1] && rig.scene.tools[3]);
+    CHECK(rig.scene.editable && rig.scene.tools[1] && rig.scene.tools[3]);
     // Mover o cursor durante a fala não muda o lugar da prévia.
     CHECK(rig.input.select({0, 0}));
     rig.look();
     CHECK(rig.scene.text.starts_with(L"um ") && rig.scene.selection == (Range{0, 0}));
+    // Escrever antes, no lugar e depois da prévia conserva a gravação, a prévia e o texto.
+    const auto glimpse = rig.scene.text.substr(rig.scene.provisional[0].begin, rig.scene.provisional[0].end - rig.scene.provisional[0].begin);
+    CHECK(rig.input.replace({0, 0}, L"<", true) && rig.input.replace({4, 4}, L"=", true) && rig.input.replace({9, 9}, L">", true));
+    rig.look();
+    CHECK(rig.scene.mood == Mood::recording && rig.scene.provisional.size() == 1 && rig.scene.text.starts_with(L"<um " + glimpse) && rig.scene.text.ends_with(L" =tres>"));
+    // Só a prévia veio da fala.
+    CHECK(rig.scene.spoken == rig.scene.provisional);
+    const auto sequence = rig.scene.provisional[0].end;
+    CHECK(rig.wait([&] { return rig.scene.provisional.size() == 1 && rig.scene.provisional[0].end != sequence; }) && rig.input.draft().document.text() == L"<um =tres>");
     rig.press(Action::cancel);
     CHECK(rig.scene.rest && !rig.device.violations);
     return 0;

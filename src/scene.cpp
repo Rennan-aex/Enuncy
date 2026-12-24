@@ -262,9 +262,12 @@ Scene Composer::compose(Shortcuts& input) {
     }
     scene.text.append(document, copied);
     scene.selection = to_scene(scene.insets, draft.document.selection());
+    for (const auto& part : draft.document.spoken()) scene.spoken.push_back(to_scene(scene.insets, part));
+    scene.spoken.insert(scene.spoken.end(), scene.provisional.begin(), scene.provisional.end());
+    std::ranges::sort(scene.spoken, {}, &Range::begin);
     scene.editable = input.editable();
     for (const auto& h : draft.document.highlights())
-        scene.marks.push_back({to_scene(scene.insets, h.range), h.attention, h.id, h.reason, h.original});
+        scene.marks.push_back({to_scene(scene.insets, h.range), h.attention, h.id, h.reason, h.original, h.suggestion, h.restored});
     scene.review = input.rules().value_or(false);
     scene.tools[0] = input.rules().has_value();
     scene.tools[1] = scene.editable && draft.document.can_undo();

@@ -107,6 +107,6 @@ Rennan aprovou os seis pontos em aberto. Onde divergem do protótipo, valem este
 
 A [D4](../plans/d0.md#resultado-de-d4) comparou a janela real com o protótipo nos temas [claro](janela-claro.png) e [escuro](janela-escuro.png). A [D6](../plans/d0.md#resultado-de-d6) fez o mesmo com os [rascunhos e o aviso Reabrir](rascunhos.png).
 
-**Pendências**
+**Acessibilidade**
 
-- A [D5](../plans/d0.md#resultado-de-d5) testou o teclado e os nomes para leitores de tela por programa. Narrador e uso só por teclado ainda precisam de uma pessoa na janela real, em D10.
+- A [D5](../plans/d0.md#resultado-de-d5) testou o teclado e os nomes para leitores de tela por programa. A [D10](../plans/d0.md#resultado-de-d10) conferiu o Narrador e o uso só por teclado com uma pessoa na janela real.

@@ -110,7 +110,8 @@ std::vector<Document::Slot>::iterator Document::find(std::uint64_t slot) {
 }
 
 // Devolve os destaques tocados, que deixam de existir.
-std::vector<Highlight> Document::splice(Range range, const std::wstring& text) {
+std::vector<Highlight> Document::splice(Range range, const Side& next) {
+    const auto& text = next.text;
     std::vector<Highlight> lost, rest;
     for (auto& highlight : highlights_) {
         if (touches(range, highlight.range)) {
@@ -122,14 +123,15 @@ std::vector<Highlight> Document::splice(Range range, const std::wstring& text) {
     }
     highlights_ = std::move(rest);
     text_.replace(range.begin, range.end - range.begin, text);
+    voice_.replace(range.begin, range.end - range.begin, next.voice);
     return lost;
 }
 
-void Document::commit(Range range, std::wstring text, Range selection, std::vector<Slot> slots,
+void Document::commit(Range range, std::wstring text, std::string voice, Range selection, std::vector<Slot> slots,
                       std::vector<Highlight> added) {
-    Change change{range.begin, {text_.substr(range.begin, range.end - range.begin), {}, slots_, selection_},
-                  {std::move(text), std::move(added), {}, selection}};
-    change.before.highlights = splice(range, change.after.text);
+    Change change{range.begin, {text_.substr(range.begin, range.end - range.begin), voice_.substr(range.begin, range.end - range.begin), {}, slots_, selection_},
+                  {std::move(text), std::move(voice), std::move(added), {}, selection}};
+    change.before.highlights = splice(range, change.after);
     highlights_.insert(highlights_.end(), change.after.highlights.begin(), change.after.highlights.end());
     arrange(highlights_);
     arrange(slots);
@@ -155,10 +157,12 @@ void Document::join() {
     if (gone.empty() && !typed.empty()) {
         if (last.begin != first.begin + typed.size() || apart(typed.back(), key.front())) return;
         typed += key;
+        first.after.voice += last.after.voice;
     } else if (key.empty() && typed.empty()) {
         if (last.begin + gone.size() == first.begin) {
             if (apart(erased.front(), gone.back())) return;
             erased.insert(0, gone);
+            first.before.voice.insert(0, last.before.voice);
             first.begin = last.begin;
         } else if (last.begin == first.begin) {
             if (apart(erased.back(), gone.front())) return;
@@ -167,6 +171,7 @@ void Document::join() {
                 highlight.range.end += erased.size();
             }
             erased += gone;
+            first.before.voice += last.before.voice;
         } else {
             return;
         }
@@ -194,7 +199,7 @@ bool Document::replace(Range range, std::wstring_view text, bool typed) {
     // Um caractere por vez, que pode ocupar duas posições. Colar ou apagar uma palavra é um passo próprio.
     const bool key = typed && (next->empty() ? range.end - range.begin : next->size()) <= 2;
     const bool follows = key && flowing_;
-    commit(range, std::move(*next), {caret, caret}, std::move(slots));
+    commit(range, std::move(*next), std::string(caret - range.begin, '\0'), {caret, caret}, std::move(slots));
     if (follows) join();
     flowing_ = key;
     return true;
@@ -209,7 +214,7 @@ bool Document::rewrite(std::wstring_view text) {
         slot.range = end;
         slot.closed = true;
     }
-    commit({0, text_.size()}, std::move(*next), end, std::move(slots));
+    commit({0, text_.size()}, std::move(*next), std::string(end.end, '\0'), end, std::move(slots));
     return true;
 }
 
@@ -249,7 +254,8 @@ bool Document::fill(std::uint64_t slot, std::wstring_view text) {
     }
     slots.erase(slots.begin() + order);
     const auto selection = kept(selection_, range, next->size());
-    commit(range, std::move(*next), selection, std::move(slots));
+    std::string voice(next->size(), '\1');
+    commit(range, std::move(*next), std::move(voice), selection, std::move(slots));
     return true;
 }
 
@@ -269,7 +275,8 @@ std::optional<std::uint64_t> Document::suggest(Range range, std::wstring_view or
     const auto id = next_++;
     Highlight added{id, {range.begin, range.begin + after->size()}, *before, *after, std::wstring(reason), attention};
     const auto selection = kept(selection_, range, after->size());
-    commit(range, std::move(*after), selection, std::move(slots), {std::move(added)});
+    std::string voice(after->size(), voiced(range) ? '\1' : '\0');
+    commit(range, std::move(*after), std::move(voice), selection, std::move(slots), {std::move(added)});
     return id;
 }
 
@@ -277,6 +284,7 @@ bool Document::revise(const std::vector<Revision>& list) {
     if (list.empty()) return false;
     const Range whole{list.front().range.begin, list.back().range.end};
     std::wstring text;
+    std::string voice;
     std::vector<Highlight> added, held;
     auto from = whole.begin;
     // Os destaques entre as mudanças continuam os mesmos, deslocados.
@@ -294,8 +302,10 @@ bool Document::revise(const std::vector<Revision>& list) {
         if (!next || !valid(range) || range.empty() || range.begin < from || (next->empty() && !revision.reason.empty())) return false;
         hold(range.begin);
         text.append(text_, from, range.begin - from);
+        voice.append(voice_, from, range.begin - from);
         const auto begin = whole.begin + text.size();
         text += *next;
+        voice.append(next->size(), voiced(range) ? '\1' : '\0');
         if (!revision.reason.empty())
             added.push_back({next_ + added.size(), {begin, begin + next->size()}, text_.substr(range.begin, range.end - range.begin), *next,
                              revision.reason, revision.attention});
@@ -321,7 +331,7 @@ bool Document::revise(const std::vector<Revision>& list) {
         return now;
     };
     const Range selection{moved(selection_.begin), moved(selection_.end)};
-    commit(whole, std::move(text), selection, std::move(slots), std::move(added));
+    commit(whole, std::move(text), std::move(voice), selection, std::move(slots), std::move(added));
     return true;
 }
 
@@ -330,12 +340,26 @@ bool Document::restore(std::uint64_t highlight) {
                                  [&](const Highlight& h) { return h.id == highlight; });
     if (it == highlights_.end()) return false;
     const auto range = it->range;
-    auto original = it->original;
+    auto other = *it;
+    other.restored = !it->restored;
+    auto next = other.restored ? other.original : other.suggestion;
+    const auto size = next.size();
+    other.range = {range.begin, range.begin + size};
     auto slots = slots_;
-    for (auto& slot : slots) slot.range = anchored(slot.range, range, original.size());
-    const auto selection = kept(selection_, range, original.size());
-    commit(range, std::move(original), selection, std::move(slots));
+    for (auto& slot : slots) slot.range = anchored(slot.range, range, size);
+    const auto selection = kept(selection_, range, size);
+    commit(range, std::move(next), std::string(size, voiced(range) ? '\1' : '\0'), selection, std::move(slots), {std::move(other)});
     return true;
+}
+
+std::vector<Range> Document::spoken() const {
+    std::vector<Range> list;
+    for (std::size_t at = voice_.find('\1'); at != voice_.npos;) {
+        const auto end = std::min(voice_.find('\0', at), voice_.size());
+        list.push_back({at, end});
+        at = voice_.find('\1', end);
+    }
+    return list;
 }
 
 // Troca um lado pelo outro. Um ditado que ainda espera volta ao lugar que tinha naquele texto.
@@ -358,7 +382,7 @@ void Document::exchange(std::size_t begin, Side& from, const Side& to) {
     }
     arrange(slots);
     slots_ = std::move(slots);
-    splice(range, to.text);
+    splice(range, to);
     highlights_.insert(highlights_.end(), to.highlights.begin(), to.highlights.end());
     arrange(highlights_);
     selection_ = to.selection;

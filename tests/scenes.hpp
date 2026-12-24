@@ -83,6 +83,11 @@ inline std::vector<Sample> all() {
     auto consult = corr;
     consult.consult = Consult{1, L"Atenção: dia e horário", L"terça, não, quarta às quatro da tarde"};
     add(L"consulta", consult, 240);
+    // Depois de voltar ao original: o trecho fica pontilhado e oferece a sugestão.
+    auto back = consult;
+    back.marks[1].restored = true;
+    back.consult = Consult{1, L"Atenção: dia e horário", L"quarta às quatro da tarde", true};
+    add(L"restaurado", back, 240);
     add(L"longo", base(Mood::paused, ready, lengthy, 45), 900);
     auto drafts = corr;
     drafts.panel = true;

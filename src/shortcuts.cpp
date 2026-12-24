@@ -253,7 +253,7 @@ bool Shortcuts::summoned(WPARAM id, LPARAM key) const {
 
 bool Shortcuts::editable() const {
     const auto phase = session_.current().phase;
-    return active_ && phase != Phase::idle && phase != Phase::dictating && phase != Phase::cancelled;
+    return active_ && phase != Phase::idle && phase != Phase::cancelled;
 }
 
 std::optional<Action> Shortcuts::keyboard(WPARAM id, LPARAM key) const {

@@ -178,10 +178,11 @@ int document() {
     CHECK(d.text() == L"Um só dois três quatro 5" && d.highlights().size() == 3 && (d.selection() == Range{17, 19}));
     CHECK(d.highlights()[1].id == *held && (d.highlights()[1].range == Range{11, 15}) && d.highlights()[1].attention);
     CHECK(d.undo() && d.text() == L"um dois três quatro cinco" && d.highlights().size() == 1 && d.highlights()[0].id == *held && (d.selection() == Range{14, 16}));
-    CHECK(d.redo() && d.highlights().size() == 3 && d.restore(*held) && d.text() == L"Um só dois tres quatro 5" && d.highlights().size() == 2);
+    CHECK(d.redo() && d.highlights().size() == 3 && d.restore(*held) && d.text() == L"Um só dois tres quatro 5" && d.highlights().size() == 3 && d.highlights()[1].restored);
+    CHECK(!d.revise({{{6, 10}, L"2", L"A"}, {{11, 15}, L"3", L"B"}}));
     // Tocar em um destaque recusa tudo.
     const auto before = d.text();
-    CHECK(!d.revise({{{6, 10}, L"2", L"A"}, {{23, 24}, L"cinco", L"B"}}) && d.text() == before && d.highlights().size() == 2);
+    CHECK(!d.revise({{{6, 10}, L"2", L"A"}, {{23, 24}, L"cinco", L"B"}}) && d.text() == before && d.highlights().size() == 3);
     CHECK(d.select({8, 8}) && d.revise({{{6, 10}, L"2", L"A"}}) && (d.selection() == Range{7, 7}));
     return 0;
 }

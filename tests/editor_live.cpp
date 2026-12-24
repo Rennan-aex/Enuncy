@@ -1,8 +1,9 @@
-// Roteiro de D4 a D7 na tela em uso. Só roda com autorização e a pessoa avisada, porque abre janelas, move o mouse e digita.
+// Roteiro de D4 a D7 e de D10 na tela em uso. Só roda com autorização e a pessoa avisada, porque abre janelas, move o mouse e digita.
 // Não usa microfone. A parte "editar" apaga o que a pessoa tinha copiado. Se outra janela ficar na frente, para sem digitar nela.
 // Um painel próprio cobre o fundo, para que as imagens nunca mostrem o que está aberto no computador.
 #include "clipboard.hpp"
 #include "desk.hpp"
+#include "scale.hpp"
 #include "scenes.hpp"
 
 #include <algorithm>
@@ -10,7 +11,9 @@
 #include <cstdio>
 #include <functional>
 #include <intrin.h>
+#include <shellapi.h>
 #include <thread>
+#include <tlhelp32.h>
 
 using namespace enuncy;
 #define CHECK(expr) do { if (!(expr)) { \
@@ -56,7 +59,9 @@ void key(WORD code, bool down) {
     input.type = INPUT_KEYBOARD;
     input.ki.wVk = code;
     input.ki.wScan = static_cast<WORD>(MapVirtualKeyW(code, MAPVK_VK_TO_VSC));
-    input.ki.dwFlags = down ? 0 : KEYEVENTF_KEYUP;
+    // Sem esta marca, setas e Home são do teclado numérico, e o Narrador as toma para si.
+    const bool extended = (code >= VK_PRIOR && code <= VK_DOWN) || code == VK_DELETE;
+    input.ki.dwFlags = (down ? 0 : KEYEVENTF_KEYUP) | (extended ? KEYEVENTF_EXTENDEDKEY : 0);
     SendInput(1, &input, sizeof(input));
 }
 void chord(WORD held, WORD code) {
@@ -113,8 +118,7 @@ std::wstring typed() {
 }
 
 // Cópia da tela no recorte das imagens do protótipo, todo coberto pelo painel.
-void capture(const std::wstring& name) {
-    constexpr int width = 800, height = 620;
+void capture(const std::wstring& name, POINT corner = {stage_x + 100, stage_y + 40}, int width = 800, int height = 620) {
     const auto screen = GetDC(nullptr);
     const auto memory = CreateCompatibleDC(screen);
     BITMAPINFO info{};
@@ -122,7 +126,7 @@ void capture(const std::wstring& name) {
     void* bits = nullptr;
     const auto bitmap = CreateDIBSection(screen, &info, DIB_RGB_COLORS, &bits, nullptr, 0);
     const auto old = SelectObject(memory, bitmap);
-    BitBlt(memory, 0, 0, width, height, screen, stage_x + 100, stage_y + 40, SRCCOPY | CAPTUREBLT);
+    BitBlt(memory, 0, 0, width, height, screen, corner.x, corner.y, SRCCOPY | CAPTUREBLT);
     GdiFlush();
     FILE* file{};
     if (!images.empty() && !_wfopen_s(&file, (images + L"\\" + name + L".tela").c_str(), L"wb")) {
@@ -450,7 +454,7 @@ bool correcting() {
         ui([&] {
             good = bench->speak(action);
             bench->press(Action::pause);
-            good = good && bench->wait([&] { return !bench->input.busy() && bench->input.editable(); });
+            good = good && bench->wait([&] { return !bench->input.busy() && bench->stopped(); });
         });
         Sleep(700);
         return good;
@@ -541,6 +545,188 @@ bool correcting() {
     ui([&] { bench->input.disable(); bench->show(); });
     return true;
 }
+scenes::Sample sample(const wchar_t* name) {
+    for (auto& s : scenes::all()) if (!std::wcscmp(s.name, name)) return s;
+    return {};
+}
+// Cor de um ponto da janela, na tela.
+COLORREF spot(int x, int y) {
+    const auto r = frame(editor->window());
+    const auto screen = GetDC(nullptr);
+    const auto color = GetPixel(screen, r.left + x, r.top + y);
+    ReleaseDC(nullptr, screen);
+    return color;
+}
+
+// O alto contraste do Windows, ligado com a janela aberta e desfeito no fim, também em caso de falha.
+bool contrasting() {
+    const auto outside = GetAncestor(field, GA_ROOT), window = editor->window();
+    HIGHCONTRASTW old{sizeof(old), 0, nullptr};
+    CHECK(SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof(old), &old, 0) && !(old.dwFlags & HCF_HIGHCONTRASTON));
+    std::wstring scheme = old.lpszDefaultScheme ? old.lpszDefaultScheme : L"";
+    const auto set = [&](DWORD flags) {
+        HIGHCONTRASTW next{sizeof(next), flags, scheme.data()};
+        return SystemParametersInfoW(SPI_SETHIGHCONTRAST, sizeof(next), &next, SPIF_SENDCHANGE) != FALSE;
+    };
+    ui([&] { editor->theme(Theme::light); editor->show(sample(L"corr").scene); });
+    Sleep(900);
+    const auto before = spot(300, 6);
+    const auto size = frame(window);
+    const bool asked = set(old.dwFlags | HCF_HIGHCONTRASTON);
+    const bool noticed = asked && until([&] { return spot(300, 6) == GetSysColor(COLOR_WINDOW) && spot(300, 6) != before; }, 10000);
+    Sleep(2500);
+    const auto back = GetSysColor(COLOR_WINDOW), ink = GetSysColor(COLOR_WINDOWTEXT);
+    for (const auto* name : {L"corr", L"pausa", L"rec", L"trecho", L"rasc", L"mini"}) {
+        const auto s = sample(name);
+        if (s.compact) continue;
+        ui([&] { editor->show(s.scene); });
+        Sleep(900);
+        capture(std::wstring(L"d10-contraste-") + name);
+    }
+    const bool solid = spot(300, 6) == back;
+    const bool returned = set(old.dwFlags) && until([&] { return spot(300, 6) == before; }, 15000);
+    const auto after = frame(window);
+    std::printf("alto contraste: percebido %s, fundo sólido na cor do Windows %s, texto do tema %06lx sobre %06lx, desfeito %s\n",
+        noticed ? "sim" : "não", solid ? "sim" : "não", ink, back, returned ? "sim" : "não");
+    ui([&] { editor->show(sample(L"corr").scene); });
+    Sleep(900);
+    CHECK(noticed && solid && returned && size.right - size.left == after.right - after.left);
+    // O Windows pode trazer outra janela para a frente ao trocar de tema. O editor não pode ser ela.
+    CHECK(!editor->activations && !front(window));
+    std::printf("foco no outro programa: %s\n", front(outside) ? "mantido" : "mudou para outra janela, que não é o editor");
+    return true;
+}
+
+// O que o Narrador fala no texto. Narrador+Ctrl+X copia a última frase dita. Fala em voz alta e troca a área de transferência.
+DWORD running(const wchar_t* name) {
+    PROCESSENTRY32W entry{sizeof(entry)};
+    const auto list = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    DWORD found = 0;
+    for (auto more = Process32FirstW(list, &entry); more && !found; more = Process32NextW(list, &entry))
+        if (!_wcsicmp(entry.szExeFile, name)) found = entry.th32ProcessID;
+    CloseHandle(list);
+    return found;
+}
+bool narrating() {
+    CHECK(!running(L"Narrator.exe"));
+    const auto window = editor->window();
+    bool good = false;
+    ui([&] { good = bench->begin(L"Marquei a visita para quarta.\nLeve a planta da casa."); });
+    CHECK(good);
+    ShellExecuteW(nullptr, L"open", L"narrator.exe", nullptr, nullptr, SW_SHOWMINNOACTIVE);
+    CHECK(until([] { return running(L"Narrator.exe") != 0; }, 10000));
+    const auto finish = [](const wchar_t* name) {
+        const auto id = running(name);
+        const auto process = id ? OpenProcess(PROCESS_TERMINATE | SYNCHRONIZE, FALSE, id) : nullptr;
+        if (!process) return;
+        TerminateProcess(process, 0);
+        WaitForSingleObject(process, 5000);
+        CloseHandle(process);
+    };
+    // A tela de boas-vindas do Narrador toma a frente alguns segundos depois de abrir.
+    if (until([] { return running(L"NarratorQuickStart.exe") != 0; }, 15000)) { Sleep(1500); finish(L"NarratorQuickStart.exe"); }
+    Sleep(1500);
+    const auto said = [&](HWND expected, const char* step) {
+        std::wstring value;
+        if (!front(expected)) { std::printf("%s: outra janela na frente\n", step); return value; }
+        key(VK_INSERT, true); key(VK_CONTROL, true); key('X', true); key('X', false); key(VK_CONTROL, false); key(VK_INSERT, false);
+        Sleep(700);
+        ui([&] { value = paste_text(window).value_or(L""); });
+        std::printf("Narrador, %s: \"%s\"\n", step, narrow(value).c_str());
+        Sleep(3500);
+        return value;
+    };
+    const auto walk = [&](HWND expected, const char* where) {
+        std::printf("%s\n", where);
+        // Com a voz inteira, copiar a frase a interromperia. Por isso a cópia vem depois.
+        std::printf("ao entrar, instante %llu\n", GetTickCount64());
+        Sleep(12000);
+        const auto ask = [&](WORD held, WORD code, const char* step) {
+            if (!front(expected)) { std::printf("%s: outra janela na frente\n", step); return; }
+            if (held) key(held, true);
+            Sleep(60);
+            key(code, true); Sleep(60); key(code, false);
+            if (held) key(held, false);
+            // O instante deixa ligar cada passo a uma gravação da voz do Narrador, se houver.
+            std::printf("%s, instante %llu\n", step, GetTickCount64());
+            Sleep(3000);
+        };
+        ask(VK_CONTROL, VK_HOME, "Ctrl+Home");
+        ask(0, VK_RIGHT, "seta para a direita");
+        ask(0, VK_DOWN, "seta para baixo");
+        ask(VK_CONTROL, VK_RIGHT, "palavra à direita");
+        ask(0, VK_UP, "seta para cima");
+        return said(expected, "última frase");
+    };
+    std::wstring ours_, theirs;
+    // O mesmo caminho em um campo comum de outro programa, para separar o que é do Enuncy do que é do Narrador.
+    // Como Ctrl+F2: a janela vem para a frente sem clique.
+    ui([] { editor->enter(); });
+    if (until([&] { return front(window); }, 1000)) { ours_ = walk(window, "texto do Enuncy"); }
+    // O campo comum é um Rich Edit com janela própria, como o do Bloco de Notas.
+    HWND common = nullptr;
+    ui([&] {
+        LoadLibraryExW(L"msftedit.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+        common = CreateWindowExW(WS_EX_TOPMOST, L"RICHEDIT50W", L"Primeira linha do campo.\r\nSegunda linha do campo.", WS_OVERLAPPEDWINDOW | WS_VISIBLE | ES_MULTILINE,
+                                 stage_x + 60, stage_y + 520, 500, 200, nullptr, nullptr, nullptr, nullptr);
+    });
+    const auto r = frame(common);
+    move({r.left + 40, r.top + 60}); button(true); button(false);
+    if (until([&] { return front(common); }, 1000)) { theirs = walk(common, "campo comum"); }
+    ui([&] { DestroyWindow(common); });
+    finish(L"Narrator.exe");
+    ui([&] { copy_text(window, L" "); });
+    CHECK(ours_.find(L"quarta") != ours_.npos || ours_.find(L"planta") != ours_.npos);
+    return true;
+}
+
+// Escala real do segundo monitor, trocada com a janela aberta nele.
+bool scaling() {
+    SecondScreen second;
+    CHECK(second.find());
+    const auto window = editor->window();
+    const auto area = second.area();
+    std::printf("segundo monitor: até %d%%, agora em %d%%\n", second.largest(), second.current());
+    // O painel cobre o segundo monitor inteiro, para as imagens não mostrarem outra coisa.
+    SetWindowPos(stage, HWND_TOPMOST, area.left, area.top, area.right - area.left, area.bottom - area.top, SWP_NOACTIVATE);
+    Look look = editor->look();
+    ui([&] { editor->show(sample(L"corr").scene); });
+    Sleep(900);
+    // A pessoa arrastaria até lá. Aqui o arrasto vai pelo mouse, como o dela.
+    const auto from = frame(window);
+    CHECK(drag({from.left + 300, from.top + 5}, {(area.left + area.right) / 2 - 30, area.top + 60}));
+    Sleep(900);
+    bool passed = MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST) == MonitorFromPoint({area.left + 5, area.top + 5}, MONITOR_DEFAULTTONEAREST);
+    CHECK(passed);
+    const auto lines = [&] { LRESULT n = 0; ui([&] { n = editor->text().send(EM_GETLINECOUNT); }); return n; };
+    const int original = second.current();
+    const auto base = frame(window);
+    const auto rows = lines();
+    const auto fits = [&](int percent) {
+        const auto r = frame(window);
+        MONITORINFO info{sizeof(info), {}, {}, 0};
+        GetMonitorInfoW(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST), &info);
+        const auto wide = (base.right - base.left) * percent / original;
+        const bool inside = r.left >= info.rcWork.left && r.top >= info.rcWork.top && r.right <= info.rcWork.right && r.bottom <= info.rcWork.bottom;
+        std::printf("escala real %d%%: janela %ld x %ld, %s, %lld linhas de %lld\n", percent, r.right - r.left, r.bottom - r.top,
+            inside ? "inteira na tela" : "FORA da tela", lines(), rows);
+        return inside && std::abs(r.right - r.left - wide) <= 2 && lines() == rows;
+    };
+    for (const int wanted : {100, 125, 150, std::min(200, second.largest())}) {
+        if (wanted > second.largest()) continue;
+        const bool changed = second.change(wanted) &&
+            until([&] { return std::abs(frame(window).right - frame(window).left - (base.right - base.left) * wanted / original) <= 2; }, 8000);
+        Sleep(1200);
+        const auto r = frame(window);
+        capture(L"d10-escala-" + std::to_wstring(wanted), {r.left - 20, r.top - 20}, r.right - r.left + 40, r.bottom - r.top + 40);
+        std::printf("imagem %d x %d\n", static_cast<int>(r.right - r.left + 40), static_cast<int>(r.bottom - r.top + 40));
+        passed = changed && fits(wanted) && passed;
+    }
+    const bool restored = second.change(original) && until([&] { const auto r = frame(window); return r.right - r.left == base.right - base.left; }, 8000);
+    std::printf("escala original: %s\n", restored ? "restaurada" : "NÃO restaurada");
+    CHECK(passed && restored && !editor->activations);
+    return true;
+}
 } // namespace
 
 int live(const std::wstring& part, const std::wstring& folder) {
@@ -590,7 +776,8 @@ int live(const std::wstring& part, const std::wstring& folder) {
                 const POINT p{(r.left + r.right) / 2, (r.top + r.bottom) / 2};
                 if (ours(p)) { move(p); button(true); button(false); }
                 if (until([&] { return front(outside); }, 1000))
-                    passed = part == L"digitar" ? typing() : part == L"editar" ? editing() : part == L"rascunhos" ? drafting() : part == L"regras" ? correcting() : opening() && states() && pull();
+                    passed = part == L"digitar" ? typing() : part == L"editar" ? editing() : part == L"rascunhos" ? drafting() : part == L"regras" ? correcting() :
+                        part == L"contraste" ? contrasting() : part == L"escala" ? scaling() : part == L"narrador" ? narrating() : opening() && states() && pull();
                 else std::printf("o campo não veio para a frente\n");
                 PostMessageW(hub, WM_NULL, 0, 0);
                 ui([] { PostQuitMessage(0); });

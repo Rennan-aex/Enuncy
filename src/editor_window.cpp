@@ -12,7 +12,7 @@
 namespace enuncy {
 namespace {
 constexpr wchar_t window_class[] = L"Enuncy.Editor", bubble_class[] = L"Enuncy.Aviso";
-constexpr UINT_PTR frame_timer = 0xE001, offer_timer = 0xE002, consult_timer = 0xE003;
+constexpr UINT_PTR frame_timer = 0xE001, offer_timer = 0xE002, consult_timer = 0xE003, read_timer = 0xE004;
 // O texto mudou fora das teclas. E o pedido de um leitor de tela, com a chave do botão.
 constexpr UINT synced = WM_APP + 1, invoked = WM_APP + 2;
 // Aviso curto do protótipo: entra e sai em 0,35 s e fica 2,4 s. O ícone volta antes.
@@ -21,8 +21,11 @@ constexpr double toast_move = .35, toast_stay = 2.4, tick_stay = 1.3;
 constexpr double offer_stay = 6, fold_time = .4, turn_time = .34;
 // O mouse tem 0,32 s para ir do destaque ao balão, como no protótipo.
 constexpr UINT consult_stay = 320;
+// O Narrador descarta o aviso que chega junto com o foco. Depois desta espera, ele fala o texto em seguida ao nome da janela.
+constexpr UINT read_wait = 400;
+constexpr std::size_t read_limit = 2000;
 const std::wstring copied_text = L"Texto copiado";
-constexpr wchar_t restore_text[] = L"Restaurar o original";
+constexpr wchar_t restore_text[] = L"Restaurar o original", accept_text[] = L"Usar a sugestão";
 constexpr float side = 52, top = 52, wave_height = 74, bottom_height = 58, edge = 8;
 constexpr Type status_type{Face::text, 14}, strong_type{Face::strong, 14}, button_type{Face::strong, 15}, keys_type{Face::keys, 13},
     hint_type{Face::text, 13}, title_type{Face::strong, 15, 22.5f}, detail_type{Face::text, 14, 21}, reason_type{Face::text, 13, 19.5f},
@@ -65,6 +68,8 @@ double ease_out(double x) { return curve(x, 0, 0, .58, 1); }
 float toward(float value, float goal, float rate, double seconds) {
     return goal + (value - goal) * static_cast<float>(std::pow(1 - rate, seconds * 60));
 }
+// Um trecho restaurado continua marcado, mas não conta como correção.
+std::size_t corrected(const std::vector<Underline>& marks) { return std::ranges::count_if(marks, [](const Underline& m) { return !m.restored; }); }
 std::wstring corrections(std::size_t count) { return count == 1 ? L"1 correção" : std::to_wstring(count) + L" correções"; }
 bool blank(wchar_t c) { return c == L' ' || c == L'\n'; }
 Box pixels(const RECT& r) {
@@ -167,9 +172,9 @@ public:
         // O leitor de tela anuncia a troca de estado mesmo sem foco na janela.
         tell(state);
     }
-    void tell(const wchar_t* state) {
+    void tell(const wchar_t* state, const wchar_t* subject = L"Enuncy.Estado") {
         if (!UiaClientsAreListening()) return;
-        const auto text = SysAllocString(state), activity = SysAllocString(L"Enuncy.Estado");
+        const auto text = SysAllocString(state), activity = SysAllocString(subject);
         UiaRaiseNotificationEvent(this, NotificationKind_Other, NotificationProcessing_MostRecent, text, activity);
         SysFreeString(text);
         SysFreeString(activity);
@@ -406,8 +411,10 @@ bool EditorWindow::create(const Look& look, Options options) {
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     wc.lpszClassName = window_class;
     RegisterClassW(&wc);
+    // Em janela sem o estilo de barra de título, o Narrador não fala letra nem linha quando o cursor anda.
+    // A barra não aparece, porque WM_NCCALCSIZE devolve tudo ao conteúdo.
     window_ = CreateWindowExW(WS_EX_TOPMOST | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | (options.screen ? WS_EX_NOREDIRECTIONBITMAP : 0),
-        window_class, L"Enuncy", WS_POPUP | WS_THICKFRAME, 0, 0, 1, 1, nullptr, nullptr, wc.hInstance, this);
+        window_class, L"Enuncy", WS_POPUP | WS_THICKFRAME | WS_CAPTION, 0, 0, 1, 1, nullptr, nullptr, wc.hInstance, this);
     if (!window_ || !kit_.create() || !box_.create(window_, kit_.writing(), synced)) return false;
     root_ = new EditorRoot(this);
     root_->child(box_.provider(root_));
@@ -418,6 +425,9 @@ bool EditorWindow::create(const Look& look, Options options) {
 }
 
 void EditorWindow::backdrop() {
+    // Com o estilo de barra, o Windows animaria a abertura por conta própria.
+    const BOOL still = TRUE;
+    DwmSetWindowAttribute(window_, DWMWA_TRANSITIONS_FORCEDISABLED, &still, sizeof(still));
     const DWORD round = DWMWCP_ROUND;
     DwmSetWindowAttribute(window_, DWMWA_WINDOW_CORNER_PREFERENCE, &round, sizeof(round));
     const BOOL night = GetRValue(palette_.back) < 128;
@@ -534,8 +544,8 @@ void EditorWindow::measure() {
         const float inner = card_width - 14 - 20 - 12 - 14 - (button ? button + 12 : 0);
         card_height = 24 + 22.5f + kit_.height(scene_.card->body, detail_type, inner);
     }
-    const bool corrected = !scene_.marks.empty();
-    made.rest = top + (corrected ? 34 : 0) + (card ? card_height + 12 : 0) + wave_height + bottom_height;
+    const bool counted = corrected(scene_.marks) > 0;
+    made.rest = top + (counted ? 34 : 0) + (card ? card_height + 12 : 0) + wave_height + bottom_height;
     // Em tela pequena com escala alta, sobra ao menos uma linha de texto e os botões continuam à vista.
     const float cap = std::max(42.f, std::min(look_.height ? static_cast<float>(look_.height) : 250.f, (area.bottom - area.top) / s - 16 - made.rest));
     // O controle desenha a linha 2 px abaixo do meio da entrelinha.
@@ -551,13 +561,14 @@ void EditorWindow::measure() {
     float at = top;
     made.scroll = {side - 6, at, made.width - 50, view_};
     at += view_;
-    if (corrected) {
-        const auto count = scene_.marks.size();
+    if (counted) {
+        const auto count = corrected(scene_.marks);
         made.corrections = {44, at, 40 + kit_.width(corrections(count), status_type), 34};
         hits.push_back({made.corrections, Part::next, !live() && scene_.mood != Mood::done, 0});
-        if (scene_.consult && asked_) hits.push_back({{}, Part::restore, scene_.editable, 0});
         at += 34;
     }
+    // Continua ao alcance do leitor de tela mesmo quando só restam trechos restaurados.
+    if (scene_.consult && asked_) hits.push_back({{}, Part::restore, scene_.editable, 0});
     if (card) {
         made.card = {40, at + 2, card_width, card_height};
         if (button) {
@@ -706,7 +717,7 @@ void EditorWindow::adopt(const Scene& scene, bool moving) {
     }
     arrange(moving);
     // Durante a seleção com o mouse, o controle manda.
-    if (!selecting_) box_.select(static_cast<LONG>(scene.selection.begin), static_cast<LONG>(scene.selection.end), changed && !live() && GetFocus() == window_);
+    if (!selecting_) box_.select(static_cast<LONG>(scene.selection.begin), static_cast<LONG>(scene.selection.end), changed && (!live() || !written) && GetFocus() == window_);
     if (at_ && !chosen()) focus({});
     announce();
     if (written) {
@@ -921,7 +932,7 @@ void EditorWindow::paint(ID2D1DeviceContext* target, double time) {
             const auto& box = layout_.corrections;
             if (over_ && over_->part == Part::next) pen.fill(box, tint(palette_.button), 8);
             pen.icon(Glyph::spark, box.x + 8, box.y + 9, 16, tint(palette_.blue));
-            const auto count = scene_.marks.size();
+            const auto count = corrected(scene_.marks);
             pen.text(corrections(count), {box.x + 32, box.y, 200, box.h}, status_type, tint(palette_.ink));
         }
         if (layout_.card) paint_card(pen);
@@ -1236,6 +1247,11 @@ void EditorWindow::paint_marks(ID2D1RenderTarget* layer) {
     Pen pen(kit_, layer);
     for (const auto& mark : scene_.marks) {
         for (const auto& [left, right, base] : box_.pieces(static_cast<LONG>(mark.range.begin), static_cast<LONG>(mark.range.end))) {
+            if (mark.restored) {
+                // Pontos de 2, com 2 entre eles, como no protótipo.
+                for (float x = left; x < right; x += 4 * s) pen.fill({x, base + 4 * s, std::min(2 * s, right - x), 2 * s}, tint(palette_.dim), s);
+                continue;
+            }
             if (!mark.attention) {
                 pen.fill({left, base + 4 * s, right - left, 2 * s}, tint(palette_.blue));
                 continue;
@@ -1440,7 +1456,7 @@ void EditorWindow::bubbles(bool visible) {
     LONG x = 0, under = 0, over = 0;
     if (consulted) {
         const auto& consult = *scene_.consult;
-        button = kit_.width(restore_text, strong_type) + 28;
+        button = kit_.width(consult.restored ? accept_text : restore_text, strong_type) + 28;
         inner = std::min(414 - 16 - button, std::max(21 + kit_.width(consult.reason, hint_type), kit_.width(consult.original, original_type) + 1));
         width = 16 + inner + 16 + button + 10;
         height = 10 + 19.5f + kit_.height(consult.original, original_type, inner) + 10;
@@ -1463,7 +1479,7 @@ void EditorWindow::bubbles(bool visible) {
         pen.paragraph(consult->original, {16, 29.5f, inner, height}, original_type, ink, true);
         const Box box{width - 10 - button, (height - 40) / 2, button, 40};
         pen.fill(box, tint(palette_.inverted), 8);
-        pen.text(restore_text, box, strong_type, tint(palette_.inverse), true);
+        pen.text(consult->restored ? accept_text : restore_text, box, strong_type, tint(palette_.inverse), true);
         if (const auto* found = GetFocus() == window_ ? chosen() : nullptr; found && found->part == Part::restore)
             pen.target()->DrawRoundedRectangle({{box.x - 3, box.y - 3, box.x + box.w + 3, box.y + box.h + 3}, 10, 10}, pen.brush(ink).Get(), 2);
     });
@@ -1540,9 +1556,16 @@ void EditorWindow::answer(Scene& scene) {
     const auto find = [&](std::optional<Id> id) {
         return std::find_if(scene.marks.begin(), scene.marks.end(), [&](const Underline& m) { return id && m.id == *id; });
     };
-    if (returning_ && find(returning_) == scene.marks.end()) {
-        returning_.reset();
-        root_->tell(L"Original restaurado. Ctrl+Z desfaz");
+    if (const auto now = find(returning_); returning_) {
+        const auto before = std::find_if(scene_.marks.begin(), scene_.marks.end(), [&](const Underline& m) { return m.id == *returning_; });
+        if (now == scene.marks.end() || before == scene_.marks.end() || now->restored != before->restored) {
+            if (now != scene.marks.end()) root_->tell(now->restored ? L"Original restaurado. Ctrl+Z desfaz" : L"Sugestão de volta. Ctrl+Z desfaz");
+            returning_.reset();
+            // A consulta cumpriu o papel. O mesmo trecho pode ser consultado de novo.
+            asked_.reset();
+            keyed_ = false;
+            linger(false);
+        }
     }
     if (!asked_) return;
     const auto mark = find(asked_);
@@ -1551,7 +1574,7 @@ void EditorWindow::answer(Scene& scene) {
         keyed_ = false;
         return;
     }
-    scene.consult = Consult{static_cast<std::size_t>(mark - scene.marks.begin()), mark->reason, mark->original};
+    scene.consult = Consult{static_cast<std::size_t>(mark - scene.marks.begin()), mark->reason, mark->restored ? mark->suggestion : mark->original, mark->restored};
 }
 void EditorWindow::consult(std::optional<Id> id, bool keys) {
     linger(false);
@@ -1581,7 +1604,7 @@ void EditorWindow::next(bool back) {
     if (point.y < area.top || point.y + line > area.bottom) box_.scroll(box_.scroll() + point.y - area.top - std::lround(40 * unit()));
     consult(mark.id, true);
     root_->tell((std::to_wstring(at + 1) + L" de " + std::to_wstring(size) + L". " + mark.reason + L". No texto: " +
-        scene_.text.substr(mark.range.begin, mark.range.end - mark.range.begin) + L". Você falou: " + mark.original).c_str());
+        scene_.text.substr(mark.range.begin, mark.range.end - mark.range.begin) + (mark.restored ? L". Sugestão: " + mark.suggestion : L". Você falou: " + mark.original)).c_str());
 }
 void EditorWindow::restore() {
     if (!asked_ || !scene_.editable || !manage) return;
@@ -1606,6 +1629,10 @@ POINT EditorWindow::counter() const {
     const auto& box = layout_.corrections;
     return {std::lround((box.x + box.w / 2) * unit()), std::lround((box.y + box.h / 2) * unit())};
 }
+POINT EditorWindow::timeline(float ratio) const {
+    const auto& box = layout_.wave;
+    return {std::lround((24 + ratio * (box.w - 48)) * unit()), std::lround((box.y + box.h / 2) * unit()) + shift_};
+}
 
 POINT EditorWindow::middle(Command command, std::size_t draft) const {
     const auto part = command == Command::open ? Part::open : Part::drop;
@@ -1616,16 +1643,40 @@ POINT EditorWindow::middle(Command command, std::size_t draft) const {
 
 // Liga um ponto da linha do tempo à palavra. É uma estimativa pela posição no texto, como no protótipo.
 std::optional<EditorWindow::Spot> EditorWindow::word(float ratio) const {
-    const auto& text = scene_.text;
-    const auto total = static_cast<LONG>(text.size());
+    const auto heard = voiced();
+    const auto total = static_cast<LONG>(heard.size());
     if (!total) return {};
     LONG at = std::clamp(static_cast<LONG>(ratio * total), 0L, total - 1);
-    while (at > 0 && blank(text[at])) --at;
-    if (blank(text[at])) return {};
-    LONG begin = at, end = at;
+    while (at > 0 && blank(scene_.text[heard[at]])) --at;
+    if (blank(scene_.text[heard[at]])) return {};
+    return word(heard, at);
+}
+// Posições do texto que têm lugar na linha do tempo. Uma palavra só digitada sai com o espaço que vem depois dela.
+std::vector<LONG> EditorWindow::voiced() const {
+    const auto& text = scene_.text;
+    const auto size = static_cast<LONG>(text.size());
+    std::vector<LONG> list;
+    list.reserve(size);
+    auto part = scene_.spoken.begin();
+    for (LONG at = 0; at < size;) {
+        const auto begin = at;
+        while (at < size && !blank(text[at])) ++at;
+        const auto end = at;
+        while (at < size && blank(text[at])) ++at;
+        while (part != scene_.spoken.end() && part->end <= static_cast<std::size_t>(begin)) ++part;
+        if (begin == end ? !list.empty() : part != scene_.spoken.end() && part->begin < static_cast<std::size_t>(end))
+            for (LONG i = begin; i < at; ++i) list.push_back(i);
+    }
+    return list;
+}
+EditorWindow::Spot EditorWindow::word(const std::vector<LONG>& heard, LONG at) const {
+    const auto& text = scene_.text;
+    const auto size = static_cast<LONG>(text.size());
+    LONG begin = heard[at], end = begin;
     while (begin > 0 && !blank(text[begin - 1])) --begin;
-    while (end < total && !blank(text[end])) ++end;
-    return Spot{begin, end, (begin + end) / 2.f / total, static_cast<float>(end - begin) / total};
+    while (end < size && !blank(text[end])) ++end;
+    const auto total = static_cast<float>(heard.size()), first = static_cast<float>(at - (heard[at] - begin)), length = static_cast<float>(end - begin);
+    return {begin, end, (first + length / 2) / total, length / total};
 }
 void EditorWindow::hover(POINT point, bool inside) {
     const auto before = over_ ? static_cast<int>(over_->part) * 16 + over_->index : -1;
@@ -1643,7 +1694,9 @@ void EditorWindow::hover(POINT point, bool inside) {
             tip_ = spot_.has_value();
         } else if (settled && !over_ && layout_.scroll.contains(x, y)) {
             const auto at = box_.character({point.x, point.y - shift_});
-            if (at < static_cast<LONG>(scene_.text.size())) spot_ = word((at + .5f) / scene_.text.size());
+            const auto heard = voiced();
+            const auto found = std::ranges::lower_bound(heard, at);
+            if (found != heard.end() && *found == at && !blank(scene_.text[at])) spot_ = word(heard, static_cast<LONG>(found - heard.begin()));
         }
     }
     // Apontar um destaque mostra o original. Sair dele dá tempo de chegar ao balão.
@@ -1798,14 +1851,19 @@ bool EditorWindow::put(std::wstring_view value, bool typed) {
     return scene_.editable && edit && edit(to_document(scene_, {static_cast<std::size_t>(at.cpMin), static_cast<std::size_t>(at.cpMax)}), value, typed);
 }
 bool EditorWindow::copy(Range part) {
-    if (!copy_text(window_, excerpt(scene_, part))) return false;
+    const auto text = excerpt(scene_, part);
+    if (!copy_text(window_, text)) {
+        // Outro programa pode estar com a área de transferência. Sem aviso, a pessoa colaria o texto antigo.
+        if (!text.empty()) tell(L"Não foi possível copiar. Tente de novo");
+        return false;
+    }
     tell(copied_text);
     return true;
 }
 void EditorWindow::tell(const std::wstring& text) {
+    said_ = text;
     if (!IsWindowVisible(window_)) return;
     copied_ = now();
-    said_ = text;
     root_->tell(text.c_str());
     bubbles(true);
     InvalidateRect(window_, nullptr, FALSE);
@@ -1900,8 +1958,8 @@ std::wstring EditorWindow::name(const Hit& hit) const {
     }
     case Part::card: return scene_.card ? scene_.card->button : L"";
     case Part::tool: return tools[hit.index] + std::wstring(hit.index || !hit.enabled ? L"" : scene_.review ? L", ligada" : L", desligada");
-    case Part::next: return corrections(scene_.marks.size()) + L". Ir para a próxima";
-    case Part::restore: return restore_text;
+    case Part::next: return corrections(corrected(scene_.marks)) + L". Ir para a próxima";
+    case Part::restore: return scene_.consult && scene_.consult->restored ? accept_text : restore_text;
     default: return L"";
     }
 }
@@ -2219,9 +2277,12 @@ LRESULT EditorWindow::handle(UINT message, WPARAM w, LPARAM l) {
     case WM_SETFOCUS:
         box_.focus(!at_);
         if (!at_) box_.send(message, w, l);
+        // Sozinho, o Narrador diz "editando" e nem sempre lê o que está escrito.
+        if (!at_ && UiaClientsAreListening()) SetTimer(window_, read_timer, read_wait, nullptr);
         animate();
         return 0;
     case WM_KILLFOCUS:
+        KillTimer(window_, read_timer);
         if (keyed_) consult({});
         box_.send(message, w, l);
         box_.focus(false);
@@ -2249,6 +2310,12 @@ LRESULT EditorWindow::handle(UINT message, WPARAM w, LPARAM l) {
     case WM_TIMER:
         if (w == frame_timer) {
             tick();
+            return 0;
+        }
+        if (w == read_timer) {
+            KillTimer(window_, read_timer);
+            // Com o microfone aberto, a leitura entraria no ditado.
+            if (!at_ && !compact() && !live() && !scene_.text.empty()) root_->tell(scene_.text.substr(0, read_limit).c_str(), L"Enuncy.Texto");
             return 0;
         }
         if (w == offer_timer) {
@@ -2286,6 +2353,8 @@ LRESULT EditorWindow::handle(UINT message, WPARAM w, LPARAM l) {
         }
         if (message == WM_KEYDOWN) {
             received = Clock::now();
+            // Quem já começou a andar ou escrever quer ouvir a letra. Ctrl e F2 ainda podem ser do atalho que trouxe o foco.
+            if (w != VK_CONTROL && w != VK_SHIFT && w != VK_MENU && w != VK_F2) KillTimer(window_, read_timer);
             if (command(w)) {
                 // A letra desta tecla já foi traduzida e não pode chegar ao texto.
                 for (MSG extra{}; PeekMessageW(&extra, window_, WM_CHAR, WM_DEADCHAR, PM_REMOVE);) {}

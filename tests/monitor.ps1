@@ -1,5 +1,5 @@
 #Requires -RunAsAdministrator
-# Parte elevada da auditoria de C10. Mexe so em regras proprias de firewall, auditoria WFP e rastreio de arquivos.
+# Parte elevada das auditorias de C10 e D10. Mexe so em regras proprias de firewall, auditoria WFP e rastreio de arquivos.
 # Nao executa programas da pasta nem comandos recebidos. Exporta so eventos dos PIDs informados e restaura tudo.
 param([Parameter(Mandatory)][guid]$Canal, [Parameter(Mandatory)][string]$Pasta, [ValidateRange(60,3600)][int]$Prazo = 900)
 $ErrorActionPreference = 'Stop'
@@ -7,7 +7,7 @@ $categoria = '{0CCE9226-69AE-11D9-BED3-505054503030}'
 $arquivosKernel = '{EDD08927-9CC4-4E65-B970-C2560FB5C289}'
 $sessao = "Enuncy-C10-$Canal"
 $Pasta = (Get-Item -LiteralPath $Pasta).FullName.TrimEnd('\')
-$programas = 'enuncy.exe','enuncy_whisper.exe','enuncy_speech.exe','enuncy_review.exe','audit_tests.exe' |
+$programas = 'enuncy.exe','enuncy_whisper.exe','enuncy_llama.exe','enuncy_speech.exe','enuncy_review.exe','audit_tests.exe' |
     ForEach-Object { (Get-Item -LiteralPath (Join-Path $Pasta "programas\$_")).FullName }
 $privada = Join-Path $env:SystemRoot "Temp\$sessao"
 $registro = Join-Path $Pasta 'monitor.txt'
