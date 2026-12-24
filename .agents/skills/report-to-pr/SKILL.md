@@ -15,5 +15,5 @@ Use português simples, uma linha por item. Agrupe itens vazios. Não publique c
 Termine com um bloco copiável preenchido com dados reais, sem segredos. Não escreva nada depois dele.
 
 ```text
-Continue o Enuncy em Rennan-aex/Enuncy. Leia AGENTS.md, README.md e ROADMAP.md e siga as skills locais. Confira [PR, branch e SHA]. Foi entregue [resultado] e validado [evidência]. [Pendências ou decisões]. Próxima tarefa [etapa e objetivo]. [Retome a branch pendente ou crie uma nova desde origin/main após confirmar o merge]. Conclua quando [critério e teste]. Termine com end-session e report-to-pr.
+Continue o Enuncy em Rennan-aex/Enuncy. Leia AGENTS.md, README.md e ROADMAP.md e siga as skills locais. Confira [PR, branch e SHA]. Foi entregue [resultado] e validado [evidência]. [Pendências ou decisões]. Próxima tarefa [etapa e objetivo]. [Retome a branch pendente ou crie uma nova desde origin/main após confirmar o merge]. Conclua quando [critério e teste]. Termine com end-session e report-to-pr, sem esperar o CI da PR: ligue o auto-merge, entregue o prompt da próxima tarefa e fique ocioso acompanhando. Se falhar, resolva e diga o que mudou.
 ```
