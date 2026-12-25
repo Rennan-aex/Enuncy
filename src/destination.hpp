@@ -23,7 +23,7 @@ struct Destination {
     std::uint64_t started = 0;
     // Nome do programa, como o Gerenciador de Tarefas mostra.
     std::wstring name;
-    // Arquivo do programa, sem pasta nem extensão. Só para saber como ele trata textos longos.
+    // Arquivo do programa, sem pasta nem extensão. Diz como ele trata textos longos e qual ação a pessoa escolheu para ele.
     std::wstring program;
     // Uma quebra de linha ali poderia executar um comando.
     bool terminal = false;

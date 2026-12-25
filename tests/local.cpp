@@ -621,10 +621,10 @@ bool rules() {
 struct Outside {
     PROCESS_INFORMATION info{};
     HWND window{};
-    Outside() {
+    explicit Outside(const fs::path& program = L"destination_tests.exe") {
         wchar_t self[32768], station[128]{}, desk[128]{};
         GetModuleFileNameW(nullptr, self, 32768);
-        auto line = L"\"" + (fs::path(self).parent_path() / L"destination_tests.exe").wstring() + L"\" fields";
+        auto line = L"\"" + (fs::path(self).parent_path() / program).wstring() + L"\" fields";
         SECURITY_ATTRIBUTES shared{sizeof(shared), nullptr, TRUE};
         HANDLE read{}, write{};
         CreatePipe(&read, &write, &shared, 0);
@@ -756,6 +756,135 @@ bool destination() {
     return true;
 }
 
+// O balão da escolha, quando aberto.
+HWND selection() {
+    struct Search { HWND found = nullptr; } search;
+    EnumThreadWindows(window_thread, [](HWND window, LPARAM out) -> BOOL {
+        wchar_t type[32]{};
+        RECT r{};
+        GetClassNameW(window, type, ARRAYSIZE(type));
+        GetClientRect(window, &r);
+        // Dos balões, só a escolha tem 372 de largura e 56 de margem.
+        const auto wanted = MulDiv(372 + 2 * 56, GetDpiForWindow(editor), 96);
+        if (IsWindowVisible(window) && !wcscmp(type, L"Enuncy.Aviso") && std::abs(r.right - wanted) < 3) reinterpret_cast<Search*>(out)->found = window;
+        return TRUE;
+    }, reinterpret_cast<LPARAM>(&search));
+    return search.found;
+}
+// A ação escolhida na janela, pelo mesmo caminho da pessoa: Alt+D e um clique na linha.
+bool pick(Act act) {
+    HWND at = nullptr;
+    PostMessageW(editor, WM_SYSKEYDOWN, 'D', 1 | 1 << 29);
+    if (!until([&] { return (at = selection()) != nullptr; })) return false;
+    const auto place = [](int v) { return MulDiv(v, GetDpiForWindow(editor), 96); };
+    const auto point = MAKELPARAM(place(56 + 180), place(56 + 40 + (act == Act::copy ? 84 : 28)));
+    SendMessageW(at, WM_LBUTTONDOWN, MK_LBUTTON, point);
+    SendMessageW(at, WM_LBUTTONUP, 0, point);
+    return until([&] { return !selection() && scene().aim.kept == act; });
+}
+std::string profiles_file() {
+    std::ifstream stream(folder->root / L"profiles.json", std::ios::binary);
+    return {std::istreambuf_iterator<char>(stream), {}};
+}
+std::wstring trim(const std::wstring& text) { return text.substr(0, text.find_last_not_of(L" \n") + 1); }
+
+// A escolha de cada programa, do clique na janela até o destino e o arquivo.
+bool profiles() {
+    Outside outside;
+    const auto copy = folder->root / L"outro programa.exe";
+    wchar_t self[32768];
+    GetModuleFileNameW(nullptr, self, 32768);
+    fs::copy_file(fs::path(self).parent_path() / L"destination_tests.exe", copy);
+    Outside second(copy);
+    CHECK(outside.window && outside.focus(101) && second.window && second.focus(101));
+    facing = outside.window;
+    const auto ready = [] { return paused() && until([] { return scene().editable && scene().mood == Mood::paused && scene().aim.checked; }); };
+    CHECK(dictate());
+    press(pause);
+    CHECK(ready() && scene().act == Act::insert && scene().aim.program == L"destination_tests" && scene().aim.lasting && profiles_file().empty());
+    const auto said = trim(scene().text), first = outside.text(101), other = second.text(101);
+    CHECK(pick(Act::copy) && until([] { return scene().act == Act::copy; }) && scene().hint == L"Só copia. Não insere" && !scene().warning);
+    CHECK(profiles_file() == R"({"version":1,"programs":{"destination_tests":"copy"}})" "\n");
+    press(confirm);
+    CHECK(until([] { return confirmations == 1; }) && until([] { return scene().note.has_value(); }) && scene().note->title == L"Copiado" && scene().note->button.empty());
+    CHECK(taken() == said && outside.text(101) == first && !typed);
+
+    // O próximo ditado já começa com a escolha, sem esperar a consulta ao destino.
+    CHECK(dictate() && scene().act == Act::copy && scene().hint == L"Mouse 4 pausa. Mouse 5 copia");
+    press(pause);
+    CHECK(ready());
+    // O outro programa continua em inserir. Levar o rascunho troca também a ação, e trazer de volta destroca.
+    const auto carry = [&](const Outside& to, Act act) {
+        facing = to.window;
+        if (!until([] { return scene().movable; })) return false;
+        // Um pedido por cena à vista. Um que sobrasse na fila levaria o rascunho de novo na troca seguinte.
+        auto asked = scene().generation;
+        --asked;
+        return until([&] {
+            const auto now = scene();
+            if (now.movable && now.generation != asked) PostMessageW(tray, WM_APP + 3, static_cast<WPARAM>(Command::move), static_cast<LPARAM>(asked = now.generation));
+            return !now.movable && now.aim.checked && now.act == act;
+        });
+    };
+    CHECK(carry(second, Act::insert) && scene().aim.program == L"outro programa");
+    CHECK(carry(outside, Act::copy) && scene().aim.program == L"destination_tests" && carry(second, Act::insert));
+    press(confirm);
+    CHECK(until([] { return confirmations == 2; }) && until([] { return scene().note && scene().note->title.starts_with(L"Inserido"); }));
+    CHECK(second.text(101) == said + other && outside.text(101) == first && !typed);
+
+    // Uma recusa de inserir sai da tela quando a pessoa passa a copiar.
+    CHECK(dictate());
+    press(pause);
+    CHECK(ready() && scene().act == Act::insert);
+    key_down = VK_SHIFT;
+    press(confirm);
+    CHECK(until([] { return scene().refused; }) && scene().card->title == L"Uma tecla ficou presa");
+    key_down = 0;
+    CHECK(pick(Act::copy) && until([] { return !scene().refused && scene().mood == Mood::paused && scene().act == Act::copy; }));
+    CHECK(profiles_file() == R"({"version":1,"programs":{"destination_tests":"copy","outro programa":"copy"}})" "\n");
+    CHECK(pick(Act::insert) && until([] { return scene().act == Act::insert; }));
+    CHECK(profiles_file() == R"({"version":1,"programs":{"destination_tests":"copy","outro programa":"insert"}})" "\n");
+    press(cancel);
+    CHECK(until([] { return shows(L"| Repouso |"); }) && confirmations == 2 && !particular);
+    return true;
+}
+
+// Confirmado durante a fala, o texto ainda demora. Escolher outra ação nesse meio tempo vale só na próxima.
+bool profiles_pending() {
+    SetEnvironmentVariableW(L"ENUNCY_FAKE", L"slow");
+    Outside outside;
+    CHECK(outside.window && outside.focus(101));
+    facing = outside.window;
+    const auto empty = outside.text(101);
+    CHECK(dictate() && until([] { return scene().aim.checked; }) && scene().act == Act::insert);
+    press(confirm);
+    CHECK(until([] { return device.closed(); }) && !confirmations && pick(Act::copy));
+    CHECK(scene().act == Act::insert && scene().aim.wanted == Act::insert && !confirmations);
+    CHECK(until([] { return confirmations == 1; }, 20000) && until([] { return scene().note && scene().note->title.starts_with(L"Inserido"); }));
+    CHECK(outside.text(101) != empty && taken().empty() && !typed);
+    const auto before = outside.text(101);
+    CHECK(dictate() && until([] { return scene().act == Act::copy; }));
+    press(confirm);
+    CHECK(until([] { return confirmations == 2; }, 20000) && until([] { return scene().note && scene().note->title == L"Copiado"; }) && outside.text(101) == before && !taken().empty());
+    return true;
+}
+
+// Com um arquivo que não se entende, tudo é inserir. A escolha vale até fechar, e o arquivo fica como está.
+bool profiles_broken() {
+    const auto before = profiles_file();
+    Outside outside;
+    const auto field = outside.text(101);
+    CHECK(!before.empty() && outside.window && outside.focus(101));
+    facing = outside.window;
+    CHECK(dictate());
+    press(pause);
+    CHECK(paused() && until([] { return scene().editable && scene().mood == Mood::paused && scene().aim.checked; }));
+    CHECK(scene().act == Act::insert && !scene().aim.lasting && pick(Act::copy) && until([] { return scene().act == Act::copy; }) && profiles_file() == before);
+    press(confirm);
+    CHECK(until([] { return confirmations == 1; }) && !taken().empty() && outside.text(101) == field && profiles_file() == before);
+    return true;
+}
+
 // Uma inserção de verdade na janela em uso, conferida por outra leitura que não a do produto.
 void insertion(int number, std::string_view kind, HWND expected) {
     static proof::Automation reader;
@@ -797,7 +926,8 @@ void insertion(int number, std::string_view kind, HWND expected) {
     const auto text = scene().text;
     const auto before = read();
     const auto kept = board.keep();
-    if (kind == "front") {
+    const bool choosing = kind == "copy" || kind == "insert";
+    if (kind == "front" || choosing) {
         INPUT keys[4]{};
         for (int i = 0; i < 4; ++i) {
             keys[i].type = INPUT_KEYBOARD;
@@ -806,6 +936,40 @@ void insertion(int number, std::string_view kind, HWND expected) {
         }
         SendInput(4, keys, sizeof(INPUT));
         if (!until([] { return GetForegroundWindow() == editor; }, 2000)) return say("o editor não veio para a frente");
+    }
+    if (choosing) {
+        // Só teclas de verdade: Alt+D abre, a seta anda e Enter escolhe.
+        const auto wanted = kind == "copy" ? Act::copy : Act::insert;
+        const auto type = [](std::initializer_list<int> codes) {
+            std::vector<INPUT> keys;
+            for (const bool up : {false, true}) {
+                std::vector<int> order(codes);
+                if (up) std::reverse(order.begin(), order.end());
+                for (const int code : order) {
+                    INPUT key{INPUT_KEYBOARD, {}};
+                    key.ki.wVk = static_cast<WORD>(code);
+                    key.ki.dwFlags = up ? KEYEVENTF_KEYUP : 0;
+                    keys.push_back(key);
+                }
+            }
+            // Fora do editor, nenhuma tecla é enviada.
+            return GetForegroundWindow() == editor && SendInput(static_cast<UINT>(keys.size()), keys.data(), sizeof(INPUT)) == keys.size();
+        };
+        if (scene().aim.kept == wanted) return say("a ação já era a pedida");
+        if (!type({VK_MENU, 'D'}) || !until([] { return selection() != nullptr; }, 2000)) return say("Alt+D não abriu a escolha");
+        Sleep(700);
+        if (!type({wanted == Act::copy ? VK_DOWN : VK_UP})) return say("outra janela na frente");
+        Sleep(200);
+        if (!type({VK_RETURN}) || !until([&] { return !selection() && scene().aim.kept == wanted && scene().act == wanted; }, 2000)) {
+            const auto seen = scene();
+            std::printf("%02d | aberta %d | guardada %d | ação %d | frente %s | texto %s | consultado %d | programa %ls | arquivo %s\n", number, selection() != nullptr, static_cast<int>(seen.aim.kept), static_cast<int>(seen.act),
+                        GetForegroundWindow() == editor ? "editor" : "outra", seen.text == text ? "igual" : "DIFERENTE", seen.aim.checked, seen.aim.program.c_str(), profiles_file().c_str());
+            press(cancel);
+            until([] { return shows(L"| Repouso |"); });
+            return say("Enter não escolheu");
+        }
+        if (GetForegroundWindow() != editor || scene().text != text) return say("a escolha mexeu no foco ou no texto");
+        std::printf("%02d | escolhido por teclado: %s | arquivo %s", number, kind.data(), profiles_file().c_str());
     }
     const auto began = proof::Clock::now();
     press(confirm);
@@ -1027,6 +1191,9 @@ bool drive() {
     if (scenario == "review") return review();
     if (scenario == "isolation") return isolation();
     if (scenario == "destination") return destination();
+    if (scenario == "profiles") return profiles();
+    if (scenario == "profiles_pending") return profiles_pending();
+    if (scenario == "profiles_broken") return profiles_broken();
     if (scenario == "live") return live();
     return false;
 }
@@ -1054,6 +1221,8 @@ int main(int argc, char** argv) {
         add_reviewer(shell.speech, engine.root / L"revisor", L"review_llama.exe");
     }
     shell.look = engine.root / L"editor.json";
+    shell.profiles = engine.root / L"profiles.json";
+    if (scenario == "profiles_broken") std::ofstream(shell.profiles, std::ios::binary) << R"({"version":1,"programs":{"destination_tests":"send"}})";
     shell.staged = stage;
     // Na tela, só o teclado e a área de transferência da inserção são de verdade. Copiar a pedido continua de lado.
     if (scenario == "live") shell.hands.copy = copy_aside, shell.hands.paste = paste_aside;

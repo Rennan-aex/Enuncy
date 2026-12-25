@@ -79,9 +79,15 @@ struct Aim {
     bool terminal = false;
     // Letras a partir das quais o programa troca o texto por um anexo. Zero se não troca.
     std::size_t longest = 0;
+    // Arquivo do programa, sem pasta nem extensão. É a chave da escolha.
+    std::wstring program{};
+    // A escolha que vale para esta confirmação, e a que vale para a próxima. Só diferem com uma confirmação em curso.
+    Act wanted = Act::insert, kept = Act::insert;
+    // Falso quando a escolha só vale até o programa fechar.
+    bool lasting = true;
     bool operator==(const Aim&) const = default;
 };
-// O que confirmar faz com este texto. Só copia quando já se sabe que não dá para inserir.
+// O que confirmar faz com este texto. Copia por escolha da pessoa, ou quando já se sabe que não dá para inserir.
 Act planned(const Aim& aim, std::wstring_view text);
 // Limite medido em E2, pelo arquivo do programa.
 std::size_t longest_paste(std::wstring_view program);
@@ -111,6 +117,8 @@ struct Scene {
     Act tried = Act::insert;
     // O rascunho pode ir para o campo em uso, que não é o dele.
     bool movable = false;
+    // Escolha da ação aberta. Só nas imagens; no uso, quem abre é a janela.
+    bool choosing = false;
     // O que confirmar faz, e se este texto já foi ou pode ter ido para o destino.
     Act act = Act::insert;
     bool again = false;

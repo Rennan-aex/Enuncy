@@ -12,7 +12,7 @@
 namespace enuncy {
 namespace {
 constexpr wchar_t window_class[] = L"Enuncy.Editor", bubble_class[] = L"Enuncy.Aviso";
-constexpr UINT_PTR frame_timer = 0xE001, offer_timer = 0xE002, consult_timer = 0xE003, read_timer = 0xE004;
+constexpr UINT_PTR frame_timer = 0xE001, offer_timer = 0xE002, consult_timer = 0xE003, read_timer = 0xE004, menu_timer = 0xE005;
 // O texto mudou fora das teclas. E o pedido de um leitor de tela, com a chave do botão.
 constexpr UINT synced = WM_APP + 1, invoked = WM_APP + 2;
 // Aviso curto do protótipo: entra e sai em 0,35 s e fica 2,4 s. O ícone volta antes.
@@ -27,6 +27,12 @@ constexpr std::size_t read_limit = 2000;
 const std::wstring copied_text = L"Texto copiado";
 constexpr wchar_t move_text[] = L"Usar este campo";
 constexpr wchar_t restore_text[] = L"Restaurar o original", accept_text[] = L"Usar a sugestão";
+constexpr wchar_t aim_text[] = L"Destino: ";
+// A escolha da ação, com as medidas do protótipo.
+constexpr double unfurl_time = .3;
+constexpr float menu_width = 372, menu_head = 39.5f, menu_row = 56, menu_height = menu_head + 2 * menu_row + 43.2f, menu_margin = 56;
+struct Choice { Act act; Glyph glyph; const wchar_t *title, *detail; };
+constexpr Choice choices[]{{Act::insert, Glyph::check, L"Inserir", L"Põe o texto no campo"}, {Act::copy, Glyph::copy, L"Copiar", L"Você cola onde quiser"}};
 constexpr float side = 52, top = 52, wave_height = 74, bottom_height = 58, hint_height = 28, edge = 8;
 constexpr Type status_type{Face::text, 14}, strong_type{Face::strong, 14}, button_type{Face::strong, 15}, keys_type{Face::keys, 13},
     hint_type{Face::text, 13}, title_type{Face::strong, 15, 22.5f}, detail_type{Face::text, 14, 21}, reason_type{Face::text, 13, 19.5f},
@@ -95,7 +101,8 @@ ComPtr<ID2D1LinearGradientBrush> gradient(ID2D1RenderTarget* target, D2D1_POINT_
 class EditorRoot;
 
 // Um botão para leitores de tela. A chave é a mesma da área que recebe cliques.
-class EditorButton : public IRawElementProviderSimple, public IRawElementProviderFragment, public IInvokeProvider {
+class EditorButton : public IRawElementProviderSimple, public IRawElementProviderFragment, public IInvokeProvider,
+                     public IExpandCollapseProvider, public ISelectionItemProvider {
 public:
     EditorButton(EditorRoot* root, int key);
     ULONG STDMETHODCALLTYPE AddRef() override { return InterlockedIncrement(&count_); }
@@ -109,6 +116,8 @@ public:
         if (id == __uuidof(IUnknown) || id == __uuidof(IRawElementProviderSimple)) *out = static_cast<IRawElementProviderSimple*>(this);
         else if (id == __uuidof(IRawElementProviderFragment)) *out = static_cast<IRawElementProviderFragment*>(this);
         else if (id == __uuidof(IInvokeProvider)) *out = static_cast<IInvokeProvider*>(this);
+        else if (id == __uuidof(IExpandCollapseProvider)) *out = static_cast<IExpandCollapseProvider*>(this);
+        else if (id == __uuidof(ISelectionItemProvider)) *out = static_cast<ISelectionItemProvider*>(this);
         else return E_NOINTERFACE;
         AddRef();
         return S_OK;
@@ -119,7 +128,10 @@ public:
     }
     HRESULT STDMETHODCALLTYPE GetPatternProvider(PATTERNID id, IUnknown** value) override {
         *value = nullptr;
-        if (id == UIA_InvokePatternId) { *value = static_cast<IInvokeProvider*>(this); AddRef(); }
+        if (id == UIA_InvokePatternId) *value = static_cast<IInvokeProvider*>(this);
+        if (id == UIA_ExpandCollapsePatternId && is(EditorWindow::Part::aim)) *value = static_cast<IExpandCollapseProvider*>(this);
+        if (id == UIA_SelectionItemPatternId && is(EditorWindow::Part::choice)) *value = static_cast<ISelectionItemProvider*>(this);
+        if (*value) AddRef();
         return S_OK;
     }
     HRESULT STDMETHODCALLTYPE GetPropertyValue(PROPERTYID id, VARIANT* value) override;
@@ -131,8 +143,20 @@ public:
     HRESULT STDMETHODCALLTYPE SetFocus() override;
     HRESULT STDMETHODCALLTYPE get_FragmentRoot(IRawElementProviderFragmentRoot** value) override;
     HRESULT STDMETHODCALLTYPE Invoke() override;
+    // Só o botão do destino.
+    HRESULT STDMETHODCALLTYPE Expand() override { return unfurl(true); }
+    HRESULT STDMETHODCALLTYPE Collapse() override { return unfurl(false); }
+    HRESULT STDMETHODCALLTYPE get_ExpandCollapseState(ExpandCollapseState* value) override;
+    // Só as ações da escolha. Uma sempre está em uso.
+    HRESULT STDMETHODCALLTYPE Select() override { return Invoke(); }
+    HRESULT STDMETHODCALLTYPE AddToSelection() override { return UIA_E_INVALIDOPERATION; }
+    HRESULT STDMETHODCALLTYPE RemoveFromSelection() override { return UIA_E_INVALIDOPERATION; }
+    HRESULT STDMETHODCALLTYPE get_IsSelected(BOOL* value) override;
+    HRESULT STDMETHODCALLTYPE get_SelectionContainer(IRawElementProviderSimple** value) override { *value = nullptr; return S_OK; }
 
 private:
+    bool is(EditorWindow::Part part) const { return key_ / 16 == static_cast<int>(part); }
+    HRESULT unfurl(bool open);
     virtual ~EditorButton();
     const EditorWindow::Hit* hit() const;
     LONG count_ = 1;
@@ -280,13 +304,14 @@ HRESULT EditorButton::GetPropertyValue(PROPERTYID id, VARIANT* value) {
     const auto* owner = root_->owner();
     const auto flag = [&](bool on) { value->vt = VT_BOOL; value->boolVal = on ? VARIANT_TRUE : VARIANT_FALSE; };
     if (id == UIA_NamePropertyId) { value->vt = VT_BSTR; value->bstrVal = SysAllocString(owner->name(*found).c_str()); }
-    if (id == UIA_ControlTypePropertyId) { value->vt = VT_I4; value->lVal = UIA_ButtonControlTypeId; }
+    if (id == UIA_ControlTypePropertyId) { value->vt = VT_I4; value->lVal = is(EditorWindow::Part::choice) ? UIA_RadioButtonControlTypeId : UIA_ButtonControlTypeId; }
     if (id == UIA_IsEnabledPropertyId || id == UIA_IsKeyboardFocusablePropertyId) flag(found->enabled);
     if (id == UIA_HasKeyboardFocusPropertyId) flag(owner->at_ == key_ && ::GetFocus() == owner->window_);
     if (id == UIA_AcceleratorKeyPropertyId) {
         const wchar_t* keys = found->part == EditorWindow::Part::main ? L"Mouse 4, Ctrl+Espaço" : found->part == EditorWindow::Part::confirm ? L"Mouse 5, Ctrl+Enter" :
             found->part != EditorWindow::Part::tool ? nullptr : found->index == 1 ? L"Ctrl+Z" : found->index == 2 ? L"Ctrl+Y" : nullptr;
         if (found->part == EditorWindow::Part::next) keys = L"Alt+Seta para baixo";
+        if (found->part == EditorWindow::Part::aim) keys = L"Alt+D";
         if (keys) { value->vt = VT_BSTR; value->bstrVal = SysAllocString(keys); }
     }
     return S_OK;
@@ -319,6 +344,23 @@ HRESULT EditorButton::Invoke() {
     return S_OK;
 }
 
+HRESULT EditorButton::unfurl(bool open) {
+    const auto* owner = root_->owner();
+    if (!owner) return UIA_E_ELEMENTNOTAVAILABLE;
+    return owner->choosing() == open ? S_OK : Invoke();
+}
+HRESULT EditorButton::get_ExpandCollapseState(ExpandCollapseState* value) {
+    const auto* owner = root_->owner();
+    *value = owner && owner->choosing() ? ExpandCollapseState_Expanded : ExpandCollapseState_Collapsed;
+    return S_OK;
+}
+HRESULT EditorButton::get_IsSelected(BOOL* value) {
+    const auto* owner = root_->owner();
+    const auto row = static_cast<std::size_t>(key_ % 16);
+    *value = owner && row < std::size(choices) && owner->scene_.aim.kept == choices[row].act;
+    return S_OK;
+}
+
 // Nota embaixo da janela, consulta da correção e aviso curto. Só recebe cliques quem tem botão.
 struct EditorWindow::Bubble {
     explicit Bubble(Kit& kit) : surface(kit) {}
@@ -327,13 +369,26 @@ struct EditorWindow::Bubble {
         if (message == WM_NCCREATE)
             SetWindowLongPtrW(window, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(reinterpret_cast<CREATESTRUCTW*>(l)->lpCreateParams));
         const auto* self = reinterpret_cast<const Bubble*>(GetWindowLongPtrW(window, GWLP_USERDATA));
-        const bool live = self && self->button;
+        const bool live = self && (self->button || self->pointer);
         if (message == WM_NCHITTEST) {
             POINT p{GET_X_LPARAM(l), GET_Y_LPARAM(l)};
             ScreenToClient(window, &p);
             return live && PtInRect(&self->solid, p) ? HTCLIENT : HTTRANSPARENT;
         }
         if (message == WM_MOUSEACTIVATE) return MA_NOACTIVATE;
+        if (live && self->pointer) {
+            POINT p{GET_X_LPARAM(l), GET_Y_LPARAM(l)};
+            if (message == WM_MOUSEMOVE) {
+                TRACKMOUSEEVENT event{sizeof(event), TME_LEAVE, window, 0};
+                TrackMouseEvent(&event);
+            }
+            if (message == WM_MOUSELEAVE) p = {-1, -1};
+            if (message == WM_MOUSEMOVE || message == WM_MOUSELEAVE || message == WM_LBUTTONDOWN || message == WM_LBUTTONUP) {
+                self->pointer(message, p);
+                return 0;
+            }
+            return DefWindowProcW(window, message, w, l);
+        }
         if (live && self->near_by && (message == WM_MOUSEMOVE || message == WM_MOUSELEAVE)) {
             if (message == WM_MOUSEMOVE) {
                 TRACKMOUSEEVENT event{sizeof(event), TME_LEAVE, window, 0};
@@ -358,7 +413,7 @@ struct EditorWindow::Bubble {
         wc.hInstance = GetModuleHandleW(nullptr);
         wc.lpszClassName = bubble_class;
         RegisterClassW(&wc);
-        window = CreateWindowExW(WS_EX_TOPMOST | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | (button ? 0 : WS_EX_TRANSPARENT) | (screen ? WS_EX_NOREDIRECTIONBITMAP : 0),
+        window = CreateWindowExW(WS_EX_TOPMOST | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | (button || pointer ? 0 : WS_EX_TRANSPARENT) | (screen ? WS_EX_NOREDIRECTIONBITMAP : 0),
             bubble_class, L"", WS_POPUP, 0, 0, 1, 1, owner, nullptr, wc.hInstance, this);
         return window && (!screen || surface.create(window));
     }
@@ -366,6 +421,8 @@ struct EditorWindow::Bubble {
     Surface surface;
     // Recebe o apertar e o soltar, e se foi sobre o botão. Definido antes de criar a janela.
     std::function<void(bool, bool)> button;
+    // Um balão com mais de um botão recebe o mouse inteiro. Fora dele, o ponto é negativo.
+    std::function<void(UINT, POINT)> pointer;
     // O mouse está sobre o balão ou saiu dele.
     std::function<void(bool)> near_by;
     // Corpo do aviso e botão, em pixels da janela dele.
@@ -388,6 +445,14 @@ HRESULT EditorButton::get_BoundingRectangle(UiaRect* value) {
             *value = {double(p.x + r.left), double(p.y + r.top), double(r.right - r.left), double(r.bottom - r.top)};
             return S_OK;
         }
+        if (found->part == EditorWindow::Part::choice) {
+            const auto& bubble = root_->owner()->menu_;
+            if (!bubble) return S_OK;
+            const auto& r = root_->owner()->rows_[found->index];
+            ClientToScreen(bubble->window, &p);
+            *value = {double(p.x + r.left), double(p.y + r.top), double(r.right - r.left), double(r.bottom - r.top)};
+            return S_OK;
+        }
         ClientToScreen(root_->owner()->window(), &p);
         *value = {p.x + found->box.x * s, p.y + found->box.y * s, found->box.w * s, found->box.h * s};
     }
@@ -399,6 +464,7 @@ EditorWindow::~EditorWindow() {
     note_.reset();
     consult_.reset();
     toast_.reset();
+    menu_.reset();
     offer_.reset();
     if (window_) DestroyWindow(window_);
     if (root_) { root_->detach(); root_->Release(); }
@@ -616,7 +682,15 @@ void EditorWindow::measure() {
         const float wide = std::min(made.hint.w, kit_.width(move_text, strong_type) + 2);
         made.move = lined ? Box{made.hint.x + made.hint.w - wide, made.hint.y - 3, wide, 24} : Box{made.hint.x, made.hint.y + 15.55f, wide, 24};
         hits.push_back({made.move, Part::move, true, 0});
+    } else if (made.hint.w > 90 && !scene_.aim.program.empty() && !scene_.aim.name.empty()) {
+        // O destino é também o botão que escolhe a ação. Espremido, o nome fica com reticências, e a dica cede o resto.
+        const float whole = 12 + 19 + (made.width > 420 ? kit_.width(aim_text, hint_type) : 0) + kit_.width(scene_.aim.name, Type{Face::strong, 13}) + 1;
+        const float said = kit_.width(scene_.hint, scene_.warning ? Type{Face::strong, 13} : hint_type) + 2;
+        const float wide = lined ? std::min(whole, std::max(made.hint.w - said - 6, made.hint.w * .42f)) : std::min(whole, made.hint.w + 6);
+        made.aim = lined ? Box{made.hint.x + made.hint.w - wide + 6, made.hint.y - 3, wide, 24} : Box{made.hint.x - 6, made.hint.y + 15.55f, wide, 24};
+        hits.push_back({made.aim, Part::aim, selectable(), 0});
     }
+    if (choosing()) for (int i = 0; i < static_cast<int>(std::size(choices)); ++i) hits.push_back({{}, Part::choice, true, i});
     hits.push_back({made.main, Part::main, act, 0});
     hits.push_back({made.confirm, Part::confirm, confirm, 0});
     made.height = at + bottom_space;
@@ -713,7 +787,10 @@ void EditorWindow::adopt(const Scene& scene, bool moving) {
     // Destaque e consulta ficam na mesma camada do texto, que só é refeita quando algo muda.
     if (!asked_) linger(false);
     if (scene.marks != scene_.marks || scene.consult != scene_.consult) stale_ = true;
+    const bool moved = scene.aim.program != scene_.aim.program || scene.dictation != scene_.dictation;
     scene_ = scene;
+    // A escolha é do programa que estava à vista. Com outro no lugar, ela não pode continuar aberta.
+    if (menu_open_ && (moved || !selectable())) menu_open_ = false;
     if (changed) spot_.reset();
     if (written) {
         const auto fresh = box_.text(scene.text);
@@ -749,6 +826,7 @@ void EditorWindow::adopt(const Scene& scene, bool moving) {
     arrange(moving);
     // Durante a seleção com o mouse, o controle manda.
     if (!selecting_) box_.select(static_cast<LONG>(scene.selection.begin), static_cast<LONG>(scene.selection.end), changed && (!live() || !written) && GetFocus() == window_);
+    if (at_ && !chosen()) focus(std::exchange(back_, {}));
     if (at_ && !chosen()) focus({});
     announce();
     if (written) {
@@ -864,7 +942,8 @@ void EditorWindow::hide() {
     down_.reset();
     spot_.reset();
     inside_ = tip_ = false;
-    selecting_ = panel_ = false;
+    selecting_ = panel_ = menu_open_ = false;
+    back_.reset();
     folded_ = -1e9;
     turn_.reset();
     copied_.reset();
@@ -1017,10 +1096,10 @@ void EditorWindow::paint(ID2D1DeviceContext* target, double time) {
         paint_drafts(pen, time);
     }
     // O botão de restaurar fica no balão, que desenha o próprio contorno.
-    if (const auto* found = GetFocus() == window_ ? chosen() : nullptr; found && found->part != Part::restore) {
+    if (const auto* found = GetFocus() == window_ ? chosen() : nullptr; found && found->part != Part::restore && found->part != Part::choice) {
         // Contorno de 2, afastado 2 do botão.
         const auto& b = found->box;
-        const float round = found->part == Part::main || found->part == Part::confirm ? 15.f : found->part == Part::card ? 12.f : 11.f;
+        const float round = found->part == Part::main || found->part == Part::confirm ? 15.f : found->part == Part::card ? 12.f : found->part == Part::aim ? 10.f : 11.f;
         target->DrawRoundedRectangle({{b.x - 3, b.y - 3, b.x + b.w + 3, b.y + b.h + 3}, round, round},
                                      pen.brush(tint(palette_.contrast ? palette_.ink : palette_.blue)).Get(), 2);
     }
@@ -1159,12 +1238,29 @@ void EditorWindow::paint_bottom(Pen& pen) {
             const auto ink = tint(p.ink);
             const float wide = pen.text(move_text, at, strong_type, ink);
             pen.fill({at.x, at.y + 20, wide, 1}, ink);
+        } else if (layout_.aim) {
+            auto at = layout_.aim;
+            const bool ready = enabled(Part::aim), lit = ready && ((over_ && over_->part == Part::aim) || choosing());
+            if (lit) pen.fill(at, tint(p.button), 7);
+            const float end = at.x + at.w - (ready ? 25 : 6);
+            at.x += 6;
+            // Enquanto o texto vai para o destino, é só o nome dele.
+            if (layout_.width > 420) at.x += std::ceil(pen.text(aim_text, {at.x, at.y, 200, at.h}, hint_type, tint(lit ? p.ink : p.dim)) + 3.5f);
+            pen.text(scene_.aim.name, {at.x, at.y, end - at.x + 1, at.h}, {Face::strong, 13}, tint(ready ? p.ink : p.dim));
+            if (ready) {
+                D2D1_MATRIX_3X2_F before{};
+                pen.target()->GetTransform(&before);
+                if (choosing())
+                    pen.target()->SetTransform(D2D1::Matrix3x2F::Rotation(180, {end + 11.5f, at.y + 12}) * *D2D1::Matrix3x2F::ReinterpretBaseType(&before));
+                pen.icon(Glyph::down, end + 4, at.y + 4.5f, 15, tint(p.ink));
+                pen.target()->SetTransform(before);
+            }
         } else if (layout_.narrow && !place.empty() && left > 40) {
             const float wide = std::min(left, kit_.width(place, hint_type) + 2);
             pen.text(place, {box.x + box.w - wide, box.y, wide, 17.55f}, hint_type, tint(p.dim));
         }
-        pen.text(scene_.hint, {box.x, box.y, box.w - (layout_.narrow && layout_.move ? layout_.move.w + 12 : 0), 17.55f}, scene_.warning ? Type{Face::strong, 13} : hint_type, tint(scene_.warning ? p.attention : p.dim));
-        if (!layout_.narrow && !layout_.move && !place.empty()) pen.text(place, {box.x, box.y + 17.55f, box.w, 17.55f}, hint_type, tint(p.dim));
+        pen.text(scene_.hint, {box.x, box.y, box.w - (!layout_.narrow ? 0 : layout_.move ? layout_.move.w + 12 : layout_.aim ? layout_.aim.w + 2 : 0), 17.55f}, scene_.warning ? Type{Face::strong, 13} : hint_type, tint(scene_.warning ? p.attention : p.dim));
+        if (!layout_.narrow && !layout_.move && !layout_.aim && !place.empty()) pen.text(place, {box.x, box.y + 17.55f, box.w, 17.55f}, hint_type, tint(p.dim));
     }
     const auto button = [&](Box box, Glyph glyph, const wchar_t* name, const wchar_t* key, COLORREF back, COLORREF ink, float opacity) {
         if (opacity < 1) pen.fade(box, opacity);
@@ -1207,7 +1303,10 @@ float EditorWindow::unfolded(double time) const {
 }
 void EditorWindow::fold(bool open) {
     if (panel_ == open) return;
-    if (open) consult({});
+    if (open) {
+        consult({});
+        unfurl(false);
+    }
     panel_ = open;
     folded_ = now();
     // Um botão da lista que deixou de existir não pode continuar com o foco.
@@ -1500,7 +1599,7 @@ void EditorWindow::paint_note(Pen& pen, const Note& note, float width, float dra
 void EditorWindow::bubbles(bool visible) {
     const float s = unit();
     const auto area = work();
-    const auto prepare = [&](std::unique_ptr<Bubble>& bubble, bool wanted, float width, float height, float margin, LONG x, LONG below, LONG above, float gap, auto paint) {
+    const auto prepare = [&](std::unique_ptr<Bubble>& bubble, bool wanted, float width, float height, float margin, LONG x, LONG below, LONG above, float gap, auto paint, bool up = false) {
         if (!visible || !wanted) {
             if (bubble) ShowWindow(bubble->window, SW_HIDE);
             return;
@@ -1514,12 +1613,14 @@ void EditorWindow::bubbles(bool visible) {
                 };
                 bubble->near_by = [this](bool near_by) { linger(!near_by); };
             }
+            if (&bubble == &menu_) bubble->pointer = [this](UINT message, POINT p) { point_menu(message, p); };
             if (!bubble->create(window_, options_.screen)) { bubble.reset(); return; }
         }
         const LONG w = std::lround(width * s), h = std::lround(height * s), m = std::lround(margin * s), g = std::lround(gap * s);
         x = std::max(area.left, std::min(x, area.right - w));
         // Sem espaço embaixo, vai para cima.
-        const LONG y = below + g + h <= area.bottom ? below + g : std::max(area.top, above - g - h);
+        const bool under = below + g + h <= area.bottom, high = above - g - h >= area.top;
+        const LONG y = (up ? high : !under) ? std::max(area.top, above - g - h) : std::max(area.top, std::min(below + g, area.bottom - h));
         bubble->rect = {x - m, y - m, x + w + m, y + h + m};
         bubble->paint = [this, paint, margin](ID2D1DeviceContext* target) {
             target->Clear(D2D1_COLOR_F{});
@@ -1555,6 +1656,21 @@ void EditorWindow::bubbles(bool visible) {
         pen.text(said, box, status_type, tint(palette_.inverted), true);
         pen.solid();
     });
+
+    if (choosing()) {
+        const auto spot = [&](float left, float up, float w, float h) {
+            return RECT{std::lround((menu_margin + left) * s), std::lround((menu_margin + up) * s), std::lround((menu_margin + left + w) * s), std::lround((menu_margin + up + h) * s)};
+        };
+        for (std::size_t i = 0; i < rows_.size(); ++i) rows_[i] = spot(6, menu_head + i * menu_row, menu_width - 12, menu_row);
+        // Sem o botão, em uma janela baixa, a escolha sai de cima dos botões de baixo.
+        const auto& box = layout_.aim ? layout_.aim : layout_.main;
+        const auto& line = layout_.hint ? layout_.hint : box;
+        prepare(menu_, true, menu_width, menu_height, menu_margin, to_.left + std::lround((layout_.narrow && layout_.aim ? box.x + box.w - menu_width : 18) * s),
+            to_.top + std::lround((box.y + box.h) * s), to_.top + std::lround(line.y * s), 8, [this](Pen& pen) {
+                paint_menu(pen, static_cast<float>(!motion_ || frozen_ ? 1 : spring((now() - unfurled_) / unfurl_time)));
+            }, true);
+        if (menu_) menu_->solid = spot(0, 0, menu_width, menu_height);
+    } else if (menu_) ShowWindow(menu_->window, SW_HIDE);
 
     const bool consulted = scene_.consult && !compact() && scene_.consult->mark < scene_.marks.size();
     float width = 0, height = 0, inner = 0, button = 0;
@@ -1598,6 +1714,101 @@ void EditorWindow::bubbles(bool visible) {
     }
 }
 
+// Uma confirmação com o texto ainda a caminho não muda. O balão mostra o que vale na próxima.
+void EditorWindow::paint_menu(Pen& pen, float seen) {
+    const auto& p = palette_;
+    const Box body{0, 0, menu_width, menu_height};
+    // Nasce de baixo, encostado no botão.
+    pen.target()->PushAxisAlignedClip({-menu_margin, seen < 1 ? menu_height * .6f * (1 - seen) : -menu_margin, menu_width + menu_margin, menu_height + menu_margin}, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
+    pen.shadow(body, 14, 0, 16, 44, {10 / 255.f, 20 / 255.f, 40 / 255.f, .34f * seen});
+    pen.fill({-1, -1, menu_width + 2, menu_height + 2}, p.contrast ? tint(p.ink) : D2D1_COLOR_F{120 / 255.f, 130 / 255.f, 145 / 255.f, .28f * seen}, 15);
+    pen.fill(body, tint(p.solid, seen), 14);
+    const auto ink = [&](COLORREF color) { return tint(color, seen); };
+    const float said = std::ceil(pen.text(L"Mouse 5 em ", {18, 14, 200, 19.5f}, hint_type, ink(p.dim)) + 3.5f);
+    pen.text(place_name(), {18 + said, 14, menu_width - 36 - said, 19.5f}, {Face::strong, 13}, ink(p.ink));
+    const auto* found = GetFocus() == window_ ? chosen() : nullptr;
+    for (int i = 0; i < static_cast<int>(std::size(choices)); ++i) {
+        const auto& choice = choices[i];
+        const float y = menu_head + i * menu_row;
+        if (row_ == i) pen.fill({6, y, menu_width - 12, menu_row}, ink(p.button), 10);
+        pen.icon(choice.glyph, 18, y + 18, 20, ink(p.ink));
+        pen.text(choice.title, {50, y + 8, 270, 22.5f}, button_type, ink(p.ink));
+        pen.text(choice.detail, {50, y + 30.5f, 270, 17.55f}, hint_type, ink(p.dim));
+        if (scene_.aim.kept == choice.act) pen.icon(Glyph::check, menu_width - 38, y + 18, 20, ink(p.blue));
+        if (found && found->part == Part::choice && found->index == i)
+            pen.target()->DrawRoundedRectangle({{8, y + 2, menu_width - 8, y + menu_row - 2}, 9, 9}, pen.brush(ink(p.contrast ? p.ink : p.blue)).Get(), 2);
+    }
+    const float foot = menu_head + 2 * menu_row + 4;
+    pen.fill({18, foot, menu_width - 36, 1}, ink(p.line));
+    pen.text(scene_.aim.lasting ? L"Fica guardado para este programa." : L"Não deu para guardar. Vale até o Enuncy fechar.",
+        {18, foot + 9, menu_width - 36, 18.2f}, scene_.aim.lasting ? hint_type : Type{Face::strong, 13}, ink(scene_.aim.lasting ? p.dim : p.attention));
+    pen.target()->PopAxisAlignedClip();
+}
+void EditorWindow::point_menu(UINT message, POINT point) {
+    std::optional<int> at;
+    for (int i = 0; i < static_cast<int>(rows_.size()); ++i) if (PtInRect(&rows_[i], point)) at = i;
+    if (message == WM_LBUTTONDOWN) row_down_ = at;
+    if (at != row_) {
+        row_ = at;
+        bubbles(true);
+    }
+    if (message == WM_LBUTTONUP && std::exchange(row_down_, {}) == at && at) choose_row(*at);
+}
+void EditorWindow::choose_row(int row) {
+    if (!choosing()) return;
+    const auto program = scene_.aim.program;
+    const auto act = choices[row].act;
+    root_->tell(((act == Act::copy ? L"Vai copiar em " : L"Vai inserir em ") + place_name()).c_str());
+    unfurl(false);
+    if (choose) choose(program, act);
+    if (scene_.aim.program == program && scene_.aim.kept == act && scene_.aim.wanted != act && scene_.aim.lasting) tell(L"Vale a partir da próxima confirmação");
+}
+void EditorWindow::unfurl(bool open) {
+    if (menu_open_ == open || (open && (!selectable() || !IsWindowVisible(window_)))) return;
+    const bool ours = GetFocus() == window_;
+    if (open) {
+        consult({});
+        fold(false);
+        back_ = at_;
+        unfurled_ = now();
+        // Só conta o clique de agora em diante.
+        GetAsyncKeyState(VK_LBUTTON);
+        SetTimer(window_, menu_timer, 15, nullptr);
+    }
+    row_.reset();
+    row_down_.reset();
+    menu_open_ = open;
+    adopt(scene_, true);
+    if (open && ours)
+        for (int i = 0; i < static_cast<int>(std::size(choices)); ++i)
+            if (choices[i].act == scene_.aim.kept) focus(Hit{{}, Part::choice, true, i}.key());
+    if (UiaClientsAreListening() && layout_.aim) {
+        ComPtr<IRawElementProviderFragment> element;
+        ComPtr<IRawElementProviderSimple> simple;
+        root_->give(Hit{{}, Part::aim, true, 0}.key(), &element);
+        VARIANT before, after;
+        VariantInit(&before);
+        VariantInit(&after);
+        before.vt = after.vt = VT_I4;
+        before.lVal = open ? ExpandCollapseState_Collapsed : ExpandCollapseState_Expanded;
+        after.lVal = open ? ExpandCollapseState_Expanded : ExpandCollapseState_Collapsed;
+        if (SUCCEEDED(element.As(&simple))) UiaRaiseAutomationPropertyChangedEvent(simple.Get(), UIA_ExpandCollapseExpandCollapseStatePropertyId, before, after);
+    }
+    bubbles(IsWindowVisible(window_) != FALSE);
+    InvalidateRect(window_, nullptr, FALSE);
+    animate();
+}
+HWND EditorWindow::selection(Act act, POINT* point) const {
+    if (!menu_ || !IsWindowVisible(menu_->window)) return nullptr;
+    for (std::size_t i = 0; point && i < std::size(choices); ++i)
+        if (choices[i].act == act) *point = {(rows_[i].left + rows_[i].right) / 2, (rows_[i].top + rows_[i].bottom) / 2};
+    return menu_->window;
+}
+POINT EditorWindow::destination() const {
+    const auto& box = layout_.aim;
+    return box ? POINT{std::lround((box.x + box.w / 2) * unit()), std::lround((box.y + box.h / 2) * unit()) + shift_} : POINT{-1, -1};
+}
+
 std::vector<EditorWindow::Shot> EditorWindow::still(const Scene& scene, std::vector<float> history, double time) {
     frozen_ = true;
     history_ = std::move(history);
@@ -1610,7 +1821,7 @@ std::vector<EditorWindow::Shot> EditorWindow::still(const Scene& scene, std::vec
     shots[0].at = {to_.left, to_.top};
     const auto draw = [&](Surface& surface, const RECT& r, Image& image, auto paint) { return surface.picture(r.right - r.left, r.bottom - r.top, image, paint); };
     if (!draw(surface_, to_, shots[0].image, [&](ID2D1DeviceContext* target) { paint(target, time); })) shots.clear();
-    for (const auto& [bubble, wanted] : {std::pair(note_.get(), scene.note && !compact()), std::pair(consult_.get(), scene.consult.has_value())}) {
+    for (const auto& [bubble, wanted] : {std::pair(note_.get(), scene.note && !compact()), std::pair(consult_.get(), scene.consult.has_value()), std::pair(menu_.get(), choosing())}) {
         if (!bubble || !wanted || shots.empty()) continue;
         Shot shot{{}, {bubble->rect.left, bubble->rect.top}};
         if (draw(bubble->surface, bubble->rect, shot.image, bubble->paint)) shots.push_back(std::move(shot));
@@ -1634,7 +1845,7 @@ const EditorWindow::Hit* EditorWindow::hit(POINT point) const {
     const bool covered = layout_.panel && layout_.panel.contains(x, y);
     for (const auto& h : layout_.hits) {
         const bool draft = h.part == Part::open || h.part == Part::drop;
-        if ((draft || !covered) && h.part != Part::restore && h.box.contains(x, y)) return &h;
+        if ((draft || !covered) && h.part != Part::restore && h.part != Part::choice && h.box.contains(x, y)) return &h;
     }
     return nullptr;
 }
@@ -1831,6 +2042,7 @@ void EditorWindow::hover(POINT point, bool inside) {
 
 void EditorWindow::toggle() {
     consult({});
+    unfurl(false);
     look_.compact = !look_.compact;
     panel_ = false;
     over_.reset();
@@ -1850,6 +2062,7 @@ void EditorWindow::press(const Hit found) {
         if (manage && index < scene_.drafts.size()) manage(command, scene_.drafts[index].id, scene_.generation);
     };
     if (found.part == Part::main || found.part == Part::confirm) fold(false);
+    if (found.part != Part::aim && found.part != Part::choice) unfurl(false);
     switch (found.part) {
     case Part::open: {
         const bool open = listing();
@@ -1873,6 +2086,8 @@ void EditorWindow::press(const Hit found) {
         } else toggle();
         break;
     case Part::move: if (manage) manage(Command::move, 0, scene_.generation); break;
+    case Part::aim: unfurl(!menu_open_); break;
+    case Part::choice: choose_row(found.index); break;
     case Part::next: next(false); break;
     case Part::restore: restore(); break;
     case Part::tool:
@@ -1924,6 +2139,10 @@ void EditorWindow::leave() {
     if (IsWindowVisible(back) && !IsIconic(back) && GetWindowThreadProcessId(back, &process) && process == owner_process_) options_.raise(back);
 }
 bool EditorWindow::dismiss() {
+    if (menu_open_) {
+        unfurl(false);
+        return true;
+    }
     if (!scene_.consult) {
         if (!panel_ || compact()) return false;
         fold(false);
@@ -2118,6 +2337,8 @@ std::wstring EditorWindow::name(const Hit& hit) const {
     }
     case Part::card: return scene_.card ? scene_.card->button : L"";
     case Part::move: return std::wstring(move_text) + L" como destino";
+    case Part::aim: return aim_text + place_name() + (scene_.aim.kept == Act::copy ? L", copiar" : L", inserir");
+    case Part::choice: return std::wstring(choices[hit.index].title) + L". " + choices[hit.index].detail;
     case Part::tool: return tools[hit.index] + std::wstring(hit.index || !hit.enabled ? L"" : scene_.review ? L", ligada" : L", desligada");
     case Part::next: return corrections(corrected(scene_.marks)) + L". Ir para a próxima";
     case Part::restore: return scene_.consult && scene_.consult->restored ? accept_text : restore_text;
@@ -2126,6 +2347,11 @@ std::wstring EditorWindow::name(const Hit& hit) const {
 }
 void EditorWindow::step(bool back) {
     std::vector<std::optional<int>> order;
+    // Com a escolha aberta e o foco nela, o Tab não sai para trás do balão.
+    if (const auto* now = chosen(); now && now->part == Part::choice) {
+        const auto count = static_cast<int>(std::size(choices));
+        return focus(Hit{{}, Part::choice, true, (now->index + (back ? count - 1 : 1)) % count}.key());
+    }
     for (const auto* h : stops(false)) {
         if (!compact() && !above(h->part) && std::find(order.begin(), order.end(), std::nullopt) == order.end()) order.push_back({});
         order.push_back(h->key());
@@ -2203,6 +2429,10 @@ bool EditorWindow::command(WPARAM key) {
         return at_ || compact();
     }
     if (const auto* found = chosen()) {
+        if (found->part == Part::choice && (key == VK_UP || key == VK_DOWN || key == VK_LEFT || key == VK_RIGHT)) {
+            step(key == VK_UP || key == VK_LEFT);
+            return true;
+        }
         if (key == VK_RETURN || key == VK_SPACE) press(Hit(*found));
         return true;
     }
@@ -2306,6 +2536,7 @@ LRESULT EditorWindow::handle(UINT message, WPARAM w, LPARAM l) {
     case WM_NCLBUTTONDOWN:
         if (w != HTCAPTION && w != HTLEFT && w != HTRIGHT && w != HTBOTTOM && w != HTBOTTOMLEFT && w != HTBOTTOMRIGHT) return standard();
         slide(1e18);
+        unfurl(false);
         grip_ = w;
         before_ = look_;
         GetCursorPos(&grab_);
@@ -2320,6 +2551,8 @@ LRESULT EditorWindow::handle(UINT message, WPARAM w, LPARAM l) {
         return standard();
     case WM_LBUTTONDOWN: case WM_LBUTTONDBLCLK: {
         const auto p = client(false);
+        // O botão do destino fecha ao soltar. Qualquer outro lugar fecha já.
+        if (const auto* found = hit(p); !found || found->part != Part::aim) unfurl(false);
         if (const auto* found = hit(p)) {
             if (found->enabled) {
                 down_ = *found;
@@ -2409,6 +2642,7 @@ LRESULT EditorWindow::handle(UINT message, WPARAM w, LPARAM l) {
     case WM_MOUSEWHEEL:
         if (compact()) return 0;
         consult({});
+        unfurl(false);
         box_.scroll(box_.scroll() - MulDiv(GET_WHEEL_DELTA_WPARAM(w), std::lround(96 * unit()), WHEEL_DELTA));
         InvalidateRect(window_, nullptr, FALSE);
         return 0;
@@ -2445,6 +2679,12 @@ LRESULT EditorWindow::handle(UINT message, WPARAM w, LPARAM l) {
     case WM_KILLFOCUS:
         KillTimer(window_, read_timer);
         if (keyed_) consult({});
+        // Quem saiu da janela saiu da escolha, e o foco não pode ser puxado de volta.
+        if (menu_open_) {
+            if (const auto* found = chosen(); found && found->part == Part::choice) at_.reset();
+            back_.reset();
+            unfurl(false);
+        }
         box_.send(message, w, l);
         box_.focus(false);
         InvalidateRect(window_, nullptr, FALSE);
@@ -2499,6 +2739,21 @@ LRESULT EditorWindow::handle(UINT message, WPARAM w, LPARAM l) {
             SetTimer(window_, offer_timer, still_now ? 60 : 15, nullptr);
             return 0;
         }
+        if (w == menu_timer) {
+            const bool opening = now() - unfurled_ < unfurl_time + .05;
+            POINT p{};
+            GetCursorPos(&p);
+            const auto under = WindowFromPoint(p);
+            // Sem o foco, um clique em outro programa não chega aqui.
+            if (menu_open_ && GetAsyncKeyState(VK_LBUTTON) && under != window_ && !(menu_ && under == menu_->window)) unfurl(false);
+            if (!menu_open_) {
+                KillTimer(window_, menu_timer);
+                return 0;
+            }
+            if (opening) bubbles(true);
+            SetTimer(window_, menu_timer, opening ? 15 : 60, nullptr);
+            return 0;
+        }
         if (w == consult_timer) {
             linger(false);
             if (!keyed_) consult({});
@@ -2511,6 +2766,12 @@ LRESULT EditorWindow::handle(UINT message, WPARAM w, LPARAM l) {
         // As setas do teclado numérico, com Alt, escrevem um caractere pelo código.
         if (message == WM_SYSKEYDOWN && (w == VK_DOWN || w == VK_UP) && (HIWORD(l) & KF_EXTENDED) && !scene_.marks.empty() && !compact()) {
             next(w == VK_UP);
+            return 0;
+        }
+        if (message == WM_SYSKEYDOWN && w == 'D' && !(HIWORD(l) & KF_REPEAT) && GetKeyState(VK_CONTROL) >= 0 && selectable()) {
+            unfurl(!menu_open_);
+            // A letra já traduzida apitaria.
+            for (MSG extra{}; PeekMessageW(&extra, window_, WM_SYSCHAR, WM_SYSDEADCHAR, PM_REMOVE);) {}
             return 0;
         }
         if (message == WM_KEYDOWN) {

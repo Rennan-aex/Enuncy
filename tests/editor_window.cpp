@@ -30,13 +30,16 @@ scenes::Sample sample(std::wstring_view name) {
     for (auto& s : scenes::all()) if (s.name == name) return s;
     return {};
 }
-bool pictures(const std::wstring& folder, UINT dpi) {
+// only escolhe as cenas pelo começo do nome.
+bool pictures(const std::wstring& folder, UINT dpi, const std::wstring& only) {
     for (const auto theme : {Theme::light, Theme::dark})
         for (auto& s : scenes::all()) {
+            if (!std::wstring_view(s.name).starts_with(only)) continue;
             EditorWindow editor;
             Look look;
             look.theme = theme;
             look.compact = s.compact;
+            look.width = s.width;
             CHECK(editor.create(look, {false, dpi}));
             const auto shots = editor.still(s.scene, s.history, 1.2);
             CHECK(!shots.empty());
@@ -339,7 +342,7 @@ int wmain(int argc, wchar_t** argv) {
     // Só depois da troca. A inicialização cria uma janela escondida e prenderia a thread à área em uso.
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     const std::wstring_view which = argc > 1 ? argv[1] : L"";
-    if (which == L"pictures" && argc > 2) return pictures(argv[2], argc > 3 ? _wtoi(argv[3]) : 96) ? 0 : 1;
+    if (which == L"pictures" && argc > 2) return pictures(argv[2], argc > 3 ? _wtoi(argv[3]) : 96, argc > 4 ? argv[4] : L"") ? 0 : 1;
     const bool passed = which == L"show" ? show() : which == L"buttons" ? buttons() : which == L"place" ? place() : which == L"layout" ? layout() :
         which == L"theme" ? theme() : which == L"leave" ? leave() : which == L"share" ? share() : which == L"marks" && marks();
     return passed ? 0 : 1;

@@ -136,10 +136,12 @@ void Destinations::follow(Id serial, HWND window, bool fresh) {
     record.ticket = ++tickets_;
     record.next_ms = 0;
     if (!record.at.thread) {
-        // O instante do comando. Estas duas perguntas não esperam o outro programa.
+        // O instante do comando. Estas perguntas não esperam o outro programa.
         record.at.thread = GetWindowThreadProcessId(window, &record.at.process);
         const auto focus = focus_of(record.at.thread);
         record.at.focus = focus ? focus : window;
+        // Já no começo, porque a escolha feita para este programa vale até para uma confirmação muito rápida.
+        record.at.program = program_of(record.at.process);
         if (!record.at.thread) {
             record.at.checked = true;
             record.at.barrier = Barrier::closed;

@@ -132,7 +132,9 @@ Note outcome_note(const Conclusion& done, const Aim& aim) {
         note.command = Command::withdraw;
         return note;
     }
-    case Outcome::copied: return {Glyph::copy, L"Copiado, não inserido", L"Cole" + at + L" com Ctrl + V", L"Reabrir"};
+    case Outcome::copied:
+        if (done.chosen) return {Glyph::copy, L"Copiado", words(text) + L". Cole com Ctrl + V", L""};
+        return {Glyph::copy, L"Copiado, não inserido", L"Cole" + at + L" com Ctrl + V", L"Reabrir"};
     default: break;
     }
     if (aim.longest && text.size() > aim.longest)
@@ -187,6 +189,7 @@ std::wstring excerpt(const Scene& scene, Range shown) {
 }
 
 Act planned(const Aim& aim, std::wstring_view text) {
+    if (aim.wanted == Act::copy) return Act::copy;
     // Sem a consulta terminada, nada se sabe. A entrega confere de qualquer jeito.
     switch (aim.checked ? aim.barrier : Barrier::none) {
     case Barrier::closed: case Barrier::changed: case Barrier::secret: case Barrier::elevated: case Barrier::unsupported: return Act::copy;
@@ -385,7 +388,7 @@ Scene Composer::compose(Shortcuts& input) {
     const auto before = draft.delivered ? draft.delivered->outcome : Outcome::refused;
     scene.again = kept_text && scene.act == Act::insert && (before == Outcome::inserted || before == Outcome::uncertain);
     const auto refusal = now.refused == Barrier::none ? std::nullopt : now.tried == Act::undo ? std::optional(undo_card(now.refused, now.unsure, scene.aim.name)) :
-        refusal_card(now.refused, scene.act, scene.aim.name);
+        refusal_card(now.refused, now.tried, scene.aim.name);
     if (now.delivering) {
         scene.mood = Mood::delivering;
         scene.hint = scene.act == Act::copy ? L"O texto já foi copiado" : scene.act == Act::undo ? L"Conferindo o texto no destino" : L"Esc cancela";
@@ -420,13 +423,14 @@ Scene Composer::compose(Shortcuts& input) {
         scene.hint = L"O texto direto já está pronto";
     } else if (kept_text) {
         scene.mood = Mood::paused;
-        scene.hint = now.limited ? L"Limite de dez minutos. Confira e retome" : unrevised(now.waived);
+        scene.hint = now.limited ? L"Limite de dez minutos. Confira e retome" :
+            scene.aim.wanted == Act::copy && now.waived == Failure::none ? L"Só copia. Não insere" : unrevised(now.waived);
     } else {
         scene.hint = L"Mouse 4 para falar";
     }
     // O que se sabe antes de confirmar vale mais do que a dica de sempre.
     if (scene.mood == Mood::recording || ((scene.mood == Mood::transcribing || scene.mood == Mood::reviewing || scene.mood == Mood::paused) && kept_text)) {
-        const wchar_t* known = scene.act == Act::copy ? obstacle(scene.aim) :
+        const wchar_t* known = scene.act == Act::copy ? scene.aim.wanted == Act::copy ? nullptr : obstacle(scene.aim) :
             scene.again ? before == Outcome::inserted ? L"Já inserido antes" : L"Pode já estar no destino" :
             scene.aim.longest && document.size() > scene.aim.longest ? L"Longo. Pode virar anexo" : nullptr;
         if (known) {
@@ -436,7 +440,8 @@ Scene Composer::compose(Shortcuts& input) {
     }
     // Trocar o destino de um rascunho com conteúdo é sempre um pedido da pessoa. Um rascunho vazio muda sozinho.
     if (scene.editable && !dictating && !input.pristine()) {
-        const bool lost = scene.aim.checked && (scene.aim.barrier == Barrier::changed || scene.aim.barrier == Barrier::closed || scene.aim.barrier == Barrier::unsupported);
+        // Para copiar, um campo perdido não faz falta.
+        const bool lost = scene.aim.checked && scene.aim.wanted != Act::copy && (scene.aim.barrier == Barrier::changed || scene.aim.barrier == Barrier::closed || scene.aim.barrier == Barrier::unsupported);
         const bool away = strayed && strayed();
         scene.movable = lost || away;
         if (away && !scene.warning && scene.mood != Mood::error && !scene.aim.name.empty()) scene.hint = L"Destino: " + scene.aim.name;
