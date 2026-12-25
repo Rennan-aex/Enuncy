@@ -179,10 +179,34 @@ struct Insertion::Work {
     std::optional<std::wstring> before{}, chosen{};
     // Não havia nada selecionado, nem uma quebra de linha.
     bool clear = false;
+    // O campo inteiro, como foi conferido. Só ele pode ser enviado.
+    std::optional<std::wstring> settled{};
+    // O nome da janela antes de escrever. Uma troca de aba muda o nome na hora, e o campo com foco só um tempo depois.
+    // Só é comparado, e só quando há um site.
+    std::optional<std::wstring> label{};
+    // Houve uma tecla ou um clique depois de escrever. A troca de aba pode ainda estar na fila do destino.
+    mutable bool touched = false;
 
     bool over() const { return desk.ended >= order; }
     bool held() const {
         return std::ranges::any_of(std::initializer_list<int>{VK_CONTROL, VK_SHIFT, VK_MENU, VK_LWIN, VK_RWIN}, [&](int key) { return hands.key(key) < 0; });
+    }
+    // Qualquer tecla do teclado mudaria o que Enter faz, ou o texto. O botão lateral que confirma não conta.
+    // O Windows também diz se a tecla foi apertada e solta desde a última pergunta.
+    bool pressed() const {
+        bool down = false;
+        for (int key = VK_LBUTTON; key < 0xFF; ++key) {
+            if (key == VK_CANCEL || key == VK_XBUTTON1 || key == VK_XBUTTON2 || key == VK_PACKET) continue;
+            const auto state = hands.key(key);
+            touched = touched || state & 1;
+            down = down || (state < 0 && key >= VK_BACK);
+        }
+        return down;
+    }
+    static std::wstring title(HWND window) {
+        std::wstring text(512, L'\0');
+        text.resize(GetWindowTextW(window, text.data(), static_cast<int>(text.size())));
+        return text;
     }
     template<class Check> bool until(DWORD limit, Check check) const {
         for (const auto end = GetTickCount64() + limit; !check(); Sleep(pace)) if (over() || GetTickCount64() >= end) return false;
@@ -236,6 +260,7 @@ struct Insertion::Work {
         element = seen.element;
         before.reset();
         chosen.reset();
+        label.reset();
         clear = false;
         if (!at.terminal && !seen.terminal) {
             before = read(element.Get(), focus, limits.write);
@@ -246,6 +271,7 @@ struct Insertion::Work {
         }
         const auto text = widen(job.order.text);
         const auto field = focus;
+        if (job.order.act == Act::send && !job.order.pledge.site.empty()) label = title(at.window);
         // Tudo de novo depois da leitura. Daqui até escrever sobram microssegundos.
         if (const auto barrier = confirm(at, seen); barrier != Barrier::none) return barrier;
         if (field != focus || classic(focus) != message) return Barrier::changed;
@@ -279,6 +305,66 @@ struct Insertion::Work {
         }
         job.loan->pasted = false;
         return Barrier::unresponsive;
+    }
+
+    // Tudo o que precisa valer para a tecla sair. Nada aqui espera o destino voltar: se mudou, a pessoa envia.
+    // Se a pessoa viu a ação, o núcleo já conferiu.
+    Barrier fit(Desk::Job& job) {
+        auto& at = job.at;
+        const auto& pledge = job.order.pledge;
+        if (!settled || !before) return Barrier::unsupported;
+        if (!until(limits.release, [&] { return !pressed(); })) return over() ? Barrier::cancelled : Barrier::held;
+        if (hands.front() != at.window) return Barrier::changed;
+        if (const auto far_away = reach(at); far_away != Barrier::none) return far_away;
+        const auto field = focus;
+        Seen seen;
+        if (const auto barrier = confirm(at, seen); barrier != Barrier::none) return barrier;
+        if (field != focus) return Barrier::changed;
+        // Em um terminal a tecla executaria um comando.
+        if (at.terminal || seen.terminal) return Barrier::unsupported;
+        if (page_of(api, seen.element.Get()) != Site{pledge.site, false}) return Barrier::site;
+        if (const auto list = listed(api, at.window, seen); list != Listed::no) return list == Listed::yes ? Barrier::list : Barrier::unresponsive;
+        // Por último, porque a pessoa pode ter escrito algo enquanto o resto era conferido.
+        const auto now = read(seen.element.Get(), focus, limits.respond);
+        if (!now) return Barrier::unresponsive;
+        if (*now != *settled) return Barrier::edited;
+        // O texto de uma aba escondida continua legível. O campo com foco precisa ser o mesmo depois de tudo.
+        Seen last;
+        if (const auto barrier = confirm(at, last); barrier != Barrier::none) return barrier;
+        return field == focus ? Barrier::none : Barrier::changed;
+    }
+
+    // Uma vez só. intact diz que a tecla não saiu.
+    Barrier send(Desk::Job& job, bool& intact) {
+        intact = true;
+        if (const auto barrier = fit(job); barrier != Barrier::none) return barrier;
+        const auto& at = job.at;
+        const auto with = job.order.pledge.key;
+        const WORD first = with == SendKey::ctrl_enter ? VK_CONTROL : with == SendKey::alt_enter ? VK_MENU : 0;
+        std::vector<INPUT> keys;
+        const auto add = [&](WORD code, DWORD flags) {
+            INPUT key{};
+            key.type = INPUT_KEYBOARD;
+            key.ki = {code, static_cast<WORD>(MapVirtualKeyW(code, MAPVK_VK_TO_VSC)), flags, 0, 0};
+            keys.push_back(key);
+        };
+        if (first) add(first, 0);
+        add(VK_RETURN, 0);
+        add(VK_RETURN, KEYEVENTF_KEYUP);
+        if (first) add(first, KEYEVENTF_KEYUP);
+        if (pressed() || touched) return Barrier::held;
+        if (label && title(at.window) != *label) return Barrier::changed;
+        if (hands.front() != at.window || focus_of(at.thread) != focus) return Barrier::changed;
+        if (over()) return Barrier::cancelled;
+        const auto count = static_cast<UINT>(keys.size());
+        const auto sent = hands.send(count, keys.data(), sizeof(INPUT));
+        if (!sent) return Barrier::unresponsive;
+        intact = false;
+        // Uma tecla auxiliar não pode ficar presa.
+        if (sent != count && first) hands.send(1, &keys.back(), sizeof(INPUT));
+        // A janela pode ter mudado entre a última conferência e a tecla.
+        if (sent != count || hands.front() != at.window) return Barrier::changed;
+        return responds(at.window, limits.write) ? Barrier::none : Barrier::unresponsive;
     }
 
     // Guarda o lugar do texto, para poder desfazer. Vazio se ele entrou sobre algo ou se o campo não diz onde está.
@@ -356,6 +442,7 @@ struct Insertion::Work {
     // Verdadeiro só quando o campo mostra o texto uma vez a mais.
     bool verify(const Desk::Job& job, std::optional<Trace>& trace) {
         const auto text = widen(job.order.text);
+        settled.reset();
         if (before) {
             for (const auto end = GetTickCount64() + limits.verify; GetTickCount64() < end && !over(); Sleep(pace)) {
                 const auto after = read(element.Get(), focus, limits.respond);
@@ -367,7 +454,9 @@ struct Insertion::Work {
                     const auto times = count(*after, part);
                     return times && times == count(*later, part);
                 });
-                if (kept) trace = locate(job.order.serial, *later, text);
+                // Uma letra a mais já não é o que foi conferido.
+                if (kept && job.order.act == Act::send) settled = *after;
+                else if (kept) trace = locate(job.order.serial, *later, text);
                 return kept;
             }
             return false;
@@ -396,8 +485,14 @@ void Insertion::work(std::shared_ptr<Desk> desk, Hands hands, InsertionLimits li
             at.order = job.order.number;
             Desk::Answer answer{{at.order, job.step}};
             if (job.step == Step::check) answer.reply.barrier = at.check(job, answer);
-            else if (job.step == Step::write) answer.reply.barrier = at.write(job, answer.reply.intact);
+            else if (job.step == Step::write) {
+                answer.reply.barrier = at.write(job, answer.reply.intact);
+                // As teclas daqui para trás, inclusive as de colar, não contam.
+                if (job.order.act == Act::send) at.pressed(), at.touched = false;
+            }
             else if (job.step == Step::undo) answer.reply.barrier = at.undo(job, answer.reply.intact);
+            else if (job.step == Step::recheck) answer.reply.barrier = at.fit(job);
+            else if (job.step == Step::send) answer.reply.barrier = at.send(job, answer.reply.intact);
             else if (at.verify(job, answer.trace)) answer.reply.found = job.order.text;
 
             guard.lock();
@@ -526,8 +621,6 @@ void Insertion::ask(Step step, Order order) {
         }
         if (!offered) return reply(order.number, step, Barrier::clipboard, true);
     }
-    // Enviar é de outra etapa.
-    if (step == Step::recheck || step == Step::send) return reply(order.number, step, Barrier::unsupported);
     dispatch(step, order);
 }
 

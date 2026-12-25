@@ -1,4 +1,5 @@
 #include "settings.hpp"
+#include "site.hpp"
 #include <windows.h>
 #include <shlobj.h>
 #include <algorithm>
@@ -179,6 +180,9 @@ std::optional<std::string> packed(std::wstring_view text) {
     return bytes;
 }
 
+constexpr Wish wish_list[]{Act::copy, Act::insert, {Act::send, SendKey::enter}, {Act::send, SendKey::ctrl_enter}, {Act::send, SendKey::alt_enter}};
+constexpr View wish_names[]{"\"copy\"", "\"insert\"", "\"send:enter\"", "\"send:ctrl+enter\"", "\"send:alt+enter\""};
+
 constexpr View theme_names[]{"\"system\"", "\"light\"", "\"dark\""};
 
 std::optional<Look> decode_look(View input) {
@@ -285,38 +289,51 @@ bool Profiles::Before::operator()(const std::wstring& a, const std::wstring& b) 
 
 std::optional<Profiles::List> Profiles::decode(View input) {
     List list;
-    bool version = false, programs = false;
+    std::optional<View> version;
+    bool programs = false, sites = false, sends = false;
+    // Uma ação desconhecida faz o arquivo inteiro deixar de valer.
+    const auto wishes = [&](auto&& keep) {
+        auto rest = input;
+        if (take(rest, '{') && take(rest, '}')) {
+            input = rest;
+            return true;
+        }
+        const auto fields = object(input);
+        return fields && std::ranges::all_of(*fields, [&](const auto& field) {
+            const auto name = unpacked(field.first);
+            const auto act = std::ranges::find(wish_names, field.second);
+            if (!name || act == std::end(wish_names)) return false;
+            const auto wish = wish_list[act - wish_names];
+            sends = sends || wish.act == Act::send;
+            return keep(*name, wish);
+        });
+    };
     if (!take(input, '{')) return {};
     do {
         const auto name = token(input);
         if (!take(input, ':')) return {};
-        if (name == "\"version\"" && !std::exchange(version, true)) {
-            if (token(input) != "1") return {};
+        if (name == "\"version\"" && !version) {
+            version = token(input);
         } else if (name == "\"programs\"" && !std::exchange(programs, true)) {
-            auto rest = input;
-            if (take(rest, '{') && take(rest, '}')) {
-                input = rest;
-                continue;
-            }
-            const auto fields = object(input);
-            if (!fields) return {};
-            for (const auto& [key, value] : *fields) {
-                const auto program = unpacked(key);
-                // Só copiar e inserir. Qualquer outra ação faz o arquivo inteiro deixar de valer.
-                if (!program || !plain(*program) || (value != "\"copy\"" && value != "\"insert\"") ||
-                    !list.emplace(*program, value == "\"copy\"" ? Act::copy : Act::insert).second) return {};
-            }
+            if (!wishes([&](const std::wstring& key, Wish wish) { return plain(key) && list.programs.emplace(key, wish).second; })) return {};
+        } else if (name == "\"sites\"" && !std::exchange(sites, true)) {
+            if (!wishes([&](const std::wstring& key, Wish wish) { return is_site(key) && list.sites.emplace(key, wish).second; })) return {};
         } else return {};
     } while (take(input, ','));
-    if (!version || !programs || !take(input, '}') || !finished(input)) return {};
+    if (!programs || !take(input, '}') || !finished(input)) return {};
+    // A primeira versão só tinha programas, com copiar e inserir. Enviar nela não foi escrito pelo Enuncy.
+    if (version == "1" ? sites || sends : version != "2" || !sites) return {};
     return list;
 }
 
 std::string Profiles::encode(const List& list) {
-    std::string text = R"({"version":1,"programs":{)";
-    for (bool first = true; const auto& [program, act] : list)
-        text += std::format(R"({}"{}":"{}")", std::exchange(first, false) ? "" : ",", *packed(program), act == Act::copy ? "copy" : "insert");
-    return text + "}}\n";
+    const auto part = [](const auto& wishes) {
+        std::string text;
+        for (const auto& [name, wish] : wishes)
+            text += std::format(R"({}"{}":{})", text.empty() ? "" : ",", *packed(name), wish_names[std::ranges::find(wish_list, wish) - wish_list]);
+        return text;
+    };
+    return std::format(R"({{"version":2,"programs":{{{}}},"sites":{{{}}}}})" "\n", part(list.programs), part(list.sites));
 }
 
 Profiles::Profiles(fs::path path) : path_(std::move(path)) {
@@ -328,15 +345,22 @@ Profiles::Profiles(fs::path path) : path_(std::move(path)) {
     else lasting_ = false;
 }
 
-Act Profiles::action(std::wstring_view program) const {
-    const auto it = list_.find(std::wstring(program));
-    return it == list_.end() ? Act::insert : it->second;
+Wish Profiles::action(std::wstring_view program, std::wstring_view site) const {
+    if (const auto own = list_.sites.find(std::wstring(site)); own != list_.sites.end()) return own->second;
+    const auto it = list_.programs.find(std::wstring(program));
+    if (it == list_.programs.end() || (it->second.act == Act::send && (!site.empty() || browses(program)))) return Act::insert;
+    return it->second;
 }
 
-bool Profiles::choose(std::wstring_view program, Act act) {
-    if (!plain(program) || !packed(program) || (act != Act::copy && act != Act::insert)) return false;
-    const std::wstring name(program);
-    list_.insert_or_assign(name, act);
+bool Profiles::choose(std::wstring_view program, std::wstring_view site, Wish wish) {
+    if (std::ranges::find(wish_list, wish) == std::end(wish_list)) return false;
+    const std::wstring name(site.empty() ? program : site);
+    if (site.empty() ? !plain(name) || !packed(name) || (wish.act == Act::send && browses(name)) : !is_site(name)) return false;
+    const auto put = [&](List& list) {
+        if (site.empty()) list.programs.insert_or_assign(name, wish);
+        else list.sites.insert_or_assign(name, wish);
+    };
+    put(list_);
     if (path_.empty()) return true;
     // A pessoa pode ter mexido no arquivo com o programa aberto. Só esta escolha muda.
     std::optional<std::string> bytes;
@@ -344,8 +368,9 @@ bool Profiles::choose(std::wstring_view program, Act act) {
     auto kept = !lasting_ ? std::nullopt : bytes ? decode(*bytes) : std::optional<List>(std::in_place);
     lasting_ = kept.has_value();
     if (!kept) return false;
-    list_.insert(kept->begin(), kept->end());
-    kept->insert_or_assign(name, act);
+    list_.programs.insert(kept->programs.begin(), kept->programs.end());
+    list_.sites.insert(kept->sites.begin(), kept->sites.end());
+    put(*kept);
     const auto data = encode(*kept);
     lasting_ = data.size() <= profiles_limit && replace_file(path_, data);
     return lasting_;

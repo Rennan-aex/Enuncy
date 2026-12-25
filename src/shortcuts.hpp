@@ -52,6 +52,8 @@ struct Conclusion {
     bool undoable = false;
     // A cópia foi escolha da pessoa, e não falta de opção.
     bool chosen = false;
+    // A tecla de um envio.
+    SendKey key = SendKey::enter;
 };
 // Passar disto é defeito. Os prazos de cada passo são do destino.
 constexpr Id delivery_limit = 10000;
@@ -127,10 +129,15 @@ public:
     // Confirmar passa a entregar neste destino. Sem isto, só simula. Chamar antes de enable.
     void use_target(Target& target) {
         delivery_ = std::make_unique<Delivery>(session_, target, delivery_limit);
-        session_.deliver(act_);
+        session_.deliver(act_, pledge_);
     }
-    // O que a próxima confirmação faz, e se foi a pessoa que escolheu.
-    void deliver(Act act, bool chosen = false) { act_ = act; chosen_ = chosen; if (delivery_) session_.deliver(act); }
+    // O que a próxima confirmação faz, e se foi a pessoa que escolheu. Sem compromisso, um envio só insere.
+    void deliver(Act act, bool chosen = false, Pledge pledge = {}) {
+        act_ = act;
+        chosen_ = chosen;
+        pledge_ = std::move(pledge);
+        if (delivery_) session_.deliver(act_, pledge_);
+    }
     // O rascunho não muda enquanto isto for verdade.
     bool delivering() const { return session_.order().has_value(); }
     // A pessoa já confirmou, e o texto ainda não terminou de sair daqui.
@@ -205,7 +212,7 @@ private:
     void renew() {
         session_ = Session(settings_.require_pause, review_, keep_);
         session_.use_rules(rules_.value_or(false));
-        if (delivery_) session_.deliver(act_);
+        if (delivery_) session_.deliver(act_, pledge_);
     }
     // Trecho gravado cujo texto ainda não entrou no rascunho.
     struct Piece {
@@ -308,6 +315,7 @@ private:
     Session session_{false};
     std::unique_ptr<Delivery> delivery_;
     Act act_ = Act::insert;
+    Pledge pledge_;
     std::optional<Order> ordered_;
     bool chosen_ = false, ordered_chosen_ = false;
     std::optional<Conclusion> conclusion_;

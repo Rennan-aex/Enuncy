@@ -13,7 +13,7 @@ struct Reply {
     Barrier barrier = Barrier::none;
     // Só em verify. O que está no destino, no lugar em que o texto foi escrito e com \n nas quebras de linha.
     std::string found{};
-    // Só em write e undo. A falha veio antes de qualquer tentativa, então nada foi escrito nem apagado.
+    // Só em write, undo e send. A falha veio antes de qualquer tentativa, então nada foi escrito, apagado nem enviado.
     bool intact = false;
 };
 

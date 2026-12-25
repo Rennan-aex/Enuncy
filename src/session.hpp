@@ -35,17 +35,39 @@ struct Segment {
 
 // O que fazer com o texto confirmado. undo tira do destino o que acabou de entrar.
 enum class Act { copy, insert, send, undo };
+// A tecla que envia. Só importa quando a ação é enviar.
+enum class SendKey { enter, ctrl_enter, alt_enter };
+struct Wish {
+    Act act = Act::insert;
+    SendKey key = SendKey::enter;
+    constexpr Wish() = default;
+    constexpr Wish(Act action, SendKey with = SendKey::enter) : act(action), key(with) {}
+    constexpr bool operator==(const Wish& other) const { return act == other.act && (act != Act::send || key == other.key); }
+};
 // Por que a entrega parou. As primeiras vêm do destino.
 enum class Barrier { none, closed, changed, secret, elevated, unsupported, unresponsive, cancelled, suspended,
     // O Windows não trouxe o destino para a frente. Uma tecla continuou presa. Quebra de linha em um terminal.
     // A área de transferência não pode ser usada sem perder o que estava nela.
     behind, held, breaks, clipboard,
     // Só ao desfazer. O trecho não está mais lá, igual e no mesmo lugar.
-    edited };
+    edited,
+    // Só ao enviar. A pessoa não viu a ação antes de confirmar. O site não é o que ela viu, ou não foi identificado.
+    // Há uma lista de sugestões aberta, e a tecla escolheria um item dela.
+    unseen, site, list };
 // refused: nada foi escrito. uncertain: pode ter sido, e ninguém confirmou. undone: o trecho saiu do destino.
 enum class Outcome { refused, uncertain, inserted, copied, undone };
 // unsure: a tecla foi pedida, e o destino não respondeu.
 enum class Sent { no, yes, unsure };
+
+// O que a pessoa viu antes de confirmar um envio. Sem isso, nada é enviado.
+struct Pledge {
+    SendKey key = SendKey::enter;
+    // O nome exato do site mostrado. Vazio quando o destino é um programa.
+    std::wstring site{};
+    // Por que o texto deve ficar sem envio, mesmo que tudo no destino esteja certo.
+    Barrier hold = Barrier::unseen;
+    bool operator==(const Pledge&) const = default;
+};
 
 // Um pedido de entrega. O número nunca se repete na mesma sessão.
 struct Order {
@@ -54,6 +76,7 @@ struct Order {
     Act act = Act::insert;
     // O ditado, que tem o destino memorizado.
     Id serial = 0;
+    Pledge pledge{};
 };
 
 // Como um pedido terminou.
@@ -111,7 +134,8 @@ public:
 
     // Com uma ação, confirmar cria um pedido e guarda o rascunho até settle. Sem ela, a confirmação é só simulada.
     // Vale para a próxima confirmação.
-    void deliver(std::optional<Act> act) { act_ = act; }
+    // Enviar só vale com um compromisso sem impedimento.
+    void deliver(std::optional<Act> act, Pledge pledge = {}) { act_ = act; pledge_ = std::move(pledge); }
     // O pedido em entrega. Só há um por vez.
     const std::optional<Order>& order() const { return order_; }
     // Pede para tirar do destino o texto do rascunho atual, reaberto logo depois de inserido. Falso se isso não vale para ele.
@@ -209,6 +233,7 @@ private:
     bool require_pause_, review_, keep_, rules_ = false;
     std::optional<Closed> closed_;
     std::optional<Act> act_;
+    Pledge pledge_;
     std::optional<Order> order_;
     Id orders_ = 0;
     Id closings_ = 0, serials_ = 0, next_draft_ = 2;

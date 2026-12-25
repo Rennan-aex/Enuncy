@@ -122,9 +122,36 @@ const wchar_t* obstacle(const Aim& aim) {
     }
 }
 
+// Por que o texto entrou e a tecla não saiu. Quem envia é a pessoa.
+std::wstring unsent(Barrier barrier, SendKey key) {
+    switch (barrier) {
+    case Barrier::changed: return L"O campo mudou antes do " + std::wstring(key_name(key)) + L". Envie você";
+    case Barrier::cancelled: return L"Você cancelou antes do envio";
+    case Barrier::closed: return L"O programa foi fechado antes do envio";
+    case Barrier::held: return L"Houve uma tecla ou um clique. Envie você";
+    case Barrier::edited: return L"O texto no campo mudou. Envie você";
+    case Barrier::site: return L"Não deu para confirmar o site. Envie você";
+    case Barrier::list: return L"Há uma lista de sugestões aberta. Envie você";
+    case Barrier::unseen: return L"A ação mudou logo antes do Mouse 5. Envie você";
+    case Barrier::unresponsive: return L"O programa não respondeu a tempo. Envie você";
+    default: return L"O programa não deixou conferir o campo. Envie você";
+    }
+}
+
 Note outcome_note(const Conclusion& done, const Aim& aim) {
     const auto text = widen(done.text);
     const auto at = aim.name.empty() ? std::wstring() : L" no " + aim.name;
+    if (done.receipt.act == Act::send) {
+        const std::wstring key = key_name(done.key);
+        const auto& place = place_of(aim);
+        // A nota só diz que a tecla saiu. Se a mensagem foi enviada, quem vê é a pessoa.
+        if (done.receipt.sent == Sent::unsure)
+            return {Glyph::eye, key + L" sem confirmação", (place.empty() ? L"O texto entrou. Olhe" : L"O texto entrou. Olhe o " + place) + L" antes de enviar de novo", L"", true, L"Envio sem confirmação"};
+        if (done.receipt.sent == Sent::yes)
+            return {Glyph::plane, L"Inserido e " + key + L" enviado", words(text) + (place.empty() ? L"" : L" no " + place) + L". Confira se a mensagem saiu", L"", false, L"Inserido e enviado"};
+        if (done.receipt.outcome == Outcome::inserted)
+            return {Glyph::warn, L"Inserido, mas não enviado", unsent(done.receipt.barrier, done.key), L"", true, L"Inserido, não enviado"};
+    }
     switch (done.receipt.outcome) {
     case Outcome::inserted: {
         // Sem ter como conferir o trecho de novo, o botão não aparece.
@@ -139,7 +166,7 @@ Note outcome_note(const Conclusion& done, const Aim& aim) {
     }
     if (aim.longest && text.size() > aim.longest)
         return {Glyph::eye, L"Pode ter virado anexo" + at, L"Textos longos entram assim. Olhe antes de repetir", L"Reabrir", true, L"Pode ser anexo. Olhe lá"};
-    return {Glyph::eye, L"Não conferido" + at, L"O texto pode ter entrado. Olhe antes de repetir", L"Reabrir", true, L"Não conferido. Olhe lá"};
+    return {Glyph::eye, L"Não conferido" + at, done.receipt.act == Act::send ? L"O texto pode ter entrado. Nada foi enviado" : L"O texto pode ter entrado. Olhe antes de repetir", L"Reabrir", true, L"Não conferido. Olhe lá"};
 }
 
 // O texto direto continua pronto. O aviso não pede nada à pessoa.
@@ -188,13 +215,23 @@ std::wstring excerpt(const Scene& scene, Range shown) {
     return text;
 }
 
-Act planned(const Aim& aim, std::wstring_view text) {
-    if (aim.wanted == Act::copy) return Act::copy;
+const wchar_t* key_name(SendKey key) { return key == SendKey::ctrl_enter ? L"Ctrl + Enter" : key == SendKey::alt_enter ? L"Alt + Enter" : L"Enter"; }
+const std::wstring& place_of(const Aim& aim) { return !aim.site.name.empty() ? aim.site.name : aim.name.empty() ? aim.program : aim.name; }
+const wchar_t* unsendable(const Aim& aim) {
+    if (aim.terminal) return L"Este programa não deixa conferir o texto";
+    // Em um navegador, o programa não diz para quem a mensagem iria.
+    if (aim.site.vague || (aim.site.name.empty() && browses(aim.program))) return L"O site não foi identificado";
+    return nullptr;
+}
+bool repeated(const Draft& draft) { return draft.delivered && (draft.delivered->outcome == Outcome::inserted || draft.delivered->outcome == Outcome::uncertain); }
+Act planned(const Aim& aim, std::wstring_view text, bool again) {
+    if (aim.wanted.act == Act::copy) return Act::copy;
     // Sem a consulta terminada, nada se sabe. A entrega confere de qualquer jeito.
     switch (aim.checked ? aim.barrier : Barrier::none) {
     case Barrier::closed: case Barrier::changed: case Barrier::secret: case Barrier::elevated: case Barrier::unsupported: return Act::copy;
     // Um programa ocupado pode voltar a tempo. A entrega confere de novo.
-    default: return aim.terminal && clean(text).find(L'\n') != std::wstring::npos ? Act::copy : Act::insert;
+    default: return aim.terminal && clean(text).find(L'\n') != std::wstring::npos ? Act::copy :
+        aim.wanted.act == Act::send && aim.checked && !again && !unsendable(aim) ? Act::send : Act::insert;
     }
 }
 std::size_t longest_paste(std::wstring_view program) {
@@ -384,9 +421,10 @@ Scene Composer::compose(Shortcuts& input) {
     scene.seconds = static_cast<unsigned>(spoken / 1000);
 
     const bool kept_text = !std::all_of(document.begin(), document.end(), space);
-    scene.act = now.delivering ? now.act : planned(scene.aim, document);
+    const bool repeat = repeated(draft);
+    scene.act = now.delivering ? now.act : planned(scene.aim, document, repeat);
     const auto before = draft.delivered ? draft.delivered->outcome : Outcome::refused;
-    scene.again = kept_text && scene.act == Act::insert && (before == Outcome::inserted || before == Outcome::uncertain);
+    scene.again = kept_text && scene.act == Act::insert && repeat;
     const auto refusal = now.refused == Barrier::none ? std::nullopt : now.tried == Act::undo ? std::optional(undo_card(now.refused, now.unsure, scene.aim.name)) :
         refusal_card(now.refused, now.tried, scene.aim.name);
     if (now.delivering) {
@@ -397,7 +435,7 @@ Scene Composer::compose(Shortcuts& input) {
         scene.mood = now.opening ? Mood::opening : now.stopping ? Mood::transcribing : Mood::recording;
         scene.hint = now.opening ? L"Espere \"Gravando\" para falar" : now.stopping ? L"Seu texto já aparece aqui" :
             now.retained || now.silent || now.failure != Failure::none ? L"Confira o trecho anterior ao pausar" :
-            scene.act == Act::copy ? L"Mouse 4 pausa. Mouse 5 copia" : L"Mouse 4 pausa. Mouse 5 insere";
+            scene.act == Act::send ? L"Mouse 5 insere e envia" : scene.act == Act::copy ? L"Mouse 4 pausa. Mouse 5 copia" : L"Mouse 4 pausa. Mouse 5 insere";
         if (scene.mood != Mood::recording) scene.level = 0;
     } else if (now.retained || now.capture != CaptureError::none || now.failure != Failure::none || now.silent) {
         scene.mood = Mood::error;
@@ -424,15 +462,18 @@ Scene Composer::compose(Shortcuts& input) {
     } else if (kept_text) {
         scene.mood = Mood::paused;
         scene.hint = now.limited ? L"Limite de dez minutos. Confira e retome" :
-            scene.aim.wanted == Act::copy && now.waived == Failure::none ? L"Só copia. Não insere" : unrevised(now.waived);
+            now.waived != Failure::none ? std::wstring(unrevised(now.waived)) : scene.aim.wanted.act == Act::copy ? std::wstring(L"Só copia. Não insere") :
+            scene.act == Act::send ? L"Insere e aperta " + std::wstring(key_name(scene.aim.wanted.key)) : std::wstring(unrevised(now.waived));
     } else {
         scene.hint = L"Mouse 4 para falar";
     }
     // O que se sabe antes de confirmar vale mais do que a dica de sempre.
     if (scene.mood == Mood::recording || ((scene.mood == Mood::transcribing || scene.mood == Mood::reviewing || scene.mood == Mood::paused) && kept_text)) {
-        const wchar_t* known = scene.act == Act::copy ? scene.aim.wanted == Act::copy ? nullptr : obstacle(scene.aim) :
+        const wchar_t* known = scene.act == Act::copy ? scene.aim.wanted.act == Act::copy ? nullptr : obstacle(scene.aim) :
             scene.again ? before == Outcome::inserted ? L"Já inserido antes" : L"Pode já estar no destino" :
-            scene.aim.longest && document.size() > scene.aim.longest ? L"Longo. Pode virar anexo" : nullptr;
+            scene.aim.longest && document.size() > scene.aim.longest ? scene.act == Act::send ? L"Texto longo. Pode não enviar" : L"Longo. Pode virar anexo" :
+            // A escolha é enviar, e este campo não permite.
+            scene.act == Act::insert && scene.aim.checked && scene.aim.wanted.act == Act::send ? scene.aim.terminal ? L"Terminal. Não vai enviar" : L"Site não identificado. Não vai enviar" : nullptr;
         if (known) {
             scene.hint = known;
             scene.warning = true;
@@ -441,10 +482,10 @@ Scene Composer::compose(Shortcuts& input) {
     // Trocar o destino de um rascunho com conteúdo é sempre um pedido da pessoa. Um rascunho vazio muda sozinho.
     if (scene.editable && !dictating && !input.pristine()) {
         // Para copiar, um campo perdido não faz falta.
-        const bool lost = scene.aim.checked && scene.aim.wanted != Act::copy && (scene.aim.barrier == Barrier::changed || scene.aim.barrier == Barrier::closed || scene.aim.barrier == Barrier::unsupported);
+        const bool lost = scene.aim.checked && scene.aim.wanted.act != Act::copy && (scene.aim.barrier == Barrier::changed || scene.aim.barrier == Barrier::closed || scene.aim.barrier == Barrier::unsupported);
         const bool away = strayed && strayed();
         scene.movable = lost || away;
-        if (away && !scene.warning && scene.mood != Mood::error && !scene.aim.name.empty()) scene.hint = L"Destino: " + scene.aim.name;
+        if (away && !scene.warning && scene.mood != Mood::error && !scene.aim.name.empty()) scene.hint = L"Destino: " + place_of(scene.aim);
     }
     seconds_ = scene.seconds;
     return scene;

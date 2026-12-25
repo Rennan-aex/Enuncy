@@ -24,8 +24,15 @@ using namespace enuncy;
 namespace {
 // Os dois primeiros atendem mensagens diretas. pasted e other só recebem texto por colagem, como um navegador.
 // pasted diz o texto e as posições a quem pergunta, como um navegador. other só diz o texto.
-constexpr int single = 101, multi = 102, secret = 103, fixed = 104, pasted = 105, other = 106, brittle = 107;
+constexpr int single = 101, multi = 102, secret = 103, fixed = 104, pasted = 105, other = 106, brittle = 107, mailed = 108;
 constexpr UINT focus = WM_APP + 1, mode = WM_APP + 2, paste = WM_APP + 3, grab = WM_APP + 4, answers = WM_APP + 5, erase = WM_APP + 6;
+// O Enter que envia, o endereço da página em volta dos campos, a lista de sugestões e mostrar a janela.
+constexpr UINT enter = WM_APP + 7, address = WM_APP + 8, list = WM_APP + 9, reveal = WM_APP + 10, turn = WM_APP + 11, turned = WM_APP + 12;
+constexpr const wchar_t* addresses[]{L"", L"https://exemplo.com/conversa", L"https://exemplo.com.outro.com/exemplo.com", L"about:srcdoc", L"https://exemplo.com/outra"};
+int page = 0, listing = 0;
+// Depois de tantas leituras do texto, o campo com foco vira outro, na mesma janela.
+int readings = 0;
+bool other_field = false;
 enum Mode { normal, twice, swallow, cut, spaced, missing, nameless, later, unread, deaf, greedy };
 
 // O campo como um navegador o mostra: uma quebra é só \n, e um emoji vale um passo, embora ocupe duas letras.
@@ -52,6 +59,7 @@ struct Range : Microsoft::WRL::RuntimeClass<Microsoft::WRL::RuntimeClassFlags<Mi
     STDMETHODIMP Compare(ITextRangeProvider* with, BOOL* same) override { const auto* to = static_cast<Range*>(with); *same = begin == to->begin && end == to->end; return S_OK; }
     STDMETHODIMP CompareEndpoints(TextPatternRangeEndpoint a, ITextRangeProvider* with, TextPatternRangeEndpoint b, int* order) override { *order = point(a) - static_cast<Range*>(with)->point(b); return S_OK; }
     STDMETHODIMP GetText(int limit, BSTR* out) override {
+        if (readings && !--readings) other_field = true;
         const auto text = view(window);
         const auto from = std::min<std::size_t>(begin, text.size());
         auto part = text.substr(from, std::max(0, end - static_cast<int>(from)));
@@ -101,9 +109,11 @@ struct Field : Microsoft::WRL::RuntimeClass<Microsoft::WRL::RuntimeClassFlags<Mi
         out->vt = VT_EMPTY;
         const auto flag = [&](bool on) { out->vt = VT_BOOL; out->boolVal = on ? VARIANT_TRUE : VARIANT_FALSE; };
         if (id == UIA_ControlTypePropertyId) { out->vt = VT_I4; out->lVal = UIA_EditControlTypeId; }
-        else if (id == UIA_IsPasswordPropertyId) flag(false);
+        else if (id == UIA_IsPasswordPropertyId) flag(other_field);
         else if (id == UIA_IsKeyboardFocusablePropertyId || id == UIA_IsEnabledPropertyId) flag(true);
         else if (id == UIA_HasKeyboardFocusPropertyId) flag(GetFocus() == window);
+        else if (id == UIA_FrameworkIdPropertyId && page) { out->vt = VT_BSTR; out->bstrVal = SysAllocString(L"Chrome"); }
+        else if (id == UIA_AriaPropertiesPropertyId && listing == 1) { out->vt = VT_BSTR; out->bstrVal = SysAllocString(L"multiline=true;expanded=true"); }
         return S_OK;
     }
     STDMETHODIMP get_HostRawElementProvider(IRawElementProviderSimple** out) override { return UiaHostProviderFromHwnd(window, out); }
@@ -123,6 +133,28 @@ struct Field : Microsoft::WRL::RuntimeClass<Microsoft::WRL::RuntimeClassFlags<Mi
     STDMETHODIMP SetValue(LPCWSTR) override { return E_NOTIMPL; }
     STDMETHODIMP get_Value(BSTR* out) override { *out = SysAllocString(Range::view(window).c_str()); return S_OK; }
     STDMETHODIMP get_IsReadOnly(BOOL* out) override { *out = FALSE; return S_OK; }
+};
+
+// A página em volta dos campos, como um navegador a mostra.
+struct Page : Microsoft::WRL::RuntimeClass<Microsoft::WRL::RuntimeClassFlags<Microsoft::WRL::ClassicCom>, IRawElementProviderSimple, IValueProvider> {
+    HWND window;
+    explicit Page(HWND frame) : window(frame) {}
+    STDMETHODIMP get_ProviderOptions(ProviderOptions* out) override { *out = static_cast<ProviderOptions>(ProviderOptions_ServerSideProvider | ProviderOptions_UseComThreading); return S_OK; }
+    STDMETHODIMP GetPatternProvider(PATTERNID id, IUnknown** out) override {
+        *out = id == UIA_ValuePatternId ? static_cast<IUnknown*>(static_cast<IValueProvider*>(this)) : nullptr;
+        if (*out) AddRef();
+        return S_OK;
+    }
+    STDMETHODIMP GetPropertyValue(PROPERTYID id, VARIANT* out) override {
+        out->vt = VT_EMPTY;
+        if (id == UIA_ControlTypePropertyId) { out->vt = VT_I4; out->lVal = UIA_DocumentControlTypeId; }
+        if (id == UIA_FrameworkIdPropertyId) { out->vt = VT_BSTR; out->bstrVal = SysAllocString(L"Chrome"); }
+        return S_OK;
+    }
+    STDMETHODIMP get_HostRawElementProvider(IRawElementProviderSimple** out) override { return UiaHostProviderFromHwnd(window, out); }
+    STDMETHODIMP SetValue(LPCWSTR) override { return E_NOTIMPL; }
+    STDMETHODIMP get_Value(BSTR* out) override { *out = SysAllocString(addresses[page]); return S_OK; }
+    STDMETHODIMP get_IsReadOnly(BOOL* out) override { *out = TRUE; return S_OK; }
 };
 
 WNDPROC edit = nullptr;
@@ -178,6 +210,22 @@ LRESULT CALLBACK procedure(HWND window, UINT message, WPARAM w, LPARAM l) {
     case answers: { static int count = 0; if (w) return ++count; return std::exchange(count, 0); }
     case WM_NULL: SendMessageW(window, answers, 1, 0); return 0;
     case paste: case erase: PostMessageW(GetFocus(), message, 0, 0); return 1;
+    // Enter, com a tecla que veio junto. O campo é enviado inteiro e fica vazio. A lista do que saiu guarda cada envio.
+    case enter: {
+        const auto field = GetFocus(), log = GetDlgItem(window, mailed);
+        const auto line = Range::all(log) + std::to_wstring(GetDlgCtrlID(field)) + L":" + std::to_wstring(w) + L":" + Range::view(field) + L";";
+        CallWindowProcW(edit, log, WM_SETTEXT, 0, reinterpret_cast<LPARAM>(line.c_str()));
+        SendMessageW(field, WM_SETTEXT, 0, reinterpret_cast<LPARAM>(L""));
+        return 1;
+    }
+    case address: page = static_cast<int>(w); return 1;
+    case reveal: ShowWindow(window, SW_SHOWNOACTIVATE); return 1;
+    case turn: readings = static_cast<int>(w); other_field = false; return 1;
+    case turned: return other_field;
+    case list: listing = static_cast<int>(w); return 1;
+    case WM_GETOBJECT:
+        if (page && static_cast<long>(l) == static_cast<long>(UiaRootObjectId)) return UiaReturnRawElementProvider(window, w, l, Microsoft::WRL::Make<Page>(window).Get());
+        break;
     case WM_DESTROY: PostQuitMessage(0); return 0;
     }
     return DefWindowProcW(window, message, w, l);
@@ -206,6 +254,7 @@ int fields() {
     add(L"EDIT", brittle, 0, L"");
     add(type.lpszClassName, pasted, ES_MULTILINE | ES_AUTOVSCROLL, L"");
     add(type.lpszClassName, other, ES_MULTILINE | ES_AUTOVSCROLL, L"");
+    CreateWindowExW(0, L"EDIT", L"", WS_CHILD | ES_MULTILINE, 0, 0, 1, 1, window, reinterpret_cast<HMENU>(static_cast<INT_PTR>(mailed)), frame.hInstance, nullptr);
     // A primeira linha da saída é o número da janela.
     std::printf("%llu\n", static_cast<unsigned long long>(reinterpret_cast<ULONG_PTR>(window)));
     std::fflush(stdout);
@@ -255,7 +304,11 @@ struct Child {
 
 // O que o teste controla no lugar do Windows.
 std::atomic<HWND> facing = nullptr;
-std::atomic<int> key_down = 0, sends = 0, raises = 0;
+std::atomic<int> key_down = 0, sends = 0, raises = 0, enters = 0;
+// Quantas teclas do envio o Windows aceita. Menos uma vale todas.
+std::atomic<int> accepted = -1;
+// Trava o destino junto com o Enter.
+std::atomic<HANDLE> choked = nullptr;
 std::atomic<bool> obeys = true;
 // Trava o destino antes de a tecla chegar.
 std::atomic<HANDLE> stalled = nullptr;
@@ -268,13 +321,33 @@ HWND WINAPI front() {
     return watching ? facing.load() : now;
 }
 BOOL WINAPI raise(HWND window) { ++raises; if (obeys) facing = window; return obeys; }
-SHORT WINAPI key(int code) { return key_down && code == key_down ? static_cast<SHORT>(0x8000) : 0; }
+std::atomic<int> tapped = 0;
+SHORT WINAPI key(int code) {
+    int once = code;
+    if (code && tapped.compare_exchange_strong(once, 0)) return 1;
+    return key_down && code == key_down ? static_cast<SHORT>(0x8000) : 0;
+}
 UINT WINAPI press(UINT count, LPINPUT keys, int) {
     ++sends;
     // Para desfazer, só Backspace.
     if (count == 2 && keys[0].ki.wVk == VK_BACK && keys[1].ki.wVk == VK_BACK && !keys[0].ki.dwFlags && keys[1].ki.dwFlags == KEYEVENTF_KEYUP) {
         PostMessageW(facing, erase, 0, 0);
         return count;
+    }
+    // O envio: Enter sozinho, ou com Ctrl ou Alt em volta. Uma tecla que ficou para trás pode ser solta sozinha.
+    const auto is = [&](UINT i, int code, bool up) { return keys[i].type == INPUT_KEYBOARD && keys[i].ki.wVk == code && keys[i].ki.dwFlags == (up ? KEYEVENTF_KEYUP : 0u); };
+    const int with = count == 4 ? keys[0].ki.wVk : 0;
+    if (count == 1 && is(0, VK_CONTROL, true) && accepted >= 0) return 1;
+    if ((count == 2 && is(0, VK_RETURN, false) && is(1, VK_RETURN, true)) ||
+        (count == 4 && (with == VK_CONTROL || with == VK_MENU) && is(0, with, false) && is(1, VK_RETURN, false) && is(2, VK_RETURN, true) && is(3, with, true))) {
+        ++enters;
+        if (!accepted) return 0;
+        const auto stopped = choked.exchange(nullptr);
+        if (stopped) SuspendThread(stopped);
+        // Vale o foco do instante da tecla, mesmo que ele mude logo depois.
+        if (stopped) PostMessageW(facing, enter, with, 0);
+        else SendMessageW(facing, enter, with, 0);
+        return accepted < 0 ? count : accepted.load();
     }
     // Só Ctrl+V, e as duas teclas soltas no fim.
     const bool good = count == 4 && keys[0].ki.wVk == VK_CONTROL && keys[1].ki.wVk == 'V' && keys[2].ki.wVk == 'V' && keys[3].ki.wVk == VK_CONTROL &&
@@ -296,6 +369,8 @@ struct Bench {
     Delivery delivery;
     Id serial = 0;
     double longest = 0;
+    // A pessoa viu que ia enviar.
+    Pledge pledge{.hold = Barrier::none};
 
     explicit Bench(InsertionLimits limits = calm, Id limit = 30000) : target(hands, limits, {}), delivery(session, target, limit) {
         target.where = [this](Id id) { return places.find(id); };
@@ -331,7 +406,7 @@ struct Bench {
         return until([&] { return places.find(serial)->checked; });
     }
     void start(std::wstring_view text, Act act = Act::insert) {
-        session.deliver(act);
+        session.deliver(act, pledge);
         session.edit(narrow(text));
         session.confirm(GetTickCount64());
         delivery.poll(GetTickCount64());
@@ -349,6 +424,14 @@ struct Bench {
         const auto& last = delivery.last();
         const bool ok = last && last->outcome == outcome && last->barrier == barrier && last->sent == Sent::no;
         if (!ok && last) std::fprintf(stderr, "resultado %d, motivo %d\n", static_cast<int>(last->outcome), static_cast<int>(last->barrier));
+        return ok;
+    }
+    // Um envio, com o que chegou ao outro lado.
+    bool mailed_as(std::wstring_view line, Sent sent, Barrier barrier = Barrier::none) {
+        const auto& last = delivery.last();
+        const auto got = child.text(mailed);
+        const bool ok = last && last->outcome == Outcome::inserted && last->sent == sent && last->barrier == barrier && got == line;
+        if (!ok && last) std::fprintf(stderr, "resultado %d, envio %d, motivo %d, chegou %ls\n", static_cast<int>(last->outcome), static_cast<int>(last->sent), static_cast<int>(last->barrier), got.c_str());
         return ok;
     }
     bool returned() { return until([&] { return !target.lending(); }); }
@@ -1000,6 +1083,232 @@ bool raced(int way) {
     return stayed > 4 && gone;
 }
 
+// Cada texto conferido sai uma vez, com a tecla pedida, por mais que se confirme.
+bool send() {
+    Bench bench;
+    CHECK(bench.child.ask(reveal) && copy_formats(contents()[0]));
+    std::wstring all;
+    int number = 0;
+    for (const int place : {single, multi, pasted}) for (const auto key : {SendKey::enter, SendKey::ctrl_enter, SendKey::alt_enter}) {
+        const auto text = L"mensagem " + std::to_wstring(++number);
+        bench.pledge.key = key;
+        CHECK(bench.aim(place));
+        bench.start(text, Act::send);
+        for (int i = 0; i < 5; ++i) bench.session.confirm(GetTickCount64());
+        all += std::to_wstring(place) + L":" + std::to_wstring(key == SendKey::enter ? 0 : key == SendKey::ctrl_enter ? VK_CONTROL : VK_MENU) + L":" + text + L";";
+        CHECK(bench.ends() && bench.returned() && bench.mailed_as(all, Sent::yes) && enters == number && bench.child.text(place).empty() && !bench.undoable());
+    }
+    // O que já estava no campo vai junto, como iria se a pessoa apertasse a tecla.
+    bench.child.set(pasted, L"antes ");
+    SendMessageW(bench.child.item(pasted), EM_SETSEL, 6, 6);
+    bench.pledge.key = SendKey::enter;
+    CHECK(bench.aim(pasted) && bench.insert(L"depois", Act::send) && bench.mailed_as(all += L"105:0:antes depois;", Sent::yes));
+    // Repetido, trocado, sumido ou sem como ler, ele não é conferido e nada sai.
+    Bench crooked({3000, 3000, 3000, 5000, 5000, 1000, 1000, 400, 400});
+    for (const int way : {twice, swallow, cut, later}) {
+        CHECK(crooked.child.ask(reveal) && crooked.child.ask(mode, way) && crooked.aim(pasted) && crooked.insert(L"torto", Act::send));
+        CHECK(crooked.result(Outcome::uncertain) && crooked.returned() && crooked.child.text(mailed).empty() && enters == number + 1);
+        crooked.child.set(pasted, L"");
+    }
+    return true;
+}
+
+// Sem uma das condições, o texto fica no campo e a tecla não sai.
+bool send_kept() {
+    Bench bench({3000, 300, 3000, 1000, 5000, 3000, 5000, 100, 400});
+    CHECK(bench.child.ask(reveal) && copy_formats(contents()[0]));
+    const auto stays = [&](Barrier barrier) {
+        const bool ok = bench.ends() && bench.returned() && bench.mailed_as(L"", Sent::no, barrier) && !enters && bench.child.text(pasted) == L"um texto";
+        key_down = 0;
+        bench.child.set(pasted, L"");
+        return ok;
+    };
+    // A ação não foi vista antes de confirmar.
+    bench.pledge.hold = Barrier::unseen;
+    CHECK(bench.aim(pasted));
+    bench.start(L"um texto", Act::send);
+    CHECK(stays(Barrier::unseen));
+    bench.pledge.hold = Barrier::none;
+    // Uma tecla presa, qualquer que seja, depois de o texto entrar.
+    for (const int code : {VK_SHIFT, VK_CONTROL, VK_LWIN, static_cast<int>('A'), VK_SPACE, VK_RETURN, VK_F13}) {
+        CHECK(bench.aim(pasted));
+        bench.start(L"um texto", Act::send);
+        CHECK(bench.until([&] { return bench.delivery.step() == Step::verify; }));
+        key_down = code;
+        CHECK(stays(Barrier::held));
+    }
+    // Uma tecla ou um clique rápido, já solto. A troca de aba que ele pediu pode ainda não ter acontecido.
+    for (const int code : {VK_TAB, VK_LBUTTON, VK_RBUTTON}) {
+        CHECK(bench.aim(pasted));
+        bench.start(L"um texto", Act::send);
+        CHECK(bench.until([&] { return bench.delivery.step() == Step::verify; }));
+        tapped = code;
+        CHECK(stays(Barrier::held));
+    }
+    // Uma letra digitada entre as duas leituras não foi conferida.
+    {
+        Bench slow({3000, 3000, 3000, 5000, 5000, 3000, 5000, 1500, 400});
+        CHECK(slow.child.ask(reveal) && slow.aim(pasted));
+        slow.start(L"um texto", Act::send);
+        CHECK(slow.until([&] { return slow.child.text(pasted) == L"um texto"; }));
+        for (const auto end = GetTickCount64() + 700; GetTickCount64() < end; Sleep(2)) slow.step();
+        SendMessageW(slow.child.item(pasted), WM_CHAR, L'!', 0);
+        CHECK(slow.ends() && slow.returned() && slow.mailed_as(L"", Sent::no, Barrier::edited) && !enters && slow.child.text(pasted) == L"um texto!");
+        facing = bench.child.window;
+    }
+    // A pessoa cancelou entre conferir e enviar.
+    CHECK(bench.aim(pasted));
+    bench.start(L"um texto", Act::send);
+    CHECK(bench.until([&] { return bench.delivery.step() == Step::verify; }) && bench.delivery.cancel(GetTickCount64()) && stays(Barrier::cancelled));
+    // O botão do mouse que confirmou ainda pode estar apertado.
+    CHECK(bench.aim(pasted));
+    key_down = VK_XBUTTON2;
+    CHECK(bench.insert(L"um texto", Act::send) && bench.mailed_as(L"105:0:um texto;", Sent::yes) && enters == 1);
+    key_down = 0;
+    return true;
+}
+
+// O site é o que a pessoa viu, pelo nome exato, ou nada sai.
+bool send_site() {
+    Bench bench;
+    CHECK(bench.child.ask(reveal) && copy_formats(contents()[0]));
+    std::wstring all;
+    const auto start = [&](int now, const wchar_t* seen) {
+        bench.child.ask(address, now);
+        bench.child.set(pasted, L"");
+        bench.pledge.site = seen;
+        if (!bench.aim(pasted)) return false;
+        bench.start(L"um texto", Act::send);
+        return true;
+    };
+    CHECK(start(1, L"exemplo.com") && bench.places.find(bench.serial)->site == (Site{L"exemplo.com", false}));
+    CHECK(bench.ends() && bench.mailed_as(all += L"105:0:um texto;", Sent::yes));
+    for (const auto& [now, seen] : {std::pair{1, L"outro.com"}, {1, L""}, {1, L"exemplo.co"}, {2, L"exemplo.com"}, {3, L"exemplo.com"}, {3, L""}, {0, L"exemplo.com"}}) {
+        CHECK(start(now, seen) && bench.ends() && bench.returned() && bench.mailed_as(all, Sent::no, Barrier::site) && bench.child.text(pasted) == L"um texto");
+        if (now == 2) CHECK(bench.places.find(bench.serial)->site.name == L"exemplo.com.outro.com");
+        if (now == 3) CHECK(bench.places.find(bench.serial)->site == (Site{{}, true}));
+        if (!now) CHECK(bench.places.find(bench.serial)->site == Site{});
+    }
+    // Outra aba muda o nome da janela antes de o foco mudar. Fora de um site, o nome não diz nada.
+    for (const int now : {1, 0}) {
+        CHECK(start(now, now ? L"exemplo.com" : L"") && bench.until([&] { return bench.delivery.step() == Step::verify; }));
+        SetWindowTextW(bench.child.window, now ? L"outra aba" : L"* texto alterado");
+        if (!now) all += L"105:0:um texto;";
+        CHECK(bench.ends() && bench.returned() && bench.mailed_as(all, now ? Sent::no : Sent::yes, now ? Barrier::changed : Barrier::none));
+    }
+    // A página troca de endereço com o texto já dentro do campo. No mesmo site, tudo bem.
+    for (const int to : {2, 3, 4}) {
+        CHECK(start(1, L"exemplo.com") && bench.until([&] { return bench.delivery.step() == Step::verify; }));
+        bench.child.ask(address, to);
+        if (to == 4) all += L"105:0:um texto;";
+        CHECK(bench.ends() && bench.mailed_as(all, to == 4 ? Sent::yes : Sent::no, to == 4 ? Barrier::none : Barrier::site));
+    }
+    return true;
+}
+
+// Com uma lista de sugestões aberta, Enter escolheria um item dela.
+bool send_list() {
+    Bench bench;
+    CHECK(bench.child.ask(reveal) && copy_formats(contents()[0]));
+    std::wstring all;
+    // Dita pelo próprio campo, dentro ou fora de uma página.
+    for (const auto& [place, now, kind] : {std::tuple{pasted, 1, 1}, {pasted, 0, 1}}) {
+        bench.child.ask(address, now);
+        bench.child.set(place, L"");
+        bench.pledge.site = now ? L"exemplo.com" : L"";
+        CHECK(bench.aim(place));
+        bench.start(L"um texto", Act::send);
+        CHECK(bench.until([&] { return bench.delivery.step() == Step::verify; }) && bench.child.ask(list, kind));
+        CHECK(bench.ends() && bench.returned() && bench.mailed_as(all, Sent::no, Barrier::list) && bench.child.text(place) == L"um texto");
+        // Fechada, o envio volta a valer.
+        bench.child.ask(list, 0);
+        bench.child.set(place, L"");
+        all += std::to_wstring(place) + L":0:um texto;";
+        CHECK(bench.aim(place) && bench.insert(L"um texto", Act::send) && bench.returned() && bench.mailed_as(all, Sent::yes));
+    }
+    return true;
+}
+
+// O campo com foco muda logo depois de uma leitura do texto, que continua legível. A tecla só sai antes disso.
+bool send_turned() {
+    Bench bench;
+    CHECK(bench.child.ask(reveal) && copy_formats(contents()[0]));
+    int kept_back = 0;
+    for (int at = 1; at < 30; ++at) {
+        enters = 0;
+        bench.child.ask(turn, 0);
+        bench.child.set(pasted, L"");
+        CHECK(bench.aim(pasted) && bench.child.ask(turn, at));
+        CHECK(bench.insert(L"um texto", Act::send) && bench.returned());
+        const bool changed = SendMessageW(bench.child.window, turned, 0, 0) == 1;
+        CHECK(enters == !changed);
+        if (!changed) return kept_back > 3;
+        ++kept_back;
+    }
+    return false;
+}
+
+// O Windows recusa a tecla, aceita só uma parte, ou o destino trava com ela a caminho. Nunca há segunda tentativa.
+bool send_lost() {
+    for (const int way : {0, 1, 2}) {
+        Bench bench({3000, 3000, 300, 5000, 300, 3000, 5000, 100, 400});
+        enters = 0;
+        accepted = way == 2 ? -1 : way;
+        bench.pledge.key = SendKey::ctrl_enter;
+        CHECK(bench.child.ask(reveal) && copy_formats(contents()[0]) && bench.aim(pasted));
+        if (way == 2) choked = bench.child.info.hThread;
+        CHECK(bench.insert(L"um texto", Act::send));
+        const auto& last = *bench.delivery.last();
+        CHECK(last.outcome == Outcome::inserted && enters == 1 && last.sent == (way ? Sent::unsure : Sent::no) && last.barrier == (way == 1 ? Barrier::changed : Barrier::unresponsive));
+        if (way == 2) ResumeThread(bench.child.info.hThread);
+        for (int i = 0; i < 60; ++i) { bench.step(); Sleep(5); }
+        CHECK(enters == 1 && bench.child.text(mailed) == (way ? L"105:17:um texto;" : L"") && bench.child.text(pasted) == (way ? L"" : L"um texto"));
+    }
+    accepted = -1;
+    return true;
+}
+
+// A janela, o campo ou o texto muda em cada consulta da janela da frente. A tecla nunca vai para outro lugar.
+bool send_raced(int way) {
+    static std::atomic<int> looked, reached;
+    static DWORD caller;
+    caller = GetCurrentThreadId();
+    Child elsewhere;
+    CHECK(elsewhere.window && elsewhere.ask(focus, pasted));
+    int kept_back = 0, sent = 0, late = 0;
+    // Uma por uma na página, onde há mais o que conferir. No campo clássico, uma a cada três.
+    for (const int place : {multi, pasted}) for (int at = 1; at < 40; at += place == multi ? 3 : 1) {
+        Bench bench({200, 200, 3000, 200, 5000, 3000, 300, 50, 200});
+        enters = 0;
+        CHECK(bench.child.ask(reveal) && copy_formats(contents()[0]) && bench.aim(place));
+        looked = reached = 0;
+        watching = [&](int) {
+            if (GetCurrentThreadId() == caller || ++looked != at) return;
+            reached = 1;
+            if (way == 0) facing = elsewhere.window;
+            else if (way == 1) bench.child.ask(focus, other);
+            else SendMessageW(bench.child.item(place), WM_CHAR, L'!', 0);
+        };
+        CHECK(bench.insert(L"um texto", Act::send));
+        watching = {};
+        for (int i = 0; i < 20; ++i) { bench.step(); Sleep(2); }
+        const auto got = bench.child.text(mailed), prefix = std::to_wstring(place) + L":0:";
+        const auto& last = *bench.delivery.last();
+        CHECK(enters <= 1 && elsewhere.text(mailed).empty() && elsewhere.text(pasted).empty() && bench.child.text(other).empty());
+        CHECK((last.sent != Sent::no) == !got.empty() && got.empty() == !enters);
+        // Uma letra de antes da escrita vai junto. Depois da última leitura sobra um instante em que outra ainda pode entrar.
+        if (!got.empty() && got != prefix + L"um texto;") {
+            CHECK(way == 2 && (got == prefix + L"!um texto;" || got == prefix + L"um texto!;"));
+            late += got.ends_with(L"!;");
+        }
+        if (last.sent == Sent::unsure) CHECK(way == 0 && last.barrier == Barrier::changed);
+        ++(got.empty() ? kept_back : sent);
+        if (!reached) { CHECK(last.sent == Sent::yes); break; }
+    }
+    std::printf("retidos %d, enviados %d, com letra no fim %d\n", kept_back, sent, late);
+    return kept_back > 5 && sent && late <= 2;
+}
+
 // Insere na janela dada e fica à espera do fim, para ser encerrado no meio.
 bool victim(HWND window) {
     Bench bench;
@@ -1102,7 +1411,9 @@ int wmain(int argc, wchar_t** argv) {
     const std::pair<std::wstring_view, bool (*)()> scenarios[] = {{L"matches", matches}, {L"message", message}, {L"paste", paste_path},
         {L"switched", switched}, {L"held", held}, {L"raised", raised}, {L"refused", refused}, {L"elevated", elevated}, {L"clipboard", clipboard},
         {L"copied", copied}, {L"unnamed", unnamed}, {L"blind", blind}, {L"frozen", frozen}, {L"cancel", cancel}, {L"halted", halted}, {L"copy", copy},
-        {L"undo", undo}, {L"kept", kept}, {L"raced_window", [] { return raced(0); }}, {L"raced_field", [] { return raced(1); }}, {L"raced_end", [] { return raced(2); }}, {L"killed", killed}};
+        {L"undo", undo}, {L"kept", kept}, {L"raced_window", [] { return raced(0); }}, {L"raced_field", [] { return raced(1); }}, {L"raced_end", [] { return raced(2); }}, {L"killed", killed},
+        {L"send", send}, {L"send_kept", send_kept}, {L"send_site", send_site}, {L"send_list", send_list}, {L"send_lost", send_lost}, {L"send_turned", send_turned},
+        {L"send_raced_window", [] { return send_raced(0); }}, {L"send_raced_field", [] { return send_raced(1); }}, {L"send_raced_text", [] { return send_raced(2); }}};
     for (const auto& [key, scenario] : scenarios) if (key == argv[2]) {
         const bool ok = scenario();
         std::fflush(stdout);

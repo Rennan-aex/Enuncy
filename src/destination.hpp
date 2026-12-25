@@ -1,5 +1,6 @@
 #pragma once
 #include "session.hpp"
+#include "site.hpp"
 
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
@@ -27,6 +28,8 @@ struct Destination {
     std::wstring program;
     // Uma quebra de linha ali poderia executar um comando.
     bool terminal = false;
+    // Site da página em que o campo está. Só o nome: o resto do endereço é descartado na leitura.
+    Site site{};
     // Identidade do campo para a automação. Vazia quando só a janela foi reconhecida.
     std::vector<int> field;
     // Falso enquanto a primeira consulta não termina.

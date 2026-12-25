@@ -11,7 +11,7 @@
 namespace enuncy {
 // O que a janela do editor mostra. Sem ligação com o Windows, para o teste montar cada estado.
 enum class Mood { idle, opening, recording, transcribing, reviewing, paused, error, done, delivering };
-enum class Glyph { none, mic, pause, check, cross, copy, undo, redo, plus, layers, mini, spark, warn, down, flag, star, book, calendar, voice, eye };
+enum class Glyph { none, mic, pause, check, cross, copy, undo, redo, plus, layers, mini, spark, warn, down, flag, star, book, calendar, voice, eye, plane };
 // O que a pessoa pede pelos botões que já funcionam. O host decide se vale.
 enum class Command : unsigned { none, main, confirm, retry, recover, undo, redo, rules,
     // Copia o texto e tira o aviso da recusa. A janela copia antes de pedir.
@@ -82,13 +82,23 @@ struct Aim {
     // Arquivo do programa, sem pasta nem extensão. É a chave da escolha.
     std::wstring program{};
     // A escolha que vale para esta confirmação, e a que vale para a próxima. Só diferem com uma confirmação em curso.
-    Act wanted = Act::insert, kept = Act::insert;
+    Wish wanted{}, kept{};
     // Falso quando a escolha só vale até o programa fechar.
     bool lasting = true;
+    // Site da página do campo. Identificado, a escolha é dele e não do programa.
+    Site site{};
     bool operator==(const Aim&) const = default;
 };
 // O que confirmar faz com este texto. Copia por escolha da pessoa, ou quando já se sabe que não dá para inserir.
-Act planned(const Aim& aim, std::wstring_view text);
+// again diz que este texto já foi, ou pode ter ido. Repetir nunca envia.
+Act planned(const Aim& aim, std::wstring_view text, bool again = false);
+// Por que o envio não vale ali. Nulo se vale.
+const wchar_t* unsendable(const Aim& aim);
+// O texto deste rascunho já foi, ou pode ter ido, para o destino.
+bool repeated(const Draft& draft);
+// O site, quando foi identificado, ou o programa.
+const std::wstring& place_of(const Aim& aim);
+const wchar_t* key_name(SendKey key);
 // Limite medido em E2, pelo arquivo do programa.
 std::size_t longest_paste(std::wstring_view program);
 
@@ -122,6 +132,8 @@ struct Scene {
     // O que confirmar faz, e se este texto já foi ou pode ter ido para o destino.
     Act act = Act::insert;
     bool again = false;
+    // A tecla já saiu. Só a janela usa, para contar a saída.
+    bool sent = false;
     // Muda a cada ditado novo, para recomeçar a linha do tempo.
     std::uint64_t dictation = 0;
     // Devolvido com cada pedido. O host recusa o que veio de uma cena antiga.

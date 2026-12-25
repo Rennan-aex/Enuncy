@@ -21,6 +21,9 @@ constexpr Barrier refusals[] = {Barrier::closed, Barrier::changed, Barrier::secr
                                 Barrier::elevated, Barrier::unsupported, Barrier::unresponsive};
 constexpr Step steps[] = {Step::check, Step::write, Step::verify, Step::recheck, Step::send};
 
+// A pessoa viu que ia enviar.
+const Pledge seen{.hold = Barrier::none};
+
 // Só anota o que foi pedido. O teste escolhe quando e como responder.
 struct Fake : Target {
     struct Call { Step step; Order order; };
@@ -44,7 +47,7 @@ struct Rig {
 
     explicit Rig(std::optional<Act> act = Act::insert) {
         s.focus_changed(10);
-        s.deliver(act);
+        s.deliver(act, seen);
     }
     Id write(std::string text, Id destination = 10) {
         const auto id = s.create(destination);
@@ -152,7 +155,7 @@ void order() {
         r.write("na ordem");
         CHECK(!r.s.confirm(r.now) && r.target.calls.empty());
         // A ação vale como estava ao confirmar.
-        r.s.deliver(act == Act::send ? Act::insert : Act::send);
+        r.s.deliver(act == Act::send ? Act::insert : Act::send, seen);
         r.d.poll(r.now);
         CHECK(said(r) == std::vector{Step::check});
         r.finish();
@@ -288,7 +291,7 @@ void cancel() {
             CHECK(r.target.writes() == 1 && !r.target.count(Step::recheck) && !r.target.sends() && r.shelved("escrito"));
             // O Esc de um pedido não vale para o seguinte.
             r.write("seguinte");
-            r.s.deliver(Act::send);
+            r.s.deliver(Act::send, seen);
             r.confirm();
             r.finish();
             CHECK(r.target.sends() == 1 && r.ended(Outcome::inserted, Sent::yes, Barrier::none));
@@ -458,7 +461,7 @@ void reopen() {
         Rig r(mode == sent ? Act::send : mode == copied ? Act::copy : Act::insert);
         r.s = Session(false, false, keep);
         r.s.focus_changed(10);
-        r.s.deliver(mode == sent ? Act::send : mode == copied ? Act::copy : Act::insert);
+        r.s.deliver(mode == sent ? Act::send : mode == copied ? Act::copy : Act::insert, seen);
         furnish(r);
         const auto before = Picture::of(r.s.current());
         r.confirm();
@@ -532,6 +535,47 @@ void suspend() {
     CHECK(r.s.current().phase == Phase::delivering && r.s.order());
     r.d.suspend(r.now);
     CHECK(r.s.current().phase == Phase::editing && r.s.current().editable == "parado");
+}
+
+// Sem o compromisso inteiro, o texto entra e nada é enviado. Os toques repetidos não mudam isso.
+void pledged() {
+    for (const auto hold : {Barrier::unseen, Barrier::site, Barrier::changed}) {
+        Rig r(Act::send);
+        r.s.deliver(Act::send, {.key = SendKey::alt_enter, .site = L"exemplo.com", .hold = hold});
+        r.write("texto");
+        for (int i = 0; i < 5; ++i) r.confirm();
+        CHECK(r.s.order()->pledge == (Pledge{SendKey::alt_enter, L"exemplo.com", hold}));
+        r.finish();
+        CHECK(r.ended(Outcome::inserted, Sent::no, hold) && r.shelved("texto") && r.target.writes() == 1);
+        CHECK(!r.target.count(Step::recheck) && !r.target.sends());
+    }
+    // Quem só diz enviar não viu nada. O padrão é não enviar.
+    Rig bare;
+    bare.s.deliver(Act::send);
+    bare.write("texto");
+    bare.confirm();
+    bare.finish();
+    CHECK(bare.ended(Outcome::inserted, Sent::no, Barrier::unseen) && !bare.target.sends());
+    // O compromisso é o do instante da confirmação, e não o de depois.
+    Rig late(Act::send);
+    late.write("texto");
+    late.confirm();
+    late.s.deliver(Act::send, {.site = L"outro.com", .hold = Barrier::unseen});
+    late.finish();
+    CHECK(late.ended(Outcome::inserted, Sent::yes, Barrier::none));
+    for (const auto& call : late.target.calls) CHECK(call.order.pledge == seen);
+    // A tecla não chegou a sair: não enviado, e não incerto.
+    for (const bool intact : {true, false}) {
+        Rig r(Act::send);
+        r.write("texto");
+        r.confirm();
+        r.reach(Step::send);
+        auto reply = r.reply(Barrier::changed);
+        reply.intact = intact;
+        CHECK(r.d.answer(reply, r.now) && r.ended(Outcome::inserted, intact ? Sent::no : Sent::unsure, Barrier::changed) && r.target.sends() == 1);
+        r.d.poll(r.now += 10 * limit);
+        CHECK(r.target.sends() == 1 && !r.s.order());
+    }
 }
 
 // Quantas vezes cada fim aconteceu, para o sorteio não passar sem exercitar nada.
@@ -618,27 +662,29 @@ void sequence(std::uint32_t start) {
     std::map<Id, std::string> texts;
     std::optional<std::string> shelf;
     std::vector<Reply> past;
-    struct Fate { std::string text; Id draft; Act act; bool verified = false, rechecked = false, stopped = false; };
+    struct Fate { std::string text; Id draft; Act act; bool verified = false, rechecked = false, stopped = false; Barrier hold = Barrier::none; };
     std::map<Id, Fate> fates;
-    std::size_t seen = 0;
+    std::size_t looked = 0;
     Id running = 0, serial = 0;
     auto act = static_cast<Act>(pick(3));
-    r.s.deliver(act);
+    // Uma em cada três vezes, a pessoa não viu que ia enviar.
+    auto hold = pick(3) ? Barrier::none : Barrier::unseen;
+    r.s.deliver(act, {.hold = hold});
 
     const auto follow = [&] {
         // Pedido novo.
         if (r.s.order() && r.s.order()->number != running) {
             const auto& order = *r.s.order();
-            CHECK(!running && order.number == fates.size() + 1 && texts.at(order.draft) == order.text && order.act == act);
+            CHECK(!running && order.number == fates.size() + 1 && texts.at(order.draft) == order.text && order.act == act && order.pledge.hold == hold);
             running = order.number;
-            fates[running] = {order.text, order.draft, order.act};
+            fates[running] = {.text = order.text, .draft = order.draft, .act = order.act, .hold = order.pledge.hold};
         }
-        for (; seen < r.target.calls.size(); ++seen) {
-            const auto& call = r.target.calls[seen];
+        for (; looked < r.target.calls.size(); ++looked) {
+            const auto& call = r.target.calls[looked];
             const auto& fate = fates.at(call.order.number);
             CHECK(call.order.text == fate.text && call.order.draft == fate.draft);
             CHECK(r.target.count(call.step, call.order.number) == 1);
-            if (call.step == Step::send) CHECK(fate.act == Act::send && fate.verified && fate.rechecked && !fate.stopped);
+            if (call.step == Step::send) CHECK(fate.act == Act::send && fate.verified && fate.rechecked && !fate.stopped && fate.hold == Barrier::none);
         }
         // Pedido encerrado. Só sai da tela o que pode ter sido escrito.
         if (running && !r.s.order()) {
@@ -712,7 +758,8 @@ void sequence(std::uint32_t start) {
         default:
             if (pick(3)) {
                 act = static_cast<Act>(pick(3));
-                r.s.deliver(act);
+                hold = pick(3) ? Barrier::none : Barrier::unseen;
+                r.s.deliver(act, {.hold = hold});
             } else if (shelf && texts.size() < 4) {
                 const auto back = r.s.reopen();
                 CHECK(back && r.s.current().delivered);
@@ -749,6 +796,7 @@ int main(int argc, char** argv) {
     else if (scenario == "suspend") suspend();
     else if (scenario == "undo") undo();
     else if (scenario == "moved") moved();
+    else if (scenario == "pledged") pledged();
     else if (scenario == "random") many(argc, argv);
     else return 2;
 }
