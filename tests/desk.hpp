@@ -33,7 +33,7 @@ inline BOOL WINAPI raise(HWND window) { facing = window; SetFocus(window); retur
 
 // Um destino que responde o que o teste mandar, na atualização seguinte. Segurado, não responde.
 struct Script : Target {
-    Barrier check = Barrier::none, write = Barrier::none, undo = Barrier::none;
+    Barrier check = Barrier::none, write = Barrier::none, undo = Barrier::none, recheck = Barrier::none;
     bool known = false;
     int undos = 0;
     bool undoable(Id) const override { return known; }
@@ -49,6 +49,7 @@ struct Script : Target {
             reply.intact = write != Barrier::none && intact;
             if (!reply.intact) written.push_back(order.text);
         }
+        if (step == Step::recheck) reply.barrier = recheck;
         if (step == Step::undo) { reply.barrier = undo; reply.intact = undo != Barrier::none && intact; ++undos; }
         if (step == Step::verify) reply.found = seen ? order.text : "";
         ready = std::move(reply);

@@ -79,6 +79,8 @@ void Destinations::work(std::shared_ptr<Desk> desk, decltype(&GetForegroundWindo
             if (still()) {
                 at.terminal = at.terminal || seen.terminal;
                 if (choose && seen.editable) at.field = seen.id;
+                // Uma página recém-aberta pode demorar a dizer o endereço. O campo é o mesmo, então o site também é.
+                if (seen.editable && seen.id == at.field && at.site.name.empty()) at.site = page_of(api.Get(), seen.element.Get());
                 verdict = seen.secret ? Barrier::secret : at.field.empty() || !seen.ok ? Barrier::unsupported :
                     seen.id != at.field ? Barrier::changed : seen.editable ? Barrier::none : Barrier::unsupported;
                 away = false;

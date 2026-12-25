@@ -46,8 +46,8 @@ public:
     std::function<bool(Range, std::wstring_view, bool typed)> edit;
     // Cursor ou seleção, em posições do rascunho.
     std::function<void(Range)> pick;
-    // A pessoa escolheu copiar ou inserir para um programa.
-    std::function<void(const std::wstring& program, Act)> choose;
+    // A pessoa escolheu o que confirmar faz no site ou no programa à vista.
+    std::function<void(const Aim& aim, Wish)> choose;
     // A pessoa mudou posição, tamanho ou modo.
     std::function<void(const Look&)> keep;
     // Falso se a pessoa pode não estar vendo a janela.
@@ -73,9 +73,9 @@ public:
     POINT middle(Command command) const;
     // Botão de um rascunho na lista, ou de um traço na lateral.
     POINT middle(Command command, std::size_t draft) const;
-    // Escolha entre inserir e copiar para o programa do ditado. O balão dela, e uma linha em posições do balão.
+    // Escolha da ação para o destino do ditado. O balão dela, e uma linha ou uma tecla em posições do balão.
     bool choosing() const { return selectable() && (scene_.choosing || menu_open_); }
-    HWND selection(Act act, POINT* point = nullptr) const;
+    HWND selection(Act act, POINT* point = nullptr, std::optional<SendKey> key = {}) const;
     // O botão do destino, que abre a escolha.
     POINT destination() const;
     bool listing() const { return !compact() && (scene_.panel || panel_); }
@@ -88,6 +88,8 @@ public:
     // A palavra acesa na linha do tempo e um ponto da linha, de 0 a 1.
     std::optional<Range> lit() const { return spot_ ? std::optional(Range{static_cast<std::size_t>(spot_->begin), static_cast<std::size_t>(spot_->end)}) : std::nullopt; }
     POINT timeline(float ratio) const;
+    // O estado escrito na janela.
+    std::wstring status() const;
     // O último aviso curto, mesmo com a janela escondida.
     const std::wstring& told() const { return said_; }
     // Aviso com Reabrir. Nulo quando não está à vista.
@@ -162,7 +164,11 @@ private:
     // Abre ou fecha a escolha da ação. Com o foco na janela, ele vai para a ação em uso e depois volta.
     void unfurl(bool open);
     bool selectable() const { return !compact() && !scene_.aim.program.empty() && scene_.mood != Mood::delivering && scene_.mood != Mood::done && !scene_.fleeting; }
-    std::wstring place_name() const { return scene_.aim.name.empty() ? scene_.aim.program : scene_.aim.name; }
+    const std::wstring& place_name() const { return place_of(scene_.aim); }
+    // As teclas só aparecem com o envio escolhido e possível ali.
+    bool keyed() const { return scene_.aim.kept.act == Act::send && !unsendable(scene_.aim); }
+    bool offered(int choice) const;
+    float menu_height() const;
     void paint_menu(Pen& pen, float seen);
     void point_menu(UINT message, POINT point);
     void choose_row(int row);
@@ -171,6 +177,9 @@ private:
     // Quanto do fio a entrega já levou, de 0 a 1, e quando o aviso dela pode aparecer.
     double eaten(double time) const;
     double parting() const;
+    double eating() const;
+    // Depois de enviar, as ondas descem, viram uma linha e ela sai.
+    void paint_leave(Pen& pen, double age);
     void paint_word(Pen& pen, double time);
     void paint_offer();
     double staying() const;
@@ -241,6 +250,8 @@ private:
     std::optional<Note> notice_;
     // Início da animação da entrega, e a cena que espera por ela.
     double put_ = 0;
+    // Quando a saída de um envio começa. Só existe depois de a tecla ter saído.
+    std::optional<double> away_;
     std::optional<Scene> later_;
     // O modo pequeno mostra o resultado no lugar do fio.
     Id parked_ = 0;
@@ -279,7 +290,7 @@ private:
     // Linha com o mouse em cima, e a que recebeu o apertar.
     std::optional<int> row_, row_down_;
     // Linhas em pixels do balão.
-    std::array<RECT, 2> rows_{};
+    std::array<RECT, 6> rows_{};
 
     HWND origin_{};
     DWORD owner_process_ = 0;

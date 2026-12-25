@@ -1,5 +1,6 @@
 // Destino do ditado com janelas de outro processo, em área de trabalho separada da pessoa. Nada é escrito nelas.
 #include "destination.hpp"
+#include "field.hpp"
 
 #include <algorithm>
 #include <atomic>
@@ -14,7 +15,7 @@ using namespace enuncy;
 namespace {
 constexpr int first = 101, second = 102, secret = 103, button = 104, fixed = 105;
 // Pedidos do teste à janela: foco, trocar a aba, liberar a escrita e segurar a automação.
-constexpr UINT focus = WM_APP + 1, tab = WM_APP + 3, release = WM_APP + 4, hold = WM_APP + 5;
+constexpr UINT focus = WM_APP + 1, tab = WM_APP + 3, release = WM_APP + 4, hold = WM_APP + 5, popup = WM_APP + 6;
 constexpr wchar_t title[] = L"Título particular";
 
 LRESULT CALLBACK slow(HWND window, UINT message, WPARAM w, LPARAM l) {
@@ -33,6 +34,24 @@ LRESULT CALLBACK procedure(HWND window, UINT message, WPARAM w, LPARAM l) {
     case tab: DestroyWindow(item); SetFocus(field(window, L"EDIT", static_cast<int>(w), ES_AUTOHSCROLL, L"outra aba")); return 1;
     case release: SendMessageW(item, EM_SETREADONLY, FALSE, 0); return 1;
     case hold: SetWindowLongPtrW(item, GWLP_USERDATA, SetWindowLongPtrW(item, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(slow))); return 1;
+    // Uma janela pequena por cima: perto do campo, longe dele, ou uma dica, que não toma teclas.
+    case popup: {
+        static HWND over;
+        if (over) DestroyWindow(std::exchange(over, nullptr));
+        if (!w) return 1;
+        // Só o nome importa. A dica do Windows escolhe o próprio tamanho.
+        constexpr wchar_t tip[] = L"tooltips_class32";
+        WNDCLASSW kind{};
+        kind.lpfnWndProc = DefWindowProcW;
+        kind.hInstance = GetModuleHandleW(nullptr);
+        kind.lpszClassName = tip;
+        RegisterClassW(&kind);
+        RECT r{};
+        GetWindowRect(GetFocus(), &r);
+        over = CreateWindowExW(WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TOPMOST, w == 3 ? tip : L"STATIC", L"", WS_POPUP, r.left, w == 2 ? r.bottom + 400 : r.bottom + 4, 200, 90, window, nullptr, kind.hInstance, nullptr);
+        SetWindowPos(over, HWND_TOPMOST, 0, 0, 200, 90, SWP_NOMOVE | SWP_NOACTIVATE | (l ? 0 : SWP_SHOWWINDOW));
+        return 1;
+    }
     case WM_DESTROY: PostQuitMessage(0); return 0;
     }
     return DefWindowProcW(window, message, w, l);
@@ -313,6 +332,25 @@ bool elevated() {
     CHECK(bench.stays(Barrier::elevated));
     return true;
 }
+
+// Uma lista em janela própria, por cima do campo, tomaria o Enter.
+bool list() {
+    Child child;
+    ShowWindow(child.window, SW_SHOWNOACTIVATE);
+    CHECK(child.window && IsWindowVisible(child.window) && child.ask(focus, first) && SUCCEEDED(CoInitializeEx(nullptr, COINIT_MULTITHREADED)));
+    const auto api = field::automation();
+    CHECK(api);
+    const auto now = [&] { return field::listed(api.Get(), child.window, field::look(api.Get(), child.window, child.item(first), {})); };
+    using enum field::Listed;
+    CHECK(now() == no && field::page_of(api.Get(), field::look(api.Get(), child.window, child.item(first), {}).element.Get()) == Site{});
+    CHECK(child.ask(popup, 1) && now() == yes && now() == yes);
+    CHECK(child.ask(popup, 2) && now() == no && child.ask(popup, 3) && now() == no);
+    CHECK(SendMessageW(child.window, popup, 1, 1) == 1 && now() == no);
+    CHECK(child.ask(popup, 1) && now() == yes && child.ask(popup, 0) && now() == no);
+    // Sem o campo, não há como dizer que não existe lista.
+    CHECK(field::listed(api.Get(), child.window, {}) == unknown && field::listed(nullptr, child.window, {}) == unknown);
+    return true;
+}
 } // namespace
 
 int wmain(int argc, wchar_t** argv) {
@@ -344,7 +382,7 @@ int wmain(int argc, wchar_t** argv) {
     }
     if (argc != 3) return 2;
     const std::pair<std::wstring_view, bool (*)()> scenarios[] = {{L"same", same}, {L"refused", refused}, {L"late", late}, {L"closed", closed},
-        {L"hung", hung}, {L"stuck", stuck}, {L"drafts", drafts}, {L"elevated", elevated}};
+        {L"hung", hung}, {L"stuck", stuck}, {L"drafts", drafts}, {L"elevated", elevated}, {L"list", list}};
     for (const auto& [key, scenario] : scenarios) if (key == argv[2]) {
         const bool ok = scenario();
         std::fflush(stdout);

@@ -66,6 +66,7 @@ bool Delivery::answer(const Reply& reply, Id now_ms) {
         if (!ready || reply.found != order_->text) finish(Outcome::uncertain, Sent::no, reply.barrier);
         else if (order_->act != Act::send) arrive(Sent::no);
         else if (hushed_) arrive(Sent::no, Barrier::cancelled);
+        else if (order_->pledge.hold != Barrier::none) arrive(Sent::no, order_->pledge.hold);
         else ask(Step::recheck, now_ms);
         break;
     case Step::recheck:
@@ -73,7 +74,7 @@ bool Delivery::answer(const Reply& reply, Id now_ms) {
         else arrive(Sent::no, reply.barrier);
         break;
     case Step::send:
-        arrive(ready ? Sent::yes : Sent::unsure, reply.barrier);
+        arrive(ready ? Sent::yes : reply.intact ? Sent::no : Sent::unsure, reply.barrier);
         break;
     case Step::undo:
         finish(ready ? Outcome::undone : reply.intact ? Outcome::refused : Outcome::uncertain, Sent::no, reply.barrier);

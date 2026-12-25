@@ -790,12 +790,12 @@ bool choose() {
         auto& editor = d.editor;
         Aim aim{L"Bloco de Notas", true, true};
         aim.program = L"notepad";
-        std::vector<std::pair<std::wstring, Act>> chosen;
+        std::vector<std::pair<std::wstring, Wish>> chosen;
         d.composer.place = [&](Id) { return aim; };
-        editor.choose = [&](const std::wstring& program, Act act) {
-            chosen.push_back({program, act});
-            aim.wanted = aim.kept = act;
-            d.input.deliver(planned(aim, d.kept()), act == Act::copy);
+        editor.choose = [&](const Aim& at, Wish wish) {
+            chosen.push_back({at.program, wish});
+            aim.wanted = aim.kept = wish;
+            d.input.deliver(planned(aim, d.kept()), wish == Act::copy);
             d.show();
         };
         CHECK(d.ready && d.begin(L"uma frase"));
@@ -824,7 +824,7 @@ bool choose() {
         CHECK(closed() && chosen.empty());
         d.click(button);
         row(Act::copy);
-        CHECK(closed() && chosen.size() == 1 && chosen[0] == (std::pair<std::wstring, Act>{L"notepad", Act::copy}));
+        CHECK(closed() && chosen.size() == 1 && chosen[0] == (std::pair<std::wstring, Wish>{L"notepad", Act::copy}));
         CHECK(has(names(), L"Destino: Bloco de Notas, copiar|") && has(names(), L"|Copiar|") && desk::facing == other);
         // Apertar em uma ação e soltar em outra não escolhe nenhuma.
         d.click(button);
@@ -848,10 +848,13 @@ bool choose() {
         d.letters(L"d");
         CHECK(d.kept() == L"uma frase");
         for (const int key : {VK_DOWN, VK_UP, VK_TAB}) {
-            const bool insert = has(names(), L"Inserir. Põe o texto no campo<|");
+            const std::wstring_view rows[]{L"Inserir. Põe o texto no campo<|", L"Copiar. Você cola onde quiser<|", L"Inserir e enviar. Só envia se o texto for conferido<|"};
+            const auto now = std::ranges::find_if(rows, [&](std::wstring_view row) { return has(names(), row); }) - rows;
             d.key(static_cast<WORD>(key));
-            CHECK(editor.choosing() && has(names(), insert ? L"Copiar. Você cola onde quiser<|" : L"Inserir. Põe o texto no campo<|") && chosen.size() == 1);
+            CHECK(now < 3 && editor.choosing() && has(names(), rows[(now + (key == VK_UP ? 2 : 1)) % 3]) && chosen.size() == 1);
         }
+        // Da última linha, a volta recomeça na primeira.
+        d.key(VK_DOWN);
         CHECK(has(names(), L"Inserir. Põe o texto no campo<|"));
         d.key(VK_RETURN);
         CHECK(closed() && chosen.size() == 2 && chosen[1].second == Act::insert && d.kept() == L"uma frase" && d.at() == (Range{3, 3}));
@@ -941,6 +944,109 @@ bool choose() {
     }
     return true;
 }
+
+// Inserir e enviar: a tecla, a linha desligada com o motivo, o nome do site e a saída da onda.
+bool sending() {
+    for (const int width : {660, 520, 380}) {
+        const auto other = CreateWindowExW(0, L"EDIT", L"", WS_POPUP | WS_VISIBLE, 0, 0, 200, 40, nullptr, nullptr, nullptr, nullptr);
+        desk::raise(other);
+        desk::Script target;
+        Look look;
+        look.width = width;
+        Rig d(false, look, [] { return true; });
+        d.input.disable();
+        d.input.use_target(target);
+        d.clocked = true;
+        d.input.enable(nullptr, {});
+        auto& editor = d.editor;
+        Aim aim{L"Navegador", true, true};
+        aim.program = L"chrome";
+        aim.site = {L"exemplo.com", false};
+        std::vector<std::pair<Aim, Wish>> chosen;
+        d.composer.place = [&](Id) { return aim; };
+        const auto plan = [&] { d.input.deliver(planned(aim, d.kept()), false, {aim.wanted.key, aim.site.name, Barrier::none}); d.show(); };
+        editor.choose = [&](const Aim& at, Wish wish) {
+            chosen.push_back({at, wish});
+            aim.wanted = aim.kept = wish;
+            plan();
+        };
+        CHECK(d.ready && d.begin(L"uma frase"));
+        const auto names = [&](const wchar_t* press = nullptr) { return desk::names(desk::read(editor.window(), press)); };
+        const auto closed = [&] { return !editor.choosing() && !editor.selection(Act::copy); };
+        const auto click = [&](Act act, std::optional<SendKey> key = {}) { POINT p{-1, -1}; const auto menu = editor.selection(act, &p, key); d.click(menu, p); return p.x >= 0; };
+        const Wish enter{Act::send}, ctrl{Act::send, SendKey::ctrl_enter}, alt{Act::send, SendKey::alt_enter};
+        CHECK(has(names(), L"Destino: exemplo.com, inserir|"));
+        d.click(editor.destination());
+        pump(20);
+        // As teclas só aparecem depois de escolher enviar, com a escolha ainda aberta.
+        POINT key{-1, -1};
+        const auto menu = editor.selection(Act::send, &key, SendKey::enter);
+        CHECK(menu && !has(names(), L"Enviar com"));
+        RECT without{}, with{};
+        GetWindowRect(menu, &without);
+        CHECK(click(Act::send) && editor.choosing() && chosen.size() == 1 && chosen[0].second == enter && chosen[0].first.site.name == L"exemplo.com");
+        GetWindowRect(menu, &with);
+        CHECK(with.bottom - with.top > without.bottom - without.top);
+        CHECK(has(names(), L"Enviar com Enter|") && has(names(), L"Enviar com Ctrl + Enter|") && has(names(), L"Enviar com Alt + Enter|") && desk::facing == other);
+        CHECK(has(names(), L"|Inserir e enviar em exemplo.com, com Enter|") && has(names(), L"Destino: exemplo.com, inserir e enviar com Enter|"));
+        CHECK(click(Act::send, SendKey::alt_enter) && closed() && chosen.size() == 2 && chosen[1].second == alt && has(names(), L"Inserir e enviar em exemplo.com, com Alt + Enter|"));
+        // Escolher enviar de novo não troca a tecla.
+        d.click(editor.destination());
+        CHECK(click(Act::send) && chosen.size() == 3 && chosen[2].second == alt && editor.dismiss() && closed());
+        // Pelo teclado, a volta passa pelas teclas.
+        editor.enter();
+        d.chord('D');
+        CHECK(has(names(), L"Inserir e enviar. Só envia se o texto for conferido<|"));
+        d.key(VK_DOWN);
+        CHECK(has(names(), L"Enviar com Enter<|"));
+        d.key(VK_RIGHT);
+        CHECK(has(names(), L"Enviar com Ctrl + Enter<|"));
+        for (const auto& s : desk::read(editor.window(), nullptr)) if (s.name.starts_with(L"Enviar com")) CHECK(s.type == UIA_RadioButtonControlTypeId && s.chosen == (s.name == L"Enviar com Alt + Enter" ? 1 : 0));
+        d.key(VK_RETURN);
+        CHECK(closed() && chosen.size() == 4 && chosen[3].second == ctrl && d.kept() == L"uma frase");
+        // Outro site no mesmo programa fecha a escolha. Sem site, a linha explica e não aceita clique nem foco.
+        d.click(editor.destination());
+        CHECK(editor.choosing());
+        aim.site = {{}, true};
+        plan();
+        pump(20);
+        CHECK(closed() && has(names(), L"|Inserir em Navegador|") && has(names(), L"Destino: Navegador, inserir e enviar com Ctrl + Enter|"));
+        d.chord('D');
+        CHECK(editor.choosing() && has(names(), L"Inserir. Põe o texto no campo<|") && has(names(), L"Inserir e enviar. O site não foi identificado. O envio fica desligado") && !has(names(), L"Enviar com"));
+        CHECK(click(Act::send) && editor.choosing() && chosen.size() == 4);
+        for (const auto* name : {L"Copiar. Você cola onde quiser<|", L"Inserir. Põe o texto no campo<|"}) { d.key(VK_DOWN); CHECK(has(names(), name)); }
+        for (const auto& s : desk::read(editor.window(), nullptr)) if (s.name.starts_with(L"Inserir e enviar.")) CHECK(!s.enabled);
+        CHECK(editor.dismiss());
+        desk::raise(other);
+        aim.site = {L"exemplo.com", false};
+        plan();
+        // A saída só começa depois de a tecla ter saído. O aviso espera por ela.
+        const auto deliver = [&] {
+            target.hold = true;
+            d.press(Action::confirm);
+            pump(750);
+            const bool waits = d.input.delivering() && editor.status() == L"Inserindo" && !editor.farewell();
+            target.hold = false;
+            for (int i = 0; i < 8; ++i) d.input.poll(42);
+            d.show();
+            return waits;
+        };
+        CHECK(deliver());
+        pump(100);
+        CHECK(editor.status() == L"Enviando" && !editor.farewell());
+        pump(1300);
+        CHECK(editor.farewell() && target.written.size() == 1 && target.written[0] == "uma frase");
+        // Sem envio, ela não aparece.
+        CHECK(d.begin(L"outra frase"));
+        plan();
+        target.recheck = Barrier::list;
+        CHECK(deliver());
+        for (int i = 0; i < 12; ++i) { CHECK(editor.status() != L"Enviando"); pump(20); }
+        CHECK(editor.farewell() && target.written.size() == 2);
+        DestroyWindow(other);
+    }
+    return true;
+}
 } // namespace
 
 int wmain(int argc, wchar_t** argv) {
@@ -954,6 +1060,6 @@ int wmain(int argc, wchar_t** argv) {
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     const bool passed = which == L"isolate" ? isolate() : which == L"queue" ? queue() : which == L"confirm" ? confirm() :
         which == L"review" ? review() : which == L"recover" ? recover() : which == L"memory" ? memory() :
-        which == L"limit" ? limit() : which == L"panel" ? panel() : which == L"offer" ? offer() : which == L"deliver" ? deliver(false, true) : which == L"deliver_still" ? deliver(false, false) : which == L"shrunk" ? deliver(true, true) : which == L"shrunk_still" ? deliver(true, false) : which == L"withdraw" ? withdraw(false) : which == L"withdraw_small" ? withdraw(true) : which == L"elsewhere" ? elsewhere() : which == L"narrow" ? widths() : which == L"choose" ? choose() : which == L"access" && access();
+        which == L"limit" ? limit() : which == L"panel" ? panel() : which == L"offer" ? offer() : which == L"deliver" ? deliver(false, true) : which == L"deliver_still" ? deliver(false, false) : which == L"shrunk" ? deliver(true, true) : which == L"shrunk_still" ? deliver(true, false) : which == L"withdraw" ? withdraw(false) : which == L"withdraw_small" ? withdraw(true) : which == L"elsewhere" ? elsewhere() : which == L"narrow" ? widths() : which == L"choose" ? choose() : which == L"sending" ? sending() : which == L"access" && access();
     return passed ? 0 : 1;
 }

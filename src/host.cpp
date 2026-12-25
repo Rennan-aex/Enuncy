@@ -21,6 +21,8 @@ constexpr UINT request = WM_APP + 3;
 constexpr UINT delivered = WM_APP + 4;
 constexpr UINT toggle = 1, quit = 2, startup = 3, pause = 4, unload = 5, discard = 6, recover = 7, preview = 8;
 constexpr UINT themes = 9;
+// Tempo para a pessoa ver que vai enviar antes de a confirmação valer como envio.
+constexpr Id noticed = 200;
 constexpr UINT reopen = 12, erase = 13, drafts = 14, withdraw = 15;
 
 const wchar_t* explain(Refusal refusal) {
@@ -70,8 +72,11 @@ struct Host {
     LookFile look{};
     Profiles profiles{};
     // Depois de confirmar, a escolha daquele ditado não muda mais. O que a pessoa escolher vale na próxima.
-    struct Held { Id serial; Act wanted; };
+    struct Held { Id serial; Wish wanted; Pledge pledge; };
     std::optional<Held> held{};
+    // O envio que está à vista, e desde quando. Só vale depois que deu tempo de ver.
+    struct Shown { Id serial; Wish wish; std::wstring place; Id since_ms; };
+    std::optional<Shown> sighted{};
     // Onde cada ditado começou. Só existe com a janela do editor.
     std::unique_ptr<Destinations> destinations{};
     // Quem escreve no destino. Usa destinations e editor, então sai antes deles.
@@ -82,9 +87,9 @@ struct Host {
     Aim aim(Id serial) const {
         const auto* at = destinations ? destinations->find(serial) : nullptr;
         if (!at) return {};
-        const auto kept = profiles.action(at->program);
+        const auto kept = profiles.action(at->program, at->site.name);
         return {at->name, at->checked, !at->field.empty(), at->barrier, at->terminal, longest_paste(at->program), at->program,
-            held && held->serial == serial ? held->wanted : kept, kept, profiles.lasting()};
+            held && held->serial == serial ? held->wanted : kept, kept, profiles.lasting(), at->site};
     }
 
     // Falso quando o usuário pode não estar vendo o estado do microfone.
@@ -95,7 +100,29 @@ struct Host {
         if (!editor) return written && IsWindowVisible(indicator);
         auto scene = composer.compose(input);
         if (shell.staged) shell.staged(scene);
-        return editor->show(scene) && written;
+        const bool visible = editor->show(scene);
+        if (!visible || scene.rest || scene.act != Act::send || scene.mood == Mood::delivering) sighted.reset();
+        else if (const auto serial = input.draft().serial; !sighted || sighted->serial != serial || sighted->wish != scene.aim.wanted || sighted->place != place_of(scene.aim))
+            sighted = Shown{serial, scene.aim.wanted, place_of(scene.aim), GetTickCount64()};
+        return visible && written;
+    }
+    // O compromisso de um envio, com o que a pessoa viu. A tecla e o site saem do que está na tela.
+    Pledge promise(const Aim& at, Id serial) const {
+        const bool seen = sighted && sighted->serial == serial && sighted->wish == at.wanted && sighted->place == place_of(at) && GetTickCount64() >= sighted->since_ms + noticed;
+        return {at.wanted.key, at.site.name, seen ? Barrier::none : Barrier::unseen};
+    }
+    // O que confirmar faz agora. Depois do pedido de confirmação, nada disso muda.
+    void plan() {
+        const auto& draft = input.draft();
+        if (!input.confirming()) held.reset();
+        else if (!held || held->serial != draft.serial) {
+            const auto now = aim(draft.serial);
+            held = Held{draft.serial, now.kept, promise(now, draft.serial)};
+        }
+        if (!input.situation().active) return;
+        const auto at = aim(draft.serial);
+        const auto act = planned(at, draft.document.text(), repeated(draft));
+        input.deliver(act, at.wanted.act == Act::copy, act != Act::send ? Pledge{} : held ? held->pledge : promise(at, draft.serial));
     }
     // Antes de abrir a fonte. Em repouso a janela está escondida e aparece aqui.
     bool reveal() {
@@ -145,18 +172,15 @@ struct Host {
         destinations->keep(alive);
         // Durante a entrega, só ela pergunta ao destino.
         destinations->poll(active && !input.delivering() ? draft.serial : 0, GetTickCount64());
-        if (!input.confirming()) held.reset();
-        else if (!held || held->serial != draft.serial) held = Held{draft.serial, aim(draft.serial).kept};
-        if (active) {
-            const auto at = aim(draft.serial);
-            input.deliver(planned(at, draft.document.text()), at.wanted == Act::copy);
-        }
+        plan();
         if (insertion) insertion->tend(GetTickCount64());
     }
     void execute(Action action) {
         const auto dictating = [&] { return input.draft().phase == Phase::dictating; };
         // Um rascunho ainda vazio vale para o campo em que a pessoa começar a falar.
         const bool blank = !dictating() && (action == Action::start || input.pristine());
+        // A confirmação pode criar o pedido na mesma hora.
+        if (action == Action::confirm && destinations) plan();
         input.execute(action, focus(), GetTickCount64());
         if (blank && dictating()) follow(true);
     }
@@ -181,11 +205,13 @@ struct Host {
 
     void remember(const Look& next) { if (!look.save(next)) failed = true; }
 
-    // A ação que a pessoa escolheu para um programa. Vale da próxima confirmação em diante.
-    void choose(const std::wstring& program, Act act) {
-        const bool kept = profiles.choose(program, act);
+    // A ação que a pessoa escolheu para um site ou um programa. Vale da próxima confirmação em diante.
+    void choose(const Aim& at, Wish wish) {
+        // O campo pode ter mudado com a escolha aberta.
+        if (wish.act == Act::send && unsendable(at)) return;
+        const bool kept = profiles.choose(at.program, at.site.name, wish);
         // O motivo da última recusa era da outra ação.
-        if (!input.delivering() && input.situation().active && aim(input.draft().serial).program == program) input.excuse();
+        if (const auto now = aim(input.draft().serial); !input.delivering() && input.situation().active && now.program == at.program && now.site == at.site) input.excuse();
         failed = !kept;
         update_worker();
         if (!kept && editor) editor->tell(L"Escolha não guardada. Vale até o Enuncy fechar");
@@ -554,7 +580,7 @@ int serve(Host& host, HINSTANCE module) {
                 return true;
             };
             host.editor->pick = [&host](Range range) { host.input.select(range); };
-            host.editor->choose = [&host](const std::wstring& program, Act act) { host.choose(program, act); };
+            host.editor->choose = [&host](const Aim& at, Wish wish) { host.choose(at, wish); };
             host.input.use_summon(true);
             host.editor->keep = [&host](const Look& look) { host.remember(look); };
             if (host.editor->create(host.look.current())) host.indicator = host.editor->window();

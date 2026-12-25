@@ -75,7 +75,7 @@ private:
     ComPtr<ID2D1StrokeStyle> round_;
     ComPtr<IDXGIDevice> dxgi_;
     ComPtr<ID2D1Device> screen_;
-    std::array<ComPtr<ID2D1PathGeometry>, 20> glyphs_;
+    std::array<ComPtr<ID2D1PathGeometry>, 21> glyphs_;
 };
 
 // Desenha em pixels a 100%. O alvo já vem com a escala da tela.

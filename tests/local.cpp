@@ -96,7 +96,15 @@ std::optional<std::wstring> paste_aside(HWND) {
     return copied;
 }
 std::wstring taken() { return *paste_aside(nullptr); }
-UINT WINAPI type_aside(UINT, LPINPUT, int) { ++typed; return 0; }
+// No teste de envio, as teclas são aceitas e só contadas. Fora dele, nenhuma deveria sair.
+std::atomic<bool> typing = false;
+std::atomic<int> modifier = 0;
+UINT WINAPI type_aside(UINT count, LPINPUT keys, int) {
+    ++typed;
+    if (!typing) return 0;
+    modifier = count == 4 && keys[1].ki.wVk == VK_RETURN ? keys[0].ki.wVk : count == 2 && keys[0].ki.wVk == VK_RETURN ? 0 : -1;
+    return count;
+}
 SHORT WINAPI key_aside(int code) { return key_down && code == key_down ? static_cast<SHORT>(0x8000) : 0; }
 BOOL WINAPI raise_aside(HWND) { return FALSE; }
 // O que a janela do editor recebeu, com uma consulta por cima se o teste pedir.
@@ -782,6 +790,26 @@ bool pick(Act act) {
     SendMessageW(at, WM_LBUTTONUP, 0, point);
     return until([&] { return !selection() && scene().aim.kept == act; });
 }
+// Escolhe enviar e depois a tecla. Sem esperar, a confirmação vem na mesma fila, antes de dar tempo de ver.
+std::atomic<unsigned long long> key_chosen = 0;
+bool pick_send(SendKey key, bool at_once = false) {
+    HWND at = nullptr;
+    PostMessageW(editor, WM_SYSKEYDOWN, 'D', 1 | 1 << 29);
+    if (!until([&] { return (at = selection()) != nullptr; })) return false;
+    const auto click = [&](int x, int y) {
+        const auto point = MAKELPARAM(MulDiv(56 + x, GetDpiForWindow(editor), 96), MulDiv(56 + y, GetDpiForWindow(editor), 96));
+        SendMessageW(at, WM_LBUTTONDOWN, MK_LBUTTON, point);
+        if (at_once && y > 200) {
+            PostMessageW(at, WM_LBUTTONUP, 0, point);
+            press(confirm);
+        } else SendMessageW(at, WM_LBUTTONUP, 0, point);
+    };
+    click(180, 180);
+    if (!until([&] { return selection() && scene().aim.kept.act == Act::send; })) return false;
+    key_chosen = GetTickCount64();
+    click(key == SendKey::enter ? 68 : key == SendKey::ctrl_enter ? 146 : 238, 226);
+    return at_once || until([&] { return !selection() && scene().aim.kept == Wish{Act::send, key}; });
+}
 std::string profiles_file() {
     std::ifstream stream(folder->root / L"profiles.json", std::ios::binary);
     return {std::istreambuf_iterator<char>(stream), {}};
@@ -804,7 +832,7 @@ bool profiles() {
     CHECK(ready() && scene().act == Act::insert && scene().aim.program == L"destination_tests" && scene().aim.lasting && profiles_file().empty());
     const auto said = trim(scene().text), first = outside.text(101), other = second.text(101);
     CHECK(pick(Act::copy) && until([] { return scene().act == Act::copy; }) && scene().hint == L"Só copia. Não insere" && !scene().warning);
-    CHECK(profiles_file() == R"({"version":1,"programs":{"destination_tests":"copy"}})" "\n");
+    CHECK(profiles_file() == R"({"version":2,"programs":{"destination_tests":"copy"},"sites":{}})" "\n");
     press(confirm);
     CHECK(until([] { return confirmations == 1; }) && until([] { return scene().note.has_value(); }) && scene().note->title == L"Copiado" && scene().note->button.empty());
     CHECK(taken() == said && outside.text(101) == first && !typed);
@@ -841,11 +869,55 @@ bool profiles() {
     CHECK(until([] { return scene().refused; }) && scene().card->title == L"Uma tecla ficou presa");
     key_down = 0;
     CHECK(pick(Act::copy) && until([] { return !scene().refused && scene().mood == Mood::paused && scene().act == Act::copy; }));
-    CHECK(profiles_file() == R"({"version":1,"programs":{"destination_tests":"copy","outro programa":"copy"}})" "\n");
+    CHECK(profiles_file() == R"({"version":2,"programs":{"destination_tests":"copy","outro programa":"copy"},"sites":{}})" "\n");
     CHECK(pick(Act::insert) && until([] { return scene().act == Act::insert; }));
-    CHECK(profiles_file() == R"({"version":1,"programs":{"destination_tests":"copy","outro programa":"insert"}})" "\n");
+    CHECK(profiles_file() == R"({"version":2,"programs":{"destination_tests":"copy","outro programa":"insert"},"sites":{}})" "\n");
     press(cancel);
     CHECK(until([] { return shows(L"| Repouso |"); }) && confirmations == 2 && !particular);
+    return true;
+}
+
+// A escolha de enviar, do clique até a tecla. Só vale depois de a pessoa ter visto a ação.
+bool sending() {
+    typing = true;
+    Outside outside;
+    CHECK(outside.window && outside.focus(101));
+    facing = outside.window;
+    const auto ready = [] { return paused() && until([] { return scene().editable && scene().mood == Mood::paused && scene().aim.checked; }); };
+    const auto dictated = [&] { if (!dictate()) return false; press(pause); return ready(); };
+    CHECK(dictated() && scene().act == Act::insert && pick_send(SendKey::ctrl_enter) && until([] { return scene().act == Act::send; }));
+    CHECK(scene().hint == L"Insere e aperta Ctrl + Enter" && profiles_file() == R"({"version":2,"programs":{"destination_tests":"send:ctrl+enter"},"sites":{}})" "\n" && !typed);
+    Sleep(400);
+    for (int i = 0; i < 10; ++i) press(confirm);
+    CHECK(until([] { return confirmations == 1; }) && until([] { return scene().note.has_value(); }) && scene().note->title == L"Inserido e Ctrl + Enter enviado");
+    CHECK(quiet() && typed == 1 && modifier == VK_CONTROL && confirmations == 1 && taken().empty());
+    // Confirmado durante a fala, depois de a ação ter ficado à vista.
+    CHECK(dictate() && until([] { return scene().aim.checked && scene().act == Act::send; }) && scene().hint == L"Mouse 5 insere e envia");
+    Sleep(400);
+    press(confirm);
+    CHECK(until([] { return confirmations == 2; }) && until([] { return scene().note.has_value(); }) && scene().note->glyph == Glyph::plane && typed == 2);
+    // Trocar a tecla e confirmar sem dar tempo de ver só insere. Se o computador demorou, a tentativa não conta.
+    bool hasty = false;
+    for (int turn = 0; turn < 6 && !hasty; ++turn) {
+        CHECK(dictated() && until([] { return scene().act == Act::send; }));
+        const int before = typed, done = confirmations;
+        CHECK(pick_send(turn % 2 ? SendKey::ctrl_enter : SendKey::alt_enter, true));
+        CHECK(until([&] { return scene().mood == Mood::delivering || confirmations > done; }));
+        const bool quick = GetTickCount64() - key_chosen < 200;
+        CHECK(until([&] { return confirmations > done; }) && until([] { return scene().note.has_value(); }));
+        if (!quick) continue;
+        hasty = true;
+        CHECK(typed == before && scene().note->title == L"Inserido, mas não enviado" && scene().note->detail == L"A ação mudou logo antes do Mouse 5. Envie você");
+    }
+    CHECK(hasty);
+    // Uma tecla presa depois de o texto entrar impede o envio.
+    CHECK(dictated() && until([] { return scene().act == Act::send; }));
+    Sleep(400);
+    const int before = typed, done = confirmations;
+    key_down = 'A';
+    press(confirm);
+    CHECK(until([&] { return confirmations > done; }) && until([] { return scene().note.has_value(); }) && scene().note->detail == L"Houve uma tecla ou um clique. Envie você" && typed == before);
+    key_down = 0;
     return true;
 }
 
@@ -926,7 +998,10 @@ void insertion(int number, std::string_view kind, HWND expected) {
     const auto text = scene().text;
     const auto before = read();
     const auto kept = board.keep();
-    const bool choosing = kind == "copy" || kind == "insert";
+    // enter, ctrl e alt escolhem enviar com aquela tecla. away troca de aba logo depois de confirmar.
+    const std::string_view keys_of[]{"enter", "ctrl", "alt"};
+    const auto key_at = std::ranges::find(keys_of, kind) - keys_of;
+    const bool sends = key_at < 3, choosing = kind == "copy" || kind == "insert" || sends;
     if (kind == "front" || choosing) {
         INPUT keys[4]{};
         for (int i = 0; i < 4; ++i) {
@@ -939,7 +1014,8 @@ void insertion(int number, std::string_view kind, HWND expected) {
     }
     if (choosing) {
         // Só teclas de verdade: Alt+D abre, a seta anda e Enter escolhe.
-        const auto wanted = kind == "copy" ? Act::copy : Act::insert;
+        const Act order[]{Act::insert, Act::copy, Act::send};
+        const Wish wanted = sends ? Wish{Act::send, static_cast<SendKey>(key_at)} : kind == "copy" ? Act::copy : Act::insert;
         const auto type = [](std::initializer_list<int> codes) {
             std::vector<INPUT> keys;
             for (const bool up : {false, true}) {
@@ -958,11 +1034,28 @@ void insertion(int number, std::string_view kind, HWND expected) {
         if (scene().aim.kept == wanted) return say("a ação já era a pedida");
         if (!type({VK_MENU, 'D'}) || !until([] { return selection() != nullptr; }, 2000)) return say("Alt+D não abriu a escolha");
         Sleep(700);
-        if (!type({wanted == Act::copy ? VK_DOWN : VK_UP})) return say("outra janela na frente");
-        Sleep(200);
-        if (!type({VK_RETURN}) || !until([&] { return !selection() && scene().aim.kept == wanted && scene().act == wanted; }, 2000)) {
+        for (auto from = std::ranges::find(order, scene().aim.kept.act) - order, to = std::ranges::find(order, wanted.act) - order; from != to; from += from < to ? 1 : -1) {
+            if (!type({from < to ? VK_DOWN : VK_UP})) return say("outra janela na frente");
+            Sleep(200);
+        }
+        if (sends) {
+            // A linha abre as teclas, e a escolha continua aberta.
+            if (!type({VK_RETURN}) || !until([] { return selection() && scene().aim.kept.act == Act::send; }, 2000)) {
+                const auto seen = scene();
+                std::printf("%02d | site '%ls' incerto %d | consultado %d | motivo %d | campo %d\n", number, seen.aim.site.name.c_str(), seen.aim.site.vague, seen.aim.checked, static_cast<int>(seen.aim.barrier), seen.aim.field);
+                PostMessageW(editor, WM_KEYDOWN, VK_ESCAPE, 1);
+                press(cancel);
+                until([] { return shows(L"| Repouso |"); });
+                return say("a linha de enviar não valeu");
+            }
+            Sleep(300);
+            if (!type({VK_DOWN})) return say("outra janela na frente");
+            for (auto i = key_at; i > 0; --i) { Sleep(200); if (!type({VK_RIGHT})) return say("outra janela na frente"); }
+            Sleep(200);
+        }
+        if (!type({VK_RETURN}) || !until([&] { return !selection() && scene().aim.kept == wanted && scene().act == wanted.act; }, 2000)) {
             const auto seen = scene();
-            std::printf("%02d | aberta %d | guardada %d | ação %d | frente %s | texto %s | consultado %d | programa %ls | arquivo %s\n", number, selection() != nullptr, static_cast<int>(seen.aim.kept), static_cast<int>(seen.act),
+            std::printf("%02d | aberta %d | guardada %d | ação %d | frente %s | texto %s | consultado %d | programa %ls | arquivo %s\n", number, selection() != nullptr, static_cast<int>(seen.aim.kept.act), static_cast<int>(seen.act),
                         GetForegroundWindow() == editor ? "editor" : "outra", seen.text == text ? "igual" : "DIFERENTE", seen.aim.checked, seen.aim.program.c_str(), profiles_file().c_str());
             press(cancel);
             until([] { return shows(L"| Repouso |"); });
@@ -971,12 +1064,26 @@ void insertion(int number, std::string_view kind, HWND expected) {
         if (GetForegroundWindow() != editor || scene().text != text) return say("a escolha mexeu no foco ou no texto");
         std::printf("%02d | escolhido por teclado: %s | arquivo %s", number, kind.data(), profiles_file().c_str());
     }
+    const auto act = scene().act;
+    // A ação precisa ter ficado à vista.
+    if (act == Act::send) Sleep(350);
     const auto began = proof::Clock::now();
     press(confirm);
+    if (kind == "away") {
+        // Em volta do momento em que a tecla sai.
+        Sleep(400 + number * 71 % 1300);
+        INPUT keys[4]{};
+        for (int i = 0; i < 4; ++i) {
+            keys[i].type = INPUT_KEYBOARD;
+            keys[i].ki.wVk = i == 0 || i == 3 ? VK_CONTROL : VK_TAB;
+            keys[i].ki.dwFlags = i > 1 ? KEYEVENTF_KEYUP : 0;
+        }
+        if (GetForegroundWindow() == window) SendInput(4, keys, sizeof(INPUT));
+    }
     const bool ended = until([] { return scene().note || scene().refused; }, 9000);
     const auto took = proof::since(began);
     const auto now = scene();
-    const char* result = !ended ? "SEM FIM" : now.refused ? "não inserido" : now.note->glyph == Glyph::check ? "inserido" : now.note->glyph == Glyph::eye ? "não conferido" : "copiado";
+    const char* result = !ended ? "SEM FIM" : now.refused ? "não inserido" : now.note->glyph == Glyph::check ? "inserido" : now.note->glyph == Glyph::plane ? "enviado" : now.note->title == L"Inserido, mas não enviado" ? "retido" : now.note->glyph == Glyph::eye ? "não conferido" : "copiado";
     // Sem confirmação, a área demora mais a voltar.
     Sleep(ended && !now.refused && now.note->glyph == Glyph::eye ? 2200 : 300);
     if (kind == "undo" || kind == "typed") {
@@ -1011,6 +1118,7 @@ void insertion(int number, std::string_view kind, HWND expected) {
     const bool returned = GetForegroundWindow() == window;
     const auto after = read();
     const auto left = board.keep();
+    if (act == Act::send && now.note) std::printf("%02d | site %ls | %ls | %ls\n", number, now.aim.site.name.c_str(), now.note->title.c_str(), now.note->detail.c_str());
     std::printf("%02d | %s | motivo %d, antes %d | %.0f ms | %d vez | área %s | foco %s\n", number, result, static_cast<int>(now.refused ? now.aim.barrier : Barrier::none),
                 static_cast<int>(barrier), took, before && after ? times(*after, text) - times(*before, text) : -1,
                 proof::Board::same(kept, left) ? "igual" : "DIFERENTE", returned ? "certo" : "ERRADO");
@@ -1020,7 +1128,7 @@ void insertion(int number, std::string_view kind, HWND expected) {
 }
 
 // Bancada de E4 na tela em uso, com as janelas verdadeiras e a fonte falsa. Só roda com a pessoa avisada.
-// Recebe um comando por linha e mostra o que se sabe do destino. Só insert escreve. Nada é enviado.
+// Recebe um comando por linha e mostra o que se sabe do destino. Só insert escreve, e só envia quando a escolha é enviar.
 bool live() {
     SetEnvironmentVariableW(L"ENUNCY_FAKE", L"rules");
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
@@ -1194,6 +1302,7 @@ bool drive() {
     if (scenario == "profiles") return profiles();
     if (scenario == "profiles_pending") return profiles_pending();
     if (scenario == "profiles_broken") return profiles_broken();
+    if (scenario == "sending") return sending();
     if (scenario == "live") return live();
     return false;
 }

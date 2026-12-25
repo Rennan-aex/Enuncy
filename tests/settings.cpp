@@ -1,4 +1,5 @@
 #include "settings.hpp"
+#include "site.hpp"
 #include <windows.h>
 #include <fstream>
 #include <iostream>
@@ -64,15 +65,15 @@ bool verify(std::string_view scenario, const Profile& profile, HKEY key) {
         const auto file = profile.directory / "profiles.json";
         Profiles fresh(file);
         CHECK(fresh.lasting() && fresh.action(L"notepad") == Act::insert && fresh.action(L"") == Act::insert && !fs::exists(file));
-        CHECK(fresh.choose(L"notepad", Act::copy) && fresh.action(L"notepad") == Act::copy && fresh.action(L"NOTEPAD") == Act::copy && fresh.action(L"notepad2") == Act::insert);
-        CHECK(read_bytes(file) == R"({"version":1,"programs":{"notepad":"copy"}})" "\n" && !fs::exists(path));
+        CHECK(fresh.choose(L"notepad", {}, Act::copy) && fresh.action(L"notepad") == Act::copy && fresh.action(L"NOTEPAD") == Act::copy && fresh.action(L"notepad2") == Act::insert);
+        CHECK(read_bytes(file) == R"({"version":2,"programs":{"notepad":"copy"},"sites":{}})" "\n" && !fs::exists(path));
         // Só o nome do programa e a ação. A escolha de inserir também fica.
-        CHECK(fresh.choose(L"Notepad", Act::insert) && fresh.choose(L"Gravação 1", Act::copy) && Profiles(file).action(L"gravação 1") == Act::copy);
+        CHECK(fresh.choose(L"Notepad", {}, Act::insert) && fresh.choose(L"Gravação 1", {}, Act::copy) && Profiles(file).action(L"gravação 1") == Act::copy);
         const auto good = read_bytes(file);
-        CHECK(good == "{\"version\":1,\"programs\":{\"Grava\xC3\xA7\xC3\xA3o 1\":\"copy\",\"notepad\":\"insert\"}}\n" && Profiles(file).lasting());
-        // Enviar e desfazer nunca são escolha, e uma pasta, um título ou um endereço não são nome de programa.
-        for (const auto act : {Act::send, Act::undo}) CHECK(!fresh.choose(L"notepad", act) && fresh.action(L"notepad") == Act::insert);
-        for (const auto& name : {L""s, LR"(C:\Pasta\notepad)"s, L"a/b"s, L"a:b"s, L"aspas\""s, L"linha\n"s, L"\xD800"s, std::wstring(256, L'a')}) CHECK(!fresh.choose(name, Act::copy) && fresh.action(name) == Act::insert);
+        CHECK(good == "{\"version\":2,\"programs\":{\"Grava\xC3\xA7\xC3\xA3o 1\":\"copy\",\"notepad\":\"insert\"},\"sites\":{}}\n" && Profiles(file).lasting());
+        // Desfazer nunca é escolha, e uma pasta, um título ou um endereço não são nome de programa.
+        CHECK(!fresh.choose(L"notepad", {}, Act::undo) && fresh.action(L"notepad") == Act::insert);
+        for (const auto& name : {L""s, LR"(C:\Pasta\notepad)"s, L"a/b"s, L"a:b"s, L"aspas\""s, L"linha\n"s, L"\xD800"s, std::wstring(256, L'a')}) CHECK(!fresh.choose(name, {}, Act::copy) && fresh.action(name) == Act::insert);
         CHECK(read_bytes(file) == good);
         // Outra ordem, espaços e uma lista vazia ainda são o mesmo arquivo.
         std::ofstream(file, std::ios::binary) << R"( { "programs" : { "code" : "copy" } , "version" : 1 } )";
@@ -81,8 +82,8 @@ bool verify(std::string_view scenario, const Profile& profile, HKEY key) {
         CHECK(Profiles(file).lasting() && Profiles(file).action(L"code") == Act::insert);
         // O que a pessoa mudou no arquivo com o programa aberto continua lá, e o resto da sessão também.
         std::ofstream(file, std::ios::binary) << R"({"version":1,"programs":{"chrome":"copy"}})";
-        CHECK(fresh.choose(L"code", Act::copy) && fresh.action(L"chrome") == Act::copy && fresh.action(L"Gravação 1") == Act::copy);
-        CHECK(read_bytes(file) == R"({"version":1,"programs":{"chrome":"copy","code":"copy"}})" "\n");
+        CHECK(fresh.choose(L"code", {}, Act::copy) && fresh.action(L"chrome") == Act::copy && fresh.action(L"Gravação 1") == Act::copy);
+        CHECK(read_bytes(file) == R"({"version":2,"programs":{"chrome":"copy","code":"copy"},"sites":{}})" "\n");
         // Um arquivo que não se entende fica como está. Tudo é inserir, e a escolha nova só vale até fechar.
         const auto one = R"({"version":1,"programs":{"notepad":"copy"}})"s;
         const auto with = [&](std::string_view from, std::string_view to) { return std::string(one).replace(one.find(from), from.size(), to); };
@@ -93,18 +94,18 @@ bool verify(std::string_view scenario, const Profile& profile, HKEY key) {
             std::ofstream(file, std::ios::binary) << bad;
             Profiles guarded(file);
             CHECK(!guarded.lasting() && guarded.action(L"notepad") == Act::insert && guarded.action(L"chrome") == Act::insert);
-            CHECK(!guarded.choose(L"code", Act::copy) && !guarded.lasting() && guarded.action(L"code") == Act::copy && read_bytes(file) == bad);
+            CHECK(!guarded.choose(L"code", {}, Act::copy) && !guarded.lasting() && guarded.action(L"code") == Act::copy && read_bytes(file) == bad);
             // Estragado com o programa aberto, também não é substituído.
-            CHECK(!fresh.choose(L"code", Act::insert) && !fresh.lasting() && fresh.action(L"chrome") == Act::copy && read_bytes(file) == bad);
+            CHECK(!fresh.choose(L"code", {}, Act::insert) && !fresh.lasting() && fresh.action(L"chrome") == Act::copy && read_bytes(file) == bad);
             // Consertado, volta a valer.
             std::ofstream(file, std::ios::binary) << one;
-            CHECK(guarded.choose(L"code", Act::insert) && guarded.lasting() && guarded.action(L"notepad") == Act::copy);
+            CHECK(guarded.choose(L"code", {}, Act::insert) && guarded.lasting() && guarded.action(L"notepad") == Act::copy);
         }
         // Um arquivo preso por outro programa não é perdido.
         std::ofstream(file, std::ios::binary) << one;
         const auto held = CreateFileW(file.c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
         Profiles waiting(file);
-        CHECK(held != INVALID_HANDLE_VALUE && !waiting.lasting() && !waiting.choose(L"code", Act::copy));
+        CHECK(held != INVALID_HANDLE_VALUE && !waiting.lasting() && !waiting.choose(L"code", {}, Act::copy));
         CloseHandle(held);
         CHECK(read_bytes(file) == one && std::distance(fs::directory_iterator(profile.directory), {}) == 1);
         // Cheio, ele não cresce até deixar de ser lido.
@@ -114,9 +115,63 @@ bool verify(std::string_view scenario, const Profile& profile, HKEY key) {
         many += '}';
         std::ofstream(file, std::ios::binary) << many;
         Profiles full(file);
-        CHECK(full.lasting() && !full.choose(std::wstring(80, L'z'), Act::copy) && read_bytes(file) == many && Profiles(file).lasting());
+        CHECK(full.lasting() && !full.choose(std::wstring(80, L'z'), {}, Act::copy) && read_bytes(file) == many && Profiles(file).lasting());
         Profiles memory;
-        CHECK(memory.choose(L"notepad", Act::copy) && memory.lasting() && memory.action(L"notepad") == Act::copy);
+        CHECK(memory.choose(L"notepad", {}, Act::copy) && memory.lasting() && memory.action(L"notepad") == Act::copy);
+        return true;
+    }
+    // Sites e envio, na segunda versão do mesmo arquivo.
+    if (scenario == "sites") {
+        const auto file = profile.directory / "profiles.json";
+        const Wish enter{Act::send}, ctrl{Act::send, SendKey::ctrl_enter}, alt{Act::send, SendKey::alt_enter};
+        // Um arquivo da primeira versão vale, e só muda quando a pessoa escolhe algo.
+        const auto old = R"({"version":1,"programs":{"notepad":"copy","slack":"insert"}})"s;
+        std::ofstream(file, std::ios::binary) << old;
+        Profiles kept(file);
+        CHECK(kept.lasting() && kept.action(L"notepad") == Act::copy && kept.action(L"chrome", L"exemplo.com") == Act::insert && read_bytes(file) == old);
+        CHECK(kept.choose(L"chrome", L"exemplo.com", ctrl) && kept.choose(L"slack", {}, alt) && kept.choose(L"chrome", L"127.0.0.1:8080", Act::copy));
+        const auto good = R"({"version":2,"programs":{"notepad":"copy","slack":"send:alt+enter"},"sites":{"127.0.0.1:8080":"copy","exemplo.com":"send:ctrl+enter"}})" "\n"s;
+        CHECK(read_bytes(file) == good);
+        for (const auto& now : {Profiles(file), kept}) {
+            // Só o nome exato. Um subdomínio, outra porta ou um nome que contém o outro são outros sites.
+            CHECK(now.lasting() && now.action(L"chrome", L"exemplo.com") == ctrl && now.action(L"firefox", L"exemplo.com") == ctrl && now.action(L"chrome", L"127.0.0.1:8080") == Act::copy);
+            for (const auto* site : {L"exemplo.com.outro.com", L"outro.exemplo.com", L"www.exemplo.com", L"exemplo.com:8080", L"exemplo.co", L"xexemplo.com", L"127.0.0.1", L"127.0.0.1:80", L"EXEMPLO.com", L""})
+                CHECK(now.action(L"chrome", site) == Act::insert);
+            CHECK(now.action(L"slack") == alt && now.action(L"slack", L"exemplo.com") == ctrl);
+            // O envio de um programa não passa para uma página aberta nele.
+            CHECK(now.action(L"slack", L"outro.com") == Act::insert && now.action(L"notepad", L"outro.com") == Act::copy);
+        }
+        // Um navegador só envia por site, mesmo que o arquivo diga outra coisa.
+        CHECK(!kept.choose(L"chrome", {}, enter) && !kept.choose(L"MSEdge", {}, enter) && kept.action(L"chrome") == Act::insert && read_bytes(file) == good);
+        std::ofstream(file, std::ios::binary) << R"({"version":2,"programs":{"chrome":"send:enter","notepad":"send:enter"},"sites":{}})";
+        CHECK(Profiles(file).lasting() && Profiles(file).action(L"chrome") == Act::insert && Profiles(file).action(L"Chrome", L"exemplo.com") == Act::insert && Profiles(file).action(L"notepad") == enter);
+        std::ofstream(file, std::ios::binary) << good;
+        for (const auto* site : {L"Exemplo.com", L"exemplo.com/a", L"https://exemplo.com", L"exemplo..com", L".com", L"com.", L"exempl\x043E.com", L"a b", L"exemplo.com:", L"exemplo.com:x", L"exemplo.com:080", L"[::1]"})
+            CHECK(!is_site(site) && !kept.choose(L"chrome", site, Act::copy) && kept.action(L"chrome", site) == Act::insert);
+        CHECK(!kept.choose(L"chrome", L"exemplo.com", Act::undo) && read_bytes(file) == good);
+        // Nada que não se entenda por inteiro vale, nem o envio escrito em um arquivo da primeira versão.
+        const auto with = [&](std::string_view from, std::string_view to) { return std::string(good).replace(good.find(from), from.size(), to); };
+        for (const auto& bad : {with("2", "1"), with("2", "3"), with("send:ctrl+enter", "send"), with("send:ctrl+enter", "send:shift+enter"), with("send:ctrl+enter", "Send:enter"), with("send:alt+enter", "undo"),
+                                with("\"exemplo.com\"", "\"Exemplo.com\""), with("\"exemplo.com\"", "\"127.0.0.1:8080\""), with("\"exemplo.com\"", "\"https://exemplo.com\""), with("exemplo", "exempl\xD0\xBE"),
+                                R"({"version":2,"programs":{"notepad":"copy"}})"s, R"({"version":2,"sites":{}})"s, R"({"version":2,"programs":{},"sites":{},"sites":{}})"s,
+                                R"({"version":1,"programs":{},"sites":{}})"s, R"({"version":1,"programs":{"slack":"send:enter"}})"s, R"({"programs":{"slack":"send:enter"},"sites":{}})"s}) {
+            std::ofstream(file, std::ios::binary) << bad;
+            Profiles guarded(file);
+            CHECK(!guarded.lasting() && guarded.action(L"slack") == Act::insert && guarded.action(L"chrome", L"exemplo.com") == Act::insert && guarded.action(L"notepad") == Act::insert);
+            CHECK(!guarded.choose(L"chrome", L"exemplo.com", enter) && guarded.action(L"chrome", L"exemplo.com") == enter && read_bytes(file) == bad);
+        }
+        // O que está em volta do campo precisa ser uma página só.
+        const auto of = [](std::vector<std::wstring> all) { return site_of(all); };
+        const Site here{L"exemplo.com", false}, unsure{{}, true}, none{};
+        CHECK(of({L"https://exemplo.com/a?b=https://outro.com#c"}) == here && of({L"HTTPS://Exemplo.COM"}) == here && of({L"https://exemplo.com/quadro", L"https://exemplo.com/"}) == here);
+        CHECK(of({L"https://exemplo.com.outro.com/exemplo.com"}).name == L"exemplo.com.outro.com" && of({L"http://127.0.0.1:8080/x"}).name == L"127.0.0.1:8080" && of({L"https://exemplo.com:8443/"}) != here);
+        for (const auto& all : std::vector<std::vector<std::wstring>>{{L"https://outro.com/", L"https://exemplo.com/"}, {L"https://exemplo.com/", L"https://outro.com/", L"https://exemplo.com/"}, {L"about:srcdoc", L"https://exemplo.com/"},
+                {L"about:blank"}, {L"blob:https://exemplo.com/1"}, {L"data:text/html,a", L"https://exemplo.com/"}, {L"javascript:0"}, {L"view-source:https://exemplo.com"}, {L"exemplo.com"}, {L"https:exemplo.com"}, {L"https://"},
+                {L"https://exemplo.com@outro.com/"}, {L"https://exemplo.com\\@outro.com/", L"https://outro.com/"}, {L"https://exempl\x043E.com/"}, {L"https://[::1]/"}, {L"app://tela", L"https://exemplo.com/"}, {L"https://exemplo.com/", L"app://tela"}})
+            CHECK(of(all) == unsure);
+        CHECK(of({L"app://-/index.html"}) == none && of({}) == none);
+        for (const auto* name : {L"chrome", L"MSEDGE", L"Firefox", L"brave"}) CHECK(browses(name));
+        for (const auto* name : {L"", L"notepad", L"chrome2", L"slack"}) CHECK(!browses(name));
         return true;
     }
     if (scenario == "legacy") {

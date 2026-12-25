@@ -1,7 +1,7 @@
 #pragma once
-// Escreve o texto no destino do ditado, confere se ele chegou e devolve a área de transferência.
+// Escreve o texto no destino do ditado, confere se ele chegou, devolve a área de transferência e, a pedido, aperta a tecla que envia.
 // Também tira de lá o último texto conferido, se ele ainda estiver igual e no mesmo lugar.
-// Nunca aperta Enter, nunca envia e nunca tenta de novo.
+// Só envia o texto que conferiu, no mesmo campo e no mesmo site, e nunca tenta de novo.
 #include "clipboard.hpp"
 #include "delivery.hpp"
 #include "destination.hpp"

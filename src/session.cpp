@@ -321,7 +321,7 @@ std::optional<SimulatedIntent> Session::finish() {
         // Uma entrega por vez. O rascunho continua aberto e espera outra confirmação.
         auto text = trimmed(d.document.text());
         if (order_ || text.empty()) return {};
-        order_ = Order{++orders_, active_, d.destination, d.version, std::move(text), *act_, d.serial};
+        order_ = Order{++orders_, active_, d.destination, d.version, std::move(text), *act_, d.serial, pledge_};
         d.task.reset();
         d.phase = Phase::delivering;
         return {};

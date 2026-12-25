@@ -28,4 +28,12 @@ struct Seen {
 };
 // O campo com foco. Só a identidade e o tipo: o conteúdo nunca é pedido. known evita subir a árvore de um campo conhecido.
 Seen look(IUIAutomation* api, HWND window, HWND focus, const std::vector<int>& known);
+
+// O site em volta de um campo. Só os documentos de um navegador dizem o endereço, e dele fica só o nome do site.
+Site page_of(IUIAutomation* api, IUIAutomationElement* element);
+
+// Há uma lista de sugestões aberta junto do campo, como a de menções. Nela, Enter escolhe um item em vez de enviar.
+// unknown: o programa não respondeu, ou algo impede de ver. Uma lista sem nenhum sinal de acessibilidade não é reconhecida.
+enum class Listed { no, yes, unknown };
+Listed listed(IUIAutomation* api, HWND window, const Seen& seen);
 } // namespace enuncy::field

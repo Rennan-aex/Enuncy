@@ -60,6 +60,19 @@ std::vector<int> identity(IUIAutomationElement* element) {
     SafeArrayDestroy(ids);
     return result;
 }
+std::vector<int> cached_identity(IUIAutomationElement* element) {
+    std::vector<int> result;
+    VARIANT value;
+    VariantInit(&value);
+    if (SUCCEEDED(element->GetCachedPropertyValue(UIA_RuntimeIdPropertyId, &value)) && value.vt == (VT_ARRAY | VT_I4)) {
+        long low = 0, high = -1;
+        SafeArrayGetLBound(value.parray, 1, &low);
+        SafeArrayGetUBound(value.parray, 1, &high);
+        for (long i = low; i <= high; ++i) { int part = 0; SafeArrayGetElement(value.parray, &i, &part); result.push_back(part); }
+    }
+    VariantClear(&value);
+    return result;
+}
 // O foco do Windows pode já estar em outra janela.
 bool belongs(IUIAutomation* api, ComPtr<IUIAutomationElement> element, HWND window) {
     ComPtr<IUIAutomationTreeWalker> walker;
@@ -73,6 +86,43 @@ bool belongs(IUIAutomation* api, ComPtr<IUIAutomationElement> element, HWND wind
         element = up;
     }
     return false;
+}
+std::wstring text_of(BSTR value) {
+    std::wstring text(value ? value : L"", SysStringLen(value));
+    SysFreeString(value);
+    return text;
+}
+// Chrome e os programas feitos com ele, e Firefox.
+bool web(IUIAutomationElement* element) {
+    BSTR name = nullptr;
+    if (FAILED(element->get_CurrentFrameworkId(&name))) return false;
+    const auto kind = text_of(name);
+    return kind == L"Chrome" || kind == L"Gecko";
+}
+
+// Papéis de uma lista que toma as teclas. Uma lista comum da página, como a de mensagens, tem outro papel.
+bool picks(CONTROLTYPEID type, const std::wstring& role) {
+    if (role.empty()) return type == UIA_MenuControlTypeId;
+    return role == L"listbox" || role == L"option" || role == L"menu";
+}
+bool overlaps(const RECT& a, const RECT& b) { return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom; }
+bool visible(const RECT& r) { return r.right - r.left > 8 && r.bottom - r.top > 8; }
+
+struct Popups { HWND window; DWORD process; RECT near_; bool found; };
+// Listas em janela própria, como as do próprio navegador. A ordem vai da frente para trás.
+BOOL CALLBACK popup(HWND window, LPARAM data) {
+    auto& at = *reinterpret_cast<Popups*>(data);
+    if (window == at.window) return FALSE;
+    DWORD process = 0;
+    GetWindowThreadProcessId(window, &process);
+    if (process != at.process || !IsWindowVisible(window)) return TRUE;
+    wchar_t type[64]{};
+    GetClassNameW(window, type, ARRAYSIZE(type));
+    // Uma dica não toma teclas. O indicador é do Windows.
+    if (!_wcsicmp(type, L"tooltips_class32") || !_wcsnicmp(type, L"UAC", 3)) return TRUE;
+    RECT box{};
+    if (GetWindowRect(window, &box) && visible(box) && overlaps(box, at.near_)) at.found = true;
+    return !at.found;
 }
 } // namespace
 
@@ -175,5 +225,132 @@ Seen look(IUIAutomation* api, HWND window, HWND focus, const std::vector<int>& k
     seen.editable = (has_text || has_value) && !fixed && !seen.id.empty() && !brittle(focus);
     seen.element = std::move(element);
     return seen;
+}
+
+Site page_of(IUIAutomation* api, IUIAutomationElement* element) {
+    // Fora de um navegador, o valor de um documento é o texto da pessoa. Ali nada é perguntado.
+    if (!api || !element || !web(element)) return {};
+    ComPtr<IUIAutomationTreeWalker> walker;
+    ComPtr<IUIAutomationCacheRequest> only;
+    if (FAILED(api->get_ControlViewWalker(&walker)) || FAILED(api->CreateCacheRequest(&only)) || FAILED(only->AddProperty(UIA_ControlTypePropertyId))) return {{}, true};
+    std::vector<std::wstring> addresses;
+    ComPtr<IUIAutomationElement> at;
+    auto result = element->BuildUpdatedCache(only.Get(), &at);
+    while (SUCCEEDED(result) && at) {
+        CONTROLTYPEID type{};
+        if (FAILED(result = at->get_CachedControlType(&type))) break;
+        if (type == UIA_DocumentControlTypeId && web(at.Get())) {
+            ComPtr<IUIAutomationValuePattern> address;
+            BSTR value = nullptr;
+            if (FAILED(result = at->GetCurrentPatternAs(UIA_ValuePatternId, IID_PPV_ARGS(&address)))) break;
+            if (address && FAILED(result = address->get_CurrentValue(&value))) break;
+            // Um documento sem endereço pode ser uma caixa de texto com formatação.
+            if (auto text = text_of(value); !text.empty()) addresses.push_back(std::move(text));
+        }
+        ComPtr<IUIAutomationElement> up;
+        result = walker->GetParentElementBuildCache(at.Get(), only.Get(), &up);
+        at = up;
+    }
+    // Sem ver o caminho inteiro, um quadro de outro site poderia passar.
+    if (FAILED(result) || addresses.empty()) return {{}, true};
+    return site_of(addresses);
+}
+
+Listed listed(IUIAutomation* api, HWND window, const Seen& seen) {
+    if (!api || !seen.element) return Listed::unknown;
+    auto* field = seen.element.Get();
+    // O que o próprio campo diz.
+    ComPtr<IUIAutomationExpandCollapsePattern> fold;
+    ExpandCollapseState state{};
+    if (SUCCEEDED(field->GetCurrentPatternAs(UIA_ExpandCollapsePatternId, IID_PPV_ARGS(&fold))) && fold &&
+        SUCCEEDED(fold->get_CurrentExpandCollapseState(&state)) && (state == ExpandCollapseState_Expanded || state == ExpandCollapseState_PartiallyExpanded)) return Listed::yes;
+    if (BSTR text = nullptr; SUCCEEDED(field->get_CurrentAriaProperties(&text)) && text_of(text).find(L"expanded=true") != std::wstring::npos) return Listed::yes;
+    ComPtr<IUIAutomationElementArray> tied;
+    int count = 0;
+    if (SUCCEEDED(field->get_CurrentControllerFor(&tied)) && tied) tied->get_Length(&count);
+    for (int i = 0; i < count; ++i) {
+        ComPtr<IUIAutomationElement> list;
+        CONTROLTYPEID type{};
+        BSTR role = nullptr;
+        BOOL hidden = TRUE;
+        RECT box{};
+        if (SUCCEEDED(tied->GetElement(i, &list)) && list && SUCCEEDED(list->get_CurrentControlType(&type)) && SUCCEEDED(list->get_CurrentAriaRole(&role)) &&
+            picks(type, text_of(role)) && SUCCEEDED(list->get_CurrentIsOffscreen(&hidden)) && !hidden && SUCCEEDED(list->get_CurrentBoundingRectangle(&box)) && visible(box)) return Listed::yes;
+    }
+
+    // O que está em volta dele na tela.
+    RECT box{}, frame{};
+    if (FAILED(field->get_CurrentBoundingRectangle(&box)) || !GetWindowRect(window, &frame)) return Listed::unknown;
+    const auto scale = [dpi = static_cast<int>(GetDpiForWindow(window))](int size) { return MulDiv(size, dpi ? dpi : 96, 96); };
+    // Um campo longo rola, e só a parte dentro da janela aparece.
+    if (!IntersectRect(&box, &box, &frame)) return Listed::unknown;
+    Popups popups{window, 0, box, false};
+    // Uma barra de formatação pode ficar entre o texto e a lista.
+    InflateRect(&popups.near_, scale(8), scale(96));
+    GetWindowThreadProcessId(window, &popups.process);
+    EnumWindows(popup, reinterpret_cast<LPARAM>(&popups));
+    if (popups.found) return Listed::yes;
+    if (!web(field)) return Listed::no;
+
+    ComPtr<IUIAutomationCacheRequest> kinds;
+    ComPtr<IUIAutomationTreeWalker> walker;
+    if (FAILED(api->CreateCacheRequest(&kinds)) || FAILED(kinds->AddProperty(UIA_ControlTypePropertyId)) || FAILED(kinds->AddProperty(UIA_AriaRolePropertyId)) ||
+        FAILED(kinds->AddProperty(UIA_RuntimeIdPropertyId)) || FAILED(api->get_ControlViewWalker(&walker))) return Listed::unknown;
+    std::vector<LONG> rows;
+    for (const int away : {14, 44, 88}) rows.insert(rows.end(), {box.top - scale(away), box.bottom + scale(away)});
+    for (LONG y = box.top + scale(24); y < box.bottom && rows.size() < 12; y += scale(48)) rows.push_back(y);
+    bool covered = false, failed = false;
+    for (const auto y : rows) for (int column = 0; column < 5; ++column) {
+        const POINT at{box.left + scale(24 + 160 * column), y};
+        if (at.x >= box.right || !PtInRect(&frame, at)) continue;
+        const auto top = GetAncestor(WindowFromPoint(at), GA_ROOT);
+        if (top != window) {
+            // Perguntar à própria janela do Enuncy dependeria da thread dela.
+            covered = covered || top;
+            continue;
+        }
+        ComPtr<IUIAutomationElement> hit;
+        if (FAILED(api->ElementFromPointBuildCache(at, kinds.Get(), &hit)) || !hit) { failed = true; continue; }
+        // Um item pode ter uma foto e um nome dentro dele.
+        for (int up = 0; hit && up < 6; ++up) {
+            CONTROLTYPEID type{};
+            BSTR role = nullptr;
+            hit->get_CachedControlType(&type);
+            hit->get_CachedAriaRole(&role);
+            if (picks(type, text_of(role))) return Listed::yes;
+            if (type == UIA_DocumentControlTypeId || type == UIA_WindowControlTypeId || cached_identity(hit.Get()) == seen.id) break;
+            ComPtr<IUIAutomationElement> parent;
+            if (FAILED(walker->GetParentElementBuildCache(hit.Get(), kinds.Get(), &parent))) { failed = true; break; }
+            hit = parent;
+        }
+    }
+    if (failed) return Listed::unknown;
+    if (!covered) return Listed::no;
+
+    // A janela do Enuncy, ou outra, tapa parte da volta do campo. Resta procurar na página inteira.
+    ComPtr<IUIAutomationElement> page;
+    ComPtr<IUIAutomationCondition> either;
+    if (FAILED(api->ElementFromHandle(window, &page)) || !page) return Listed::unknown;
+    for (const auto* role : {L"listbox", L"menu"}) {
+        ComPtr<IUIAutomationCondition> is, both;
+        VARIANT value;
+        value.vt = VT_BSTR;
+        value.bstrVal = SysAllocString(role);
+        const auto made = api->CreatePropertyCondition(UIA_AriaRolePropertyId, value, &is);
+        SysFreeString(value.bstrVal);
+        if (FAILED(made)) return Listed::unknown;
+        if (!either) either = is;
+        else if (SUCCEEDED(api->CreateOrCondition(either.Get(), is.Get(), &both))) either = both;
+        else return Listed::unknown;
+    }
+    ComPtr<IUIAutomationElementArray> all;
+    count = 0;
+    if (FAILED(page->FindAll(TreeScope_Descendants, either.Get(), &all)) || !all || FAILED(all->get_Length(&count))) return Listed::unknown;
+    for (int i = 0; i < count; ++i) {
+        ComPtr<IUIAutomationElement> list;
+        RECT where{};
+        if (SUCCEEDED(all->GetElement(i, &list)) && list && SUCCEEDED(list->get_CurrentBoundingRectangle(&where)) && visible(where) && overlaps(where, popups.near_)) return Listed::yes;
+    }
+    return Listed::no;
 }
 } // namespace enuncy::field

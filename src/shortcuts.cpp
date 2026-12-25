@@ -611,7 +611,7 @@ void Shortcuts::conclude() {
         return;
     }
     gone();
-    conclusion_ = Conclusion{receipt, order.serial, closed(), order.text, delivery_->undoable(order.serial), ordered_chosen_};
+    conclusion_ = Conclusion{receipt, order.serial, closed(), order.text, delivery_->undoable(order.serial), ordered_chosen_, order.pledge.key};
 }
 
 void Shortcuts::refuse(const Receipt& receipt) {

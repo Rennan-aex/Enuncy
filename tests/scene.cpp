@@ -259,7 +259,7 @@ struct Script : Target {
     std::optional<Reply> ready;
     void ask(Step step, Order order) override {
         Reply reply{order.number, step, says[step]};
-        reply.intact = (step == Step::write || step == Step::undo) && reply.barrier != Barrier::none && intact;
+        reply.intact = (step == Step::write || step == Step::undo || step == Step::send) && reply.barrier != Barrier::none && intact;
         if (step == Step::write && !reply.intact) ++written;
         if (step == Step::verify && seen) reply.found = order.text;
         ready = std::move(reply);
@@ -619,6 +619,127 @@ int profiles() {
     CHECK(scene.mood == Mood::paused && !scene.card && scene.text == L"outra frase" && scene.act == Act::copy);
     return 0;
 }
+
+// O envio na tela: só aparece quando vale ali, diz a tecla, e a nota não promete que a mensagem chegou.
+int sending() {
+    const auto send = [](SendKey key = SendKey::enter) { return Wish{Act::send, key}; };
+    const auto aim_at = [&](const wchar_t* program, Site site) {
+        Aim aim{L"Navegador", true, true};
+        aim.program = program;
+        aim.site = std::move(site);
+        aim.wanted = aim.kept = send();
+        return aim;
+    };
+    const Site known{L"exemplo.com", false}, vague{{}, true};
+    CHECK(planned(aim_at(L"chrome", known), L"a") == Act::send && planned(aim_at(L"slack", {}), L"a") == Act::send && planned(aim_at(L"slack", known), L"a") == Act::send);
+    CHECK(planned(aim_at(L"chrome", {}), L"a") == Act::insert && planned(aim_at(L"chrome", vague), L"a") == Act::insert && planned(aim_at(L"slack", vague), L"a") == Act::insert);
+    // Repetir, antes da primeira consulta ou em um terminal, nunca envia.
+    auto aim = aim_at(L"chrome", known);
+    CHECK(planned(aim, L"a", true) == Act::insert);
+    aim.checked = false;
+    CHECK(planned(aim, L"a") == Act::insert);
+    aim.checked = aim.terminal = true;
+    CHECK(planned(aim, L"a") == Act::insert && planned(aim, L"a\nb") == Act::copy && unsendable(aim) == std::wstring(L"Este programa não deixa conferir o texto"));
+    aim.terminal = false;
+    aim.barrier = Barrier::secret;
+    CHECK(planned(aim, L"a") == Act::copy && !unsendable(aim));
+    CHECK(unsendable(aim_at(L"chrome", {})) == std::wstring(L"O site não foi identificado") && unsendable(aim_at(L"slack", vague)) && !unsendable(aim_at(L"slack", {})));
+    CHECK(place_of(aim) == L"exemplo.com" && place_of(aim_at(L"chrome", vague)) == L"Navegador");
+
+    Script target;
+    Shortcuts input({bind_key, release_key}, roomy);
+    Composer composer;
+    aim = aim_at(L"chrome", known);
+    composer.place = [&](Id) { return aim; };
+    input.use_drafts(true);
+    input.use_target(target);
+    input.enable(nullptr, {});
+    Id now = 100;
+    Scene scene;
+    auto hold = Barrier::none;
+    const auto look = [&] {
+        scene = composer.compose(input);
+        input.deliver(scene.act, false, {aim.wanted.key, aim.site.name, hold});
+        return scene = composer.compose(input);
+    };
+    const auto press = [&](Action action) { input.execute(action, 42, now = (std::max)(now + 1, Id(GetTickCount64()))); look(); };
+    const auto settle = [&] { for (int i = 0; i < 20; ++i) { input.poll(42); look(); } };
+    const auto begin = [&](std::wstring_view text) {
+        press(Action::start);
+        press(Action::pause);
+        const bool put = input.replace({0, input.draft().document.text().size()}, text, false);
+        look();
+        return put;
+    };
+    CHECK(begin(L"uma frase") && scene.act == Act::send && scene.hint == L"Insere e aperta Enter" && !scene.warning);
+    aim.wanted = aim.kept = send(SendKey::ctrl_enter);
+    CHECK(look().hint == L"Insere e aperta Ctrl + Enter");
+    aim.wanted = aim.kept = send(SendKey::alt_enter);
+    CHECK(look().hint == L"Insere e aperta Alt + Enter");
+    aim.longest = 3;
+    CHECK(look().hint == L"Texto longo. Pode não enviar" && scene.warning && scene.act == Act::send);
+    aim.longest = 0;
+    // A escolha é enviar e o campo não deixa. A dica avisa antes, e o botão já é o de inserir.
+    aim.site = vague;
+    CHECK(look().act == Act::insert && scene.warning && scene.hint == L"Site não identificado. Não vai enviar");
+    aim.site = known;
+    aim.terminal = true;
+    CHECK(look().act == Act::insert && scene.warning && scene.hint == L"Terminal. Não vai enviar");
+    aim.terminal = false;
+    press(Action::pause);
+    CHECK(scene.mood == Mood::recording && scene.hint == L"Mouse 5 insere e envia" && scene.act == Act::send);
+    press(Action::pause);
+    const auto deliver = [&](std::string_view what = {}) {
+        (void)what;
+        press(Action::confirm);
+        settle();
+    };
+    const auto note = [&](Glyph glyph, const wchar_t* title, const wchar_t* detail, const wchar_t* brief, bool attention) {
+        const auto& n = scene.note;
+        const bool ok = scene.rest && n && n->glyph == glyph && n->title == title && n->detail == detail && n->brief == brief && n->button.empty() && n->attention == attention;
+        if (!ok && n) std::fprintf(stderr, "nota: %ls | %ls | %ls\n", n->title.c_str(), n->detail.c_str(), n->brief.c_str());
+        return ok;
+    };
+    CHECK(input.replace({0, input.draft().document.text().size()}, L"uma frase", false));
+    look();
+    deliver();
+    CHECK(note(Glyph::plane, L"Inserido e Alt + Enter enviado", L"2 palavras no exemplo.com. Confira se a mensagem saiu", L"Inserido e enviado", false));
+    // Reaberto, o mesmo texto só pode ser inserido de novo.
+    CHECK(input.reopen() && look().act == Act::insert && scene.again && scene.hint == L"Já inserido antes");
+    press(Action::cancel);
+    aim.wanted = aim.kept = send();
+    for (const auto& [step, barrier, detail] : {std::tuple{Step::recheck, Barrier::changed, L"O campo mudou antes do Enter. Envie você"}, {Step::recheck, Barrier::list, L"Há uma lista de sugestões aberta. Envie você"},
+            {Step::recheck, Barrier::site, L"Não deu para confirmar o site. Envie você"}, {Step::recheck, Barrier::edited, L"O texto no campo mudou. Envie você"}, {Step::recheck, Barrier::held, L"Houve uma tecla ou um clique. Envie você"},
+            {Step::recheck, Barrier::closed, L"O programa foi fechado antes do envio"}, {Step::recheck, Barrier::unresponsive, L"O programa não respondeu a tempo. Envie você"},
+            {Step::recheck, Barrier::unsupported, L"O programa não deixou conferir o campo. Envie você"}, {Step::send, Barrier::changed, L"O campo mudou antes do Enter. Envie você"}}) {
+        CHECK(begin(L"uma frase"));
+        target.says = {{step, barrier}};
+        target.intact = true;
+        deliver();
+        CHECK(note(Glyph::warn, L"Inserido, mas não enviado", detail, L"Inserido, não enviado", true));
+        target.says.clear();
+    }
+    // Confirmado sem ter visto a ação, só insere.
+    CHECK(begin(L"uma frase"));
+    hold = Barrier::unseen;
+    look();
+    deliver();
+    CHECK(note(Glyph::warn, L"Inserido, mas não enviado", L"A ação mudou logo antes do Mouse 5. Envie você", L"Inserido, não enviado", true));
+    hold = Barrier::none;
+    // A tecla saiu e ninguém respondeu.
+    CHECK(begin(L"uma frase"));
+    target.says = {{Step::send, Barrier::unresponsive}};
+    target.intact = false;
+    deliver();
+    CHECK(note(Glyph::eye, L"Enter sem confirmação", L"O texto entrou. Olhe o exemplo.com antes de enviar de novo", L"Envio sem confirmação", true));
+    target.says.clear();
+    // Sem conferir, nada foi enviado, e a nota diz.
+    CHECK(begin(L"uma frase"));
+    target.seen = false;
+    deliver();
+    CHECK(scene.note && scene.note->title.starts_with(L"Não conferido") && scene.note->detail == L"O texto pode ter entrado. Nada foi enviado" && scene.note->button == L"Reabrir");
+    return 0;
+}
 } // namespace
 
 int main(int argc, char** argv) {
@@ -627,5 +748,5 @@ int main(int argc, char** argv) {
     std::set_terminate([] { try { throw; } catch (const std::exception& e) { std::fprintf(stderr, "exceção: %s\n", e.what()); } catch (...) {} std::_Exit(3); });
     if (argc != 2) return 1;
     const std::string_view scenario = argv[1];
-    return scenario == "words" ? words() : scenario == "places" ? places() : scenario == "flow" ? flow() : scenario == "errors" ? errors() : scenario == "limit" ? limit() : scenario == "delivery" ? delivery() : scenario == "profiles" ? profiles() : 1;
+    return scenario == "words" ? words() : scenario == "places" ? places() : scenario == "flow" ? flow() : scenario == "errors" ? errors() : scenario == "limit" ? limit() : scenario == "delivery" ? delivery() : scenario == "profiles" ? profiles() : scenario == "sending" ? sending() : 1;
 }
