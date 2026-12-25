@@ -625,6 +625,56 @@ bool rules() {
     return true;
 }
 
+// Os comandos de voz pelo programa inteiro: desligados por padrão, ligados pela janela, lembrados, e com a lista que a pessoa pode trocar.
+bool voice() {
+    SetEnvironmentVariableW(L"ENUNCY_FAKE", L"voice");
+    const std::wstring said = L"Comprei arroz. Nova linha. Comprei feijão.", obeyed = L"Comprei arroz.\nComprei feijão.";
+    const auto file = folder->root / L"editor.json", list = folder->root / L"commands.json";
+    const auto shown = [](const std::wstring& text) {
+        return until([&] { const auto now = scene(); return now.editable && now.provisional.empty() && now.text.substr(0, now.text.find_last_not_of(L' ') + 1) == text; });
+    };
+    const auto turn = [](LPARAM late = 0) { PostMessageW(tray, WM_APP + 3, static_cast<WPARAM>(Command::voice), scene().generation - late); };
+    CHECK(dictate());
+    CHECK(!scene().voice && scene().tools[6]);
+    press(pause);
+    CHECK(paused() && shown(said) && !scene().heard && !fs::exists(file) && !fs::exists(list));
+    turn(1);
+    CHECK(quiet() && !scene().voice);
+    // Uma lista com defeito não liga nada, e continua como a pessoa a deixou.
+    const std::string bad = R"({"version":1,"commands":{"nova linha":"line","Nova linha":"undo"}})";
+    std::ofstream(list, std::ios::binary) << bad;
+    turn();
+    CHECK(quiet() && !scene().voice && !fs::exists(file));
+    fs::remove(list);
+    turn();
+    CHECK(until([] { return scene().voice; }) && until([&] { return LookFile(file).current().voice; }) && shown(said));
+    press(cancel);
+    CHECK(until([] { return shows(L"| Repouso |"); }));
+
+    CHECK(dictate());
+    press(pause);
+    CHECK(paused() && shown(obeyed) && scene().heard && scene().heard->title == L"Nova linha" && !confirmations && transcript().starts_with(said));
+    PostMessageW(tray, WM_APP + 3, static_cast<WPARAM>(Command::undo), scene().generation);
+    CHECK(shown(said));
+    // A lista nova vale ao ligar de novo.
+    turn();
+    CHECK(until([] { return !scene().voice; }) && until([&] { return !LookFile(file).current().voice; }));
+    std::ofstream(list, std::ios::binary) << R"({"version":1,"commands":{"comprei feijão":"item"}})";
+    turn();
+    CHECK(until([] { return scene().voice; }));
+    press(cancel);
+    CHECK(until([] { return shows(L"| Repouso |"); }) && dictate());
+    press(pause);
+    CHECK(paused() && shown(L"Comprei arroz. Nova linha.\n-") && scene().heard->title == L"Novo item");
+    press(cancel);
+    CHECK(until([] { return shows(L"| Repouso |"); }) && !confirmations && !typed);
+    // Só a escolha vai para o disco.
+    std::ifstream saved(file);
+    const std::string content(std::istreambuf_iterator<char>(saved), {});
+    CHECK(content.find("arroz") == content.npos && content.size() < 200);
+    return true;
+}
+
 // O destino pelo programa inteiro, com a janela de outro processo.
 struct Outside {
     PROCESS_INFORMATION info{};
@@ -1296,6 +1346,7 @@ bool drive() {
     if (scenario == "drafts") return drafts();
     if (scenario == "look") return look();
     if (scenario == "rules") return rules();
+    if (scenario == "voice") return voice();
     if (scenario == "review") return review();
     if (scenario == "isolation") return isolation();
     if (scenario == "destination") return destination();
@@ -1331,6 +1382,7 @@ int main(int argc, char** argv) {
     }
     shell.look = engine.root / L"editor.json";
     shell.profiles = engine.root / L"profiles.json";
+    shell.phrases = engine.root / L"commands.json";
     if (scenario == "profiles_broken") std::ofstream(shell.profiles, std::ios::binary) << R"({"version":1,"programs":{"destination_tests":"send"}})";
     shell.staged = stage;
     // Na tela, só o teclado e a área de transferência da inserção são de verdade. Copiar a pedido continua de lado.

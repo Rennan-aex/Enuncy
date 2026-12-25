@@ -241,6 +241,11 @@ void Document::release(std::uint64_t slot) {
     std::erase_if(slots_, [&](const Slot& s) { return s.id == slot; });
 }
 
+void Document::collapse(std::uint64_t slot) {
+    if (const auto it = find(slot); it != slots_.end()) it->range.begin = it->range.end;
+    arrange(slots_);
+}
+
 bool Document::fill(std::uint64_t slot, std::wstring_view text) {
     const auto it = find(slot);
     auto next = normalized(text);
@@ -332,6 +337,20 @@ bool Document::revise(const std::vector<Revision>& list) {
     };
     const Range selection{moved(selection_.begin), moved(selection_.end)};
     commit(whole, std::move(text), std::move(voice), selection, std::move(slots), std::move(added));
+    return true;
+}
+
+bool Document::command(Range range, std::wstring_view text, std::optional<Range> selection) {
+    auto next = normalized(text);
+    if (!next || !valid(range) || range.empty() || (selection && selection->end > text_.size() - (range.end - range.begin) + next->size())) return false;
+    auto slots = slots_;
+    for (auto& slot : slots) {
+        if (touches(slot.range, range)) return false;
+        slot.range = anchored(slot.range, range, next->size());
+    }
+    const auto place = selection.value_or(kept(selection_, range, next->size()));
+    std::string voice(next->size(), voiced(range) ? '\1' : '\0');
+    commit(range, std::move(*next), std::move(voice), place, std::move(slots));
     return true;
 }
 

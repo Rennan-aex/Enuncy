@@ -250,6 +250,21 @@ std::size_t count_words(std::wstring_view text) {
     return count;
 }
 
+Note heard_note(const std::vector<Say>& said) {
+    if (said.size() == 1) return {Glyph::voice, say_name(said.front()), L"Comando de voz reconhecido", L""};
+    // Os nomes na ordem da fala, cada um uma vez.
+    std::vector<Say> once;
+    for (const auto say : said) if (std::ranges::find(once, say) == once.end()) once.push_back(say);
+    std::wstring names;
+    for (std::size_t i = 0; i < once.size() && i < 3; ++i) {
+        std::wstring name = say_name(once[i]);
+        if (i) name[0] = static_cast<wchar_t>(std::towlower(name[0]));
+        names += (!i ? L"" : i + 1 == once.size() ? L" e " : L", ") + name;
+    }
+    if (once.size() > 3) names += L" e mais " + std::to_wstring(once.size() - 3);
+    return {Glyph::voice, names, std::to_wstring(said.size()) + L" comandos de voz reconhecidos", L""};
+}
+
 Scene opening_scene() {
     Scene scene;
     scene.mood = Mood::opening;
@@ -400,6 +415,12 @@ Scene Composer::compose(Shortcuts& input) {
         scene.marks.push_back({to_scene(scene.insets, h.range), h.attention, h.id, h.reason, h.original, h.suggestion, h.restored});
     scene.review = input.rules().value_or(false);
     scene.tools[0] = input.rules().has_value();
+    scene.voice = input.commands().value_or(false);
+    scene.tools[6] = input.commands().has_value();
+    if (const auto& echo = draft.echo; echo.number) {
+        scene.echo = echo.number;
+        scene.heard = heard_note(echo.list);
+    }
     scene.tools[1] = scene.editable && draft.document.can_undo();
     scene.tools[2] = scene.editable && draft.document.can_redo();
     scene.tools[3] = !std::all_of(document.begin(), document.end(), space);

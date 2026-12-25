@@ -1,0 +1,112 @@
+quer	Comprei arroz. Nova linha. Comprei feijão.	Comprei arroz.\nComprei feijão.	line
+quer	Primeira parte pronta. Novo parágrafo. Agora a segunda.	Primeira parte pronta.\n\nAgora a segunda.	paragraph
+quer	Nova linha. Comprei pão.	\nComprei pão.	line
+quer	Comprei pão. Nova linha.	Comprei pão.\n	line
+quer	Nova linha.	\n	line
+quer	nova linha	\n	line
+quer	NOVA LINHA!	\n	line
+quer	Novo parágrafo	\n\n	paragraph
+quer	Novo paragrafo.	\n\n	paragraph
+quer	Novo item.	- 	item
+quer	Comprei arroz, nova linha, comprei feijão.	Comprei arroz\ncomprei feijão.	line
+quer	Arroz, nova linha, feijão, nova linha, macarrão.	Arroz\nfeijão\nmacarrão.	line,line
+quer	Olá, Caio, novo parágrafo, segue o relatório.	Olá, Caio\n\nsegue o relatório.	paragraph
+quer	Título da ata. Novo parágrafo, a reunião começou às dez.	Título da ata.\n\na reunião começou às dez.	paragraph
+quer	Obrigado, nova linha. Abraços.	Obrigado\nAbraços.	line
+quer	Primeiro ponto; nova linha; segundo ponto.	Primeiro ponto;\nsegundo ponto.	line
+quer	Comprei arroz… Nova linha… Comprei feijão.	Comprei arroz…\nComprei feijão.	line
+quer	Comprei arroz... Nova linha... Comprei feijão.	Comprei arroz...\nComprei feijão.	line
+quer	Fim do texto. Nova linha. Nova linha. Assinado, Bia.	Fim do texto.\n\nAssinado, Bia.	line,line
+quer	Tudo certo? Nova linha. Sim! Novo parágrafo. Até logo.	Tudo certo?\nSim!\n\nAté logo.	line,paragraph
+quer	Reunião às 10h. Novo parágrafo. Levar o relatório de 2025.	Reunião às 10h.\n\nLevar o relatório de 2025.	paragraph
+quer	O custo é de 3,50. Nova linha. O prazo é curto.	O custo é de 3,50.\nO prazo é curto.	line
+quer	Ele disse, abre aspas, vou amanhã, fecha aspas, e saiu.	Ele disse "vou amanhã" e saiu.	open,close
+quer	Ele disse: abre aspas. Vou amanhã. Fecha aspas.	Ele disse: "Vou amanhã."	open,close
+quer	Ele disse. Abre aspas. Vou amanhã. Fecha aspas. Depois saiu.	Ele disse. "Vou amanhã." Depois saiu.	open,close
+quer	Abre aspas. Bom dia. Fecha aspas.	"Bom dia."	open,close
+quer	O botão, abre aspas, Salvar, fecha aspas, sumiu.	O botão "Salvar" sumiu.	open,close
+quer	O nome é, abre aspas, Casa Azul, fecha aspas.	O nome é "Casa Azul".	open,close
+quer	Ela perguntou: abre aspas. Você vem? Fecha aspas. Eu disse que sim.	Ela perguntou: "Você vem?" Eu disse que sim.	open,close
+quer	Abre aspas.	"	open
+quer	Abre aspas. Citação longa que continua depois.	"Citação longa que continua depois.	open
+quer	Novo item. Arroz. Novo item. Feijão.	- Arroz.\n- Feijão.	item,item
+quer	Lista de compras: novo item, arroz, novo item, feijão.	Lista de compras:\n- arroz\n- feijão.	item,item
+quer	Lista de compras. Novo item. Arroz. Novo item. Feijão.	Lista de compras.\n- Arroz.\n- Feijão.	item,item
+quer	Assunto: obra. Novo parágrafo. Novo item. Cimento. Novo item. Areia. Novo parágrafo. Prazo de dez dias.	Assunto: obra.\n\n- Cimento.\n- Areia.\n\nPrazo de dez dias.	paragraph,item,item,paragraph
+quer	Apagar frase.	*	erase
+quer	apagar frase	*	erase
+quer	Apagar frase!	*	erase
+quer	Desfazer.	*	undo
+quer	Desfazer	*	undo
+quer	Selecionar tudo.	*	all
+quer	Selecionar tudo...	*	all
+quer	Literalmente nova linha.	Nova linha.	-
+quer	Literalmente, novo parágrafo.	Novo parágrafo.	-
+quer	Escreva no manual. Literalmente nova linha. Depois salve.	Escreva no manual. Nova linha. Depois salve.	-
+quer	Literalmente desfazer.	Desfazer.	-
+quer	Literalmente apagar frase.	Apagar frase.	-
+quer	Dica do dia. Nova linha. Literalmente novo item. Fim.	Dica do dia.\nNovo item. Fim.	line
+quer	Comprei arroz nova linha comprei feijão.	Comprei arroz\ncomprei feijão.	line
+quer	Comprei arroz. Nova linha comprei feijão.	Comprei arroz.\ncomprei feijão.	line
+quer	Comprei arroz nova linha.	Comprei arroz\n	line
+quer	Ele disse abre aspas vou amanhã fecha aspas e saiu.	Ele disse "vou amanhã" e saiu.	open,close
+quer	Arroz, novo item feijão.	Arroz\n- feijão.	item
+quer	Por favor, apagar frase.	*	erase
+comum	Comprei uma nova linha de produtos.	=	-
+comum	A nova linha chega em março.	=	-
+comum	A nova linha, segundo a loja, chega em março.	=	-
+comum	Lançaram a nova linha.	=	-
+comum	Lançaram, enfim, a nova linha.	=	-
+comum	Nova linha de ônibus começa hoje.	=	-
+comum	Hoje cedo. Nova linha de ônibus. Vai até o centro.	=	-
+comum	Vocês viram? Nova linha? Que bom.	=	-
+comum	Nova linha?	=	-
+comum	O metrô terá nova linha, nova estação e novo horário.	=	-
+comum	O pedido tem nova cor, nova linha, novo preço.	=	-
+comum	A coleção traz tecido, nova linha, botões e zíper.	=	-
+comum	A marca promete preço, prazo, nova linha.	=	-
+comum	Teremos três coisas: nova linha, nova loja e novo site.	=	-
+comum	Eles anunciaram o de sempre: nova linha.	=	-
+comum	A diretora anunciou, nova linha a caminho.	=	-
+comum	Novas linhas. Novos itens. Tudo pronto.	=	-
+comum	Linha nova. Vida nova.	=	-
+comum	Escreva um novo parágrafo sobre o prazo.	=	-
+comum	O novo parágrafo, que eu fiz ontem, ficou bom.	=	-
+comum	Esse é o novo parágrafo.	=	-
+comum	Novo parágrafo ficou ótimo.	=	-
+comum	Falta revisar: introdução, novo parágrafo, conclusão.	=	-
+comum	Cada ideia pede novo parágrafo, sempre.	=	-
+comum	Quem abre aspas, fecha aspas.	=	-
+comum	Ele abre aspas e não fecha.	=	-
+comum	Você abre aspas, escreve e fecha aspas.	=	-
+comum	Quando o autor abre aspas, é citação.	=	-
+comum	Ela só fecha aspas no fim.	=	-
+comum	Abre aspas com os dedos quando fala.	=	-
+comum	Ele literalmente abre aspas com os dedos.	=	-
+comum	Adicione um novo item na lista.	=	-
+comum	Chegou um novo item.	=	-
+comum	Novo item na loja.	=	-
+comum	O carrinho tem um novo item, confira.	=	-
+comum	Os temas são preço, prazo, novo item, garantia.	=	-
+comum	Corrigi frase por frase, sem apagar frase nenhuma.	=	-
+comum	Vou apagar frase repetida.	=	-
+comum	Apagar frase por frase cansa.	=	-
+comum	É preciso desfazer o nó.	=	-
+comum	Quero desfazer.	=	-
+comum	Não dá para desfazer, infelizmente.	=	-
+comum	Desfazer a mala cansa.	=	-
+comum	Desfazer, refazer e salvar são botões.	=	-
+comum	Cortar. Copiar. Desfazer. Colar.	=	-
+comum	Desfazer tudo.	=	-
+comum	Selecionar tudo demora.	=	-
+comum	Clique em selecionar tudo.	=	-
+comum	Selecionar tudo, copiar e colar.	=	-
+comum	Depois disso, selecionar tudo.	=	-
+comum	Foi literalmente uma nova linha.	=	-
+comum	Literalmente nova linha de montagem.	=	-
+comum	O botão "Nova linha" sumiu.	=	-
+comum	A opção "Desfazer" sumiu.	=	-
+comum	O menu mostra (nova linha) no fim.	=	-
+comum	Ele disse "novo parágrafo". Eu ri.	=	-
+comum	Renova linha. Renovo item.	=	-
+comum	A linha nova-linha não existe.	=	-

@@ -62,6 +62,8 @@ public:
     std::optional<Range> reserved(std::uint64_t slot) const;
     void reopen(std::uint64_t slot);
     void release(std::uint64_t slot);
+    // O ditado deixa de substituir a seleção e entra depois dela.
+    void collapse(std::uint64_t slot);
     // Falso se nada entrou. Texto vazio conserva o lugar e a seleção.
     bool fill(std::uint64_t slot, std::wstring_view text);
 
@@ -71,6 +73,10 @@ public:
     // Aplica tudo em um só passo de desfazer. Recusa por inteiro se algo for inválido, estiver fora de ordem
     // se tocar em um destaque ou se houver ditado pendente entre a primeira e a última mudança.
     bool revise(const std::vector<Revision>& list);
+    // Um comando de voz sobre as palavras que acabaram de entrar, em um só passo de desfazer, que as devolve.
+    // O cursor da pessoa fica onde estava, a não ser que selection diga outro lugar no texto novo.
+    // Falso se houver ditado pendente dentro do trecho.
+    bool command(Range range, std::wstring_view text, std::optional<Range> selection = {});
     // Troca a versão que aparece, com o mesmo número. A segunda vez traz a sugestão de volta.
     bool restore(std::uint64_t highlight);
 

@@ -84,6 +84,7 @@ struct Desk {
         editor.ask = [this](Command command, unsigned) {
             asked.push_back(command);
             if (command == Command::rules) { input.use_rules(!*input.rules()); editor.review(*input.rules()); }
+            else if (command == Command::voice) { input.use_commands(*input.commands() ? std::nullopt : std::optional(Phrases::standard())); editor.voice(*input.commands()); }
             else if (command == Command::undo) input.undo();
             else if (command == Command::redo) input.redo();
             else if (command != Command::copy) press(command == Command::confirm ? Action::confirm : Action::pause);

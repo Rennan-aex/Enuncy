@@ -49,15 +49,61 @@ bool verify(std::string_view scenario, const Profile& profile, HKEY key) {
         look.review = true;
         CHECK(kept.save(look) && LookFile(file).current() == look && read_bytes(file).find(R"("review":true)") != std::string::npos);
         look.review = false;
+        // Os comandos de voz, do mesmo jeito.
+        CHECK(read_bytes(file).find("voice") == std::string::npos);
+        look.voice = true;
+        CHECK(kept.save(look) && LookFile(file).current() == look && read_bytes(file).find(R"("voice":true)") != std::string::npos);
+        look.review = true;
+        CHECK(kept.save(look) && LookFile(file).current() == look);
+        look.review = look.voice = false;
         // Um arquivo que não se entende fica como está, e a janela usa o padrão.
         for (const auto& bad : {""s, good.substr(0, good.size() / 2), good + "!", std::string(good).replace(11, 1, "2"),
-                                std::string(good).replace(good.find("dark"), 4, "azul"), std::string(good).insert(1, R"("unknown":0,)"), std::string(good).insert(1, R"("review":1,)")}) {
+                                std::string(good).replace(good.find("dark"), 4, "azul"), std::string(good).insert(1, R"("unknown":0,)"), std::string(good).insert(1, R"("review":1,)"), std::string(good).insert(1, R"("voice":1,)")}) {
             std::ofstream(file, std::ios::binary) << bad;
             LookFile guarded(file);
             CHECK(guarded.current() == Look{} && !guarded.save(look) && read_bytes(file) == bad);
         }
         LookFile memory;
         CHECK(memory.save(look) && memory.current() == look);
+        return true;
+    }
+    // Frases dos comandos de voz, em um arquivo que só a pessoa escreve.
+    if (scenario == "voice") {
+        const auto file = profile.directory / "commands.json";
+        auto flaw = Phrases::Flaw::empty;
+        const auto open = [&] { return read_phrases(file, flaw); };
+        auto list = open();
+        CHECK(list && flaw == Phrases::Flaw::none && list->all().size() == 8 && list->example() == L"novo parágrafo" && !fs::exists(file));
+        CHECK(read_phrases({}, flaw)->all() == list->all());
+        const auto write = [&](std::string_view text) { std::ofstream(file, std::ios::binary) << text; };
+        const auto full = R"({"version":1,"commands":{"nova linha":"line","novo parágrafo":"paragraph","abre aspas":"open","fecha aspas":"close","novo item":"item","apagar frase":"erase","desfazer":"undo","selecionar tudo":"all"}})"s;
+        for (const auto& text : {full, "\xEF\xBB\xBF" + full, full + "\r\n"}) {
+            write(text);
+            const auto same = open();
+            CHECK(same && same->all() == list->all() && read_bytes(file) == text);
+        }
+        // Só valem as frases do arquivo, e várias podem levar ao mesmo comando.
+        write(R"( { "version" : 1 , "commands" : { "Pula  Linha" : "line" , "próxima linha" : "line" } } )");
+        list = open();
+        CHECK(list && list->all().size() == 2 && list->all().at(L"pula linha") == Say::line && list->all().at(L"proxima linha") == Say::line && list->example() == L"Pula  Linha");
+        const auto refused = [&](std::string_view text, Phrases::Flaw why) {
+            write(text);
+            flaw = Phrases::Flaw::none;
+            return !open() && flaw == why && read_bytes(file) == text;
+        };
+        for (const auto* empty : {R"({"version":1,"commands":{"":"line"}})", R"({"version":1,"commands":{"   ":"line"}})", R"({"version":1,"commands":{"nova linha":"line","":"undo"}})"}) CHECK(refused(empty, Phrases::Flaw::empty));
+        // A mesma frase com outra maiúscula, outro acento ou outro espaço, mesmo para o mesmo comando.
+        for (const auto* again : {R"("nova linha":"line","nova linha":"undo")", R"("nova linha":"line","NOVA  linha":"line")", R"("novo parágrafo":"paragraph","novo paragrafo":"item")"})
+            CHECK(refused(R"({"version":1,"commands":{)"s + again + "}}", Phrases::Flaw::repeated));
+        for (const auto& bad : {""s, "{}"s, full + "!", full.substr(0, full.size() - 1), R"({"version":2,"commands":{"nova linha":"line"}})"s, R"({"version":1,"commands":{}})"s, R"({"version":1})"s,
+                                R"({"version":1,"commands":{"enviar":"send"}})"s, R"({"version":1,"commands":{"confirmar":"confirm"}})"s, R"({"version":1,"commands":{"nova linha":line}})"s, R"({"version":1,"commands":{"nova, linha":"line"}})"s,
+                                R"({"version":1,"commands":{"literalmente":"line"}})"s, R"({"version":1,"commands":{"nova \xC3":"line"}})"s, std::string(64 * 1024 + 1, ' ') + full}) CHECK(refused(bad, Phrases::Flaw::unreadable));
+        // Preso por outro programa, os comandos não ligam com uma lista adivinhada.
+        write(full);
+        const auto held = CreateFileW(file.c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+        CHECK(held != INVALID_HANDLE_VALUE && !open() && flaw == Phrases::Flaw::unreadable);
+        CloseHandle(held);
+        CHECK(open() && std::distance(fs::directory_iterator(profile.directory), {}) == 1);
         return true;
     }
     // Ação de cada programa, em arquivo próprio.

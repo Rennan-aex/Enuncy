@@ -158,6 +158,21 @@ int first(const fs::path& folder) {
 }
 
 // Demora entre o pedido de pausa e a volta do motor, com janela de seis segundos.
+// O que o motor escreve para cada áudio da pasta, um por linha. Só para voz sintética ou texto fictício.
+int texts(const fs::path& folder) {
+    use(L"");
+    std::vector<fs::path> list;
+    for (const auto& entry : fs::directory_iterator(folder)) if (entry.path().extension() == ".pcm") list.push_back(entry.path());
+    std::ranges::sort(list);
+    CHECK(!list.empty());
+    for (const auto& path : list) {
+        const auto result = run(load(path));
+        CHECK(result.failure == Failure::none);
+        std::printf("%s\t%s\n", path.stem().string().c_str(), trimmed(result.text).c_str());
+    }
+    return 0;
+}
+
 int interrupt(const fs::path& folder) {
     const auto audio = load(folder / "longo.pcm");
     CHECK(audio->size() > preview_window);
@@ -216,6 +231,7 @@ int wmain(int argc, wchar_t** argv) {
     CHECK(argc == 3);
     const std::wstring_view mode = argv[1];
     if (mode == L"first") return first(argv[2]);
+    if (mode == L"texts") return texts(argv[2]);
     if (mode == L"interrupt") return interrupt(argv[2]);
     return 1;
 }

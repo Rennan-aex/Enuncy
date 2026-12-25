@@ -183,6 +183,10 @@ std::optional<std::string> packed(std::wstring_view text) {
 constexpr Wish wish_list[]{Act::copy, Act::insert, {Act::send, SendKey::enter}, {Act::send, SendKey::ctrl_enter}, {Act::send, SendKey::alt_enter}};
 constexpr View wish_names[]{"\"copy\"", "\"insert\"", "\"send:enter\"", "\"send:ctrl+enter\"", "\"send:alt+enter\""};
 
+constexpr DWORD phrases_limit = 64 * 1024;
+// Na ordem de Say.
+constexpr View say_names[]{"\"line\"", "\"paragraph\"", "\"open\"", "\"close\"", "\"item\"", "\"erase\"", "\"undo\"", "\"all\""};
+
 constexpr View theme_names[]{"\"system\"", "\"light\"", "\"dark\""};
 
 std::optional<Look> decode_look(View input) {
@@ -205,7 +209,9 @@ std::optional<Look> decode_look(View input) {
     // Ausente nos arquivos anteriores e em quem nunca ligou.
     const bool review = fields.contains("review");
     if (review && !boolean(fields, "review", look.review)) return {};
-    if (fields.size() != (look.anchor ? 7u : 5u) + review) return {};
+    const bool voice = fields.contains("voice");
+    if (voice && !boolean(fields, "voice", look.voice)) return {};
+    if (fields.size() != (look.anchor ? 7u : 5u) + review + voice) return {};
     return look;
 }
 
@@ -214,6 +220,7 @@ std::string encode(const Look& look) {
         theme_names[static_cast<int>(look.theme)], look.compact, look.width, look.height);
     if (look.anchor) text += std::format(R"(,"x":{},"y":{})", (*look.anchor)[0], (*look.anchor)[1]);
     if (look.review) text += R"(,"review":true)";
+    if (look.voice) text += R"(,"voice":true)";
     return text + "}\n";
 }
 
@@ -256,6 +263,38 @@ bool set_startup(const Profile& profile, bool enable, bool& changed) {
     return status == ERROR_SUCCESS;
 }
 } // namespace
+
+std::optional<Phrases> read_phrases(const fs::path& path, Phrases::Flaw& flaw) {
+    flaw = Phrases::Flaw::none;
+    std::optional<std::string> bytes;
+    if (path.empty()) return Phrases::standard();
+    const bool open = read_file(path, bytes, phrases_limit);
+    if (open && !bytes) return Phrases::standard();
+    flaw = Phrases::Flaw::unreadable;
+    if (!open) return {};
+    View input = *bytes;
+    // A pessoa edita este arquivo, e alguns editores põem a marca do UTF-8 no começo.
+    if (input.starts_with("\xEF\xBB\xBF")) input.remove_prefix(3);
+    if (!take(input, '{') || token(input) != "\"version\"" || !take(input, ':') || token(input) != "1" || !take(input, ',') ||
+        token(input) != "\"commands\"" || !take(input, ':') || !take(input, '{')) return {};
+    Phrases phrases;
+    do {
+        const auto name = token(input);
+        if (name.size() < 2 || name.front() != '"' || !take(input, ':')) return {};
+        const auto say = std::ranges::find(say_names, token(input));
+        if (say == std::end(say_names)) return {};
+        const auto key = name.substr(1, name.size() - 2);
+        const auto phrase = unpacked(key);
+        if (!phrase && !key.empty()) return {};
+        if (const auto wrong = phrases.add(phrase.value_or(L""), static_cast<Say>(say - say_names)); wrong != Phrases::Flaw::none) {
+            flaw = wrong;
+            return {};
+        }
+    } while (take(input, ','));
+    if (!take(input, '}') || !take(input, '}') || !finished(input)) return {};
+    flaw = Phrases::Flaw::none;
+    return phrases;
+}
 
 Profile user_profile() {
     Profile profile{{}, LR"(Software\Microsoft\Windows\CurrentVersion\Run)"};

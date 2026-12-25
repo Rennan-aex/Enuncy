@@ -34,6 +34,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         if (review) enuncy::add_reviewer(shell.speech, reviewer);
         shell.look = enuncy::user_profile().directory / L"editor.json";
         shell.profiles = enuncy::user_profile().directory / L"profiles.json";
+        shell.phrases = enuncy::user_profile().directory / L"commands.json";
         return enuncy::run_host(shell);
     }
     if (shortcuts || capture) {

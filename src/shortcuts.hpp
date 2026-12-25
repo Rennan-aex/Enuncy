@@ -119,6 +119,16 @@ public:
     void use_rules(bool enabled) { rules_ = enabled; session_.use_rules(enabled); }
     // Vazio se não forem oferecidas.
     std::optional<bool> rules() const { return rules_; }
+    // Oferece os comandos de voz, ligados com estas frases ou desligados sem elas. Também só para o texto que ainda não chegou.
+    void use_commands(std::optional<Phrases> phrases) {
+        phrases_ = std::move(phrases);
+        offered_ = true;
+        session_.use_commands(phrases_);
+    }
+    // Vazio se não forem oferecidos.
+    std::optional<bool> commands() const { return offered_ ? std::optional(phrases_.has_value()) : std::nullopt; }
+    // Uma frase para ensinar na janela. A de parágrafo, se houver.
+    std::wstring example() const { return phrases_ ? phrases_->example() : std::wstring(); }
     // Edições da janela. Falso se o rascunho não aceita mudança agora, como durante a gravação.
     bool editable() const;
     bool replace(Range range, std::wstring_view text, bool typed) { return editable() && session_.replace(range, text, typed); }
@@ -210,8 +220,11 @@ public:
 
 private:
     void renew() {
+        const auto echoes = session_.echoes();
         session_ = Session(settings_.require_pause, review_, keep_);
+        session_.echoes(echoes);
         session_.use_rules(rules_.value_or(false));
+        session_.use_commands(phrases_);
         if (delivery_) session_.deliver(act_, pledge_);
     }
     // Trecho gravado cujo texto ainda não entrou no rascunho.
@@ -308,6 +321,8 @@ private:
     Id begin_ = 0;
     bool keep_ = false;
     std::optional<bool> rules_;
+    std::optional<Phrases> phrases_;
+    bool offered_ = false;
     Refusal refusal_ = Refusal::none;
     Keys keys_;
     HWND window_{};
