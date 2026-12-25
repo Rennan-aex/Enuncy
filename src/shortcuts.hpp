@@ -50,6 +50,8 @@ struct Conclusion {
     std::string text;
     // O texto ainda pode ser tirado do destino.
     bool undoable = false;
+    // A cópia foi escolha da pessoa, e não falta de opção.
+    bool chosen = false;
 };
 // Passar disto é defeito. Os prazos de cada passo são do destino.
 constexpr Id delivery_limit = 10000;
@@ -127,10 +129,12 @@ public:
         delivery_ = std::make_unique<Delivery>(session_, target, delivery_limit);
         session_.deliver(act_);
     }
-    // O que a próxima confirmação faz.
-    void deliver(Act act) { act_ = act; if (delivery_) session_.deliver(act); }
+    // O que a próxima confirmação faz, e se foi a pessoa que escolheu.
+    void deliver(Act act, bool chosen = false) { act_ = act; chosen_ = chosen; if (delivery_) session_.deliver(act); }
     // O rascunho não muda enquanto isto for verdade.
     bool delivering() const { return session_.order().has_value(); }
+    // A pessoa já confirmou, e o texto ainda não terminou de sair daqui.
+    bool confirming() const { return confirm_ || delivering() || session_.current().phase == Phase::pending; }
     // Vale até o próximo ditado.
     const std::optional<Conclusion>& conclusion() const { return conclusion_; }
     // O destino recusou o texto deste ditado.
@@ -305,6 +309,7 @@ private:
     std::unique_ptr<Delivery> delivery_;
     Act act_ = Act::insert;
     std::optional<Order> ordered_;
+    bool chosen_ = false, ordered_chosen_ = false;
     std::optional<Conclusion> conclusion_;
     std::array<UINT, 4> registered_{};
     unsigned generation_ = 0, confirmations_ = 0;

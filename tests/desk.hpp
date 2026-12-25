@@ -166,6 +166,15 @@ struct Desk {
         for (const auto c : text) PostMessageW(editor.window(), WM_CHAR, c, 1);
         pump();
     }
+    // Alt com uma letra, com o Alt junto: é ao soltar que o Windows abriria o menu da janela e tomaria as próximas teclas.
+    void chord(WORD code) {
+        const auto scan = [](WORD key) { return static_cast<LPARAM>(MapVirtualKeyW(key, MAPVK_VK_TO_VSC)) << 16; };
+        PostMessageW(editor.window(), WM_SYSKEYDOWN, VK_MENU, 1 | scan(VK_MENU) | 1 << 29);
+        PostMessageW(editor.window(), WM_SYSKEYDOWN, code, 1 | scan(code) | 1 << 29);
+        PostMessageW(editor.window(), WM_SYSKEYUP, code, 1 | scan(code) | 1 << 29 | 0xC0000000);
+        PostMessageW(editor.window(), WM_KEYUP, VK_MENU, 1 | scan(VK_MENU) | 0xC0000000);
+        pump();
+    }
     // Uma tecla de verdade, traduzida pelo Windows no mapa em uso.
     void key(WORD code, bool shift = false, bool control = false, bool alt = false) {
         BYTE state[256]{};
@@ -184,7 +193,7 @@ struct Desk {
 };
 
 // O que um leitor de tela recebe da janela, por um cliente de verdade em outra thread. press aciona o botão com esse nome.
-struct Seen { std::wstring name; int type = 0; bool enabled = false, focus = false, invoke = false; };
+struct Seen { std::wstring name; int type = 0; bool enabled = false, focus = false, invoke = false; int chosen = -1, open = -1; };
 inline std::vector<Seen> read(HWND window, const wchar_t* press) {
     const auto desktop = GetThreadDesktop(GetCurrentThreadId());
     std::vector<Seen> list;
@@ -211,6 +220,13 @@ inline std::vector<Seen> read(HWND window, const wchar_t* press) {
                     at->get_CurrentHasKeyboardFocus(&focused);
                     ComPtr<IUIAutomationInvokePattern> invoke;
                     at->GetCurrentPatternAs(UIA_InvokePatternId, IID_PPV_ARGS(&invoke));
+                    // Só em uma opção e em um botão que abre algo. Negativo nos outros.
+                    ComPtr<IUIAutomationSelectionItemPattern> option;
+                    ComPtr<IUIAutomationExpandCollapsePattern> fold;
+                    BOOL chosen = FALSE;
+                    ExpandCollapseState state{};
+                    if (SUCCEEDED(at->GetCurrentPatternAs(UIA_SelectionItemPatternId, IID_PPV_ARGS(&option))) && option && SUCCEEDED(option->get_CurrentIsSelected(&chosen))) seen.chosen = chosen;
+                    if (SUCCEEDED(at->GetCurrentPatternAs(UIA_ExpandCollapsePatternId, IID_PPV_ARGS(&fold))) && fold && SUCCEEDED(fold->get_CurrentExpandCollapseState(&state))) seen.open = state;
                     seen.enabled = enabled != FALSE;
                     seen.focus = focused != FALSE;
                     seen.invoke = invoke != nullptr;
@@ -225,7 +241,8 @@ inline std::vector<Seen> read(HWND window, const wchar_t* press) {
         CoUninitialize();
         done = true;
     });
-    while (!done) { pump(); Sleep(1); }
+    // Cada pergunta do cliente chega como mensagem. Dormir entre elas somaria segundos.
+    while (!done) { pump(); MsgWaitForMultipleObjects(0, nullptr, FALSE, 5, QS_ALLINPUT); }
     client.join();
     pump(50);
     return list;

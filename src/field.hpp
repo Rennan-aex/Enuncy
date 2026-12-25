@@ -18,6 +18,9 @@ bool responds(HWND window, DWORD limit);
 // Confere processo, thread, início e nível, e completa o nome. names guarda os já lidos do disco.
 Barrier reach(Destination& at, std::map<std::wstring, std::wstring>* names = nullptr);
 
+// Arquivo do programa, sem pasta nem extensão. Só pergunta ao Windows, sem esperar o programa nem o disco.
+std::wstring program_of(DWORD process);
+
 struct Seen {
     bool ok = false, secret = false, editable = false, terminal = false;
     std::vector<int> id;

@@ -68,6 +68,10 @@ struct Host {
     std::unique_ptr<EditorWindow> editor{};
     Composer composer{};
     LookFile look{};
+    Profiles profiles{};
+    // Depois de confirmar, a escolha daquele ditado não muda mais. O que a pessoa escolher vale na próxima.
+    struct Held { Id serial; Act wanted; };
+    std::optional<Held> held{};
     // Onde cada ditado começou. Só existe com a janela do editor.
     std::unique_ptr<Destinations> destinations{};
     // Quem escreve no destino. Usa destinations e editor, então sai antes deles.
@@ -77,7 +81,10 @@ struct Host {
     std::wstring title() const { return L"Enuncy LOCAL | " + shell.speech.model + L" | nada é enviado"; }
     Aim aim(Id serial) const {
         const auto* at = destinations ? destinations->find(serial) : nullptr;
-        return at ? Aim{at->name, at->checked, !at->field.empty(), at->barrier, at->terminal, longest_paste(at->program)} : Aim{};
+        if (!at) return {};
+        const auto kept = profiles.action(at->program);
+        return {at->name, at->checked, !at->field.empty(), at->barrier, at->terminal, longest_paste(at->program), at->program,
+            held && held->serial == serial ? held->wanted : kept, kept, profiles.lasting()};
     }
 
     // Falso quando o usuário pode não estar vendo o estado do microfone.
@@ -138,7 +145,12 @@ struct Host {
         destinations->keep(alive);
         // Durante a entrega, só ela pergunta ao destino.
         destinations->poll(active && !input.delivering() ? draft.serial : 0, GetTickCount64());
-        if (active) input.deliver(planned(aim(draft.serial), draft.document.text()));
+        if (!input.confirming()) held.reset();
+        else if (!held || held->serial != draft.serial) held = Held{draft.serial, aim(draft.serial).kept};
+        if (active) {
+            const auto at = aim(draft.serial);
+            input.deliver(planned(at, draft.document.text()), at.wanted == Act::copy);
+        }
         if (insertion) insertion->tend(GetTickCount64());
     }
     void execute(Action action) {
@@ -168,6 +180,16 @@ struct Host {
     }
 
     void remember(const Look& next) { if (!look.save(next)) failed = true; }
+
+    // A ação que a pessoa escolheu para um programa. Vale da próxima confirmação em diante.
+    void choose(const std::wstring& program, Act act) {
+        const bool kept = profiles.choose(program, act);
+        // O motivo da última recusa era da outra ação.
+        if (!input.delivering() && input.situation().active && aim(input.draft().serial).program == program) input.excuse();
+        failed = !kept;
+        update_worker();
+        if (!kept && editor) editor->tell(L"Escolha não guardada. Vale até o Enuncy fechar");
+    }
 
     // Diz por que o último comando não teve efeito.
     void explain_refusal() {
@@ -505,6 +527,7 @@ int serve(Host& host, HINSTANCE module) {
     if (icon.hIcon && host.install()) {
         if (host.shell.test_profile && host.local()) {
             host.look = LookFile(host.shell.look);
+            host.profiles = Profiles(host.shell.profiles);
             host.editor = std::make_unique<EditorWindow>();
             host.editor->ask = [window](Command command, unsigned generation) { PostMessageW(window, request, static_cast<WPARAM>(command), generation); };
             host.editor->manage = [window](Command command, Id id, unsigned generation) {
@@ -531,6 +554,7 @@ int serve(Host& host, HINSTANCE module) {
                 return true;
             };
             host.editor->pick = [&host](Range range) { host.input.select(range); };
+            host.editor->choose = [&host](const std::wstring& program, Act act) { host.choose(program, act); };
             host.input.use_summon(true);
             host.editor->keep = [&host](const Look& look) { host.remember(look); };
             if (host.editor->create(host.look.current())) host.indicator = host.editor->window();

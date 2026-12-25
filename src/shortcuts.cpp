@@ -587,6 +587,7 @@ void Shortcuts::deliver_on(Id now) {
     if (!delivery_) return;
     if (delivering() && !ordered_) {
         ordered_ = session_.order();
+        ordered_chosen_ = chosen_;
         excuse();
         conclusion_.reset();
     }
@@ -610,7 +611,7 @@ void Shortcuts::conclude() {
         return;
     }
     gone();
-    conclusion_ = Conclusion{receipt, order.serial, closed(), order.text, delivery_->undoable(order.serial)};
+    conclusion_ = Conclusion{receipt, order.serial, closed(), order.text, delivery_->undoable(order.serial), ordered_chosen_};
 }
 
 void Shortcuts::refuse(const Receipt& receipt) {

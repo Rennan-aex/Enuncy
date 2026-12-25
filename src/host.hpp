@@ -39,6 +39,8 @@ struct Shell {
     InsertionLimits inserting = {};
     // Tema, posição e tamanho da janela do editor. Vazio guarda só em memória.
     std::filesystem::path look{};
+    // Ação escolhida para cada programa. Vazio guarda só em memória.
+    std::filesystem::path profiles{};
     // Só nos testes, para ver ou completar a cena antes de ela aparecer.
     std::function<void(Scene&)> staged{};
 };

@@ -773,6 +773,174 @@ bool widths() {
     }
     return true;
 }
+
+// A escolha entre inserir e copiar, por mouse, teclado e leitor de tela, em cada largura.
+bool choose() {
+    for (const int width : {660, 520, 380}) {
+        const auto other = CreateWindowExW(0, L"EDIT", L"", WS_POPUP | WS_VISIBLE, 0, 0, 200, 40, nullptr, nullptr, nullptr, nullptr);
+        desk::raise(other);
+        desk::Script target;
+        Look look;
+        look.width = width;
+        Rig d(false, look, [] { return false; });
+        d.input.disable();
+        d.input.use_target(target);
+        d.clocked = true;
+        d.input.enable(nullptr, {});
+        auto& editor = d.editor;
+        Aim aim{L"Bloco de Notas", true, true};
+        aim.program = L"notepad";
+        std::vector<std::pair<std::wstring, Act>> chosen;
+        d.composer.place = [&](Id) { return aim; };
+        editor.choose = [&](const std::wstring& program, Act act) {
+            chosen.push_back({program, act});
+            aim.wanted = aim.kept = act;
+            d.input.deliver(planned(aim, d.kept()), act == Act::copy);
+            d.show();
+        };
+        CHECK(d.ready && d.begin(L"uma frase"));
+        const auto closed = [&] { return !editor.choosing() && !editor.selection(Act::copy); };
+        const auto names = [&](const wchar_t* press = nullptr) { return desk::names(desk::read(editor.window(), press)); };
+        const auto row = [&](Act act) { POINT p{-1, -1}; const auto menu = editor.selection(act, &p); d.click(menu, p); };
+        CHECK(closed() && has(names(), L"Destino: Bloco de Notas, inserir|") && !has(names(), L"Você cola"));
+
+        // Pelo mouse, sem tomar o foco de ninguém. O balão cabe na tela e não cobre o próprio botão.
+        const auto button = editor.destination(), main = editor.middle(Command::main);
+        RECT r{};
+        GetClientRect(editor.window(), &r);
+        CHECK(PtInRect(&r, button) && (width <= 520 ? button.y < main.y : button.x < main.x));
+        d.click(button);
+        CHECK(editor.choosing() && editor.selection(Act::copy) && desk::facing == other && !editor.activations);
+        MONITORINFO area{sizeof(area), {}, {}, 0};
+        GetMonitorInfoW(MonitorFromWindow(editor.window(), MONITOR_DEFAULTTONEAREST), &area);
+        POINT one{}, two{};
+        const auto menu = editor.selection(Act::insert, &one);
+        editor.selection(Act::copy, &two);
+        ClientToScreen(menu, &one);
+        ClientToScreen(menu, &two);
+        CHECK(PtInRect(&area.rcWork, one) && PtInRect(&area.rcWork, two) && two.y > one.y);
+        CHECK(SendMessageW(menu, WM_NCHITTEST, 0, MAKELPARAM(two.x, two.y)) == HTCLIENT && SendMessageW(menu, WM_MOUSEACTIVATE, 0, 0) == MA_NOACTIVATE);
+        d.click(button);
+        CHECK(closed() && chosen.empty());
+        d.click(button);
+        row(Act::copy);
+        CHECK(closed() && chosen.size() == 1 && chosen[0] == (std::pair<std::wstring, Act>{L"notepad", Act::copy}));
+        CHECK(has(names(), L"Destino: Bloco de Notas, copiar|") && has(names(), L"|Copiar|") && desk::facing == other);
+        // Apertar em uma ação e soltar em outra não escolhe nenhuma.
+        d.click(button);
+        POINT from{}, to{};
+        const auto again = editor.selection(Act::copy, &from);
+        editor.selection(Act::insert, &to);
+        SendMessageW(again, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(from.x, from.y));
+        SendMessageW(again, WM_LBUTTONUP, 0, MAKELPARAM(to.x, to.y));
+        CHECK(editor.choosing() && chosen.size() == 1);
+        // Um clique em outro lugar da janela fecha.
+        d.click(editor.timeline(.5f));
+        CHECK(closed() && d.kept() == L"uma frase");
+        desk::raise(other);
+        pump();
+
+        // Pelo teclado. O foco vai para a ação em uso, anda, escolhe e volta para onde estava.
+        editor.enter();
+        d.select(3, 3);
+        d.chord('D');
+        CHECK(editor.choosing() && has(names(), L"Copiar. Você cola onde quiser<|"));
+        d.letters(L"d");
+        CHECK(d.kept() == L"uma frase");
+        for (const int key : {VK_DOWN, VK_UP, VK_TAB}) {
+            const bool insert = has(names(), L"Inserir. Põe o texto no campo<|");
+            d.key(static_cast<WORD>(key));
+            CHECK(editor.choosing() && has(names(), insert ? L"Copiar. Você cola onde quiser<|" : L"Inserir. Põe o texto no campo<|") && chosen.size() == 1);
+        }
+        CHECK(has(names(), L"Inserir. Põe o texto no campo<|"));
+        d.key(VK_RETURN);
+        CHECK(closed() && chosen.size() == 2 && chosen[1].second == Act::insert && d.kept() == L"uma frase" && d.at() == (Range{3, 3}));
+        CHECK(!has(names(), L"Destino: Bloco de Notas, inserir<|"));
+        // O texto voltou a ter o foco e recebe a próxima letra.
+        d.letters(L"x");
+        CHECK(d.kept() == L"umax frase");
+        // Esc fecha sem escolher, e as teclas do texto não passam com a escolha aberta.
+        d.chord('D');
+        d.key(VK_BACK);
+        d.key(VK_DELETE);
+        CHECK(editor.choosing() && d.kept().size() == 10 && editor.dismiss() && closed() && !editor.dismiss() && chosen.size() == 2);
+        // Aberta pelo botão, o foco volta ao botão.
+        for (int i = 0; i < 20 && !has(names(), L"Destino: Bloco de Notas, inserir<|"); ++i) d.key(VK_TAB);
+        CHECK(has(names(), L"Destino: Bloco de Notas, inserir<|"));
+        d.key(VK_SPACE);
+        CHECK(editor.choosing() && has(names(), L"Inserir. Põe o texto no campo<|"));
+        d.key(VK_ESCAPE);
+        CHECK(closed() && has(names(), L"Destino: Bloco de Notas, inserir<|"));
+        // Sair da janela fecha, e o foco não é puxado de volta.
+        d.chord('D');
+        CHECK(editor.choosing());
+        desk::raise(other);
+        pump(50);
+        CHECK(closed() && GetFocus() == other && desk::facing == other);
+
+        // Pelo leitor de tela.
+        const auto find = [&](const wchar_t* press, std::wstring_view name) {
+            for (const auto& s : desk::read(editor.window(), press)) if (s.name == name) return s;
+            return desk::Seen{};
+        };
+        CHECK(find(nullptr, L"Destino: Bloco de Notas, inserir").open == ExpandCollapseState_Collapsed);
+        names(L"Destino: Bloco de Notas, inserir");
+        CHECK(editor.choosing() && find(nullptr, L"Destino: Bloco de Notas, inserir").open == ExpandCollapseState_Expanded);
+        const auto copy = find(nullptr, L"Copiar. Você cola onde quiser"), insert = find(nullptr, L"Inserir. Põe o texto no campo");
+        CHECK(copy.type == UIA_RadioButtonControlTypeId && copy.chosen == 0 && insert.chosen == 1 && copy.enabled && copy.open < 0);
+        names(L"Copiar. Você cola onde quiser");
+        CHECK(closed() && chosen.size() == 3 && chosen[2].second == Act::copy);
+
+        // Outro programa no lugar, ou outro rascunho, fecha a escolha antes que ela valha para o errado.
+        d.click(editor.destination());
+        CHECK(editor.choosing());
+        aim.program = L"outro";
+        aim.name = L"Outro programa com um nome bem comprido que não cabe na janela";
+        d.show();
+        pump(30);
+        CHECK(closed());
+        const auto stretched = editor.destination();
+        CHECK(PtInRect(&r, stretched) && (width <= 520 ? stretched.y < main.y : stretched.x < main.x));
+        aim.program = L"notepad";
+        aim.name = L"Bloco de Notas";
+        d.show();
+        // Gravando, dá para escolher. Na entrega, não.
+        d.press(Action::pause);
+        d.click(editor.destination());
+        CHECK(editor.choosing());
+        row(Act::insert);
+        CHECK(closed() && chosen.size() == 4);
+        d.press(Action::pause);
+        d.click(editor.destination());
+        CHECK(editor.choosing());
+        target.hold = true;
+        d.press(Action::confirm);
+        pump(30);
+        CHECK(d.input.delivering() && closed());
+        d.click(editor.destination());
+        d.chord('D');
+        CHECK(closed() && chosen.size() == 4);
+        d.press(Action::cancel);
+        // Cancelada a entrega, a escolha não reaparece sozinha.
+        CHECK(!d.input.delivering() && closed());
+        // No modo pequeno ela não existe.
+        d.click(editor.middle(Command::none).x < 0 ? POINT{width - 32, 26} : editor.middle(Command::none));
+        pump(50);
+        d.chord('D');
+        CHECK(editor.look().compact && closed());
+        // Sem saber qual é o programa, também não.
+        aim = Aim{};
+        d.show();
+        d.click(editor.middle(Command::none));
+        pump(50);
+        d.chord('D');
+        CHECK(!editor.look().compact && closed() && editor.destination().x < 0);
+        desk::raise(other);
+        pump();
+        DestroyWindow(other);
+    }
+    return true;
+}
 } // namespace
 
 int wmain(int argc, wchar_t** argv) {
@@ -786,6 +954,6 @@ int wmain(int argc, wchar_t** argv) {
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     const bool passed = which == L"isolate" ? isolate() : which == L"queue" ? queue() : which == L"confirm" ? confirm() :
         which == L"review" ? review() : which == L"recover" ? recover() : which == L"memory" ? memory() :
-        which == L"limit" ? limit() : which == L"panel" ? panel() : which == L"offer" ? offer() : which == L"deliver" ? deliver(false, true) : which == L"deliver_still" ? deliver(false, false) : which == L"shrunk" ? deliver(true, true) : which == L"shrunk_still" ? deliver(true, false) : which == L"withdraw" ? withdraw(false) : which == L"withdraw_small" ? withdraw(true) : which == L"elsewhere" ? elsewhere() : which == L"narrow" ? widths() : which == L"access" && access();
+        which == L"limit" ? limit() : which == L"panel" ? panel() : which == L"offer" ? offer() : which == L"deliver" ? deliver(false, true) : which == L"deliver_still" ? deliver(false, false) : which == L"shrunk" ? deliver(true, true) : which == L"shrunk_still" ? deliver(true, false) : which == L"withdraw" ? withdraw(false) : which == L"withdraw_small" ? withdraw(true) : which == L"elsewhere" ? elsewhere() : which == L"narrow" ? widths() : which == L"choose" ? choose() : which == L"access" && access();
     return passed ? 0 : 1;
 }

@@ -7,6 +7,7 @@
 #include <map>
 #include <ranges>
 #include <string_view>
+#include <utility>
 
 namespace enuncy {
 namespace {
@@ -53,7 +54,7 @@ View token(View& input) {
 }
 
 using Fields = std::map<View, View>;
-std::optional<Fields> parse(View input) {
+std::optional<Fields> object(View& input) {
     if (!take(input, '{')) return {};
     Fields fields;
     do {
@@ -64,9 +65,17 @@ std::optional<Fields> parse(View input) {
             return {};
     } while (take(input, ','));
     if (!take(input, '}')) return {};
-    skip_space(input);
-    if (!input.empty()) return {};
     return fields;
+}
+
+bool finished(View input) {
+    skip_space(input);
+    return input.empty();
+}
+
+std::optional<Fields> parse(View input) {
+    auto fields = object(input);
+    return finished(input) ? fields : std::nullopt;
 }
 
 bool boolean(Fields& fields, View name, bool& out) {
@@ -111,18 +120,19 @@ std::string encode(const Settings& s) {
         s.suspended, s.require_pause, s.idle_seconds, s.startup);
 }
 
-bool read_file(const fs::path& path, std::optional<std::string>& bytes) {
+bool read_file(const fs::path& path, std::optional<std::string>& bytes, DWORD limit = 4096) {
     auto file = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
                             OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (file == INVALID_HANDLE_VALUE) {
         const auto error = GetLastError();
         return error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND;
     }
-    char buffer[4097];
+    std::string buffer(limit + 1, '\0');
     DWORD size{};
-    bool ok = ReadFile(file, buffer, sizeof(buffer), &size, nullptr) && size < sizeof(buffer);
+    bool ok = ReadFile(file, buffer.data(), limit + 1, &size, nullptr) && size <= limit;
     CloseHandle(file);
-    if (ok) bytes.emplace(buffer, size);
+    buffer.resize(size);
+    if (ok) bytes = std::move(buffer);
     return ok;
 }
 
@@ -133,6 +143,40 @@ bool write_new(const fs::path& path, View data) {
     const bool ok = WriteFile(file, data.data(), static_cast<DWORD>(data.size()), &written, nullptr)
                     && written == data.size() && FlushFileBuffers(file);
     return CloseHandle(file) && ok;
+}
+
+// Troca o arquivo inteiro de uma vez, para uma queda não deixar metade.
+bool replace_file(const fs::path& path, View data) {
+    std::error_code error;
+    fs::create_directories(path.parent_path(), error);
+    if (error) return false;
+    auto temp = path;
+    temp += "." + std::to_string(GetCurrentProcessId()) + ".tmp";
+    if (write_new(temp, data) &&
+        MoveFileExW(temp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) return true;
+    DeleteFileW(temp.c_str());
+    return false;
+}
+
+constexpr DWORD profiles_limit = 64 * 1024;
+// Só o nome de um arquivo do Windows. Uma pasta ou um endereço não passam.
+bool plain(std::wstring_view name) {
+    return !name.empty() && name.size() < 256 &&
+        std::ranges::none_of(name, [](wchar_t c) { return c < L' ' || LR"(\/:*?"<>|)"sv.find(c) != std::wstring_view::npos; });
+}
+std::optional<std::wstring> unpacked(View bytes) {
+    std::wstring text(bytes.size(), L'\0');
+    const auto size = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, bytes.data(), static_cast<int>(bytes.size()), text.data(), static_cast<int>(text.size()));
+    if (!size) return {};
+    text.resize(size);
+    return text;
+}
+std::optional<std::string> packed(std::wstring_view text) {
+    std::string bytes(text.size() * 3, '\0');
+    const auto size = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, text.data(), static_cast<int>(text.size()), bytes.data(), static_cast<int>(bytes.size()), nullptr, nullptr);
+    if (!size) return {};
+    bytes.resize(size);
+    return bytes;
 }
 
 constexpr View theme_names[]{"\"system\"", "\"light\"", "\"dark\""};
@@ -232,15 +276,79 @@ bool LookFile::save(const Look& next) {
     look_ = next;
     if (path_.empty()) return true;
     if (!writable_) return false;
-    std::error_code error;
-    fs::create_directories(path_.parent_path(), error);
-    if (error) return false;
-    auto temp = path_;
-    temp += "." + std::to_string(GetCurrentProcessId()) + ".tmp";
-    if (write_new(temp, encode(next)) &&
-        MoveFileExW(temp.c_str(), path_.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) return true;
-    DeleteFileW(temp.c_str());
-    return false;
+    return replace_file(path_, encode(next));
+}
+
+bool Profiles::Before::operator()(const std::wstring& a, const std::wstring& b) const {
+    return CompareStringOrdinal(a.data(), static_cast<int>(a.size()), b.data(), static_cast<int>(b.size()), TRUE) == CSTR_LESS_THAN;
+}
+
+std::optional<Profiles::List> Profiles::decode(View input) {
+    List list;
+    bool version = false, programs = false;
+    if (!take(input, '{')) return {};
+    do {
+        const auto name = token(input);
+        if (!take(input, ':')) return {};
+        if (name == "\"version\"" && !std::exchange(version, true)) {
+            if (token(input) != "1") return {};
+        } else if (name == "\"programs\"" && !std::exchange(programs, true)) {
+            auto rest = input;
+            if (take(rest, '{') && take(rest, '}')) {
+                input = rest;
+                continue;
+            }
+            const auto fields = object(input);
+            if (!fields) return {};
+            for (const auto& [key, value] : *fields) {
+                const auto program = unpacked(key);
+                // Só copiar e inserir. Qualquer outra ação faz o arquivo inteiro deixar de valer.
+                if (!program || !plain(*program) || (value != "\"copy\"" && value != "\"insert\"") ||
+                    !list.emplace(*program, value == "\"copy\"" ? Act::copy : Act::insert).second) return {};
+            }
+        } else return {};
+    } while (take(input, ','));
+    if (!version || !programs || !take(input, '}') || !finished(input)) return {};
+    return list;
+}
+
+std::string Profiles::encode(const List& list) {
+    std::string text = R"({"version":1,"programs":{)";
+    for (bool first = true; const auto& [program, act] : list)
+        text += std::format(R"({}"{}":"{}")", std::exchange(first, false) ? "" : ",", *packed(program), act == Act::copy ? "copy" : "insert");
+    return text + "}}\n";
+}
+
+Profiles::Profiles(fs::path path) : path_(std::move(path)) {
+    if (path_.empty()) return;
+    std::optional<std::string> bytes;
+    lasting_ = read_file(path_, bytes, profiles_limit);
+    if (!bytes) return;
+    if (auto list = decode(*bytes)) list_ = std::move(*list);
+    else lasting_ = false;
+}
+
+Act Profiles::action(std::wstring_view program) const {
+    const auto it = list_.find(std::wstring(program));
+    return it == list_.end() ? Act::insert : it->second;
+}
+
+bool Profiles::choose(std::wstring_view program, Act act) {
+    if (!plain(program) || !packed(program) || (act != Act::copy && act != Act::insert)) return false;
+    const std::wstring name(program);
+    list_.insert_or_assign(name, act);
+    if (path_.empty()) return true;
+    // A pessoa pode ter mexido no arquivo com o programa aberto. Só esta escolha muda.
+    std::optional<std::string> bytes;
+    lasting_ = read_file(path_, bytes, profiles_limit);
+    auto kept = !lasting_ ? std::nullopt : bytes ? decode(*bytes) : std::optional<List>(std::in_place);
+    lasting_ = kept.has_value();
+    if (!kept) return false;
+    list_.insert(kept->begin(), kept->end());
+    kept->insert_or_assign(name, act);
+    const auto data = encode(*kept);
+    lasting_ = data.size() <= profiles_limit && replace_file(path_, data);
+    return lasting_;
 }
 
 Preferences::Preferences(Profile profile) : profile_(std::move(profile)) {

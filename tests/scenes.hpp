@@ -25,6 +25,7 @@ struct Sample {
     Scene scene;
     std::vector<float> history;
     bool compact = false;
+    int width = 660;
 };
 
 inline std::vector<float> voice(int count) {
@@ -45,12 +46,13 @@ inline std::vector<Sample> all() {
         s.dictation = s.generation = 1;
         s.review = true;
         s.aim.name = L"Bloco de Notas";
+        s.aim.program = L"notepad";
         const bool full = !s.text.empty();
         s.tools = {true, false, false, full || mood == Mood::recording, true, true};
         return s;
     };
-    const auto add = [&](const wchar_t* name, Scene s, int history = 0, bool compact = false) {
-        list.push_back({name, std::move(s), voice(history), compact});
+    const auto add = [&](const wchar_t* name, Scene s, int history = 0, bool compact = false, int width = 660) {
+        list.push_back({name, std::move(s), voice(history), compact, width});
     };
     const auto* ready = L"Edite à vontade ou volte a falar";
     const auto* kept = L"Seu texto está guardado";
@@ -166,6 +168,32 @@ inline std::vector<Sample> all() {
     add(L"n-nc", unsure);
     unsure.note->title = unsure.note->brief;
     add(L"p-n-nc", unsure, 0, true);
+    // Escolha entre inserir e copiar.
+    auto choice = base(Mood::paused, ready, both, 12);
+    add(L"a-ins", choice, 240);
+    choice.choosing = true;
+    add(L"a-menu", choice, 240);
+    add(L"a-menu-520", choice, 240, false, 520);
+    add(L"a-menu-380", choice, 240, false, 380);
+    choice.act = choice.aim.wanted = choice.aim.kept = Act::copy;
+    choice.hint = L"Só copia. Não insere";
+    add(L"a-menu-cop", choice, 240);
+    choice.aim.lasting = false;
+    add(L"a-falha", choice, 240);
+    choice.aim.lasting = true;
+    choice.choosing = false;
+    add(L"a-cop", choice, 240);
+    add(L"a-cop-380", choice, 240, false, 380);
+    choice.aim.name = L"Um programa com nome muito comprido";
+    add(L"a-longo", choice, 240);
+    add(L"a-longo-380", choice, 240, false, 380);
+    auto speaking = base(Mood::recording, L"Mouse 4 pausa. Mouse 5 copia", spoken, 5);
+    speaking.act = speaking.aim.wanted = speaking.aim.kept = Act::copy;
+    speaking.level = .5f;
+    add(L"a-rec", speaking, 100);
+    auto taken = base(Mood::idle, L"Mouse 4 para falar");
+    taken.note = Note{Glyph::copy, L"Copiado", L"37 palavras. Cole com Ctrl + V", L""};
+    add(L"a-copiado", taken);
     return list;
 }
 } // namespace scenes

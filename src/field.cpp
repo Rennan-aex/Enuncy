@@ -99,6 +99,16 @@ bool responds(HWND window, DWORD limit) {
     DWORD_PTR unused = 0;
     return SendMessageTimeoutW(window, WM_NULL, 0, 0, SMTO_ABORTIFHUNG, limit, &unused) != 0;
 }
+std::wstring program_of(DWORD process) {
+    const auto handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, process);
+    if (!handle) return {};
+    std::wstring path(32768, L'\0');
+    auto size = static_cast<DWORD>(path.size());
+    path.resize(QueryFullProcessImageNameW(handle, 0, path.data(), &size) ? size : 0);
+    CloseHandle(handle);
+    return std::filesystem::path(path).stem().wstring();
+}
+
 Barrier reach(Destination& at, std::map<std::wstring, std::wstring>* names) {
     DWORD process = 0;
     const auto thread = GetWindowThreadProcessId(at.window, &process);

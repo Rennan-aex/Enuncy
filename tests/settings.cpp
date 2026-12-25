@@ -59,6 +59,66 @@ bool verify(std::string_view scenario, const Profile& profile, HKEY key) {
         CHECK(memory.save(look) && memory.current() == look);
         return true;
     }
+    // Ação de cada programa, em arquivo próprio.
+    if (scenario == "profiles") {
+        const auto file = profile.directory / "profiles.json";
+        Profiles fresh(file);
+        CHECK(fresh.lasting() && fresh.action(L"notepad") == Act::insert && fresh.action(L"") == Act::insert && !fs::exists(file));
+        CHECK(fresh.choose(L"notepad", Act::copy) && fresh.action(L"notepad") == Act::copy && fresh.action(L"NOTEPAD") == Act::copy && fresh.action(L"notepad2") == Act::insert);
+        CHECK(read_bytes(file) == R"({"version":1,"programs":{"notepad":"copy"}})" "\n" && !fs::exists(path));
+        // Só o nome do programa e a ação. A escolha de inserir também fica.
+        CHECK(fresh.choose(L"Notepad", Act::insert) && fresh.choose(L"Gravação 1", Act::copy) && Profiles(file).action(L"gravação 1") == Act::copy);
+        const auto good = read_bytes(file);
+        CHECK(good == "{\"version\":1,\"programs\":{\"Grava\xC3\xA7\xC3\xA3o 1\":\"copy\",\"notepad\":\"insert\"}}\n" && Profiles(file).lasting());
+        // Enviar e desfazer nunca são escolha, e uma pasta, um título ou um endereço não são nome de programa.
+        for (const auto act : {Act::send, Act::undo}) CHECK(!fresh.choose(L"notepad", act) && fresh.action(L"notepad") == Act::insert);
+        for (const auto& name : {L""s, LR"(C:\Pasta\notepad)"s, L"a/b"s, L"a:b"s, L"aspas\""s, L"linha\n"s, L"\xD800"s, std::wstring(256, L'a')}) CHECK(!fresh.choose(name, Act::copy) && fresh.action(name) == Act::insert);
+        CHECK(read_bytes(file) == good);
+        // Outra ordem, espaços e uma lista vazia ainda são o mesmo arquivo.
+        std::ofstream(file, std::ios::binary) << R"( { "programs" : { "code" : "copy" } , "version" : 1 } )";
+        CHECK(Profiles(file).lasting() && Profiles(file).action(L"code") == Act::copy);
+        std::ofstream(file, std::ios::binary) << R"({"version":1,"programs":{}})";
+        CHECK(Profiles(file).lasting() && Profiles(file).action(L"code") == Act::insert);
+        // O que a pessoa mudou no arquivo com o programa aberto continua lá, e o resto da sessão também.
+        std::ofstream(file, std::ios::binary) << R"({"version":1,"programs":{"chrome":"copy"}})";
+        CHECK(fresh.choose(L"code", Act::copy) && fresh.action(L"chrome") == Act::copy && fresh.action(L"Gravação 1") == Act::copy);
+        CHECK(read_bytes(file) == R"({"version":1,"programs":{"chrome":"copy","code":"copy"}})" "\n");
+        // Um arquivo que não se entende fica como está. Tudo é inserir, e a escolha nova só vale até fechar.
+        const auto one = R"({"version":1,"programs":{"notepad":"copy"}})"s;
+        const auto with = [&](std::string_view from, std::string_view to) { return std::string(one).replace(one.find(from), from.size(), to); };
+        for (const auto& bad : {""s, "{}"s, one.substr(0, one.size() - 1), one + "!", with("1", "2"), with("1", "\"1\""), with("copy", "send"), with("copy", "undo"), with("copy", "COPY"), with("\"copy\"", "copy"),
+                                with("\"notepad\":\"copy\"", R"("notepad":"copy","Notepad":"insert")"), with("\"notepad\":\"copy\"", R"("chrome":"copy","notepad":"send")"),
+                                with("notepad", ""), with("notepad", R"(C:\\notepad)"), with("notepad", "\xC3"), with("{\"version\"", R"({"unknown":0,"version")"), with("{\"version\":1", R"({"version":1,"version":1)"),
+                                R"({"programs":{"notepad":"copy"}})"s, R"({"version":1})"s, "\xEF\xBB\xBF" + one, std::string(64 * 1024 + 1, ' ') + one}) {
+            std::ofstream(file, std::ios::binary) << bad;
+            Profiles guarded(file);
+            CHECK(!guarded.lasting() && guarded.action(L"notepad") == Act::insert && guarded.action(L"chrome") == Act::insert);
+            CHECK(!guarded.choose(L"code", Act::copy) && !guarded.lasting() && guarded.action(L"code") == Act::copy && read_bytes(file) == bad);
+            // Estragado com o programa aberto, também não é substituído.
+            CHECK(!fresh.choose(L"code", Act::insert) && !fresh.lasting() && fresh.action(L"chrome") == Act::copy && read_bytes(file) == bad);
+            // Consertado, volta a valer.
+            std::ofstream(file, std::ios::binary) << one;
+            CHECK(guarded.choose(L"code", Act::insert) && guarded.lasting() && guarded.action(L"notepad") == Act::copy);
+        }
+        // Um arquivo preso por outro programa não é perdido.
+        std::ofstream(file, std::ios::binary) << one;
+        const auto held = CreateFileW(file.c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+        Profiles waiting(file);
+        CHECK(held != INVALID_HANDLE_VALUE && !waiting.lasting() && !waiting.choose(L"code", Act::copy));
+        CloseHandle(held);
+        CHECK(read_bytes(file) == one && std::distance(fs::directory_iterator(profile.directory), {}) == 1);
+        // Cheio, ele não cresce até deixar de ser lido.
+        std::string many = R"({"version":1,"programs":{)";
+        for (int i = 0; many.size() < 64 * 1024 - 60; ++i) many += "\"programa " + std::to_string(i) + "\":\"copy\",";
+        many.back() = '}';
+        many += '}';
+        std::ofstream(file, std::ios::binary) << many;
+        Profiles full(file);
+        CHECK(full.lasting() && !full.choose(std::wstring(80, L'z'), Act::copy) && read_bytes(file) == many && Profiles(file).lasting());
+        Profiles memory;
+        CHECK(memory.choose(L"notepad", Act::copy) && memory.lasting() && memory.action(L"notepad") == Act::copy);
+        return true;
+    }
     if (scenario == "legacy") {
         auto old = R"({"suspended":true, "version":1})"s;
         std::ofstream(path) << old;

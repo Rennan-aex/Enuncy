@@ -499,6 +499,126 @@ int delivery() {
     settle();
     return 0;
 }
+
+// A escolha da pessoa para o programa, contra o que já se sabe do destino.
+int profiles() {
+    Script target;
+    Shortcuts input({bind_key, release_key}, roomy);
+    Composer composer;
+    Aim aim{L"Bloco de Notas", true, true};
+    composer.place = [&](Id) { return aim; };
+    bool strayed = false;
+    composer.strayed = [&] { return strayed; };
+    input.use_drafts(true);
+    input.use_target(target);
+    input.enable(nullptr, {});
+    Id now = 100;
+    Scene scene;
+    const auto look = [&] {
+        scene = composer.compose(input);
+        input.deliver(scene.act, aim.wanted == Act::copy);
+        return scene = composer.compose(input);
+    };
+    const auto press = [&](Action action) { input.execute(action, 42, now = (std::max)(now + 1, Id(GetTickCount64()))); look(); };
+    const auto settle = [&] { for (int i = 0; i < 20; ++i) { input.poll(42); look(); } };
+    const auto begin = [&](std::wstring_view text) {
+        press(Action::start);
+        press(Action::pause);
+        const bool put = input.replace({0, input.draft().document.text().size()}, text, false);
+        look();
+        return put;
+    };
+    // Inserir por escolha não tira nenhuma proteção.
+    for (const auto barrier : {Barrier::closed, Barrier::changed, Barrier::secret, Barrier::elevated, Barrier::unsupported})
+        CHECK(planned({.checked = true, .barrier = barrier}, L"a") == Act::copy && planned({.barrier = barrier}, L"a") == Act::insert);
+    CHECK(planned({.checked = true, .terminal = true}, L"a\nb") == Act::copy && planned({.checked = true, .terminal = true}, L"a") == Act::insert);
+    // Copiar vale em qualquer caso, até antes da primeira consulta.
+    for (const auto barrier : {Barrier::none, Barrier::changed, Barrier::unresponsive}) CHECK(planned({.barrier = barrier, .wanted = Act::copy}, L"a") == Act::copy);
+
+    CHECK(begin(L"uma frase") && scene.act == Act::insert && scene.hint == L"Edite à vontade ou volte a falar");
+    aim.wanted = aim.kept = Act::copy;
+    look();
+    CHECK(scene.act == Act::copy && scene.hint == L"Só copia. Não insere" && !scene.warning && !scene.movable);
+    // Quem só vai copiar não precisa saber o que impediria inserir.
+    for (const auto barrier : {Barrier::closed, Barrier::changed, Barrier::secret, Barrier::elevated, Barrier::unsupported}) {
+        aim.barrier = barrier;
+        look();
+        CHECK(scene.act == Act::copy && scene.hint == L"Só copia. Não insere" && !scene.warning && !scene.movable);
+    }
+    aim.barrier = Barrier::none;
+    aim.longest = 3;
+    look();
+    CHECK(!scene.warning && scene.hint == L"Só copia. Não insere");
+    // Em outra janela, o atalho continua exigindo a troca de destino.
+    strayed = true;
+    look();
+    CHECK(scene.movable && scene.hint == L"Destino: Bloco de Notas");
+    strayed = false;
+    // Gravando, a dica já diz.
+    press(Action::pause);
+    CHECK(scene.mood == Mood::recording && scene.hint == L"Mouse 4 pausa. Mouse 5 copia" && !scene.warning);
+    press(Action::pause);
+    press(Action::confirm);
+    settle();
+    CHECK(scene.rest && scene.note && scene.note->title == L"Copiado" && scene.note->button.empty() && !scene.note->attention && scene.note->detail.ends_with(L". Cole com Ctrl + V"));
+    // O mesmo resultado, sem ter sido escolha, continua dizendo que não inseriu.
+    aim = Aim{L"Bloco de Notas", true, true, Barrier::secret};
+    CHECK(begin(L"uma frase") && scene.act == Act::copy && scene.warning);
+    press(Action::confirm);
+    settle();
+    CHECK(scene.note && scene.note->title == L"Copiado, não inserido" && scene.note->button == L"Reabrir");
+    // A nota é da entrega que terminou, e não da escolha feita depois.
+    aim.wanted = aim.kept = Act::copy;
+    CHECK(look().note->title == L"Copiado, não inserido");
+
+    // Nem quando ela muda com a cópia a caminho.
+    aim = Aim{L"Bloco de Notas", true, true, Barrier::secret};
+    CHECK(begin(L"uma frase") && scene.act == Act::copy);
+    target.hold = true;
+    press(Action::confirm);
+    CHECK(input.confirming());
+    input.deliver(Act::copy, true);
+    target.hold = false;
+    for (int i = 0; i < 20; ++i) input.poll(42);
+    CHECK(!input.confirming() && composer.compose(input).note->title == L"Copiado, não inserido");
+
+    // Uma recusa explica o que foi tentado, mesmo que a ação de agora seja outra.
+    aim = Aim{L"Bloco de Notas", true, true};
+    target.says = {{Step::check, Barrier::clipboard}};
+    CHECK(begin(L"uma frase"));
+    press(Action::confirm);
+    settle();
+    CHECK(scene.refused && scene.card->title == L"Inserir apagaria o que você copiou");
+    aim.wanted = aim.kept = Act::copy;
+    CHECK(look().card->title == L"Inserir apagaria o que você copiou" && scene.act == Act::copy);
+    input.excuse();
+    CHECK(!look().card && scene.hint == L"Só copia. Não insere");
+    press(Action::cancel);
+    target.says.clear();
+
+    // Depois de confirmar, trocar a ação não muda a entrega em curso.
+    aim.wanted = aim.kept = Act::insert;
+    CHECK(begin(L"uma frase") && !input.confirming());
+    target.hold = true;
+    press(Action::confirm);
+    CHECK(input.confirming() && input.delivering());
+    input.deliver(Act::copy, true);
+    CHECK(composer.compose(input).act == Act::insert);
+    target.hold = false;
+    for (int i = 0; i < 20; ++i) input.poll(42);
+    CHECK(composer.compose(input).note->title == L"Inserido no Bloco de Notas" && !input.confirming());
+    // Desfazer não é uma escolha, e copiar por padrão não o impede.
+    CHECK(begin(L"outra frase") && scene.act == Act::insert);
+    target.known = true;
+    press(Action::confirm);
+    settle();
+    aim.wanted = aim.kept = Act::copy;
+    look();
+    CHECK(input.undoable() && input.withdraw(input.closed()));
+    settle();
+    CHECK(scene.mood == Mood::paused && !scene.card && scene.text == L"outra frase" && scene.act == Act::copy);
+    return 0;
+}
 } // namespace
 
 int main(int argc, char** argv) {
@@ -507,5 +627,5 @@ int main(int argc, char** argv) {
     std::set_terminate([] { try { throw; } catch (const std::exception& e) { std::fprintf(stderr, "exceção: %s\n", e.what()); } catch (...) {} std::_Exit(3); });
     if (argc != 2) return 1;
     const std::string_view scenario = argv[1];
-    return scenario == "words" ? words() : scenario == "places" ? places() : scenario == "flow" ? flow() : scenario == "errors" ? errors() : scenario == "limit" ? limit() : scenario == "delivery" ? delivery() : 1;
+    return scenario == "words" ? words() : scenario == "places" ? places() : scenario == "flow" ? flow() : scenario == "errors" ? errors() : scenario == "limit" ? limit() : scenario == "delivery" ? delivery() : scenario == "profiles" ? profiles() : 1;
 }

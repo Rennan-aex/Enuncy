@@ -46,6 +46,8 @@ public:
     std::function<bool(Range, std::wstring_view, bool typed)> edit;
     // Cursor ou seleção, em posições do rascunho.
     std::function<void(Range)> pick;
+    // A pessoa escolheu copiar ou inserir para um programa.
+    std::function<void(const std::wstring& program, Act)> choose;
     // A pessoa mudou posição, tamanho ou modo.
     std::function<void(const Look&)> keep;
     // Falso se a pessoa pode não estar vendo a janela.
@@ -60,7 +62,7 @@ public:
     // Devolve o foco à janela lembrada, se ela ainda existir e o editor estiver na frente.
     void leave();
     HWND origin() const { return origin_; }
-    // Fecha a consulta aberta ou a lista de rascunhos. Falso se não havia nenhuma.
+    // Fecha a escolha da ação, a consulta aberta ou a lista de rascunhos. Falso se não havia nenhuma.
     bool dismiss();
     // Aviso curto embaixo da janela.
     void tell(const std::wstring& text);
@@ -71,6 +73,11 @@ public:
     POINT middle(Command command) const;
     // Botão de um rascunho na lista, ou de um traço na lateral.
     POINT middle(Command command, std::size_t draft) const;
+    // Escolha entre inserir e copiar para o programa do ditado. O balão dela, e uma linha em posições do balão.
+    bool choosing() const { return selectable() && (scene_.choosing || menu_open_); }
+    HWND selection(Act act, POINT* point = nullptr) const;
+    // O botão do destino, que abre a escolha.
+    POINT destination() const;
     bool listing() const { return !compact() && (scene_.panel || panel_); }
     // O destaque em consulta e o balão dele, com o botão de restaurar em posições do balão.
     std::optional<Id> consulting() const { return asked_; }
@@ -98,13 +105,13 @@ private:
     using Clock = std::chrono::steady_clock;
     friend class EditorRoot;
     friend class EditorButton;
-    enum class Part { none, main, confirm, mini, card, alert, tool, open, drop, next, restore, move };
+    enum class Part { none, main, confirm, mini, card, alert, tool, open, drop, next, restore, move, aim, choice };
     struct Hit { Box box; Part part; bool enabled; int index; int key() const { return static_cast<int>(part) * 16 + index; } };
     // Na ordem da tela, os botões do topo e os rascunhos vêm antes do texto.
     static bool above(Part part) { return part == Part::tool || part == Part::mini || part == Part::open || part == Part::drop; }
     struct Layout {
         float width = 0, height = 0;
-        Box status, scroll, corrections, card, card_button, wave, bottom, hint, move, main, confirm, expand, alert, count, note, panel;
+        Box status, scroll, corrections, card, card_button, wave, bottom, hint, move, aim, main, confirm, expand, alert, count, note, panel;
         std::array<Box, 7> tools{};
         std::vector<Hit> hits;
         float rest = 0;
@@ -152,6 +159,13 @@ private:
     // De 0 a 1, quanto da lista já se abriu.
     float unfolded(double time) const;
     void fold(bool open);
+    // Abre ou fecha a escolha da ação. Com o foco na janela, ele vai para a ação em uso e depois volta.
+    void unfurl(bool open);
+    bool selectable() const { return !compact() && !scene_.aim.program.empty() && scene_.mood != Mood::delivering && scene_.mood != Mood::done && !scene_.fleeting; }
+    std::wstring place_name() const { return scene_.aim.name.empty() ? scene_.aim.program : scene_.aim.name; }
+    void paint_menu(Pen& pen, float seen);
+    void point_menu(UINT message, POINT point);
+    void choose_row(int row);
     // Aviso de ditado encerrado ou de entrega. Fica fora da janela e continua depois que ela sai.
     void offer(const Scene& scene);
     // Quanto do fio a entrega já levou, de 0 a 1, e quando o aviso dela pode aparecer.
@@ -256,7 +270,16 @@ private:
     ComPtr<ID2D1BitmapRenderTarget> layer_;
     ID2D1DeviceContext* owner_ = nullptr;
     bool stale_ = true;
-    std::unique_ptr<Bubble> note_, consult_, toast_;
+    std::unique_ptr<Bubble> note_, consult_, toast_, menu_;
+
+    bool menu_open_ = false;
+    double unfurled_ = -1e9;
+    // Onde o foco estava antes da escolha.
+    std::optional<int> back_;
+    // Linha com o mouse em cima, e a que recebeu o apertar.
+    std::optional<int> row_, row_down_;
+    // Linhas em pixels do balão.
+    std::array<RECT, 2> rows_{};
 
     HWND origin_{};
     DWORD owner_process_ = 0;

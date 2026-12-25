@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cstdio>
+#include <filesystem>
 #include <functional>
 #include <string_view>
 
@@ -127,6 +128,10 @@ bool same() {
     facing = child.window;
     Bench bench;
     bench.all.follow(1, child.window);
+    // O programa também já é conhecido. A ação escolhida para ele não pode esperar a consulta.
+    wchar_t self[32768];
+    GetModuleFileNameW(nullptr, self, 32768);
+    CHECK(!bench.at().checked && bench.at().program == std::filesystem::path(self).stem());
     CHECK(!bench.at().checked && bench.at().window == child.window && bench.at().focus == child.item(first) && bench.at().process == child.info.dwProcessId);
     CHECK(bench.settles(Barrier::none) && !bench.at().field.empty() && bench.at().started);
     // O nome é o do programa. O título e o conteúdo não aparecem em lugar nenhum.
