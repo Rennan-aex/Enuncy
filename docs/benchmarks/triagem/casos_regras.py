@@ -33,7 +33,7 @@ def coletar():
     # Todo texto fictício já versionado nos bancos e testes da triagem e do piloto.
     for arquivo in (PASTA/"hibrida.py", PASTA/"investigar.py", *sorted(PASTA.glob("test_*.py")),
                     PASTA.parent/"piloto/test_piloto.py"):
-        if arquivo.name in ("test_regras.py", "test_r1.py", "test_r4.py", "test_ajuste.py"):
+        if arquivo.name in ("test_regras.py", "test_r1.py", "test_r4.py", "test_r4b.py", "test_ajuste.py"):
             continue
         for no in ast.walk(ast.parse(arquivo.read_text(encoding="utf-8"))):
             if isinstance(no, ast.Constant) and isinstance(no.value, str):
