@@ -271,7 +271,7 @@ out\build\win-x64-release\enuncy.exe --local "$env:LOCALAPPDATA\Enuncy-A3" --rev
 - **Quando não dá.** Sem arquivo, sem memória, com trecho longo demais ou com falha do modelo, a janela avisa e vale o texto direto. O limite é de 512 tokens do modelo por trecho, perto de 1.800 letras.
 - **Tempo.** No PC de Rennan, com o Turbo na mesma placa, a sugestão chegou em 0,8 s na mediana e em 1,0 s no pior de 39 ditados curtos fictícios, contados desde a pausa. Quando o modelo precisa carregar, são 2,3 s. O texto direto não ficou mais lento.
 - **Memória.** O revisor precisa de perto de 4,2 GB livres na placa de vídeo, já com a folga do programa, e usa até 2,9 GB de RAM. Para continuar carregado enquanto você dita de novo, são perto de 6 GB livres antes de abrir os dois. Com menos, ele sai para dar lugar à fala e recarrega depois, ou é dispensado. Sem uso, sai em cinco minutos.
-- **Ajuda pouco, por enquanto.** Em 64 ditados fictícios, 34 tinham algo a corrigir, e ele corrigiu 6, sem nenhum erro novo. Por isso continua experimental e desligado por padrão. Veja a [comparação de D9](docs/plans/d0.md#resultado-de-d9).
+- **Ajuda pouco, por enquanto.** Em 64 ditados fictícios, 34 tinham algo a corrigir, e ele corrigiu 6, sem nenhum erro novo. Por isso continua experimental e desligado por padrão. Veja a [comparação de D9](docs/plans/d0.md#resultado-de-d9) e o [plano para corrigir mais](docs/plans/r0.md).
 
 Um trecho sem destaque também pode ter erro. **Confira o texto antes de usá-lo.**
 
