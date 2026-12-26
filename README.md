@@ -465,6 +465,8 @@ O [visual do editor](docs/ux/README.md) já aparece no [modo local](#janela-do-e
 
 ## Personalização sem editar código
 
+Os painéis, o dicionário e o aprendizado têm [plano](docs/plans/f0.md), mas ainda não existem. A tabela abaixo descreve o produto completo. O plano diz o que entra primeiro e o que fica para depois.
+
 | Painel | Controles previstos |
 | --- | --- |
 | Geral e bandeja | Iniciar com Windows, abrir editor vazio, iniciar ditado, acessar rascunhos e painéis, suspender atalhos, carregar ou liberar modelos, sair |
