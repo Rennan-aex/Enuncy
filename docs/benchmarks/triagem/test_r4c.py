@@ -12,6 +12,7 @@ import casos_r4b
 import casos_r4c
 import casos_r5
 import medida_r1
+import medida_r4c
 from casos_r4c import CASOS
 from medida_r1 import inteira, julgar
 
@@ -54,6 +55,27 @@ class Casos(unittest.TestCase):
                     self.assertIn(julgar(c, inteira(c.ditado, texto)).resultado, ("erro grave",) if perdeu else ("acerto", "parcial"))
         # Os 11 em que uma parte não é repetida e dois dos vários períodos.
         self.assertEqual(perdas, 13)
+
+
+class Respostas(unittest.TestCase):
+    def test_arquivos(self):
+        """Uma resposta por caso, na ordem, e os dois filtros medidos sobre as mesmas respostas."""
+        pares = [tuple(map(medida_r1.ler, x.split("\t"))) for x in medida_r4c.RESPOSTAS.read_text(encoding="utf-8").splitlines()]
+        self.assertEqual([d for d, _ in pares], [c.ditado for c in CASOS])
+        for arquivo in (medida_r4c.NOVO, medida_r4c.BASE):
+            self.assertEqual(pares, [(d, resposta) for d, (resposta, _) in medida_r1.abrir(arquivo).items()])
+
+    def test_contagem(self):
+        """A contagem da rodada única. Não muda depois dela."""
+        feitos, caminhos = medida_r4c.medir()
+        contas = {nome: medida_r1.placar(feitos, x) for nome, x in caminhos.items()}
+        medidas = ("com erro", "acertos", "parciais", "erros", "graves", "erros em ditado certo", "neutros", "sem mudança")
+        for nome, esperado in (
+            ("base", [60, 34, 1, 7, 5, 0, 0, 78]), ("filtro novo", [60, 50, 0, 1, 1, 0, 0, 69]),
+            ("regras locais", [60, 0, 0, 0, 0, 0, 0, 120]), ("modelo sem filtro", [60, 17, 3, 62, 39, 30, 0, 38]),
+        ):
+            with self.subTest(nome):
+                self.assertEqual([contas[nome][x] for x in medidas], esperado)
 
 
 if __name__ == "__main__":
