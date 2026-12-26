@@ -25,7 +25,7 @@ Cada bloco começa por uma etapa de planejamento. Em X0, leia os requisitos, def
 | [x] C0 | [Captura e ditado local](docs/plans/c0.md) | Áudio desde o primeiro instante, detecção de fala, transcrição progressiva, pausa, retomada e descarregamento |
 | [x] D0 | [Revisão e editor flutuante](docs/plans/d0.md) | Visual aprovado em protótipo, revisão fiel, edição protegida, seleção, rascunhos, posição persistente, confirmação direta e [destaques reversíveis](README.md#conferir-e-restaurar-uma-correção) por mouse e teclado |
 | [x] E0 | [Destinos e perfis](docs/plans/e0.md) | Inserção verificada, envio por perfil, recuperação, proteção da área de transferência e comandos de voz |
-| [ ] F0 | Personalização e aprendizado | Visual dos painéis [aprovado em protótipo](#bloco-f--etapa-visual-prevista), painéis completos, dicionário adaptativo, controles de privacidade, importação e exportação |
+| [x] F0 | [Personalização e aprendizado](docs/plans/f0.md), só o plano. Bloco ainda não implementado | Visual dos painéis [aprovado em protótipo](docs/plans/f0.md#f1--protótipos-dos-painéis-para-aprovação), painéis completos, dicionário adaptativo, controles de privacidade, importação e exportação |
 | [ ] G0 | Estatísticas e conquistas | Contadores sem duplicação, marcos, teste de digitação e estimativas locais |
 | [ ] H0 | Estabilização e distribuição | Testes de acessibilidade, desempenho, privacidade, instalação offline, atualização e documentação de compilação |
 
@@ -49,11 +49,27 @@ Pedida pelo titular em 24/12/2026. Vem depois do bloco E. O [plano de R0](docs/p
 - [x] Terceira rodada, filtro — [Correção falada, som igual e repetição](docs/plans/r0.md#resultado-da-terceira-versão-de-r3), a versão em uso
 - [x] Terceira rodada, prova — [120 casos novos](docs/plans/r0.md#resultado-da-terceira-prova): 50 acertos em 60, contra 34 da versão anterior, e um erro grave, que reprova pela regra escrita. O titular aceitou o filtro assim, e a próxima etapa é F0
 
-As outras pendências de E10 têm [lugar proposto](docs/plans/r0.md#pendências-da-e10): envio em conversa real, opcional em R5 e ainda não feito, "literalmente" no meio da frase em F e Narrador com outro programa na frente em H.
+As outras pendências de E10 têm [lugar proposto](docs/plans/r0.md#pendências-da-e10): envio em conversa real, opcional em R5 e ainda não feito, "literalmente" no meio da frase em [F7](docs/plans/f0.md#f7--comandos-de-voz-literalmente-e-destinos) e Narrador com outro programa na frente em H.
 
-## Bloco F · Etapa visual prevista
+## Bloco F · Personalização e aprendizado
 
-O planejamento de F0 deve começar o bloco por uma etapa de protótipos dos painéis, como a [D1](docs/plans/d0.md#d1--protótipos-visuais-para-aprovação) faz para o editor. Cobrir os [painéis previstos](README.md#personalização-sem-editar-código), o dicionário e o menu da bandeja, seguindo o visual aprovado em D. Nenhum painel é programado antes da aprovação do titular.
+O [plano de F0](docs/plans/f0.md) define treze etapas, seis autorizações e dez decisões do titular, cada uma com recomendação. O bloco começa pelos protótipos no visual Fio, e nenhum painel é programado antes da aprovação do titular. F1 não precisa de autorização nem de resposta às decisões. Tudo que grava conteúdo no disco começa desligado. O filtro do revisor não muda.
+
+- [ ] F1 — Protótipos dos painéis, do menu e do ícone da bandeja e dos sons, para aprovação
+- [ ] F2 — Prova técnica da janela, fora do produto
+- [ ] F3 — Preferências do programa inteiro, inclusive no modo local
+- [ ] F4 — Janela dos painéis, com Geral, Transcrição e revisão e a bandeja. Aqui entra o lugar para ligar e desligar o revisor
+- [ ] F5 — Áudio e atalhos
+- [ ] F6 — Aparência, sons de aviso e desempenho
+- [ ] F7 — Comandos de voz, "literalmente" no meio da frase e destinos
+- [ ] F8 — Privacidade, histórico e rascunhos em disco
+- [ ] F9 — Dicionário
+- [ ] F10 — Aprender com as correções
+- [ ] F11 — Vocabulário no motor de fala, só se a medida aprovar
+- [ ] F12 — Importar e exportar
+- [ ] F13 — Aceite do bloco
+
+As estatísticas têm só o visual em F1. A contagem, a chave de privacidade delas e a página ficam em G.
 
 ## Bloco E · Destinos e perfis
 
