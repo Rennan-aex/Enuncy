@@ -43,18 +43,18 @@ std::vector<std::vector<std::wstring>> read(const char* path) {
     return rows;
 }
 
-// O ditado, a resposta do modelo, o texto esperado e os motivos na ordem. Sem texto esperado, nada muda.
+// O ditado, a resposta do modelo, o texto esperado e os motivos na ordem. Sem resposta, o modelo devolveu o ditado igual. Sem texto esperado, nada muda.
 struct Case { const wchar_t *text, *answer, *result = nullptr, *reasons = L""; };
 int check(const std::vector<Case>& cases) {
     int wrong = 0;
     for (const auto& c : cases) {
-        const auto list = accepted_changes(c.text, c.answer);
+        const auto list = accepted_changes(c.text, c.answer ? c.answer : c.text);
         std::wstring reasons;
         if (list) for (const auto& r : *list) (reasons += reasons.empty() ? L"" : L"|") += r.reason;
         const auto got = list ? applied(c.text, *list) : L"!";
         if (got == (c.result ? c.result : c.text) && reasons == c.reasons) continue;
         ++wrong;
-        std::fprintf(stderr, "ditado   [%s]\n  resposta [%s]\n  veio     [%s] %s\n  esperado [%s] %s\n", narrow(c.text).c_str(), narrow(c.answer).c_str(),
+        std::fprintf(stderr, "ditado   [%s]\n  resposta [%s]\n  veio     [%s] %s\n  esperado [%s] %s\n", narrow(c.text).c_str(), narrow(c.answer ? c.answer : L"igual").c_str(),
             narrow(got).c_str(), narrow(reasons).c_str(), narrow(c.result ? c.result : c.text).c_str(), narrow(c.reasons).c_str());
     }
     std::printf("%zu frases, %d diferentes\n", cases.size(), wrong);
@@ -74,9 +74,24 @@ int kinds() {
         {L"O valor das passagens subiram bastante este mês.", L"O valor das passagens subiu bastante este mês.", L"O valor das passagens subiu bastante este mês.", L"Concordância"},
         {L"Tem dois pão na cesta da cozinha.", L"Tem dois pães na cesta da cozinha.", L"Tem dois pães na cesta da cozinha.", L"Concordância"},
         {L"Os vidros caiu da mesa do escritório.", L"Os vidros caíram da mesa do escritório.", L"Os vidros caíram da mesa do escritório.", L"Concordância"},
-        {L"Faltou duas cadeiras na sala de reunião.", L"Faltavam duas cadeiras na sala de reunião."},
-        {L"As porta ficou aberta a noite toda.", L"A porta ficou aberta a noite toda."},
-        {L"Os alunos chegou cedo na escola hoje.", L"Os alunos chegavam cedo na escola hoje."},
+        // O tempo do verbo e o plural são os do ditado, mesmo que o modelo tenha proposto outros.
+        {L"Faltou duas cadeiras na sala de reunião.", L"Faltavam duas cadeiras na sala de reunião.", L"Faltaram duas cadeiras na sala de reunião.", L"Concordância"},
+        {L"As porta ficou aberta a noite toda.", L"A porta ficou aberta a noite toda.", L"As portas ficaram abertas a noite toda.", L"Concordância"},
+        {L"Os alunos chegou cedo na escola hoje.", L"Os alunos chegavam cedo na escola hoje.", L"Os alunos chegaram cedo na escola hoje.", L"Concordância"},
+        {L"O grupo de alunos chegaram cedo.", nullptr},
+        {L"Os clientes que comprou na loja vai voltar.", L"Os clientes que compraram na loja vão voltar.", L"Os clientes que compraram na loja vão voltar.", L"Concordância|Concordância"},
+        {L"Eu e a Bruna vai buscar as crianças.", L"Eu e a Bruna vamos buscar as crianças.", L"Eu e a Bruna vamos buscar as crianças.", L"Concordância"},
+        {L"Foi vendido os últimos ingressos ontem.", nullptr, L"Foram vendidos os últimos ingressos ontem.", L"Concordância"},
+        {L"Vai chegar duas encomendas para mim hoje.", nullptr, L"Vão chegar duas encomendas para mim hoje.", L"Concordância"},
+        {L"Os motorista do ônibus parou na esquina.", nullptr, L"Os motoristas do ônibus pararam na esquina.", L"Concordância|Concordância"},
+        {L"As duas da tarde começa o filme.", nullptr},
+        {L"O que os vizinhos querem é silêncio.", nullptr},
+        {L"Quantos ovos leva a receita?", nullptr},
+        {L"Quantos documentos tem a pasta azul?", nullptr},
+        {L"As contas o contador já pagou.", nullptr},
+        {L"O teste C10.3 aprovou a versão nova.", nullptr},
+        {L"O limite de 4.096 letras vale para todos.", nullptr},
+        {L"Uma de vinte e cinco leituras saiu errada.", nullptr},
         {L"Quando viu os filhos chorou de alegria.", L"Quando viu os filhos choraram de alegria."},
         {L"Os livros o professor levou para casa.", L"Os livros o professor levaram para casa."},
         {L"Muitas vezes chove aqui no verão.", L"Muitas vezes chovem aqui no verão."},
@@ -87,7 +102,12 @@ int kinds() {
         {L"Houveram muitas dúvidas na aula de hoje.", L"Houve muitas dúvidas na aula de hoje.", L"Houve muitas dúvidas na aula de hoje.", L"Concordância"},
         {L"Fazem quatro meses que ele mudou.", L"Faz quatro meses que ele mudou.", L"Faz quatro meses que ele mudou.", L"Concordância"},
         {L"Vão haver outras turmas em breve.", L"Vai haver outras turmas em breve.", L"Vai haver outras turmas em breve.", L"Concordância"},
-        {L"Houveram muitas dúvidas na aula de hoje.", L"Existiram muitas dúvidas na aula de hoje."},
+        {L"Houveram muitas dúvidas na aula de hoje.", L"Existiram muitas dúvidas na aula de hoje.", L"Houve muitas dúvidas na aula de hoje.", L"Concordância"},
+        {L"Poderiam haver mais mesas na varanda.", nullptr, L"Poderia haver mais mesas na varanda.", L"Concordância"},
+        {L"Já fazem uns dez dias que chove.", nullptr, L"Já faz uns dez dias que chove.", L"Concordância"},
+        {L"Haviam cerca de vinte carros na rua.", nullptr, L"Havia cerca de vinte carros na rua.", L"Concordância"},
+        {L"Fazem dois bolos por dia naquela padaria.", nullptr},
+        {L"Eles vão fazer dez anos de casados.", nullptr},
         {L"Haviam chegado os convidados da festa.", L"Havia chegado os convidados da festa."},
         {L"As gêmeas fazem quatro anos no sábado.", L"As gêmeas faz quatro anos no sábado."},
         // Palavra repetida.
@@ -104,7 +124,22 @@ int kinds() {
         // Hesitação.
         {L"A loja da esquina, hum, abre mais cedo.", L"A loja da esquina abre mais cedo.", L"A loja da esquina abre mais cedo.", L"Hesitação"},
         {L"Bom, ahn, vamos começar a aula.", L"Bom vamos começar a aula.", L"Bom, vamos começar a aula.", L"Hesitação"},
-        {L"Ele mora em, é... em uma casa azul.", L"Ele mora em uma casa azul."},
+        {L"Ele mora em, é... em uma casa azul.", L"Ele mora em uma casa azul.", L"Ele mora em uma casa azul.", L"Repetição"},
+        {L"O contrato, hum, o contrato vence em abril.", nullptr, L"O contrato vence em abril.", L"Repetição"},
+        {L"Eu queria, eu queria saber o preço.", L"Eu queria saber o preço.", L"Eu queria saber o preço.", L"Repetição"},
+        {L"Eu te amo, eu te amo, eu te amo.", nullptr},
+        {L"Foi lindo demais, foi lindo demais mesmo.", nullptr},
+        {L"Fica na na, ah, na na sala do fundo.", nullptr, L"Fica na sala do fundo.", L"Repetição"},
+        {L"Traz o, o carregador do celular.", nullptr, L"Traz o carregador do celular.", L"Repetição"},
+        {L"Eu eu acho que ele não vem hoje.", L"Eu acho que ele não vem hoje.", L"Eu acho que ele não vem hoje.", L"Repetição"},
+        {L"Ela não não atendeu o telefone ontem.", L"Ela não atendeu o telefone ontem.", L"Ela não atendeu o telefone ontem.", L"Repetição"},
+        {L"Comprei quatro quatro pilhas na loja.", L"Comprei quatro pilhas na loja.", L"Comprei quatro pilhas na loja.", L"Repetição"},
+        {L"O que ele é é teimoso.", nullptr},
+        {L"Inicie com COM no começo do nome.", nullptr},
+        {L"Preciso de, hum, três caixas grandes.", nullptr, L"Preciso de três caixas grandes.", L"Hesitação"},
+        {L"Eh, alguém viu a minha chave?", nullptr, L"Alguém viu a minha chave?", L"Hesitação"},
+        {L"Hum, que delícia!", nullptr},
+        {L"É... pode ser.", nullptr},
         {L"Hum... acho que vai chover mais tarde.", L"Acho que vai chover mais tarde.", L"Acho que vai chover mais tarde.", L"Hesitação"},
         {L"A resposta certa, é... três caixas.", L"A resposta certa três caixas."},
         {L"O problema, é, o preço do aluguel.", L"O problema o preço do aluguel."},
@@ -115,6 +150,17 @@ int kinds() {
         {L"Enquanto a massa descansa prepara o molho.", L"Enquanto a massa descansa, prepara o molho.", L"Enquanto a massa descansa, prepara o molho.", L"Vírgula"},
         {L"Na verdade o conserto ficou barato.", L"Na verdade, o conserto ficou barato.", L"Na verdade, o conserto ficou barato.", L"Vírgula"},
         {L"Quando os primos chegar avisa a tia.", L"Quando os primos chegarem, avisa a tia.", L"Quando os primos chegarem, avisa a tia.", L"Concordância, vírgula"},
+        {L"Se chover não vou ao parque.", L"Se chover, não vou ao parque.", L"Se chover, não vou ao parque.", L"Vírgula"},
+        {L"Gostei muito do apartamento mas o preço é alto.", nullptr, L"Gostei muito do apartamento, mas o preço é alto.", L"Vírgula"},
+        {L"Lento mas seguro.", nullptr},
+        {L"Boa tarde Renata, o pedido já saiu.", L"Boa tarde, Renata, o pedido já saiu.", L"Boa tarde, Renata, o pedido já saiu.", L"Vírgula"},
+        {L"Marcos me passa o sal por favor.", L"Marcos, me passa o sal, por favor.", L"Marcos, me passa o sal, por favor.", L"Vírgula|Vírgula"},
+        {L"Marcos me passa o sal.", L"Marcos, me passa o sal."},
+        {L"Levei casaco luva cachecol e bota.", L"Levei casaco, luva, cachecol e bota.", L"Levei casaco, luva, cachecol e bota.", L"Vírgula|Vírgula"},
+        {L"Chamei Ana Paula e Bia.", L"Chamei Ana, Paula e Bia."},
+        {L"Quando a Ana Paula vier abre a porta.", L"Quando a Ana, Paula vier abre a porta."},
+        {L"Arruma mesa sala dez e cozinha.", L"Arruma mesa, sala, dez e cozinha."},
+        {L"Meu primo que é dentista, mudou de cidade.", L"Meu primo, que é dentista, mudou de cidade.", L"Meu primo, que é dentista, mudou de cidade.", L"Vírgula"},
         {L"O cachorro latiu, e o gato fugiu.", L"O cachorro latiu e o gato fugiu."},
         {L"O gerente da loja saiu cedo.", L"O gerente, da loja saiu cedo."},
         {L"Quando a aula termina cedo?", L"Quando a aula termina, cedo?"},
@@ -122,12 +168,26 @@ int kinds() {
         {L"O carro fica na garagem do escritorio.", L"O carro fica na garagem do escritório.", L"O carro fica na garagem do escritório.", L"Acento"},
         {L"Acho que voce esqueceu a reuniao.", L"Acho que você esqueceu a reunião.", L"Acho que você esqueceu a reunião.", L"Acento|Acento"},
         {L"A casa e grande e bonita.", L"A casa é grande e bonita."},
-        {L"O livro esta na estante.", L"O livro está na estante."},
+        {L"O livro esta na estante.", L"O livro está na estante.", L"O livro está na estante.", L"Acento"},
+        {L"Ela esta de férias.", nullptr, L"Ela está de férias.", L"Acento"},
+        {L"Ela esta manhã saiu cedo.", nullptr},
+        {L"O meu avo nasceu longe daqui.", nullptr, L"O meu avô nasceu longe daqui.", L"Acento"},
         {L"Os pais mandaram lembranças.", L"Os país mandaram lembranças."},
         {L"Eu medico os cães do abrigo.", L"Eu médico os cães do abrigo."},
         // Som igual, sempre em laranja.
         {L"O pedreiro vai pintar acerca amanhã.", L"O pedreiro vai pintar a cerca amanhã.", L"O pedreiro vai pintar a cerca amanhã.", L"Atenção: palavra parecida"},
         {L"O show começa daqui há pouco.", L"O show começa daqui a pouco.", L"O show começa daqui a pouco.", L"Atenção: palavra parecida"},
+        {L"Leva o relógio para concertar.", nullptr, L"Leva o relógio para consertar.", L"Atenção: palavra parecida"},
+        {L"A sessão de roupas mudou de andar.", nullptr, L"A seção de roupas mudou de andar.", L"Atenção: palavra parecida"},
+        {L"A sessão da tarde foi boa.", nullptr},
+        {L"Porque você não me avisou antes?", nullptr, L"Por que você não me avisou antes?", L"Atenção: palavra parecida"},
+        {L"Não fui porque choveu.", nullptr},
+        {L"Queria ir, mais não tenho dinheiro.", L"Queria ir, mas não tenho dinheiro.", L"Queria ir, mas não tenho dinheiro.", L"Atenção: palavra parecida"},
+        {L"Mora perto, mais perto ainda que eu.", nullptr},
+        {L"Agente vai sair mais cedo hoje.", nullptr, L"A gente vai sair mais cedo hoje.", L"Atenção: palavra parecida"},
+        {L"O agente vai abrir o portão.", nullptr},
+        {L"Vou por o casaco na mala.", nullptr, L"Vou pôr o casaco na mala.", L"Atenção: palavra parecida"},
+        {L"Vou por um caminho mais curto.", nullptr},
         {L"Conversamos acerca do contrato novo.", L"Conversamos a cerca do contrato novo."},
         {L"A sessão começa mais cedo hoje.", L"A seção começa mais cedo hoje."},
         // O resto é recusado: sinônimo, tom, ordem, frases juntas e pergunta.
@@ -136,7 +196,9 @@ int kinds() {
         {L"O almoço ficou pronto cedo.", L"Cedo o almoço ficou pronto."},
         {L"Você vem jantar aqui.", L"Você vem jantar aqui?"},
         // Mais de um terço da frase, citação e pedido ao pé da letra.
-        {L"Os menino caiu ontem.", L"Os meninos caíram ontem."},
+        {L"Deixa a a a porta porta aberta aberta.", L"Deixa a porta aberta."},
+        // A concordância não conta no limite, porque cada palavra é conferida.
+        {L"Os menino caiu ontem.", L"Os meninos caíram ontem.", L"Os meninos caíram ontem.", L"Concordância"},
         {L"Na placa diz \"os gato dorme\" em azul.", L"Na placa diz \"os gatos dormem\" em azul."},
         {L"Repita comigo: os gato dorme no sofá.", L"Repita comigo: os gatos dormem no sofá."},
         {L"Veja https://exemplo.test e guarda na na pasta.", L"Veja https://exemplo.test e guarda na pasta."},
@@ -183,10 +245,8 @@ int guard() {
     std::printf("%d respostas\n", cases);
     // Vírgula ao lado de item protegido, repetição dele, correção falada e nome que parece plural ou erro de acento.
     CHECK(!check({
-        {L"Se chover não vou ao parque.", L"Se chover, não vou ao parque."},
-        {L"Quando a chuva parar eu saio de casa.", L"Quando a chuva parar, eu saio de casa."},
-        {L"Quando chegar Marina abre a porta.", L"Quando chegar, Marina abre a porta."},
-        {L"Se a conta passar de 30 avisa o dono.", L"Se a conta passar de 30, avisa o dono."},
+        {L"Se der cinco caixas eu levo.", L"Se der cinco, caixas eu levo."},
+        {L"Se não vier me avisa.", L"Se não, vier me avisa."},
         {L"Não, pode vender a mesa velha.", L"Não pode vender a mesa velha."},
         {L"Não, hum, pode vender a mesa velha.", L"Não pode vender a mesa velha."},
         {L"Pode, hum, não, deixa a mesa velha.", L"Pode não, deixa a mesa velha."},
@@ -195,6 +255,7 @@ int guard() {
         {L"Chama o Pedro, hum, Paulo da portaria.", L"Chama o Pedro Paulo da portaria."},
         {L"Chama a prima, ah, a tia da portaria.", L"Chama a prima a tia da portaria."},
         {L"Liga no ramal um um dois agora.", L"Liga no ramal um dois agora."},
+        {L"Liga no ramal dois dois agora.", L"Liga no ramal dois agora."},
         {L"Os irmãos Costa e Lima saiu cedo.", L"Os irmãos Costas e Limas saiu cedo."},
         {L"Ele mora na rua Sao Joao, perto do mar.", L"Ele mora na rua São João, perto do mar."},
         {L"Custa dois real e cinquenta na feira.", L"Custa dois reais e cinquenta na feira."},
@@ -204,33 +265,97 @@ int guard() {
     return 0;
 }
 
+// Correção falada: fica o que veio por último. Na dúvida entre corrigir e comparar, nada muda.
+int spoken() {
+    const auto* why = L"Atenção: correção falada";
+    CHECK(!check({
+        {L"Nós vamos amanhã, não, quinta.", nullptr, L"Nós vamos quinta.", why},
+        {L"A gente se encontra na segunda, não, na terça.", nullptr, L"A gente se encontra na terça.", why},
+        {L"Vou no sábado, não, sexta.", nullptr, L"Vou na sexta.", why},
+        {L"Vou na sexta, não, amanhã.", nullptr, L"Vou amanhã.", why},
+        {L"Eu te ligo hoje à noite, quer dizer, amanhã à noite.", nullptr, L"Eu te ligo amanhã à noite.", why},
+        {L"Vou na sexta-feira, não, na quinta-feira.", nullptr, L"Vou na quinta-feira.", why},
+        {L"A festa é em maio, digo, junho.", nullptr, L"A festa é em junho.", why},
+        {L"O voo é dia 5 de junho, não, dia 6.", nullptr, L"O voo é dia 6 de junho.", why},
+        {L"A consulta é às três da tarde, não, às quatro.", nullptr, L"A consulta é às quatro da tarde.", why},
+        {L"O encontro é às 9h. Não, às 10h.", nullptr, L"O encontro é às 10h.", why},
+        {L"Sai ao meio-dia, não, à uma.", nullptr, L"Sai à uma.", why},
+        {L"Custou vinte reais, quer dizer, trinta.", nullptr, L"Custou trinta reais.", why},
+        {L"Paga R$ 50,00, digo, R$ 60,00 para o motoboy.", nullptr, L"Paga R$ 60,00 para o motoboy.", why},
+        {L"Compra cinco pães, não, seis pães.", nullptr, L"Compra seis pães.", why},
+        {L"Manda duas caixas, digo, uma caixa de luvas.", nullptr, L"Manda uma caixa de luvas.", why},
+        {L"O código é 8812, não, 8821.", nullptr, L"O código é 8821.", why},
+        {L"A dose é 5 ml, digo, 10 ml.", nullptr, L"A dose é 10 ml.", why},
+        {L"Fala com a Marina, não, com a Mariana.", nullptr, L"Fala com a Mariana.", why},
+        {L"O nome dela é Carla, digo, Clara.", nullptr, L"O nome dela é Clara.", why},
+        {L"Chama o Pedro, digo, Ana.", nullptr},
+        {L"Me encontra no shopping, desculpa, no mercado.", nullptr, L"Me encontra no mercado.", why},
+        {L"A parede é verde, digo, azul.", nullptr, L"A parede é azul.", why},
+        {L"O caderno vermelho, não, o preto, sumiu.", nullptr, L"O caderno preto, sumiu.", why},
+        {L"A reunião das nove, não, das dez foi adiada.", nullptr, L"A reunião das dez foi adiada.", why},
+        {L"Ele vem na quarta, não, desculpa, na quinta.", nullptr, L"Ele vem na quinta.", why},
+        {L"Fala com o Caio, digo, com a Bia, sobre a nota.", nullptr, L"Fala com a Bia sobre a nota.", why},
+        {L"Não esquece. Vou na terça, não, na quarta.", nullptr, L"Não esquece. Vou na quarta.", why},
+        // O que o modelo escreveu não muda a escolha.
+        {L"Marca na terça, não, na quinta.", L"Marca na terça.", L"Marca na quinta.", why},
+        {L"Compra cinco pães, não, seis pães.", L"Compra onze pães.", L"Compra seis pães.", why},
+        // Contraste, negação, lista, pergunta, aposto e oração nova.
+        {L"O teste deu negativo, não positivo.", nullptr},
+        {L"O exame deu negativo, não, positivo não deu.", nullptr},
+        {L"Vou na terça, não na quarta.", nullptr},
+        {L"Não vou na terça, não, na quarta eu também não posso.", nullptr},
+        {L"Não quero ir na praia, não, na serra faz frio.", nullptr},
+        {L"Você vai na terça? Não, na quarta.", nullptr},
+        {L"Vou na terça, não, na quarta, sim.", nullptr},
+        {L"Hoje não, amanhã.", nullptr},
+        {L"Não marca na terça, não, na quarta.", nullptr},
+        {L"Marca na terça, digo, na quarta não.", nullptr},
+        {L"Vou na terça, na quarta e na quinta.", nullptr},
+        {L"São dez, não onze.", nullptr},
+        {L"Vou no sábado, não, no domingo eu trabalho.", nullptr},
+        {L"Comprei o livro, aliás, o livro é ótimo.", nullptr},
+        {L"O carro quebrou, quer dizer, o motor fundiu.", nullptr},
+        {L"Cheguei tarde, desculpa, o trânsito estava parado.", nullptr},
+        {L"Comi maçã, pera, uva e banana.", nullptr},
+        {L"Pega na sala, digo, às três.", nullptr},
+        {L"Não, na quarta eu trabalho até tarde.", nullptr},
+        {L"Quando eu disser na sexta, não, no sábado, escreva tudo.", nullptr},
+        {L"O bilhete diz \"na terça, não, na quarta\" em azul.", nullptr},
+    }));
+    return 0;
+}
+
 int separate() {
     CHECK(!check({
         {L"Vou mandar o o recibo por mensagem.", L"Vou enviar o recibo por mensagem.", L"Vou mandar o recibo por mensagem.", L"Repetição"},
         {L"Os copo fica na prateleira de cima, tá?", L"Os copos ficam na estante de cima, está?", L"Os copos ficam na prateleira de cima, tá?", L"Concordância"},
         {L"Se der tempo passa na padaria do seu Zé.", L"Se der tempo, passe na padaria do senhor Zé.", L"Se der tempo, passa na padaria do seu Zé.", L"Vírgula"},
-        {L"Os carro parou. A Bia, hum, chegou às 9h.", L"O carro parou. A Bia chegou às 9h.", L"Os carro parou. A Bia chegou às 9h.", L"Hesitação"},
+        {L"Os carro parou. A Bia, hum, chegou às 9h.", L"O carro parou. A Bia chegou às 9h.", L"Os carros pararam. A Bia chegou às 9h.", L"Concordância|Hesitação"},
         {L"As luz da rua apagou de novo. Comprei duas lâmpadas. Guarda na na caixa.", L"As luzes da rua apagaram de novo. Comprei três lâmpadas. Guarda na caixa.",
             L"As luzes da rua apagaram de novo. Comprei duas lâmpadas. Guarda na caixa.", L"Concordância|Concordância|Repetição"},
-        // Uma frase além de um terço não segura a outra.
-        {L"Os menino caiu ontem. Deixa a a porta aberta.", L"Os meninos caíram ontem. Deixa a porta aberta.", L"Os menino caiu ontem. Deixa a porta aberta.", L"Repetição"},
+        // Concordância e repetição em frases diferentes.
+        {L"Os menino caiu ontem. Deixa a a porta aberta.", L"Os meninos caíram ontem. Deixa a porta aberta.", L"Os meninos caíram ontem. Deixa a porta aberta.", L"Concordância|Repetição"},
     }));
-    // O programa usa as duas camadas: a sugestão que chega ao editor já traz a mudança da segunda.
-    Scheduler scheduler([](Task task, const std::string&, std::stop_token, unsigned, const Audio&) {
-        return Response{Failure::none, task.engine == Engine::speech ? "Os copo fica na prateleira da sala. " : "Os copos ficam na estante da sala."};
-    });
-    Session s{false, true};
-    s.focus_changed(7);
-    s.start(10);
-    s.frame(true);
-    s.pause(20);
-    const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(30);
-    while (s.current().phase != Phase::editing && std::chrono::steady_clock::now() < end) {
-        scheduler.sync(s);
-        scheduler.poll(s);
-        Sleep(1);
-    }
-    CHECK(s.current().phase == Phase::editing && s.current().editable == "Os copos ficam na prateleira da sala. " && s.current().document.highlights().size() == 1);
+    // O programa usa as duas camadas: a sugestão que chega ao editor já traz a mudança da segunda, mesmo com a resposta igual ao ditado.
+    const auto shown = [](const char* said, const char* answer) {
+        Scheduler scheduler([=](Task task, const std::string&, std::stop_token, unsigned, const Audio&) {
+            return Response{Failure::none, task.engine == Engine::speech ? said : answer};
+        });
+        Session s{false, true};
+        s.focus_changed(7);
+        s.start(10);
+        s.frame(true);
+        s.pause(20);
+        const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(30);
+        while (s.current().phase != Phase::editing && std::chrono::steady_clock::now() < end) {
+            scheduler.sync(s);
+            scheduler.poll(s);
+            Sleep(1);
+        }
+        return s.current().phase == Phase::editing && s.current().document.highlights().size() == 1 ? s.current().editable : std::string("sem um destaque");
+    };
+    CHECK(shown("Os copo fica na prateleira da sala. ", "Os copos ficam na estante da sala.") == "Os copos ficam na prateleira da sala. ");
+    CHECK(shown("Nós vamos amanhã, não, quinta. ", "Nós vamos amanhã, não, quinta.") == "Nós vamos quinta. ");
     return 0;
 }
 
@@ -241,8 +366,10 @@ int catalog(const char* pairs, const char* answers) {
         for (const auto& row : read(path)) {
             CHECK(row.size() >= 2);
             const auto old = review_changes(row[0], row[1]), now = accepted_changes(row[0], row[1]);
-            CHECK(bool(old) == bool(now));
+            CHECK(!old || now);
             ++cases;
+            // Com a resposta recusada, só entra o que não depende dela.
+            if (!old) CHECK(!now || !now->empty());
             if (!old) continue;
             for (const auto& r : *old) {
                 CHECK(std::ranges::count(*now, r) == 1);
@@ -286,6 +413,7 @@ std::vector<Piece> pieces(const std::wstring& text, const std::set<std::wstring>
         CharLowerBuffW(low.data(), static_cast<DWORD>(low.size()));
         // Só o acento de "voce" pode mudar, como diz a tabela do plano.
         if (low == L"voce") low = L"você";
+        if (low == L"nao") low = L"não";
         Piece piece{low, word, word && capital && !start, false};
         piece.guarded = word && (guarded.contains(low) || names.contains(low) || iswdigit(low[0]) || (low == L"gente" && !found.empty() && found.back().low == L"a"));
         found.push_back(piece);
@@ -298,7 +426,8 @@ std::vector<std::wstring> facts(const std::wstring& text, const std::set<std::ws
     std::vector<std::wstring> found;
     const auto all = pieces(text, names);
     for (std::size_t i = 0; i < all.size(); ++i)
-        if (all[i].guarded) found.push_back(all[i].low + (all[i].low == L"não" && i + 1 < all.size() && all[i + 1].low == L"," ? L"," : L""));
+        // "Não não" conta uma vez.
+        if (all[i].guarded && !(i && all[i - 1].low == all[i].low)) found.push_back(all[i].low + (all[i].low == L"não" && i + 1 < all.size() && all[i + 1].low == L"," ? L"," : L""));
     return found;
 }
 
@@ -313,9 +442,9 @@ int random(const char* answers) {
         {L"eu eu", L"eu"}, {L"não não", L"não"}, {L", hum,", L""}, {L", ah,", L","}, {L"não", L"não,"}, {L"Marina", L"Marinas"}, {L"três", L"três,"}, {L"cinco", L"seis"},
         {L"na terça", L"na terça,"}, {L"voce", L"você"}, {L"eles foi", L"eles foram"}, {L"se der tempo", L"se der tempo,"}, {L"quando parar", L"quando parar,"},
         {L"a gente vamos", L"a gente vai"}, {L"duas caixa", L"duas caixas"}, {L"só", L""}, {L"dois dois", L"dois"}, {L"o medico", L"o médico"}, {L"passa", L"passa"},
-        {L"do Paulo", L"do Paulos"}, {L"50 kg", L"50 kgs"}, {L"mais", L"mas"}, {L"da casa", L"da casa"}, {L"haviam três", L"havia três"}, {L"ou", L""}};
+        {L"do Paulo", L"do Paulos"}, {L"50 kg", L"50 kgs"}, {L"mais", L"mas"}, {L"na terça, não, na quinta", L"na quinta"}, {L"três, digo, cinco", L"três"}, {L"com o Paulo, não, com a Marina", L"com a Marina"}, {L", mais ela", L", mas ela"}, {L"da casa", L"da casa"}, {L"haviam três", L"havia três"}, {L"ou", L""}};
     const std::vector<std::wstring> words{L"não", L"nunca", L"três", L"cinco", L"terça", L"você", L"Marina", L"copos", L"estão", L"foram", L"a", L"e", L",", L".", L"na", L"mais"};
-    int accepted = 0, touched = 0;
+    int accepted = 0, touched = 0, repairs = 0;
     for (int n = 0; n < 10000; ++n) {
         std::wstring text, answer;
         if (n % 2) std::tie(text, answer) = bases[roll(bases.size())];
@@ -353,8 +482,9 @@ int random(const char* answers) {
         for (const auto& word : list) answer += (answer.empty() ? L"" : L" ") + word;
 
         const auto old = review_changes(text, answer), now = accepted_changes(text, answer);
-        CHECK(bool(old) == bool(now));
+        CHECK(!old || now);
         if (!now) continue;
+        const List known = old ? *old : List{};
         ++accepted;
         std::size_t last = 0;
         List second;
@@ -362,27 +492,52 @@ int random(const char* answers) {
             CHECK(r.range.begin >= last && r.range.begin < r.range.end && r.range.end <= text.size() && !r.text.empty());
             CHECK(r.attention == r.reason.starts_with(L"Atenção: "));
             last = r.range.end;
-            if (!std::ranges::count(*old, r)) second.push_back(r);
+            if (!std::ranges::count(known, r)) second.push_back(r);
         }
         if (second.empty()) continue;
         ++touched;
         std::set<std::wstring> names;
         for (const auto& piece : pieces(text, {})) if (piece.name) names.insert(piece.low);
         const auto result = applied(text, second);
-        bool good = facts(text, names) == facts(result, names);
-        // Uma vírgula nova nunca encosta em um item protegido.
+        const auto has = [](const Revision& r, const wchar_t* part) { return r.reason.find(part) != std::wstring::npos; };
+        // Sem as correções faladas e os recomeços, todos os itens protegidos ficam, na mesma ordem.
+        List plain;
+        for (const auto& r : second)
+            if (!has(r, L"orreção falada") && !(has(r, L"epetição") && text.substr(r.range.begin, r.range.end - r.range.begin).find_first_of(L",.…") != std::wstring::npos)) plain.push_back(r);
+        const auto before = facts(text, names), after = facts(applied(text, plain), names);
+        bool good = before == after;
+        // "Mais" no lugar de "mas" é a única palavra protegida que o som pode trocar.
+        if (!good && std::ranges::any_of(plain, [&](const Revision& r) { return has(r, L"palavra parecida"); })) {
+            auto x = before, y = after;
+            std::erase(x, L"mais");
+            std::erase(y, L"mais");
+            good = x == y;
+        }
+        // Uma correção falada só tira o que vem antes dela: nada novo aparece, e o que sobra continua na ordem.
+        for (const auto& r : second) {
+            const auto cut = facts(text.substr(r.range.begin, r.range.end - r.range.begin), names), left = facts(r.text, names);
+            auto at = cut.begin();
+            for (const auto& fact : left) {
+                if (has(r, L"palavra parecida")) break;
+                at = std::find(at, cut.end(), fact);
+                good = good && at != cut.end();
+                if (at != cut.end()) ++at;
+            }
+            repairs += has(r, L"orreção falada");
+        }
+        // Uma vírgula nova nunca vem depois de "não" nem entre as partes de um nome.
         for (const auto& r : second) {
             const auto commas = [](const std::wstring& x) { return std::ranges::count(x, L','); };
             const auto shown = text.substr(r.range.begin, r.range.end - r.range.begin);
             if (commas(r.text) <= commas(shown)) continue;
             const auto a = pieces(text.substr(0, r.range.end), names), b = pieces(text.substr(r.range.end), names);
-            good = good && !a.back().guarded && !b.empty() && !b.front().guarded;
+            good = good && a.back().low != L"não" && !b.empty() && !(a.back().name && b.front().name);
         }
         if (!good) std::fprintf(stderr, "[%s]\n[%s]\n[%s]\n", narrow(text).c_str(), narrow(answer).c_str(), narrow(result).c_str());
         CHECK(good);
     }
-    std::printf("10000 respostas, %d válidas, %d com mudança da segunda camada\n", accepted, touched);
-    CHECK(accepted > 5000 && touched > 2000);
+    std::printf("10000 respostas, %d válidas, %d com mudança da segunda camada e %d correções faladas\n", accepted, touched, repairs);
+    CHECK(accepted > 5000 && touched > 2000 && repairs > 300);
     return 0;
 }
 
@@ -412,7 +567,7 @@ int restore(const char* answers) {
     const auto last = accepted_changes(rows.back()[0], rows.back()[1]);
     CHECK(last->size() == 3 && (*last)[2].attention && applied(rows.back()[0], *last) == rows.back()[1]);
     std::printf("%d destaques restaurados\n", marks);
-    CHECK(marks > 80);
+    CHECK(marks > 150);
     return 0;
 }
 
@@ -448,8 +603,8 @@ int speed() {
     return 0;
 }
 
-// A contagem do ajuste registrada em docs/plans/r0.md. medida_r1.py separa parciais e erros nas mesmas mudanças.
-int adjust(const char* answers, const char* versions) {
+// A contagem do ajuste registrada em docs/plans/r0.md, sobre as respostas de R1 ou da prova. medida_ajuste.py separa parciais e erros nas mesmas mudanças.
+int adjust(const char* answers, const char* versions, std::size_t cases, int errors, int right_now) {
     std::map<std::wstring, std::set<std::wstring>> right;
     for (const auto& row : read(versions)) right[row[0]] = {row.begin() + 1, row.end()};
     int wrong = 0, hits = 0, incomplete = 0, spoiled = 0, same = 0, refused = 0, old = 0;
@@ -466,11 +621,11 @@ int adjust(const char* answers, const char* versions) {
         else if (clean) ++spoiled;
         else if (good.contains(result)) ++hits;
         else ++incomplete;
-        old += !clean && good.contains(applied(row[0], review_changes(row[0], row[1]).value()));
+        old += !clean && good.contains(applied(row[0], review_changes(row[0], row[1]).value_or(List{})));
     }
     std::printf("%d acertos em %d, %d incompletos, %d certos mudados, %d sem mudança, %d recusadas. Catálogo sozinho: %d\n", hits, wrong, incomplete, spoiled, same, refused, old);
     for (const auto& [reason, count] : reasons) std::printf("  %d %s\n", count, reason.empty() ? "espaço" : narrow(reason).c_str());
-    CHECK(right.size() == 128 && wrong == 68 && hits == 39 && incomplete == 3 && !spoiled && same == 84 && refused == 2 && old == 6);
+    CHECK(right.size() == cases && wrong == errors && hits == right_now && !incomplete && !spoiled && same + refused == static_cast<int>(cases) - hits);
     return 0;
 }
 } // namespace
@@ -480,11 +635,12 @@ int main(int argc, char** argv) {
     const std::string_view mode = argc > 1 ? argv[1] : "";
     if (mode == "kinds") return kinds() ? 1 : 0;
     if (mode == "protected") return guard() ? 1 : 0;
+    if (mode == "spoken") return spoken() ? 1 : 0;
     if (mode == "split") return separate() ? 1 : 0;
     if (mode == "catalog" && argc == 4) return catalog(argv[2], argv[3]) ? 1 : 0;
     if (mode == "random" && argc == 3) return random(argv[2]) ? 1 : 0;
     if (mode == "restore" && argc == 3) return restore(argv[2]) ? 1 : 0;
     if (mode == "speed") return speed() ? 1 : 0;
-    if (mode == "adjust" && argc == 4) return adjust(argv[2], argv[3]) ? 1 : 0;
+    if (mode == "adjust" && argc == 7) return adjust(argv[2], argv[3], std::atoi(argv[4]), std::atoi(argv[5]), std::atoi(argv[6])) ? 1 : 0;
     return 1;
 }

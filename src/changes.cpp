@@ -185,8 +185,40 @@ const Words openings(L"hoje ontem amanhã agora então aí daí lá aqui depois 
 const Words passing(L"não já ainda também só nunca sempre nem quase sequer se me te lhe lhes nos hoje ontem amanhã agora todos todas mesmo mesmos mesmas "
     L"juntos juntas realmente logo");
 
-enum class Kind { agreement, repetition, pause, comma, accent, sound };
-constexpr View names[]{L"concordância", L"repetição", L"hesitação", L"vírgula", L"acento", L"palavra parecida"};
+// Verbos no singular que podem ir para o plural sem a resposta do modelo. Os outros só com ela.
+const Words common(L"é foi era está tá estava esteve fica ficou ficava tem tinha teve vai ia vem veio pode podia pôde deve devia quer queria sabe sabia vale custa "
+    L"chega começa termina funciona parece continua mora trabalha gosta precisava faz fez dá deu cabe falta sobra resta basta existe acontece aparece ocorre surge "
+    L"nasce morre cai sai some entra");
+const Words nouns(L"pneu museu judeu ateu plebeu liceu troféu chapéu céu véu réu meu seu teu sou vou dou");
+bool past(View w) { return w.size() > 3 && !nouns(w) && (w.ends_with(L"ou") || w.ends_with(L"eu") || w.ends_with(L"iu")); }
+// O plural de um verbo no singular, ou vazio quando a palavra não é um verbo certo.
+std::wstring they(View w) {
+    static const std::array<std::pair<View, View>, 28> odd{{{L"é", L"são"}, {L"foi", L"foram"}, {L"era", L"eram"}, {L"está", L"estão"}, {L"tá", L"tão"},
+        {L"esteve", L"estiveram"}, {L"tem", L"têm"}, {L"teve", L"tiveram"}, {L"vai", L"vão"}, {L"vem", L"vêm"}, {L"veio", L"vieram"}, {L"pôde", L"puderam"},
+        {L"quer", L"querem"}, {L"faz", L"fazem"}, {L"fez", L"fizeram"}, {L"dá", L"dão"}, {L"deu", L"deram"}, {L"viu", L"viram"}, {L"leu", L"leram"},
+        {L"caiu", L"caíram"}, {L"saiu", L"saíram"}, {L"cai", L"caem"}, {L"sai", L"saem"}, {L"trouxe", L"trouxeram"}, {L"quis", L"quiseram"},
+        {L"disse", L"disseram"}, {L"pôs", L"puseram"}, {L"soube", L"souberam"}}};
+    for (const auto& [a, b] : odd) if (a == w) return std::wstring(b);
+    const auto turned = [&](View next) { return std::wstring(w.substr(0, w.size() - 2)).append(next); };
+    if (past(w)) {
+        if (w.ends_with(L"ou")) return turned(L"aram");
+        if (w.ends_with(L"eu")) return turned(L"eram");
+        const auto before = w[w.size() - 3], earlier = w[w.size() - 4];
+        return turned(vowel(before) && !(before == L'u' && (earlier == L'g' || earlier == L'q')) ? L"íram" : L"iram");
+    }
+    return common(w) && (w.back() == L'a' || w.back() == L'e') ? std::wstring(w) + L'm' : std::wstring();
+}
+// Palavras que mostram uma oração inteira, e não só o pedaço que corrige outro.
+bool verbal(View w) {
+    static const Words sure(L"eu tu ele ela nós eles elas vocês você ninguém gente são foram eram estão tão têm vão vêm podem devem querem sabem ficam fazem fazer ser "
+        L"estar ter ir vir vamos temos somos estamos posso quero tenho estou tô acho sei preciso precisa há houve havia será serão chove");
+    if (sure(w) || common(w) || past(w)) return true;
+    static const std::array<View, 9> ends{L"aram", L"eram", L"iram", L"avam", L"ava", L"amos", L"emos", L"imos", L"ei"};
+    return w.size() > 4 && std::ranges::any_of(ends, [&](View end) { return w.ends_with(end); });
+}
+
+enum class Kind { agreement, repetition, pause, comma, accent, sound, repair };
+constexpr View names[]{L"concordância", L"repetição", L"hesitação", L"vírgula", L"acento", L"palavra parecida", L"correção falada"};
 
 // Uma mudança exata e o trecho mostrado em volta dela, que sempre tem uma palavra dos dois lados.
 struct Edit {
@@ -207,9 +239,12 @@ public:
         align();
         for (const auto& t : a_) now_.push_back(t.low);
         plural_.assign(a_.size(), false);
+        gone_.assign(a_.size(), false);
+        for (std::size_t i = 1; i < a_.size(); ++i) if (!gone_[i]) repair(i);
         for (std::size_t i = 0; i < a_.size(); ++i) {
-            if (!a_[i].word) continue;
-            repetition(i);
+            if (!a_[i].word || gone_[i]) continue;
+            restart(i);
+            if (i >= settled_) repetition(i);
             // As palavras repetidas já têm a mudança delas.
             if (i >= settled_) {
                 pause(i);
@@ -221,6 +256,12 @@ public:
             plural_[i] = many(w) || within(w) || counted(i) || (beside(i) && plural_[i - 1] && w.back() == L's' && !loose(w));
         }
         limit();
+        // Duas mudanças nunca mexem na mesma letra. A correção falada vale mais, e depois a que veio antes.
+        std::ranges::stable_sort(edits_, {}, [](const Edit& e) { return e.kind != Kind::repair; });
+        std::vector<Edit> apart;
+        for (auto& e : edits_)
+            if (std::ranges::none_of(apart, [&](const Edit& x) { return e.begin < x.end && x.begin < e.end; })) apart.push_back(std::move(e));
+        edits_ = std::move(apart);
         std::ranges::sort(edits_, {}, &Edit::begin);
         return std::move(edits_);
     }
@@ -238,6 +279,386 @@ private:
     }
     bool same(std::size_t i) const { return match_[i] != npos && b_[match_[i]].low == a_[i].low; }
     bool sign(std::size_t i, View mark) const { return i < a_.size() && a_[i].low == mark; }
+
+    // Correção falada: "na terça, não, na quarta". Fica só o que veio por último, e só quando os dois lados são do mesmo tipo.
+    enum class Fact { none, day, month, number, name, color };
+    Fact fact(std::size_t i) const {
+        static const Words days(L"segunda terça quarta quinta sexta sábado domingo hoje amanhã ontem anteontem");
+        static const Words months(L"janeiro fevereiro março abril maio junho julho agosto setembro outubro novembro dezembro");
+        static const Words colors(L"azul verde amarelo amarela vermelho vermelha branco branca preto preta cinza bege marrom rosa roxo roxa laranja dourado dourada "
+            L"prateado prateada lilás vinho creme");
+        const auto& t = a_[i];
+        if (!t.word) return Fact::none;
+        if (days(t.low)) return Fact::day;
+        if (months(t.low)) return Fact::month;
+        if (sign(i + 1, L"$")) return Fact::none;
+        if (t.low == L"uma" && beside(i) && (a_[i - 1].low == L"à" || a_[i - 1].low == L"às")) return Fact::number;
+        if (number(t) || digit(t.low[0]) || t.low == L"meia" || t.low == L"meio" || t.low == L"zero") return Fact::number;
+        return t.name ? Fact::name : colors(t.low) ? Fact::color : Fact::none;
+    }
+    bool glued(std::size_t i) const { return i && i < a_.size() && a_[i - 1].end == a_[i].begin; }
+    // Sinal com espaço depois, que separa as partes. A vírgula de "2,5" não separa.
+    bool breaks(std::size_t i) const { return i < a_.size() && !a_[i].word && !glued(i + 1) && a_[i].low != L"%" && a_[i].low != L"$" && a_[i].low != L"º"; }
+    // Onde termina o dia, o mês, o número ou o nome que começa em i.
+    std::size_t whole(std::size_t i, std::size_t end) const {
+        const auto kind = fact(i);
+        auto k = i + 1;
+        for (; k < end; ++k) {
+            if (kind != Fact::name && glued(k) && !breaks(k)) continue;
+            if (kind == Fact::number && beside(k) && fact(k) == Fact::number) continue;
+            if (kind == Fact::number && beside(k) && a_[k].low == L"e" && k + 1 < end && beside(k + 1) && fact(k + 1) == Fact::number) continue;
+            if (kind == Fact::name && beside(k) && a_[k].name) continue;
+            if (kind == Fact::color && beside(k) && (a_[k].low.starts_with(L"clar") || a_[k].low.starts_with(L"escur"))) continue;
+            break;
+        }
+        return k;
+    }
+    // Palavras de ligação que ocupam o mesmo lugar: "no" e "na", "o" e "a".
+    static bool alike(View a, View b) {
+        static const std::array<Words, 9> groups{Words(L"em no na nos nas num numa"), Words(L"de do da dos das"), Words(L"ao à aos às"), Words(L"o a os as"),
+            Words(L"para pra pro pras pros"), Words(L"por pelo pela pelos pelas"), Words(L"um uma uns umas"), Words(L"com"), Words(L"até")};
+        return std::ranges::any_of(groups, [&](const Words& g) { return g(a) && g(b); });
+    }
+    bool spoken(std::size_t from, std::size_t to) const {
+        for (auto k = from; k < to; ++k) if (a_[k].word && verbal(a_[k].low) && fact(k) == Fact::none) return true;
+        return false;
+    }
+    std::size_t count(std::size_t from, std::size_t to) const {
+        std::size_t n = 0;
+        for (auto k = from; k < to; ++k) n += a_[k].word;
+        return n;
+    }
+    // Quantos tokens de i em diante anunciam uma correção. weak: só "não", que também pode ser contraste.
+    std::size_t notice(std::size_t i, bool& weak) const {
+        static const std::vector<View> free{L"digo", L"quer dizer", L"ou melhor", L"melhor dizendo", L"corrigindo", L"retificando", L"pera", L"peraí", L"opa", L"ops", L"epa", L"minto"};
+        static const std::vector<View> paused{L"não", L"aliás", L"desculpa", L"desculpe", L"perdão", L"espera", L"errei", L"me enganei", L"correção", L"na verdade", L"melhor"};
+        auto k = i;
+        weak = true;
+        while (k < a_.size()) {
+            const auto open = phrase(k, free), closed = phrase(k, paused);
+            if (!open && !closed) break;
+            const auto next = k + (std::max)(open, closed);
+            const auto pause = gap(next) ? gap(next) : sign(next, L".") || sign(next, L":") ? 1 : 0;
+            if (!open && !pause && !(phrase(next, free) || phrase(next, paused))) return 0;
+            if (a_[k].low != L"não") weak = false;
+            k = next + pause;
+        }
+        return k - i;
+    }
+    void repair(std::size_t i) {
+        if (a_[i].word || !a_[i - 1].word || gone_[i - 1]) return;
+        const auto size = gap(i) ? gap(i) : sign(i, L".") ? 1 : 0;
+        if (!size || glued(i + size)) return;
+        bool weak = false;
+        const auto said = notice(i + size, weak);
+        auto b = i + size + said;
+        if (!said || b >= a_.size() || !a_[b].word) return;
+        const auto from = start(i - 1);
+        // O pedaço novo vai até a próxima pausa ou oração.
+        auto end = b + 1;
+        while (end < a_.size() && !breaks(end) && a_[end].sentence == a_[b].sentence && a_[end].low != L"!" && a_[end].low != L"?") {
+            if (a_[end].word && joints(a_[end].low) && a_[end].low != L"como" && !(a_[end].low == L"e" && end + 1 < a_.size() && fact(end + 1) == Fact::number && fact(end - 1) == Fact::number)) break;
+            ++end;
+        }
+        if (glued(end)) while (end > b + 1 && !a_[end - 1].word) --end;
+        static const Words denied(L"não nunca nem sem jamais ou exceto se"), firm(L"não sim nem");
+        for (auto k = b; k < end; ++k) if (firm(a_[k].low)) return;
+        // Quem dita uma frase sobre palavras quer todas elas.
+        static const Words cited(L"disser dizer diga escreva escrever frase palavra palavras citação mantenha texto");
+        for (auto k = from; k < a_.size() && a_[k].sentence <= a_[b].sentence; ++k) if (k < i - 1 || k > b ? cited(a_[k].low) : false) return;
+        if (weak) {
+            // Em "a gente se encontra", "se" não é condição.
+            for (auto k = from; k < i; ++k) if (denied(a_[k].low) && !(a_[k].low == L"se" && beside(k) && !joints(a_[k - 1].low))) return;
+            for (auto k = b; k < a_.size() && a_[k].sentence == a_[b].sentence; ++k) if (a_[k].low == L"sim" || a_[k].low == L"?") return;
+        }
+        // A parte trocada não pode levar embora o verbo, e o que entra não pode ser outra oração.
+        const auto fits = [&](std::size_t s) {
+            const bool tail = spoken(s, i), next = spoken(b, end);
+            const auto& w = a_[from].low;
+            const bool before = s > from && (spoken(from, s) || !(one(w) || many(w) || places(w) || a_[from].name || number(a_[from])));
+            if (!tail) return !(next && before);
+            // Duas orações inteiras só são a mesma ideia quando repetem o verbo.
+            for (auto k = s; next && k < i; ++k)
+                for (auto y = b; y < end; ++y) if (a_[k].low == a_[y].low && verbal(a_[k].low) && fact(k) == Fact::none) return true;
+            return false;
+        };
+        const auto first = [&](std::size_t s, std::size_t to) {
+            for (auto k = s; k < to; ++k) if (fact(k) != Fact::none) return k;
+            return to;
+        };
+        // Troca o que vai de s até i pelo que começa em b.
+        const auto replace = [&](std::size_t s, std::size_t last, std::wstring lead = {}) {
+            // "Na na terça, não, na quarta": a repetição sai junto.
+            while (s > from && beside(s) && a_[s - 1].low == a_[s].low) --s;
+            auto text = std::wstring(text_.substr(a_[b].begin, a_[b].end - a_[b].begin));
+            if (!lead.empty()) text = lead + L" " + text;
+            if (upper(text_[a_[s].begin]) && a_[s].first) CharUpperBuffW(text.data(), 1);
+            last = (std::max)(last, b);
+            add(a_[s].begin, a_[b].end, std::move(text), Kind::repair, a_[s].begin, a_[last].end, a_[s].sentence, 1);
+            std::fill(gone_.begin() + s, gone_.begin() + last + 1, true);
+            // "Com a Jéssica, sobre o pagamento": a segunda vírgula só fechava a correção.
+            static const Words goes(L"sobre para pra");
+            if (sign(end, L",") && end - b <= 5 && end + 1 < a_.size() && goes(a_[end + 1].low) && sign(i, L","))
+                add(a_[end].begin, a_[end].end, L"", Kind::repair, a_[end - 1].begin, a_[end].end, a_[s].sentence, 0);
+        };
+        // Troca só de s até stop, e o resto do pedaço antigo continua: "às três da tarde, não, às quatro".
+        const auto renew = [&](std::size_t s, std::size_t stop) {
+            while (s > from && beside(s) && a_[s - 1].low == a_[s].low) --s;
+            auto text = std::wstring(text_.substr(a_[b].begin, a_[end - 1].end - a_[b].begin));
+            if (upper(text_[a_[s].begin]) && a_[s].first) CharUpperBuffW(text.data(), 1);
+            text.append(text_.substr(a_[stop - 1].end, a_[i - 1].end - a_[stop - 1].end));
+            add(a_[s].begin, a_[end - 1].end, std::move(text), Kind::repair, a_[s].begin, a_[end - 1].end, a_[s].sentence, 1);
+            std::fill(gone_.begin() + s, gone_.begin() + end, true);
+        };
+
+        const auto& w = a_[b].low;
+        const auto head = first(b, (std::min)(end, b + 4));
+        const auto kind = head < end ? fact(head) : Fact::none;
+        const auto timely = [](Fact f) { return f == Fact::day || f == Fact::month || f == Fact::number; };
+        const bool link = places(w) || one(w) || many(w);
+        // A mesma palavra, ou outra que ocupa o mesmo lugar, começa os dois pedaços.
+        for (auto k = i; k-- > from && i - k <= 10;) {
+            if (breaks(k)) break;
+            if (!a_[k].word || !(a_[k].low == w || alike(a_[k].low, w))) continue;
+            const auto old = first(k, i);
+            const auto was = old < i ? fact(old) : Fact::none;
+            if (!link && (was == Fact::none || was != kind || fact(k) != Fact::none)) continue;
+            if (was != kind && (timely(was) || timely(kind)) && !(timely(was) && timely(kind))) continue;
+            // "O preço subiu, digo, a taxa": o artigo só vale para o nome que vem logo depois dele.
+            if (!fits(k)) continue;
+            // "O caderno vermelho, não, o preto": só a cor muda.
+            if (was == Fact::color && kind == was && old != k + 1 && head == b + 1) {
+                b = head;
+                return replace(old, whole(head, end) - 1);
+            }
+            if (was != Fact::none && was == kind) {
+                const auto stop = whole(old, i);
+                if (stop < i && whole(head, end) == end && beside(stop) && places(a_[stop].low) && kind != Fact::name) return renew(k, stop);
+            }
+            if (count(k, i) > count(b, end) + 2) continue;
+            return replace(k, head < end ? whole(head, end) - 1 : (std::min)(b + 1, end - 1));
+        }
+
+        if (kind == Fact::day || kind == Fact::month) {
+            auto s = i;
+            for (auto k = i; k-- > from && i - k <= 4;) if (fact(k) == kind) { s = k; break; }
+            if (s == i || !fits(s)) return;
+            // "Hoje à noite, quer dizer, amanhã à noite".
+            const auto stop = whole(s, i), done = whole(head, end);
+            if (stop < i && !(beside(stop) && done < end && a_[stop].low == a_[done].low)) {
+                if (done == end && head == b && beside(stop) && places(a_[stop].low) && !(beside(s) && places(a_[s - 1].low))) renew(s, stop);
+                return;
+            }
+            const auto lead = beside(s) ? View(a_[s - 1].low) : View();
+            const bool inside = lead == L"no" || lead == L"na";
+            const auto last = whole(head, end) - 1;
+            if (head > b) return head == b + 1 && places(w) ? replace(places(lead) ? s - 1 : s, last) : void();
+            static const Words loose(L"hoje amanhã ontem anteontem"), later(L"sábado domingo");
+            if (!inside) return replace(s, last);
+            if (loose(w)) return replace(s - 1, last);
+            return kind == Fact::month ? void() : replace(s - 1, last, later(w) ? L"no" : L"na");
+        }
+        const bool single = w == L"um" || w == L"uma";
+        if (kind == Fact::number && (head == b || (w == L"r" && head <= b + 2))) {
+            auto s = i;
+            for (auto k = i; k-- > from && !breaks(k);) if (fact(k) == Fact::number || ((a_[k].low == L"um" || a_[k].low == L"uma") && beside(k + 1) && k + 1 < i)) { s = k; break; }
+            if (s == i) return;
+            while (s > from && !breaks(s - 1) && ((glued(s) && a_[s - 1].low != L"(") || (beside(s) && fact(s - 1) == Fact::number) ||
+                   (s > from + 1 && beside(s) && a_[s - 1].low == L"e" && beside(s - 1) && fact(s - 2) == Fact::number))) --s;
+            if (s > from && a_[s - 1].low == L"$") --s;
+            if (s > from && a_[s - 1].low == L"r" && a_[s].low == L"$") --s;
+            auto value = first(s, i);
+            const auto stop = value == i ? s + 1 : whole(value, i), done = whole(head, end);
+            if (!fits(s) || count(stop, i) > 4) return;
+            const auto same = [&](std::size_t x, std::size_t y) { return a_[x].low == a_[y].low || plural(a_[x].low, a_[y].low) || plural(a_[y].low, a_[x].low); };
+            // "Vinte reais, digo, trinta": a unidade continua.
+            const bool bare = done == end || places(a_[done].low) || joints(a_[done].low);
+            if (stop < i && bare && !(done < end && same(stop, done))) {
+                if (done != end) end = done;
+                return renew(s, stop);
+            }
+            return replace(s, done - 1);
+        }
+        if (single && b + 1 < end) {
+            // "Duas caixas, digo, uma caixa".
+            for (auto k = i; k-- > from && !breaks(k);)
+                if (k + 1 < i && fact(k) == Fact::number && plural(a_[b + 1].low, a_[k + 1].low) && fits(k)) return replace(k, b + 1);
+            return;
+        }
+        if (kind == Fact::color && head == b) {
+            for (auto k = i; k-- > from && i - k <= 2;) if (fact(k) == Fact::color && whole(k, i) == i && fits(k)) return replace(k, whole(b, end) - 1);
+            return;
+        }
+        if (kind == Fact::name && head == b) {
+            auto s = i;
+            while (s > from && a_[s - 1].name && (s == i || beside(s))) --s;
+            if (s == i || !fits(s)) return;
+            const auto lead = beside(s) ? View(a_[s - 1].low) : View();
+            static const Words gendered(L"o a do da no na ao à pelo pela");
+            if (gendered(lead) && a_[s].low.back() != a_[whole(b, end) - 1].low.back() && a_[s].low.back() != w.back()) return;
+            return replace(s, whole(b, end) - 1);
+        }
+        // Uma palavra por outra, com o aviso claro: "o tom é grave, digo, agudo".
+        if (!weak && kind == Fact::none && end == b + 1 && !link && !a_[b].closed && !verbal(w) && w.size() > 3 && beside(i - 1) && !a_[i - 1].closed && !verbal(a_[i - 1].low) &&
+            a_[i - 1].low.size() > 3 && a_[i - 1].low.back() == w.back() && !w.ends_with(L"mente")) replace(i - 1, b);
+    }
+
+    static bool filler(View w) {
+        static const Words sounds(L"hum humm hummm hmm hmmm hm ahn ahm ãh ãhn uhm ehm eh éé ééé éééé ah é");
+        return sounds(w);
+    }
+    // "Se der, ahn, se der tempo": a pessoa recomeçou a frase. A primeira parte fica e a repetida sai.
+    void restart(std::size_t i) {
+        static const Words small(L"o a os as de do da dos das em no na com para pra por que e se um uma eu ele ela você quando");
+        static const Words meant(L"muito muita tão bem mais bom boa não nunca nem sem");
+        for (std::size_t n = 5; n; --n) {
+            const auto stop = i + n;
+            bool good = stop < a_.size() && !gone_[i];
+            for (auto k = i + 1; good && k < stop; ++k) good = beside(k) && !gone_[k];
+            const auto pause = good ? gap(stop) : 0;
+            if (!pause) continue;
+            auto next = stop + pause;
+            bool sound = false;
+            if (next < a_.size() && filler(a_[next].low) && gap(next + 1)) {
+                next += 1 + gap(next + 1);
+                sound = true;
+            }
+            good = beside(next + n) && a_[next].sentence == a_[i].sentence;
+            for (std::size_t k = 0; good && k < n; ++k) good = a_[i + k].low == a_[next + k].low && (!k || beside(next + k));
+            for (auto k = i; good && k < next + n; ++k) good = !gone_[k];
+            if (!good) continue;
+            if (n == 1 && !small(a_[i].low) && !(sound && !a_[i].closed && !meant(a_[i].low))) return;
+            if (!sound && n > 1) {
+                std::size_t seen = 0;
+                for (std::size_t k = 0; k + n <= b_.size(); ++k) {
+                    bool all = true;
+                    for (std::size_t x = 0; all && x < n; ++x) all = b_[k + x].low == a_[i + x].low;
+                    seen += all;
+                }
+                if (seen != 1) return;
+                for (std::size_t k = 0; k < n; ++k) if (meant(a_[i + k].low)) return;
+            }
+            add(a_[stop - 1].end, a_[next + n - 1].end, L"", Kind::repetition, a_[stop - 1].begin, a_[next + n - 1].end, a_[i].sentence, 0);
+            std::fill(gone_.begin() + stop, gone_.begin() + next + n, true);
+            return;
+        }
+    }
+    // Palavras depois das quais o número é um código, e não uma quantidade.
+    static bool coded(View w) {
+        static const Words labels(L"ramal senha código número telefone final conta sala portão casa bloco linha canal protocolo cep");
+        return labels(w);
+    }
+
+    // "Mais de duzentos", "cerca de vinte", "quase dez".
+    bool about(std::size_t i) const {
+        if (!beside(i)) return false;
+        if (a_[i].low == L"quase") return beside(i + 1) && number(a_[i + 1]);
+        return (a_[i].low == L"mais" || a_[i].low == L"menos" || a_[i].low == L"cerca") && beside(i + 1) && a_[i + 1].low == L"de" && beside(i + 2) && number(a_[i + 2]);
+    }
+    // O modelo diz que é singular ou plural. Sem ele, só o que não depende da frase toda.
+    bool asks(std::size_t i) const {
+        for (auto k = i; k < a_.size() && a_[k].sentence == a_[i].sentence; ++k) if (a_[k].low == L"?") return true;
+        return false;
+    }
+    bool shouts(std::size_t i) const {
+        for (auto k = i; k < a_.size() && a_[k].sentence == a_[i].sentence; ++k) if (a_[k].low == L"!") return true;
+        return false;
+    }
+    static constexpr std::array<View, 18> stems{L"falt", L"sobr", L"rest", L"bast", L"cheg", L"entr", L"acontec", L"aparec", L"ocorr", L"nasc", L"morr", L"exist", L"surg",
+        L"sumi", L"sai", L"cai", L"vei", L"acab"};
+    // "Deve ter acontecido umas três quedas", "vai faltar dois copos".
+    bool helped(std::size_t i) const {
+        static const Words helpers(L"deve pode vai devia podia poderia deveria");
+        auto k = i + 1;
+        if (!helpers(a_[i].low) || !beside(k)) return false;
+        if (a_[k].low == L"ter" && beside(k + 1)) ++k;
+        const auto stem = std::ranges::find_if(stems, [&](View s) { return a_[k].low.starts_with(s); });
+        return stem != stems.end() && several(k + 1, stem - stems.begin() < 4);
+    }
+    // "Os alunos que faltaram na prova" + verbo.
+    bool related(std::size_t i) const {
+        const auto from = start(i);
+        if (sure_ || !(many(now_[from]) || counted(from)) || !beside(i) || joints(now_[i - 1]) || places(now_[i - 1]) || one(now_[i - 1]) || many(now_[i - 1])) return false;
+        auto k = from + 1;
+        while (k < i && a_[k].low != L"que") ++k;
+        if (k + 1 >= i || !plural_[k - 1]) return false;
+        std::size_t verbs = 0;
+        for (auto at = from + 1; at < i; ++at) {
+            if (!beside(at) || (at > k && (joints(now_[at]) || Words(L"eu tu você ele ela nós eles elas vocês o a os as").all.contains(now_[at])))) return false;
+            verbs += at > k && verbal(now_[at]);
+        }
+        return verbs == 1;
+    }
+    std::wstring alone(std::size_t i) {
+        static const std::vector<std::pair<View, View>> single{{L"houveram", L"houve"}, {L"haviam", L"havia"}, {L"haverão", L"haverá"}, {L"haveriam", L"haveria"},
+            {L"fazem", L"faz"}, {L"faziam", L"fazia"}, {L"fizeram", L"fez"}, {L"farão", L"fará"}, {L"vão", L"vai"}, {L"podem", L"pode"}, {L"devem", L"deve"},
+            {L"iam", L"ia"}, {L"podiam", L"podia"}, {L"deviam", L"devia"}, {L"poderiam", L"poderia"}, {L"deveriam", L"deveria"}, {L"vamos", L"vai"},
+            {L"fomos", L"foi"}, {L"temos", L"tem"}, {L"somos", L"é"}, {L"estamos", L"está"}, {L"tamos", L"tá"}};
+        const auto& w = a_[i].low;
+        const auto before = beside(i) ? View(now_[i - 1]) : View();
+        if (asks(i) || held(i)) return {};
+        sure_ = true;
+        struct Off { bool& flag; ~Off() { flag = false; } } off{sure_};
+        for (const auto& [a, b] : single) if (a == w && verb(i, b)) return std::wstring(b);
+        if (!places(before) && !one(before)) if (auto next = they(w); !next.empty() && verb(i, next)) return next;
+        if (before.empty()) return {};
+        const bool group = many(before) || (within(before) && before != L"nos");
+        if (group && (w == L"outra" || w == L"outro" || w == L"mesma" || w == L"mesmo") && beside(i + 1)) return w + L's';
+        // O modelo passou o artigo para o singular: a pessoa disse um dos dois errado, e o plural é o que ela marcou.
+        if (group && match_[i - 1] != npos && one(b_[match_[i - 1]].low) && same(i) && w.size() > 2 && !verbal(w)) return several_of(w);
+        // Sem o artigo mudado, o verbo depois mostra que "os menino" é quem faz a ação.
+        auto top = i - 1;
+        while (beside(top) && many(now_[top - 1])) --top;
+        if ((many(before) || (counted(i - 1) && top < i - 1)) && (a_[top].first || (beside(top) && joints(now_[top - 1]) && now_[top - 1] != L"que")) && w.size() > 3 && !verbal(w) && !places(w)) {
+            bool acts = false;
+            for (auto k = i + 1; !acts && beside(k) && !joints(a_[k].low) && !one(a_[k].low) && !Words(L"eu tu você ele ela").all.contains(a_[k].low); ++k)
+                acts = !places(a_[k - 1].low) && !one(a_[k - 1].low) && !they(a_[k].low).empty();
+            if (acts) return several_of(w);
+        }
+        // "Os vizinhos novo são".
+        if (before != a_[i - 1].low && before.ends_with(L's') && vowel(w.back()) && !w.ends_with(L"ão") && beside(i + 1) && !they(a_[i + 1].low).empty() &&
+            !verbal(w) && !places(w) && !joints(w) && !openings(w) && !one(w)) return w + L's';
+        // "As cadeiras chegaram quebrada".
+        static const Words owns(L"têm tinham tiveram haviam");
+        if (before != a_[i - 1].low && (before.ends_with(L"m") || before.ends_with(L"ão")) && !owns(before) && participle(w)) return w + L's';
+        return {};
+    }
+    // O plural de um nome no singular, ou vazio.
+    static std::wstring several_of(View w) {
+        static const std::array<std::pair<View, View>, 12> odd{{{L"irmão", L"irmãos"}, {L"mão", L"mãos"}, {L"cidadão", L"cidadãos"}, {L"órgão", L"órgãos"}, {L"grão", L"grãos"},
+            {L"pão", L"pães"}, {L"cão", L"cães"}, {L"alemão", L"alemães"}, {L"capitão", L"capitães"}, {L"cristão", L"cristãos"}, {L"chão", L"chãos"}, {L"mal", L"males"}}};
+        for (const auto& [a, b] : odd) if (a == w) return std::wstring(b);
+        const auto cut = [&](std::size_t n, View end) { return std::wstring(w.substr(0, w.size() - n)).append(end); };
+        if (w.ends_with(L"ão")) return cut(2, L"ões");
+        if (vowel(w.back())) return cut(0, L"s");
+        if (w.back() == L'm') return cut(1, L"ns");
+        if (w.back() == L'r' || w.back() == L'z') return cut(0, L"es");
+        const bool marked = bare(w) != w;
+        if (w.ends_with(L"al")) return cut(1, L"is");
+        if (w.ends_with(L"el")) return cut(2, marked ? L"eis" : L"éis");
+        if (w.ends_with(L"ol")) return cut(2, L"óis");
+        if (w.ends_with(L"il")) return cut(2, marked ? L"eis" : L"is");
+        return {};
+    }
+    static bool participle(View w) {
+        static const Words odd(L"entregue pago paga feito feita aceito aceita aberto aberta escrito escrita gasto gasta preso presa solto solta");
+        return odd(w) || w.size() > 4 && (w.ends_with(L"ado") || w.ends_with(L"ada") || w.ends_with(L"ido") || w.ends_with(L"ida"));
+    }
+    // "Foi cancelado todas as aulas".
+    bool passive(std::size_t i) {
+        static const Words helpers(L"foi será está ficou");
+        if (!helpers(a_[i].low) || !opens(i) || asks(i) || !beside(i + 1) || !participle(a_[i + 1].low) || !several(i + 2, false)) return false;
+        static const Words she(L"as todas umas duas muitas várias algumas outras essas estas minhas suas"), he(L"os todos uns dois muitos vários alguns outros esses estes meus seus");
+        auto word = a_[i + 1].low;
+        const auto& amount = a_[i + 2].low;
+        if (she(amount) && word.back() == L'o') word.back() = L'a';
+        if (he(amount) && word.back() == L'a') word.back() = L'o';
+        const auto next = a_[i].low == L"será" ? std::wstring(L"serão") : they(a_[i].low);
+        put(i, next, Kind::agreement);
+        put(i + 1, word + L's', Kind::agreement);
+        settled_ = i + 2;
+        return true;
+    }
 
     // Alinha as duas listas pelo menor número de trocas. No empate, fica a primeira palavra igual.
     void align() {
@@ -278,22 +699,37 @@ private:
     void repetition(std::size_t i) {
         if (beside(i) && a_[i - 1].low == a_[i].low) return;
         auto last = i;
-        while (beside(last + 1) && a_[last + 1].low == a_[i].low) ++last;
+        while (beside(last + 1) && !gone_[last + 1] && a_[last + 1].low == a_[i].low) ++last;
         if (last == i) return;
+        // "Com COM" e "a A" são palavras diferentes.
+        for (auto k = i + 1; k <= last; ++k) if (upper(text_[a_[k].begin])) return;
         static const Words meant(L"para já logo muito muita muitos muitas quase bem bom tudo assim devagar pouco longe perto tão blá tic toc tique ha haha rá "
             L"cri au miau pega corre esconde pisca puxa quebra troca empurra bate lero reco cai treme agarra oi tchau alô vai vem anda calma obrigado obrigada "
             L"sim claro certo isso cedo sempre aqui ali lá");
         static const Words small(L"o a os as de do da dos das em no na nos nas com por pelo pela que e é um uma ao à às aos me te lhe foi está tá tem são meu "
             L"minha seu sua esse essa este esta como quando porque mas pra");
         const auto& w = a_[i].low;
-        std::size_t left = 0;
-        for (auto k = i; k <= last; ++k) {
-            if (held(k)) return;
-            left += same(k);
+        const bool follows = beside(last + 1), amount = number(a_[i]);
+        // Pronome, "não" e quantidade repetidos contam uma vez só. Em "ramal um um dois", cada um vale.
+        static const Words again(L"eu você ele ela nós eles elas vocês não até sem");
+        if (held(i)) {
+            if (last != i + 1 || !follows || !(again(w) || (amount && !digit(w[0])))) return;
+            if (amount && (number(a_[last + 1]) || digit(text_[a_[last + 1].begin]) || (beside(i) && (number(a_[i - 1]) || coded(a_[i - 1].low))))) return;
+            if (w == L"não" && (a_[i].first || (beside(i) && a_[i - 1].low == L"que"))) return;
         }
-        if (left != 1 || meant(w) || (w == L"que" && beside(i) && a_[i - 1].low == L"o")) return;
-        const bool follows = beside(last + 1);
+        std::size_t left = 0;
+        for (auto k = i; k <= last; ++k) left += same(k);
+        // Estas nunca aparecem duas vezes de propósito.
+        static const Words sure(L"o a os as da das do dos de em no na nas com por pelo pela e me te lhe");
+        // "Para para a clínica" repete a palavra. "Para para pensar" não.
+        const bool toward = w == L"para" && i && beside(i) && follows && one(a_[last + 1].low) && left == 1;
+        if ((left > 1 && !sure(w)) || (meant(w) && !toward) || (w == L"que" && beside(i) && a_[i - 1].low == L"o")) return;
         if (!small(w) && !follows) return;
+        if (w == L"é") {
+            // "O que ele é é teimoso".
+            if (left != 1) return;
+            for (auto k = start(i); k < i; ++k) if (a_[k].low == L"que") return;
+        }
         if ((w == L"um" || w == L"uma") && ((follows && number(a_[last + 1])) || (beside(i) && number(a_[i - 1])))) return;
         settled_ = last + 1;
         add(a_[i].end, a_[last].end, L"", Kind::repetition, a_[i].begin, a_[last].end, a_[i].sentence, last - i);
@@ -308,20 +744,27 @@ private:
     }
     // "hum" entre pausas. "É" só com reticências, porque também é verbo.
     void pause(std::size_t i) {
-        static const Words sounds(L"hum humm hmm hm ahn ahm ãh ah");
+        static const Words sounds(L"hum humm hummm hmm hmmm hm ahn ahm ãh ãhn uhm ehm eh éé ééé éééé ah");
         const auto& w = a_[i].low;
         const bool verb = w == L"é";
         if (!verb && !sounds(w)) return;
         const auto size = gap(i + 1);
         const auto next = i + 1 + size;
-        if (!size || (verb && sign(i + 1, L",")) || next >= a_.size() || !a_[next].word || a_[next].sentence != a_[i].sentence || !same(next)) return;
+        if (!size || (verb && sign(i + 1, L",")) || next >= a_.size() || !a_[next].word || a_[next].sentence != a_[i].sentence) return;
+        const bool plain = !verb && w != L"ah";
         const auto place = match_[next];
+        const bool agreed = same(next);
         // "Hum, não, pode ir": a vírgula antes de "não" também diz a que ele se refere.
         if (a_[next].low == L"não" && sign(next + 1, L",")) return;
         if (a_[i].first) {
             // "Ah" no começo pode ser só o tom da fala.
             const auto& t = a_[next];
-            if (w == L"ah" || same(i) || t.name || digit(text_[t.begin]) || (place && b_[place - 1].sentence == b_[place].sentence)) return;
+            // "Hum, que delícia!" é o tom da fala.
+            if (t.low == L"que" || shouts(i)) return;
+            static const Words opens(L"eu ele ela eles elas nós você vocês alguém a o os as acho");
+            if (w == L"ah" || digit(text_[t.begin])) return;
+            // Sem a confirmação do modelo, só quando uma frase inteira começa ali.
+            if (!(plain || opens(t.low)) && (same(i) || t.name || !agreed || (place && b_[place - 1].sentence == b_[place].sentence))) return;
             auto shown = std::wstring(text_.substr(t.begin, t.end - t.begin));
             CharUpperBuffW(shown.data(), 1);
             add(a_[i].begin, t.end, std::move(shown), Kind::pause, a_[i].begin, t.end, t.sentence, 1);
@@ -335,7 +778,11 @@ private:
         const auto &x = a_[last], &y = a_[next];
         // O modelo pode ter ficado com o segundo "é" de "é, é...".
         const auto held = same(last) ? match_[last] : verb && x.low == w && same(i) ? match_[i] : npos;
-        if (held == npos || (same(i) && match_[i] != held) || place <= held || place - held > 2 || (place - held == 2 && b_[held + 1].low != L",")) return;
+        const bool shown = agreed && held != npos && !(same(i) && match_[i] != held) && place > held && place - held <= 2 && (place - held == 1 || b_[held + 1].low == L",");
+        // "Tem, hum, duas" não precisa da vírgula. Entre duas palavras cheias, só o modelo diz.
+        static const Words needs(L"o a os as um uma de do da dos das em no na nos nas com para pra por que se tem é foi são era quer quero queria preciso vou vai acho e mas quando");
+        static const Words follows(L"o a os as um uma de do da dos das em no na nos nas com para pra por pelo pela");
+        if (!shown && !(plain && (needs(x.low) || (follows(y.low) && !x.name && !y.name)))) return;
         if (x.sentence != y.sentence || denials(x.low)) return;
         // Dois valores, dois nomes ou a mesma palavra dos dois lados são uma correção falada, e não uma pausa.
         const auto fact = [](const Token& t) { return t.name || number(t) || (t.closed && !Words(L"eu tu você ele ela nós eles elas vocês se até antes depois ou").all.contains(t.low)); };
@@ -345,7 +792,7 @@ private:
         static const Words open(L"é que de do da em no na com para pra por o a os as um uma e queria quero preciso precisa vou vai explica acho tem era foi pesquisar");
         if (verb && !open(x.low)) return;
         static const Words starts(L"então bom bem olha enfim aliás daí aí agora");
-        const bool comma = place - held == 2 || (x.first && starts(x.low));
+        const bool comma = (shown && place - held == 2) || (x.first && starts(x.low));
         add(x.end, a_[next - 1].end, comma ? L"," : L"", Kind::pause, x.begin, a_[next - 1].end, x.sentence, 1);
     }
 
@@ -366,22 +813,79 @@ private:
     }
     // "Voce" sem acento também é item protegido.
     bool held(std::size_t i) const { return a_[i].closed || a_[i].low == L"voce" || a_[i].low == L"voces"; }
-    // A vírgula que falta depois da palavra i. Nunca tira uma, nem mexe ao lado de item protegido.
+    // A vírgula que falta depois da palavra i. Nunca tira uma, nem mexe depois de "não".
     void comma(std::size_t i) {
-        if (!beside(i + 1) || match_[i] == npos || b_[match_[i]].low != now_[i] || match_[i + 1] != match_[i] + 2 || b_[match_[i] + 1].low != L"," || held(i) || held(i + 1)) return;
+        if (!beside(i + 1) || gone_[i + 1] || i < listed_ || a_[i].low == L"não" || a_[i].low == a_[i + 1].low) return;
+        const auto &x = a_[i].low, &y = a_[i + 1].low;
+        auto from = start(i);
+        std::size_t left = 0;
+        for (auto k = from; k < i; ++k) if (breaks(k)) { from = k + 1; }
+        const bool fresh = from == start(i);
+        for (auto k = from; k <= i; ++k) left += a_[k].word;
+        const auto at = match_[i];
+        const bool shown = at != npos && at + 1 < b_.size() && b_[at].low == now_[i] && b_[at + 1].low == L",";
+        const bool exact = shown && match_[i + 1] == at + 2;
+        // "Estudei muito mas não passei".
+        if ((y == L"mas" || y == L"porém") && !joints(x) && beside(i + 2)) {
+            std::size_t right = 0;
+            for (auto k = i + 2; beside(k); ++k) ++right;
+            if (shown || (left > 3 && right > 1)) return point(i);
+        }
+        if (!shown) return;
+        // Um número e o que ele conta, ou as partes de um nome, ficam juntos.
+        if ((number(a_[i]) && (number(a_[i + 1]) || kept(y) || times(y) || !(places(y) || one(y) || pronoun(y) || verbal(y)))) || (a_[i].name && a_[i + 1].name)) return;
+        static const std::vector<View> hello{L"bom dia", L"boa tarde", L"boa noite", L"oi", L"olá", L"tchau", L"obrigado", L"obrigada", L"valeu", L"e aí"};
+        if (const auto size = phrase(from, hello); size && fresh) {
+            if (from + size == i + 1 && a_[i + 1].name) return point(i);
+            bool called = i >= from + size;
+            for (auto k = from + size; k <= i; ++k) called = called && a_[k].name;
+            if (called) return point(i);
+        }
+        const auto polite = [&](std::size_t k) { return k + 1 < a_.size() && a_[k].low == L"por" && a_[k + 1].low == L"favor"; };
+        if (fresh && i == from && upper(text_[a_[i].begin]) && !openings(x) && !one(x) && !many(x) && !places(x) && !joints(x) && !a_[i].closed && exactly(i) && !verbal(x)) {
+            // "Gustavo traz a chave por favor": o nome no começo é quem ouve o pedido.
+            for (auto k = i + 2; k < a_.size() && a_[k].sentence == a_[i].sentence; ++k) if (polite(k)) return point(i);
+        }
+        if (polite(i + 1) && exact && (i + 3 >= a_.size() || !a_[i + 3].word)) return point(i);
+        if (const auto last = series(i)) {
+            for (auto k = i; k < last; ++k) point(k);
+            listed_ = last;
+            return;
+        }
+        // "Minha irmã que mora longe, vem hoje": falta a primeira das duas vírgulas.
+        if (exact && y == L"que" && fresh && one(a_[from].low) && !spoken(from, i + 1)) {
+            for (auto k = i + 2; k + 1 < a_.size() && a_[k].sentence == a_[i].sentence; ++k)
+                if (sign(k, L",") && breaks(k)) return a_[k + 1].word && verbal(a_[k + 1].low) && !pronoun(a_[k + 1].low) ? point(i) : void();
+            return;
+        }
         static const std::vector<View> openers{L"por favor", L"além disso", L"no entanto", L"nesse caso", L"neste caso", L"entretanto", L"contudo", L"todavia",
             L"porém", L"ou seja", L"por exemplo", L"infelizmente", L"felizmente", L"na verdade", L"enfim", L"aliás", L"sendo assim", L"dessa forma", L"desse modo",
             L"por outro lado", L"de qualquer forma", L"pelo contrário", L"em primeiro lugar"};
         static const std::vector<View> clauses{L"quando", L"se", L"como", L"enquanto", L"caso", L"embora", L"conforme", L"assim que", L"logo que", L"já que",
-            L"sempre que", L"depois que", L"desde que", L"mesmo que", L"ainda que", L"visto que", L"uma vez que", L"toda vez que", L"apesar de"};
-        auto from = start(i);
-        for (auto k = from; k < a_.size() && a_[k].sentence == a_[i].sentence; ++k) if (sign(k, L"?") || (k < i && !a_[k].word)) return;
+            L"sempre que", L"depois que", L"desde que", L"mesmo que", L"ainda que", L"visto que", L"uma vez que", L"toda vez que", L"apesar de", L"antes que", L"para que"};
+        if (asks(i)) return;
         if (from + 1 < i && (a_[from].low == L"mas" || a_[from].low == L"e")) ++from;
-        if (const auto size = phrase(from, openers); size && from + size == i + 1) return point(i);
+        if (const auto size = phrase(from, openers); size && from + size == i + 1) return exact ? point(i) : void();
         const auto size = phrase(from, clauses);
-        const auto &x = a_[i].low, &y = a_[i + 1].low;
-        if (!size || i < from + size || places(x) || one(x) || many(x) || joints(x) || (places(y) && y != L"a") || joints(y)) return;
+        if (!size || i < from + size || places(x) || one(x) || many(x) || joints(x) || (places(y) && y != L"a" && !exact) || joints(y)) return;
         point(i);
+    }
+    static bool pronoun(View w) {
+        static const Words all(L"eu tu você ele ela nós eles elas vocês me te se");
+        return all(w);
+    }
+    bool exactly(std::size_t i) const { return i + 1 < a_.size() && match_[i] != npos && match_[i + 1] == match_[i] + 2; }
+    // "Pão leite manteiga e café": a última palavra antes do "e", ou zero.
+    std::size_t series(std::size_t i) const {
+        const auto item = [&](std::size_t k) {
+            const auto& w = a_[k].low;
+            return same(k) && !a_[k].closed && !places(w) && !one(w) && !many(w) && !joints(w) && !openings(w) && !passing(w) && !verbal(w) && w.size() > 1;
+        };
+        auto k = i;
+        if (!item(k)) return 0;
+        while (exactly(k) && beside(k + 1) && item(k + 1) && b_[match_[k] + 1].low == L",") ++k;
+        const bool ends = k > i && beside(k + 1) && a_[k + 1].low == L"e" && match_[k + 1] == match_[k] + 1 && beside(k + 2) && !a_[k + 2].closed && same(k + 2);
+        return ends ? k : 0;
     }
     void point(std::size_t i) { add(a_[i].end, a_[i].end, L",", Kind::comma, a_[i].begin, a_[i].end, a_[i].sentence, 0); }
 
@@ -397,20 +901,26 @@ private:
     // Só uma palavra trocada por outra. O resto da resposta não conta.
     void swap(std::size_t i) {
         const auto& t = a_[i];
-        if (t.closed) return;
-        if (sound(i)) return;
-        if (match_[i] == npos || same(i)) return;
+        if (sound(i) || t.closed || passive(i)) return;
+        if (proposed(i)) return;
+        if (const auto next = alone(i); !next.empty()) put(i, next, Kind::agreement);
+    }
+    bool proposed(std::size_t i) {
+        const auto& t = a_[i];
+        if (match_[i] == npos || same(i)) return false;
         const auto& next = b_[match_[i]];
-        if (!next.word || (next.name && !(t.first && upper(text_[t.begin])))) return;
-        if (accent(i, next.low)) return put(i, next.low, Kind::accent);
-        if (next.closed && !next.name) return;
-        if (verb(i, next.low) || noun(i, next.low)) put(i, next.low, Kind::agreement);
+        if (!next.word || (next.name && !(t.first && upper(text_[t.begin])))) return false;
+        if (accent(i, next.low)) return put(i, next.low, Kind::accent), true;
+        if ((next.closed && !next.name) || held(i)) return false;
+        if (!verb(i, next.low) && !noun(i, next.low)) return false;
+        put(i, next.low, Kind::agreement);
+        return true;
     }
 
     bool accent(std::size_t i, View next) const {
         const auto& w = a_[i].low;
-        if (a_[i].first || bare(w) != bare(next) || bare(w) != w) return false;
-        static const Pairs sure(L"voce você voces vocês tambem também alguem alguém ninguem ninguém porem porém alem além possivel possível impossivel impossível "
+        if (bare(w) != bare(next) || bare(w) != w || w == next) return false;
+        static const Pairs sure(L"nao não ja já sao são entao então amanha amanhã voce você voces vocês tambem também alguem alguém ninguem ninguém porem porém alem além possivel possível impossivel impossível "
             L"facil fácil dificil difícil util útil rapido rápido rapida rápida proximo próximo proxima próxima tecnico técnico tecnica técnica cafe café onibus "
             L"ônibus escritorio escritório relatorio relatório horario horário necessario necessário necessaria necessária formulario formulário usuario usuário "
             L"funcionario funcionário salario salário calendario calendário aniversario aniversário endereco endereço servico serviço preco preço cabeca cabeça "
@@ -430,6 +940,12 @@ private:
             static const Words subjects(L"eu tu você ele ela nós eles elas vocês quem que não");
             return beside(i) && article(a_[i - 1].low) && !(beside(i - 1) && subjects(a_[i - 2].low));
         }
+        // Estas também existem sem acento.
+        static const Words both(L"esta estas pais sabia secretaria secretarias para forma formas bebe bebes coco cocos avo avos sera amem doido doida fotografo "
+            L"interprete pronuncia influencia sequencia magoa macas maca caju camelo cara caras contem mantem detem convem obtem tem vem leem revolver ama amo ira iras "
+            L"seria serias historia comercio exercito equivoco vario varia varias valido valida limite termino termina habito medico cumulo dialogo catalogo "
+            L"figura intimo intima liquido liquida solido ultimato valera fara dara falara faca facas roca rocas forca forcas calcado calcada sabias pode porque este ache");
+        if (w.size() >= 5 && !both(w) && !a_[i].first) return true;
         return (w.size() >= 4 && (turns(w, next, L"ao", L"ão") || turns(w, next, L"cao", L"ção"))) || turns(w, next, L"coes", L"ções") ||
             turns(w, next, L"soes", L"sões") || turns(w, next, L"avel", L"ável") || turns(w, next, L"ivel", L"ível");
     }
@@ -437,37 +953,88 @@ private:
     // Palavras que soam igual. A frase em volta precisa mostrar qual é a certa.
     bool sound(std::size_t i) {
         const auto& t = a_[i];
-        if (t.first) return false;
         const auto word = [&](std::size_t k) -> View { return beside(k) ? View(a_[k].low) : View(); };
-        const auto before = beside(i) ? View(a_[i - 1].low) : View(), after = word(i + 1);
-        const auto take = [&](std::size_t n, View next) {
-            if (!became(i, n, next)) return false;
-            const auto end = a_[i + n - 1].end;
-            add(t.begin, end, std::wstring(next), Kind::sound, t.begin, end, t.sentence, n);
+        const auto before = beside(i) ? View(a_[i - 1].low) : View(), after = word(i + 1), later = word(i + 1).empty() ? View() : word(i + 2);
+        const auto fix = [&](View next, Kind kind = Kind::sound) {
+            auto shown = std::wstring(next);
+            if (upper(text_[t.begin])) CharUpperBuffW(shown.data(), 1);
+            add(t.begin, t.end, std::move(shown), kind, t.begin, t.end, t.sentence, 1);
             now_[i] = next;
             return true;
         };
+        // Só quando o modelo escreveu o mesmo.
+        const auto take = [&](View next, Kind kind = Kind::sound) { return became(i, 1, next) && fix(next, kind); };
         const auto& w = t.low;
-        if (w == L"acerca") return !Words(L"de do da dos das disso disto desse dessa deste desta daquele daquela").all.contains(after) && take(1, L"a cerca");
-        if (w == L"há") return before == L"daqui" && take(1, L"a");
+        if (w == L"agente") {
+            static const Words goes(L"vai foi tem tá está pode quer precisa fica já não se sabe faz fez viu combina combinou chegou");
+            return !t.name && (t.first || joints(before) || openings(before)) && goes(after) && fix(L"a gente");
+        }
+        if (w == L"porque") {
+            static const Words asks_(L"sei sabe saber sabia entendi entendo entender explica explicar explicou perguntou perguntar descobrir descobri");
+            if (t.first && asks(i) && !after.empty()) return fix(L"por que");
+            return asks_(before) && take(L"por que");
+        }
+        if (w == L"esta") {
+            static const Words who(L"ele ela você tudo ninguém alguém");
+            if (times(after) || after == L"vez") return false;
+            return who(before) ? fix(L"está", Kind::accent) : take(L"está", Kind::accent);
+        }
+        if (t.first) return false;
+        // "Mora perto, mais nunca vem" e "muito mas caro".
+        if (w == L"mais") return i && sign(i - 1, L",") && !after.empty() && !number(a_[i + 1]) && !Words(L"de do da dos das em no na que").all.contains(after) && take(L"mas");
+        if (w == L"mas") return Words(L"muito bem cada vez nada nunca ainda quanto é está estou estava ficou fica foi era ser seja").all.contains(before) && !after.empty() && take(L"mais");
+        if (t.closed) return false;
+        if (w == L"acerca") return !Words(L"de do da dos das disso disto desse dessa deste desta daquele daquela").all.contains(after) && fix(L"a cerca");
+        if (w == L"há") return before == L"daqui" && fix(L"a");
         if (w == L"a") {
+            const bool time = beside(i + 1) && number(a_[i + 1]) && times(later) && before != L"daqui" && before != L"de";
             // "A dois anos atrás" é tempo que passou.
-            return beside(i + 1) && number(a_[i + 1]) && beside(i + 2) && times(a_[i + 2].low) && word(i + 3) == L"atrás" && before != L"daqui" && take(1, L"há");
+            if (time && word(i + 3) == L"atrás") return fix(L"há");
+            if ((time && !number(a_[i - 1])) || (after == L"muito" && later == L"tempo")) return take(L"há");
+            static const Words goes(L"vou vai vamos fui foi fomos ir irei voltei voltar chegar cheguei chegou devido graças relação obrigado bem-vindo");
+            return goes(before) && take(L"à", Kind::accent);
         }
         if (w == L"por") {
             static const Words tries(L"vou vai vamos vão quero quer preciso precisa pode podemos posso");
-            static const Words things(L"o a os as um uma meu minha seu sua");
-            return tries(before) && things(after) && take(1, L"pôr");
+            static const Words sure(L"o os a as"), things(L"um uma meu minha seu sua");
+            if (!tries(before)) return false;
+            if (sure(after)) return fix(L"pôr");
+            static const Words puts(L"colocar botar pôr");
+            return things(after) && match_[i] != npos && puts(b_[match_[i]].low) && fix(L"pôr");
         }
-        if (w == L"mal") return Words(L"humor cheiro tempo jeito exemplo gosto hálito negócio estado").all.contains(after) && take(1, L"mau");
-        if (w == L"viajem") return Words(L"a uma da na boa minha sua nossa essa esta").all.contains(before) && take(1, L"viagem");
-        if (w == L"traz") return Words(L"de por para pra").all.contains(before) && take(1, L"trás");
-        if (w == L"concerteza") return take(1, L"com certeza");
-        if (w == L"derrepente") return take(1, L"de repente");
-        if (w == L"porisso") return take(1, L"por isso");
-        if (w == L"apartir") return take(1, L"a partir");
-        if (w == L"encima") return take(1, L"em cima");
-        if (w == L"afim") return after == L"de" && take(1, L"a fim");
+        if (w == L"mal") return Words(L"humor cheiro tempo jeito exemplo gosto hálito negócio estado").all.contains(after) && fix(L"mau");
+        if (w == L"mau") return Words(L"passou passar passando passei dormi dormiu dormir sentindo cheirando").all.contains(before) && (after.empty() || places(after) || joints(after) || kept(after)) && fix(L"mal");
+        if (w == L"viajem") return Words(L"a uma da na boa minha sua nossa essa esta").all.contains(before) && fix(L"viagem");
+        if (w == L"traz") return Words(L"de por para pra").all.contains(before) && fix(L"trás");
+        if (w == L"concerteza") return fix(L"com certeza");
+        if (w == L"derrepente") return fix(L"de repente");
+        if (w == L"porisso") return fix(L"por isso");
+        if (w == L"apartir") return fix(L"a partir");
+        if (w == L"atraz") return fix(L"atrás");
+        if (w == L"encima") return fix(L"em cima");
+        if (w == L"afim") return after == L"de" && fix(L"a fim");
+        if (w == L"avo") {
+            if (Words(L"o do ao meu seu nosso pelo").all.contains(before)) return fix(L"avô", Kind::accent);
+            return Words(L"a da à minha sua nossa pela").all.contains(before) && fix(L"avó", Kind::accent);
+        }
+        // Consertar é arrumar. Concerto é de música.
+        static const Words mends(L"concertar concertou concertei concerta concertando concertado concertada concertados concertadas concertaram concertamos");
+        if (mends(w)) return fix(L"conserta" + w.substr(8));
+        static const Words objects(L"carro moto bicicleta geladeira torneira telhado máquina televisão tv celular notebook computador fogão porta portão elevador chuveiro "
+            L"impressora ar vazamento sofá relógio cano pia micro-ondas"), music(L"piano violino violão rock jazz orquestra música flauta");
+        const auto thing = Words(L"de do da").all.contains(after) ? later : View();
+        if (w == L"concerto") return objects(thing) && fix(L"conserto");
+        if (w == L"conserto") return after == L"de" && music(thing) && fix(L"concerto");
+        // Seção é parte de loja, jornal ou formulário. Sessão é um tempo marcado.
+        static const Words parts(L"brinquedos roupas calçados frios bebidas congelados eletrônicos livros móveis higiene limpeza papelaria perfumaria esportes carnes "
+            L"laticínios hortifruti verduras frutas ferramentas cosméticos vinhos eleitoral");
+        static const Words turns_(L"cinema terapia fotos fisioterapia autógrafos massagem treino psicanálise acupuntura");
+        if (w == L"sessão") return (parts(thing) || after == L"eleitoral") && fix(L"seção");
+        if (w == L"seção") return turns_(thing) && fix(L"sessão");
+        static const Pairs near_(L"comprimento cumprimento cumprimento comprimento dispensa despensa tráfico tráfego tráfego tráfico descrição discrição discrição descrição "
+            L"assento acento acento assento cela sela sela cela sessão seção seção sessão concerto conserto conserto concerto cozer coser coser cozer "
+            L"cassar caçar caçar cassar eminente iminente ouve houve houve ouve ora hora aja haja viagem viajem mandado mandato mandato mandado");
+        if (match_[i] != npos && near_(w, b_[match_[i]].low)) return take(b_[match_[i]].low);
         return false;
     }
 
@@ -476,7 +1043,15 @@ private:
         auto k = i;
         while (beside(k) && passing(now_[k - 1])) --k;
         if (!beside(k)) return Person::none;
-        const auto p = k - 1;
+        auto p = k - 1;
+        // "Eu e o Fábio", "a Bia e eu".
+        if (a_[p].name || now_[p] == L"eu") {
+            auto s = p;
+            while (beside(s) && (a_[s - 1].name || one(now_[s - 1]) || now_[s - 1] == L"e" || now_[s - 1] == L"eu" || now_[s - 1] == L"tu" || now_[s - 1] == L"você")) --s;
+            bool me = false, pair = false;
+            for (auto at = s; at <= p; ++at) { me |= now_[at] == L"eu"; pair |= now_[at] == L"e"; }
+            if (me && pair && now_[s] != L"e") return !beside(s) || joints(now_[s - 1]) ? Person::we : Person::none;
+        }
         const auto& w = now_[p];
         const auto led = [&](std::size_t at) { return beside(at) && places(now_[at - 1]); };
         const auto paired = [&](std::size_t at) { return beside(at) && (now_[at - 1] == L"e" || now_[at - 1] == L"ou" || now_[at - 1] == L"nem"); };
@@ -484,25 +1059,31 @@ private:
         if (w == L"nós") return led(p) ? Person::none : Person::we;
         if (w == L"gente" && beside(p) && now_[p - 1] == L"a") return led(p - 1) || paired(p - 1) ? Person::none : Person::group;
         if (w == L"ele" || w == L"ela" || w == L"você" || w == L"ninguém" || w == L"alguém") return led(p) || paired(p) ? Person::none : Person::single;
+        if (sure_ && (w == L"e" || w == L"que")) return Person::none;
         if (w == L"e") return done_ == Person::none || since_ != a_[i].sentence ? Person::none : done_;
         if (w == L"que") return p && beside(p) && plural_[p - 1] && !many(now_[p - 1]) && !number(a_[p - 1]) ? Person::they : Person::none;
 
         auto c = p;
         while (beside(c) && !joints(now_[c - 1])) --c;
         const auto lead = beside(c) ? View(now_[c - 1]) : c && a_[c - 1].sentence == a_[c].sentence ? View(L",") : View();
+        // Pedaço de "4.096" ou de "vinte e cinco" não começa uma oração.
+        if (glued(c) || (number(a_[c]) && beside(c) && c > 1 && number(a_[c - 2]))) return Person::none;
         while (c < p && openings(now_[c])) ++c;
         const bool group = many(now_[c]) || counted(c), alone = one(now_[c]) && now_[c] != L"um" && now_[c] != L"uma";
         if (!group && !alone) return Person::none;
         auto h = c + 1;
         while (h <= p && (many(now_[h]) || one(now_[h]) || number(a_[h]))) ++h;
-        if (h > p && now_[c] == L"as") return Person::none;
+        if (h > p && now_[c] == L"as" && !(c < p && now_[c + 1] == L"outras")) return Person::none;
         // Tempo e medida dizem quanto, e não quem: "cinco reais é pouco".
-        if (h <= p && (times(now_[h]) || kept(now_[h]))) return Person::none;
+        if (h <= p && (times(now_[h]) || kept(now_[h]) || (number(a_[h - 1]) && places(now_[h])))) return Person::none;
         static const Words pronouns(L"eu tu ele ela você nós eles elas vocês quem");
         for (auto at = h + 1; at <= p; ++at) {
             const bool tied = places(now_[at - 1]);
-            if (!tied && (pronouns(now_[at]) || one(now_[at]) || many(now_[at]) || (a_[at].name && !a_[at - 1].name && !one(now_[at - 1])))) return Person::none;
+            if (!tied && (pronouns(now_[at]) || one(now_[at]) || many(now_[at]) || (a_[at].name && a_[at].low.size() > 1 && !a_[at - 1].name && !one(now_[at - 1])))) return Person::none;
         }
+        if (sure_ && h > p && now_[p] != L"outras" && !number(a_[p])) return Person::none;
+        // "O que os vizinhos querem é silêncio": o sujeito já tem o verbo dele.
+        for (auto at = h + 1; at <= p; ++at) if (verbal(now_[at]) && !places(now_[at - 1])) return Person::none;
         if (group) return Person::they;
         static const Words crowds(L"maioria minoria metade parte resto restante grupo par dupla dúzia série conjunto número quantidade casal totalidade porção");
         static const Words clear(L"mas que porque quando se enquanto pois onde");
@@ -536,23 +1117,32 @@ private:
         const bool owned = beside(k) && (plural_[k - 1] || Words(L"eles elas vocês").all.contains(now_[k - 1]));
         if (exist.known(w)) {
             static const Words amount(L"um uma muito muita pouco pouca tanto tanta");
-            return exist(w, next) && !owned && beside(i + 1) && (several(i + 1, true) || amount(after) || (after.back() == L's' && !places(after)));
+            static const Words whole(L"os as todos todas ambos ambas eles elas");
+            if (whole(after)) return false;
+            return exist(w, next) && !owned && beside(i + 1) && (several(i + 1, true) || amount(after) || about(i + 1) || (after.back() == L's' && !places(after)));
         }
         if (helpers(w) && after == L"haver") return !owned && third(next, w);
         if (pass.known(w) || (helpers(w) && after == L"fazer")) {
             const auto at = pass.known(w) ? i + 1 : i + 2;
-            const bool since = opens(i) && !(beside(k) && joints(now_[k - 1])) && several(at, true) && (times(beside(at + 1) ? View(now_[at + 1]) : View()));
-            if (since) return pass.known(w) ? pass(w, next) : third(next, w);
+            auto unit = at;
+            while (beside(unit) && (many(now_[unit]) || number(a_[unit]))) ++unit;
+            const bool since = opens(i) && !(beside(k) && joints(now_[k - 1])) && (several(at, true) || (unit == at && beside(at) && now_[at].back() == L's')) && times(beside(unit) ? View(now_[unit]) : View());
+            const auto rest = unit + 1;
+            const bool clear = !sure_ || (beside(i) && now_[i - 1] == L"já") || (beside(rest) && now_[rest] == L"que");
+            if (since && clear) return pass.known(w) ? pass(w, next) : third(next, w);
         }
         auto who = subject(i);
         // "Chegou as peças", com quem faz a ação depois do verbo.
         if (who == Person::none && opens(i)) {
-            static const std::vector<View> stems{L"falt", L"sobr", L"rest", L"bast", L"cheg", L"entr", L"acontec", L"aparec", L"ocorr", L"nasc", L"morr", L"exist", L"surg", L"sumi", L"sai", L"cai", L"vei"};
             const auto stem = std::ranges::find_if(stems, [&](View s) { return w.starts_with(s); });
             if (stem != stems.end() && several(i + 1, stem - stems.begin() < 4)) who = Person::they;
+            if (helped(i)) who = Person::they;
         }
+        if (who == Person::none && related(i)) who = Person::they;
+        // "Da era dourada", "de renda", "embora": aqui não há verbo.
+        if (who == Person::they && (Words(L"para fora embora dele").all.contains(w) || (beside(i) && ((places(now_[i - 1]) && !now_[i - 1].starts_with(L"del")) || one(now_[i - 1]))))) return false;
         const bool fits = who == Person::they ? third(w, next) : who == Person::we ? first(w, next) :
-            who == Person::group ? first(next, w) || third(next, w) : who == Person::single && third(next, w);
+            who == Person::group ? first(next, w) || (w == L"vamos" && next == L"vai") || third(next, w) : who == Person::single && third(next, w);
         if (fits) {
             done_ = who;
             since_ = a_[i].sentence;
@@ -562,7 +1152,9 @@ private:
 
     // Nome ou adjetivo que segue uma quantidade ou um verbo já no plural.
     bool noun(std::size_t i, View next) const {
-        if (a_[i].first || !plural(a_[i].low, next) || !beside(i)) return false;
+        static const Words loose(L"embora ali longe perto cedo tarde fora dentro que dele dela disso disto isso");
+        const auto& w = a_[i].low;
+        if (a_[i].first || !plural(w, next) || !beside(i) || loose(w) || places(w) || openings(w) || verbal(w)) return false;
         if (plural_[i - 1]) return true;
         static const Words links(L"estão são foram eram ficaram ficam ficavam estavam continuam continuavam parecem pareciam seguem andam sejam estejam serão "
             L"estarão ficarão estiveram estamos somos fomos ficamos");
@@ -575,12 +1167,12 @@ private:
         return (now_[k - 1] == L"ser" || now_[k - 1] == L"ficar" || now_[k - 1] == L"estar" || now_[k - 1] == L"sido") && beside(k - 1) && ahead(now_[k - 2]);
     }
 
-    // Se mais de um terço das palavras da frase mudaria, a frase inteira fica como está.
+    // Se mais de um terço das palavras da frase mudaria, a frase inteira fica como está. A concordância não conta, porque só muda o fim da palavra.
     void limit() {
         std::unordered_map<std::size_t, std::size_t> total, changed;
         for (const auto& t : a_) total[t.sentence] += t.word;
-        for (const auto& e : edits_) changed[e.sentence] += e.words;
-        std::erase_if(edits_, [&](const Edit& e) { return 3 * changed[e.sentence] > total[e.sentence]; });
+        for (const auto& e : edits_) if (e.kind != Kind::agreement && e.kind != Kind::repair) changed[e.sentence] += e.words;
+        std::erase_if(edits_, [&](const Edit& e) { return e.kind != Kind::repair && 3 * changed[e.sentence] > total[e.sentence]; });
     }
 
     View text_;
@@ -588,10 +1180,12 @@ private:
     std::vector<std::size_t> match_;
     // O ditado com as trocas já aceitas, e quais palavras fazem parte de um nome no plural.
     std::vector<std::wstring> now_;
-    std::vector<bool> plural_;
+    std::vector<bool> plural_, gone_;
     std::vector<Edit> edits_;
     Person done_ = Person::none;
-    std::size_t settled_ = 0, since_ = 0;
+    std::size_t settled_ = 0, since_ = 0, listed_ = 0;
+    // Sem a proposta do modelo, só valem as leituras mais claras.
+    bool sure_ = false;
 };
 
 // Citações, endereços e pedidos ao pé da letra ficam de fora, como no catálogo.
@@ -605,8 +1199,14 @@ bool literal(View text) {
 
 std::optional<std::vector<Revision>> accepted_changes(std::wstring_view text, std::wstring_view candidate) {
     auto list = review_changes(text, candidate);
-    if (!list || literal(text)) return list;
-    auto edits = Judge(text, candidate).run();
+    if (literal(text)) return list;
+    // O catálogo recusa a resposta que muda palavras demais. Aqui cada palavra é conferida, então ela ainda serve, menos se for outra coisa.
+    const bool other = candidate.empty() || candidate.find_first_of(L"`<>{}[]") != View::npos || candidate.size() > 2 * text.size();
+    auto edits = Judge(text, list || !other ? candidate : text).run();
+    if (!list) {
+        if (edits.empty()) return list;
+        list.emplace();
+    }
     const auto& known = *list;
     std::erase_if(edits, [&](const Edit& e) {
         return std::ranges::any_of(known, [&](const Revision& r) { return e.from <= r.range.end && r.range.begin <= e.to; });
@@ -630,7 +1230,7 @@ std::optional<std::vector<Revision>> accepted_changes(std::wstring_view text, st
             const auto& e = edits[i];
             next.text.append(text.substr(at, e.begin - at)).append(e.text);
             at = e.end;
-            next.attention |= e.kind == Kind::sound;
+            next.attention |= e.kind == Kind::sound || e.kind == Kind::repair;
             if (std::ranges::find(kinds, e.kind) == kinds.end()) kinds.push_back(e.kind);
         }
         next.text.append(text.substr(at, to - at));
