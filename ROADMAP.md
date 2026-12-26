@@ -43,8 +43,8 @@ Pedida pelo titular em 24/12/2026. Vem depois do bloco E. O [plano de R0](docs/p
 - [x] R0 — [Plano da etapa](docs/plans/r0.md)
 - [x] R1 — [Medida e casos de ajuste](docs/plans/r0.md#resultado-de-r1)
 - [x] R2 — [Coletar as respostas do ajuste](docs/plans/r0.md#resultado-de-r2)
-- [x] R3 — [Filtro que julga cada mudança](docs/plans/r0.md#resultado-de-r3), congelado e ainda sem prova
-- [ ] R4 — [Prova com casos novos](docs/plans/r0.md#r4--prova-com-casos-novos), escritos depois de o filtro ficar pronto
+- [x] R3 — [Filtro que julga cada mudança](docs/plans/r0.md#resultado-de-r3), primeira versão, agora base de comparação
+- [ ] R4 — [Primeira prova](docs/plans/r0.md#resultado-de-r4) feita, com ganho parcial: 16 acertos em 60 e nenhum erro. O titular pediu mais acertos, em [novas rodadas](docs/plans/r0.md#rodadas-seguintes-r3-e-r4) de filtro e prova
 - [ ] R5 — [Uso com a voz do titular e decisão](docs/plans/r0.md#r5--uso-com-a-voz-de-rennan-e-decisão)
 
 As outras pendências de E10 têm [lugar proposto](docs/plans/r0.md#pendências-da-e10): envio em conversa real em R5, "literalmente" no meio da frase em F e Narrador com outro programa na frente em H.
