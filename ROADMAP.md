@@ -33,12 +33,21 @@ Atualize o progresso na própria entrega, distinguindo plano pronto de bloco imp
 
 ## Etapa extra · Revisor que corrige mais
 
-Pedida pelo titular em 24/12/2026, ainda sem plano. Vem depois do bloco E. Hoje o filtro do Qwen barra também correções boas, como em [D9](docs/plans/d0.md#resultado-de-d9) e [D10](docs/plans/d0.md#resultado-de-d10). O titular aceita mais erros em troca de bem mais acertos, por exemplo 15 acertos para 5 erros, porque restaurar é fácil.
+Pedida pelo titular em 24/12/2026. Vem depois do bloco E. O [plano de R0](docs/plans/r0.md) define cinco etapas, seis autorizações e a medida de acertos e erros. Hoje o filtro do Qwen barra também correções boas, como em [D9](docs/plans/d0.md#resultado-de-d9) e [D10](docs/plans/d0.md#resultado-de-d10). O titular aceita mais erros em troca de bem mais acertos, por exemplo 15 acertos para 5 erros, porque restaurar é fácil.
 
 - Medir acertos e erros em casos novos, separados dos usados para ajustar.
 - Valores, datas, negações e nomes continuam protegidos, sem troca de sentido.
 - Toda mudança continua marcada e reversível. O revisor só passa a ligado por padrão se o titular decidir.
 - **Ordem decidida pelo titular em 24/12/2026:** [depois do bloco E e antes de F0](docs/plans/e0.md#etapa-extra-do-revisor-depois-de-e).
+
+- [x] R0 — [Plano da etapa](docs/plans/r0.md)
+- [ ] R1 — [Medida e casos de ajuste](docs/plans/r0.md#r1--medida-e-casos-de-ajuste). Não precisa de autorização
+- [ ] R2 — [Coletar as respostas do ajuste](docs/plans/r0.md#r2--coletar-as-respostas-do-ajuste)
+- [ ] R3 — [Filtro que julga cada mudança](docs/plans/r0.md#r3--filtro-que-julga-cada-mudança)
+- [ ] R4 — [Prova com casos novos](docs/plans/r0.md#r4--prova-com-casos-novos), escritos depois de o filtro ficar pronto
+- [ ] R5 — [Uso com a voz do titular e decisão](docs/plans/r0.md#r5--uso-com-a-voz-de-rennan-e-decisão)
+
+As outras pendências de E10 têm [lugar proposto](docs/plans/r0.md#pendências-da-e10): envio em conversa real em R5, "literalmente" no meio da frase em F e Narrador com outro programa na frente em H.
 
 ## Bloco F · Etapa visual prevista
 
