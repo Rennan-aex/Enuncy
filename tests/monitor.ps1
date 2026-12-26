@@ -1,5 +1,5 @@
 #Requires -RunAsAdministrator
-# Parte elevada das auditorias de C10 e D10. Mexe so em regras proprias de firewall, auditoria WFP e rastreio de arquivos.
+# Parte elevada das auditorias de C10, D10 e E10. Mexe so em regras proprias de firewall, auditoria WFP e rastreio de arquivos.
 # Nao executa programas da pasta nem comandos recebidos. Exporta so eventos dos PIDs informados e restaura tudo.
 param([Parameter(Mandatory)][guid]$Canal, [Parameter(Mandatory)][string]$Pasta, [ValidateRange(60,3600)][int]$Prazo = 900)
 $ErrorActionPreference = 'Stop'

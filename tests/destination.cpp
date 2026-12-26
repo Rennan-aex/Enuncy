@@ -9,13 +9,17 @@
 #include <functional>
 #include <string_view>
 
+#include <wrl/implements.h>
+
 using namespace enuncy;
 #define CHECK(expr) do { if (!(expr)) { std::fprintf(stderr, "falha na linha %d: %s\n", __LINE__, #expr); return false; } } while (false)
 
 namespace {
 constexpr int first = 101, second = 102, secret = 103, button = 104, fixed = 105;
+// Partes de uma página do Firefox: o campo, a lista, uma sugestão dela, outro campo e a janela que ainda não sabe do cursor.
+constexpr int combo = 106, choices = 107, option = 108, combo2 = 109, blank = 110;
 // Pedidos do teste à janela: foco, trocar a aba, liberar a escrita e segurar a automação.
-constexpr UINT focus = WM_APP + 1, tab = WM_APP + 3, release = WM_APP + 4, hold = WM_APP + 5, popup = WM_APP + 6;
+constexpr UINT focus = WM_APP + 1, tab = WM_APP + 3, release = WM_APP + 4, hold = WM_APP + 5, popup = WM_APP + 6, tie = WM_APP + 7;
 constexpr wchar_t title[] = L"Título particular";
 
 LRESULT CALLBACK slow(HWND window, UINT message, WPARAM w, LPARAM l) {
@@ -23,13 +27,55 @@ LRESULT CALLBACK slow(HWND window, UINT message, WPARAM w, LPARAM l) {
     if (message == WM_GETOBJECT) Sleep(10000);
     return CallWindowProcW(reinterpret_cast<WNDPROC>(GetWindowLongPtrW(window, GWLP_USERDATA)), window, message, w, l);
 }
+// Quantos campos dizem que controlam a lista.
+int ties = 0;
+struct Piece : Microsoft::WRL::RuntimeClass<Microsoft::WRL::RuntimeClassFlags<Microsoft::WRL::ClassicCom>, IRawElementProviderSimple, IValueProvider> {
+    HWND window;
+    int id;
+    explicit Piece(HWND at) : window(at), id(GetDlgCtrlID(at)) {}
+    bool edits() const { return id == combo || id == combo2; }
+    STDMETHODIMP get_ProviderOptions(ProviderOptions* out) override { *out = static_cast<ProviderOptions>(ProviderOptions_ServerSideProvider | ProviderOptions_UseComThreading); return S_OK; }
+    STDMETHODIMP GetPatternProvider(PATTERNID pattern, IUnknown** out) override {
+        *out = pattern == UIA_ValuePatternId && edits() ? static_cast<IUnknown*>(static_cast<IValueProvider*>(this)) : nullptr;
+        if (*out) AddRef();
+        return S_OK;
+    }
+    STDMETHODIMP GetPropertyValue(PROPERTYID property, VARIANT* out) override {
+        out->vt = VT_EMPTY;
+        const auto text = [&](const wchar_t* words) { out->vt = VT_BSTR; out->bstrVal = SysAllocString(words); };
+        if (property == UIA_FrameworkIdPropertyId) text(L"Gecko");
+        else if (property == UIA_ControlTypePropertyId) {
+            out->vt = VT_I4;
+            out->lVal = edits() ? UIA_ComboBoxControlTypeId : id == choices ? UIA_ListControlTypeId : id == option ? UIA_ListItemControlTypeId : UIA_WindowControlTypeId;
+        } else if (property == UIA_AriaRolePropertyId) text(edits() ? L"combobox" : id == choices ? L"listbox" : id == option ? L"option" : L"");
+        else if (property == UIA_ControllerForPropertyId && (id == combo && ties > 0 || id == combo2 && ties > 1)) {
+            const auto list = Microsoft::WRL::Make<Piece>(GetDlgItem(GetParent(window), choices));
+            LONG at = 0;
+            out->vt = VT_ARRAY | VT_UNKNOWN;
+            out->parray = SafeArrayCreateVector(VT_UNKNOWN, 0, 1);
+            return SafeArrayPutElement(out->parray, &at, static_cast<IUnknown*>(static_cast<IRawElementProviderSimple*>(list.Get())));
+        }
+        return S_OK;
+    }
+    STDMETHODIMP get_HostRawElementProvider(IRawElementProviderSimple** out) override { return UiaHostProviderFromHwnd(window, out); }
+    STDMETHODIMP SetValue(LPCWSTR) override { return E_NOTIMPL; }
+    STDMETHODIMP get_Value(BSTR* out) override { *out = SysAllocString(L"particular"); return S_OK; }
+    STDMETHODIMP get_IsReadOnly(BOOL* out) override { *out = FALSE; return S_OK; }
+};
+LRESULT CALLBACK piece(HWND window, UINT message, WPARAM w, LPARAM l) {
+    if (message == WM_GETOBJECT && static_cast<long>(l) == static_cast<long>(UiaRootObjectId))
+        return UiaReturnRawElementProvider(window, w, l, Microsoft::WRL::Make<Piece>(window).Get());
+    return DefWindowProcW(window, message, w, l);
+}
 HWND field(HWND window, const wchar_t* kind, int id, DWORD style, const wchar_t* text) {
     return CreateWindowExW(0, kind, text, WS_CHILD | WS_VISIBLE | WS_TABSTOP | style, 10, (id - 100) * 40, 400, 30, window,
                            reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)), GetModuleHandleW(nullptr), nullptr);
 }
 LRESULT CALLBACK procedure(HWND window, UINT message, WPARAM w, LPARAM l) {
-    const auto item = GetDlgItem(window, static_cast<int>(w));
+    // A sugestão fica dentro da lista.
+    const auto item = GetDlgItem(w == option ? GetDlgItem(window, choices) : window, static_cast<int>(w));
     switch (message) {
+    case tie: ties = static_cast<int>(w); return 1;
     case focus: SetFocus(item); return GetFocus() == item;
     case tab: DestroyWindow(item); SetFocus(field(window, L"EDIT", static_cast<int>(w), ES_AUTOHSCROLL, L"outra aba")); return 1;
     case release: SendMessageW(item, EM_SETREADONLY, FALSE, 0); return 1;
@@ -68,6 +114,12 @@ int fields() {
     field(window, L"EDIT", secret, ES_PASSWORD, L"segredo");
     field(window, L"BUTTON", button, 0, L"ação");
     field(window, L"EDIT", fixed, ES_READONLY | ES_AUTOHSCROLL, L"");
+    type.lpfnWndProc = piece;
+    type.lpszClassName = L"Enuncy.Teste.Pagina";
+    RegisterClassW(&type);
+    for (const int id : {combo, choices, combo2, blank}) field(window, type.lpszClassName, id, 0, L"");
+    field(GetDlgItem(window, choices), type.lpszClassName, option, 0, L"");
+    CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     // A primeira linha da saída é o número da janela.
     std::printf("%llu\n", static_cast<unsigned long long>(reinterpret_cast<ULONG_PTR>(window)));
     std::fflush(stdout);
@@ -333,6 +385,53 @@ bool elevated() {
     return true;
 }
 
+// Uma sugestão marcada toma o foco da automação, mas o campo é o mesmo. Vale para começar e para continuar o ditado.
+bool suggested() {
+    Child child;
+    // A automação só acha campos de uma janela à vista. Esta fica na área separada.
+    ShowWindow(child.window, SW_SHOWNOACTIVATE);
+    CHECK(child.window && child.ask(tie, 1) && child.ask(focus, combo));
+    facing = child.window;
+    Bench bench;
+    bench.all.follow(1, child.window);
+    CHECK(bench.settles(Barrier::none) && !bench.at().field.empty());
+    const auto kept = bench.at().field;
+    CHECK(child.ask(focus, option) && bench.stays(Barrier::none) && bench.at().field == kept);
+    bench.all.follow(1, child.window, true);
+    CHECK(bench.settles(Barrier::none) && bench.at().field == kept);
+    // Outro campo continua sendo outro. A lista também, sem ninguém que diga controlá-la, ou com dois.
+    CHECK(child.ask(focus, combo2) && bench.settles(Barrier::changed));
+    for (const int count : {0, 2}) {
+        CHECK(child.ask(focus, combo) && bench.settles(Barrier::none));
+        CHECK(child.ask(tie, count) && child.ask(focus, option) && bench.settles(Barrier::changed));
+        // Nem para começar um ditado ali.
+        bench.all.follow(2, child.window, true);
+        bench.shown = 2;
+        CHECK(bench.settles(Barrier::unsupported, 2) && bench.at(2).field.empty());
+        bench.shown = 1;
+    }
+    return true;
+}
+// O Firefox recém-aberto responde com a janela inteira. Sair do campo e voltar, no mesmo ditado, basta.
+bool dozing() {
+    Child child;
+    CHECK(child.window && child.ask(focus, blank));
+    facing = child.window;
+    Bench bench;
+    bench.all.follow(1, child.window);
+    CHECK(bench.settles(Barrier::unsupported) && bench.at().dozing && bench.at().field.empty() && bench.stays(Barrier::unsupported));
+    // O navegador acorda com o foco fora de um campo. Ainda espera.
+    CHECK(child.ask(focus, button) && bench.stays(Barrier::unsupported) && bench.at().dozing);
+    CHECK(child.ask(focus, combo) && bench.settles(Barrier::none) && !bench.at().field.empty() && !bench.at().dozing);
+    // Dali em diante, o campo não muda mais sozinho.
+    const auto kept = bench.at().field;
+    CHECK(child.ask(focus, combo2) && bench.settles(Barrier::changed) && bench.at().field == kept);
+    // Uma senha nunca é escolhida.
+    CHECK(child.ask(focus, blank));
+    bench.all.follow(1, child.window, true);
+    CHECK(bench.settles(Barrier::unsupported) && child.ask(focus, secret) && bench.settles(Barrier::secret) && bench.at().field.empty());
+    return true;
+}
 // Uma lista em janela própria, por cima do campo, tomaria o Enter.
 bool list() {
     Child child;
@@ -382,7 +481,7 @@ int wmain(int argc, wchar_t** argv) {
     }
     if (argc != 3) return 2;
     const std::pair<std::wstring_view, bool (*)()> scenarios[] = {{L"same", same}, {L"refused", refused}, {L"late", late}, {L"closed", closed},
-        {L"hung", hung}, {L"stuck", stuck}, {L"drafts", drafts}, {L"elevated", elevated}, {L"list", list}};
+        {L"hung", hung}, {L"stuck", stuck}, {L"drafts", drafts}, {L"elevated", elevated}, {L"list", list}, {L"suggested", suggested}, {L"dozing", dozing}};
     for (const auto& [key, scenario] : scenarios) if (key == argv[2]) {
         const bool ok = scenario();
         std::fflush(stdout);

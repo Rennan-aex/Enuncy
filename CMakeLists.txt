@@ -232,7 +232,7 @@ target_link_libraries(targets_tests PRIVATE advapi32 gdi32 ole32 oleaut32 psapi 
 
 # Destino do ditado em janelas de outro processo. Usa uma área de trabalho própria.
 add_executable(destination_tests tests/destination.cpp)
-target_link_libraries(destination_tests PRIVATE enuncy_core)
+target_link_libraries(destination_tests PRIVATE enuncy_core uiautomationcore)
 
 # Inserção em janelas de outro processo, com teclado falso. Usa área de trabalho e área de transferência próprias.
 add_executable(insertion_tests tests/insertion.cpp)
@@ -417,6 +417,8 @@ foreach(scenario IN ITEMS keys arrive meanwhile timeline reader hushed random re
     set_tests_properties(edit_${scenario} PROPERTIES LABELS D5 TIMEOUT 60)
 endforeach()
 set_tests_properties(edit_clipboard PROPERTIES RESOURCE_LOCK clipboard)
+add_test(NAME edit_told COMMAND edit_tests told)
+set_tests_properties(edit_told PROPERTIES LABELS E10 TIMEOUT 120)
 foreach(scenario IN ITEMS isolate queue confirm review recover memory limit panel offer access deliver deliver_still shrunk shrunk_still narrow)
     add_test(NAME drafts_${scenario} COMMAND drafts_tests ${scenario})
     set_tests_properties(drafts_${scenario} PROPERTIES LABELS D6 TIMEOUT 60)
@@ -493,6 +495,10 @@ add_test(NAME settings_sites COMMAND settings_tests sites)
 add_test(NAME scene_sending COMMAND scene_tests sending)
 add_test(NAME delivery_pledged COMMAND delivery_tests pledged)
 add_test(NAME destination_list COMMAND destination_tests list)
+foreach(scenario IN ITEMS suggested dozing)
+    add_test(NAME destination_${scenario} COMMAND destination_tests ${scenario})
+    set_tests_properties(destination_${scenario} PROPERTIES LABELS E10 TIMEOUT 60)
+endforeach()
 add_test(NAME drafts_sending COMMAND drafts_tests sending)
 add_test(NAME local_sending COMMAND local_tests sending)
 set_tests_properties(settings_sites scene_sending delivery_pledged destination_list drafts_sending local_sending PROPERTIES LABELS E8 TIMEOUT 60)

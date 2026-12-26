@@ -144,6 +144,12 @@ inline std::vector<Sample> all() {
     blocked.warning = true;
     add(L"ff", blocked, 240);
     add(L"p-ff", blocked, 240, true);
+    // O Firefox recém-aberto, com o microfone aberto.
+    auto dozing = base(Mood::recording, L"Clique fora e volte ao campo", both, 12);
+    dozing.act = Act::copy;
+    dozing.warning = true;
+    dozing.level = .5f;
+    add(L"ff-acorda", dozing, 240);
     auto again = base(Mood::paused, L"Já inserido antes", both, 12);
     again.again = again.warning = true;
     add(L"re", again, 240);

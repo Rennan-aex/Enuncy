@@ -313,6 +313,10 @@ int delivery() {
         CHECK(look().act == Act::insert && !scene.warning);
         aim.checked = true;
     }
+    aim.barrier = Barrier::unsupported;
+    aim.dozing = true;
+    CHECK(look().act == Act::copy && scene.warning && scene.hint == L"Clique fora e volte ao campo");
+    aim.dozing = false;
     // Uma demora passa. Ela não troca inserir por copiar.
     aim.barrier = Barrier::unresponsive;
     CHECK(look().act == Act::insert && !scene.warning);

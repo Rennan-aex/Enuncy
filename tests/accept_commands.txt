@@ -1,0 +1,16 @@
+espera	20	Deixe tudo parado por 20 segundos. O microfone fica fechado.¶¶Deixe abertos o Bloco de Notas e o Firefox com o YouTube.¶¶O próximo passo aparece sozinho.
+insere	0	Pesquisa do YouTube, no Firefox. Clique na barra, dite, aperte Mouse 4 e espere uns três segundos antes de confirmar. Não pesquise.¶¶> Como assentar piso em varanda pequena.¶¶Se aparecer Clique fora e volte ao campo, faça isso no mesmo ditado, sem cancelar. Pode deixar o mouse sobre as sugestões.¶¶Depois disso, o botão do Enuncy deve continuar em Inserir. Depois de conferir, apague do campo.
+continuar	0	Agora os comandos de voz. Clique em um campo do Bloco de Notas e comece um ditado. Ligue os comandos pelo botão com ondas, no topo da janela do Enuncy.¶¶Nos próximos passos, fique um segundo calado antes e depois de cada comando. Se um não funcionar, repita e responda Precisei repetir. Use Esc para limpar entre os passos.
+voz	0	Nova linha. Leia com a pausa em volta do comando.¶¶> Falta comprar o cimento.¶        (pausa)   nova linha   (pausa)¶> Depois vem a argamassa.
+voz	0	Novo parágrafo.¶¶> A parede da sala está pronta.¶        (pausa)   novo parágrafo   (pausa)¶> O teto começa na semana que vem.
+voz	0	Novo item.¶¶> Lista do depósito.¶        (pausa)   novo item   (pausa)¶> Parafusos de seis milímetros.
+voz	0	Aspas.¶¶> O pedreiro respondeu.¶        (pausa)   abre aspas   (pausa)¶> Amanhã eu termino tudo.¶        (pausa)   fecha aspas
+voz	0	Apagar frase. Dite a frase e aperte Mouse 4. Depois aperte Mouse 4 de novo, diga só o comando e pause.¶¶> O reboco ficou torto perto da porta.¶¶        apagar frase
+voz	0	Desfazer. Continue no mesmo ditado. Aperte Mouse 4, diga só o comando e pause. A frase apagada deve voltar.¶¶        desfazer
+voz	0	Selecionar tudo. Continue no mesmo ditado. Aperte Mouse 4, diga só o comando e pause. O texto todo fica marcado.¶¶        selecionar tudo
+voz	0	Escrever a frase em vez de executar.¶¶> O nome do capítulo é.¶        (pausa)   literalmente nova linha¶¶As palavras nova linha devem aparecer escritas.
+comum	0	Agora falas comuns, que não são comandos. Leia do seu jeito.¶¶> Comprei uma nova linha de produtos para a loja.¶¶Nenhum comando deve acontecer.
+comum	0	Leia do seu jeito.¶¶> Amanhã eu preciso desfazer a mala e lavar a roupa.
+comum	0	Leia do seu jeito, como pergunta.¶¶> Vocês viram a nova linha? Ficou muito boa.
+comum	0	Leia do seu jeito, como uma lista.¶¶> Falta revisar a introdução, o novo parágrafo e a conclusão.
+voz	0	Comando e inserção. Clique no Bloco de Notas e dite tudo. Se o botão mostrar Copiar, clique em Destino e escolha Inserir. Confirme com Mouse 5.¶¶> Recado para a vizinha.¶        (pausa)   nova linha   (pausa)¶> A encomenda chegou hoje cedo.¶¶As duas linhas devem entrar uma vez, uma embaixo da outra.

@@ -560,7 +560,7 @@ bool access() {
 }
 struct Listener : IUIAutomationEventHandler, IUIAutomationFocusChangedEventHandler, IUIAutomationNotificationEventHandler {
     std::atomic<int> moves = 0, focused = 0;
-    std::string read;
+    std::string read, states;
     HRESULT STDMETHODCALLTYPE QueryInterface(REFIID id, void** out) override {
         *out = id == __uuidof(IUnknown) || id == __uuidof(IUIAutomationEventHandler) ? static_cast<IUIAutomationEventHandler*>(this) :
             id == __uuidof(IUIAutomationFocusChangedEventHandler) ? static_cast<IUIAutomationFocusChangedEventHandler*>(this) :
@@ -579,6 +579,7 @@ struct Listener : IUIAutomationEventHandler, IUIAutomationFocusChangedEventHandl
     }
     HRESULT STDMETHODCALLTYPE HandleNotificationEvent(IUIAutomationElement*, NotificationKind, NotificationProcessing, BSTR text, BSTR subject) override {
         if (text && subject && std::wstring_view(subject) == L"Enuncy.Texto") read += "<" + narrow(text) + ">";
+        if (text && subject && std::wstring_view(subject) == L"Enuncy.Estado") states += "<" + narrow(text) + ">";
         return S_OK;
     }
 };
@@ -643,6 +644,31 @@ int peek(HWND window, bool hear) {
         }
         std::printf("tipo %d letra [%s] linha [%s] texto [%s] valor [%s]", type, narrow(letter).c_str(), narrow(line).c_str(), narrow(grab(document.Get())).c_str(),
             raw ? narrow(raw).c_str() : "sem");
+    }
+    CoUninitialize();
+    return 0;
+}
+// Ouve, de outro processo, só os avisos de estado e na ordem em que saem. A janela pode nem ter foco nem estar à vista.
+std::wstring told_event(HWND window, const wchar_t* which) { return L"Local\\Enuncy.E10." + std::to_wstring(reinterpret_cast<std::uintptr_t>(window)) + which; }
+int overhear(HWND window) {
+    using Microsoft::WRL::ComPtr;
+    const auto ready = OpenEventW(EVENT_MODIFY_STATE, FALSE, told_event(window, L".pronto").c_str());
+    const auto end = OpenEventW(SYNCHRONIZE, FALSE, told_event(window, L".fim").c_str());
+    if (!ready || !end) return 1;
+    CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    {
+        ComPtr<IUIAutomation> automation;
+        ComPtr<IUIAutomation5> newer;
+        ComPtr<IUIAutomationElement> root;
+        Listener own;
+        if (FAILED(CoCreateInstance(CLSID_CUIAutomation8, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&automation))) || FAILED(automation.As(&newer)) ||
+            FAILED(automation->ElementFromHandle(window, &root)) || FAILED(newer->AddNotificationEventHandler(root.Get(), TreeScope_Subtree, nullptr, &own))) return 2;
+        SetEvent(ready);
+        WaitForSingleObject(end, 12000);
+        // O último aviso ainda pode estar a caminho.
+        Sleep(300);
+        automation->RemoveAllEventHandlers();
+        std::printf("%s", own.states.c_str());
     }
     CoUninitialize();
     return 0;
@@ -733,6 +759,54 @@ bool hushed() {
     CHECK(said.find("de foco 1 lido  tipo") != said.npos);
     return true;
 }
+// O resultado de uma entrega é a última coisa que o leitor de tela diz. Outro aviso logo depois calaria este.
+bool told() {
+    struct Case { const wchar_t* title; const wchar_t* brief; Act act; bool attention; };
+    const Case cases[]{{L"Inserido no Bloco de Notas", L"", Act::insert, false}, {L"Não conferido no Bloco de Notas", L"Não conferido. Olhe lá", Act::insert, true},
+        {L"Copiado", L"", Act::copy, false}};
+    for (const bool compact : {false, true})
+        for (const bool motion : {true, false})
+            for (const auto& c : cases) {
+                EditorWindow editor;
+                Look look;
+                look.compact = compact;
+                EditorWindow::Options options{false};
+                options.motion = motion ? +[] { return true; } : +[] { return false; };
+                CHECK(editor.create(look, options));
+                const auto ready = CreateEventW(nullptr, TRUE, FALSE, told_event(editor.window(), L".pronto").c_str());
+                const auto end = CreateEventW(nullptr, TRUE, FALSE, told_event(editor.window(), L".fim").c_str());
+                CHECK(ready && end);
+                Scene scene;
+                scene.mood = Mood::paused;
+                scene.text = L"uma frase";
+                scene.dictation = scene.generation = 1;
+                CHECK(editor.show(scene));
+                int step = 0;
+                ULONGLONG at = 0;
+                const auto said = outside(editor.window(), L"told", [&] {
+                    if (step == 0 && WaitForSingleObject(ready, 0) == WAIT_OBJECT_0) {
+                        scene.mood = Mood::delivering;
+                        scene.act = c.act;
+                        editor.show(scene);
+                        Scene over;
+                        over.rest = true;
+                        over.closed = 1;
+                        over.note = Note{c.act == Act::copy ? Glyph::copy : c.attention ? Glyph::eye : Glyph::check, c.title, L"2 palavras", L"", c.attention, c.brief};
+                        editor.show(over);
+                        ++step;
+                        at = GetTickCount64();
+                    }
+                    if (step == 1 && GetTickCount64() - at > 2500) { ++step; SetEvent(end); }
+                });
+                CloseHandle(ready);
+                CloseHandle(end);
+                const std::wstring title = compact && *c.brief ? c.brief : c.title;
+                const auto wanted = "<" + narrow(title), last = said.empty() ? said : said.substr(said.rfind('<'));
+                std::printf("%s, animação %s: %s\n", compact ? "só o indicador" : "janela", motion ? "ligada" : "desligada", said.c_str());
+                CHECK(step == 2 && last.starts_with(wanted));
+            }
+    return true;
+}
 } // namespace
 
 int wmain(int argc, wchar_t** argv) {
@@ -742,6 +816,7 @@ int wmain(int argc, wchar_t** argv) {
     const std::wstring_view which = argc > 1 ? argv[1] : L"";
     if (which == L"peek" && argc == 3) return peek(reinterpret_cast<HWND>(std::wcstoull(argv[2], nullptr, 10)), false);
     if (which == L"hear" && argc == 3) return peek(reinterpret_cast<HWND>(std::wcstoull(argv[2], nullptr, 10)), true);
+    if (which == L"told" && argc == 3) return overhear(reinterpret_cast<HWND>(std::wcstoull(argv[2], nullptr, 10)));
     if (which == L"clipboard") {
         // Estação própria: a área de transferência pertence a ela, e não à sessão da pessoa.
         // Os outros cenários não copiam nem colam, e precisam do teclado e do mouse da estação comum.
@@ -757,6 +832,6 @@ int wmain(int argc, wchar_t** argv) {
     if (!desktop || !SetThreadDesktop(desktop)) return 1;
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     const bool passed = which == L"keys" ? keys() : which == L"arrive" ? arrive() : which == L"meanwhile" ? meanwhile() : which == L"timeline" ? timeline() : which == L"random" ? random() : which == L"resume" ? resume() :
-        which == L"focus" ? focus() : which == L"clipboard" ? clipboard() : which == L"escape" ? escape() : which == L"access" ? access() : which == L"reader" ? reader() : which == L"hushed" && hushed();
+        which == L"focus" ? focus() : which == L"clipboard" ? clipboard() : which == L"escape" ? escape() : which == L"access" ? access() : which == L"reader" ? reader() : which == L"told" ? told() : which == L"hushed" && hushed();
     return passed ? 0 : 1;
 }

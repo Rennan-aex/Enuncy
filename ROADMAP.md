@@ -12,7 +12,7 @@
 
 **Bloco C encerrado com ressalvas.** O [modo local](README.md#modo-local-com-motor-real-c10) dita com o microfone e o Turbo, sem conexão nem escrita de conteúdo na auditoria, em uma máquina e para uso experimental. A [decisão de C10](docs/plans/c0.md#resultado-de-c107) mantém reprovada a captura no instante exato do botão, que perde de 50 a 72 ms, e registra os itens inconclusivos. O texto exige conferência.
 
-**Bloco D encerrado com ressalvas.** O [editor flutuante](docs/plans/d0.md#resultado-de-d10) dita, edita, guarda rascunhos em memória, corrige com regras locais e copia, com teclado e Narrador. O titular confirmou o encerramento em 24/12/2026. O revisor real segue experimental e desligado por padrão. A auditoria de rede e escrita não foi repetida depois das correções do Narrador.
+**Bloco D encerrado com ressalvas.** O [editor flutuante](docs/plans/d0.md#resultado-de-d10) dita, edita, guarda rascunhos em memória, corrige com regras locais e copia, com teclado e Narrador. O titular confirmou o encerramento em 24/12/2026. O revisor real segue experimental e desligado por padrão. A auditoria de rede e escrita foi repetida em [E10](docs/plans/e0.md#resultado-de-e10), sem achados.
 
 Cada bloco começa por uma etapa de planejamento. Em X0, leia os requisitos, defina escolhas, riscos, dependências e testes, e desdobre apenas esse bloco em X1, X2 e quantas entregas pequenas forem necessárias. Registre o plano aqui ou vincule um documento se for extenso. Planejamento termina com critérios verificáveis para X1. Aguarde uma tarefa de implementação para começar X1.
 
@@ -55,7 +55,7 @@ O [plano de E0](docs/plans/e0.md) define dez etapas, seis autorizações e três
 - [x] E7 — [Perfis por programa](docs/plans/e0.md#resultado-de-e7). Inserir ou copiar, escolhido na janela e guardado sem texto nem título
 - [x] E8 — [Sites e envio](docs/plans/e0.md#resultado-de-e8). Escolha por site e envio com Enter, Ctrl+Enter ou Alt+Enter, só com o texto conferido
 - [x] E9 — [Comandos de voz](docs/plans/e0.md#resultado-de-e9). Oito comandos no texto final da fala, desligados por padrão e experimentais, sem nenhum que confirme ou envie
-- [ ] E10 — Aceite do bloco, com a auditoria de rede e escrita pendente de D
+- [ ] E10 — [Aceite do bloco](docs/plans/e0.md#resultado-de-e10). Sessão guiada e auditoria aprovadas, inclusive a pendente de D. Falta a confirmação do titular
 
 ## Bloco D · Revisão e editor flutuante
 
