@@ -23,6 +23,8 @@ std::wstring program_of(DWORD process);
 
 struct Seen {
     bool ok = false, secret = false, editable = false, terminal = false;
+    // O programa ainda não sabe dizer onde está o cursor.
+    bool dozing = false;
     std::vector<int> id;
     ComPtr<IUIAutomationElement> element;
 };

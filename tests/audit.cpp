@@ -1,4 +1,4 @@
-// Parte comum das auditorias de C10 e D10, sem elevação. Não abre fluxo de microfone nem lê amostras.
+// Parte comum das auditorias de C10, D10 e E10, sem elevação. Não abre fluxo de microfone nem lê amostras.
 // Em --live e --accept, quem dita é a pessoa, com os botões dela. A bancada só mostra os passos e observa.
 // --accept também dirige o perfil simulado com o mouse e o teclado, e por isso só roda com a pessoa avisada.
 // Mostra só contagens e nunca o texto do indicador ou da voz sintética.
@@ -677,6 +677,11 @@ struct Guide {
     // Colagens do texto copiado, com e sem as três marcas do Enuncy.
     int edits = 0, browsed = 0, marked = 0, unmarked = 0;
     bool clearing = false;
+    // Teclas mandadas por programas, por passo. Só estas três, nunca as que a pessoa aperta.
+    struct Sent { int pastes = 0, enters = 0, erased = 0; unsigned confirmations = 0; } sent{}, before{};
+    std::vector<Sent> pushes;
+    // Passos com o marcador no campo do roteiro, e quantos ficaram como deviam.
+    int planted = 0, intact = 0;
     Clock::time_point since = Clock::now();
 };
 Guide* guide = nullptr;
@@ -684,6 +689,12 @@ constexpr const char* reading[] = {"igual", "erro leve", "erro grave", "pulado"}
 constexpr const char* working[] = {"funcionou", "não funcionou", "", "pulado"};
 constexpr const char* alone[] = {"sozinho", "com dificuldade", "não conseguiu", "pulado"};
 constexpr const char* reviewing_answers[] = {"corrigiu bem", "não mudou", "mudou errado", "pulado"};
+constexpr const char* inserting[] = {"entrou certo", "entrou certo, com dificuldade", "faltou, repetiu ou entrou errado", "pulado"};
+constexpr const char* voicing[] = {"na primeira", "precisou repetir", "não reconheceu", "pulado"};
+constexpr const char* common_answers[] = {"ficou só texto", "executou um comando", "", "pulado"};
+// O que já está no campo antes do ditado. Precisa continuar lá e não pode aparecer em disco.
+constexpr wchar_t marker[] = L"abacaxi lilás 77 ";
+bool planting(const std::string& kind) { return kind == "campo" || kind == "desfaz"; }
 bool pasting() { return guide->at < guide->steps.size() && guide->steps[guide->at].kind == "colar"; }
 
 LRESULT CALLBACK count_button(int code, WPARAM w, LPARAM l) {
@@ -695,6 +706,34 @@ LRESULT CALLBACK count_button(int code, WPARAM w, LPARAM l) {
         if ((w == WM_XBUTTONDOWN && HIWORD(event.mouseData) == XBUTTON1) || (owner && owner == guide->watcher->pid())) guide->watcher->press();
     }
     return CallNextHookEx(nullptr, code, w, l);
+}
+// Conta colar, Enter e apagar vindos de um programa. O Enuncy é o único da bancada que os manda.
+LRESULT CALLBACK count_key(int code, WPARAM w, LPARAM l) {
+    if (code == HC_ACTION && guide && (w == WM_KEYDOWN || w == WM_SYSKEYDOWN)) {
+        const auto& event = *reinterpret_cast<KBDLLHOOKSTRUCT*>(l);
+        if (event.flags & LLKHF_INJECTED) {
+            guide->sent.pastes += event.vkCode == 'V';
+            guide->sent.enters += event.vkCode == VK_RETURN;
+            guide->sent.erased += event.vkCode == VK_BACK;
+        }
+    }
+    return CallNextHookEx(nullptr, code, w, l);
+}
+// O campo do roteiro como destino. O texto entra uma vez depois do marcador, ou sai inteiro ao desfazer.
+bool untouched(const Guide& g, bool removed) {
+    std::wstring now(GetWindowTextLengthW(g.field) + 1, L'\0');
+    now.resize(GetWindowTextW(g.field, now.data(), int(now.size())));
+    const std::wstring_view all(now), kept(marker);
+    bool ok = all.starts_with(kept);
+    if (ok && removed) ok = all == kept;
+    else if (ok) {
+        const auto rest = all.substr(kept.size());
+        // Dobrado, com ou sem um espaço no meio, reprova.
+        const auto half = rest.size() / 2;
+        ok = rest.size() > 5 && rest.substr(0, half) != rest.substr(rest.size() - half);
+    }
+    SecureZeroMemory(now.data(), now.size() * sizeof(wchar_t));
+    return ok;
 }
 void present() {
     auto& g = *guide;
@@ -710,10 +749,20 @@ void present() {
     const wchar_t* task[] = {L"Consegui sozinho", L"Com dificuldade", L"Não consegui", L"Pular"};
     const wchar_t* qwen[] = {L"Corrigiu bem", L"Não mudou", L"Mudou errado", L"Pular"};
     const wchar_t* go[] = {L"Continuar", L"", L"", L""};
+    const wchar_t* place[] = {L"Entrou certo", L"Certo, mas difícil", L"Errado ou repetido", L"Pular"};
+    const wchar_t* voice[] = {L"Na primeira", L"Precisei repetir", L"Não reconheceu", L"Pular"};
+    const wchar_t* plain[] = {L"Ficou só texto", L"Executou algo", L"", L"Pular"};
     for (int i = 0; i < 4; ++i) {
-        const auto text = (kind == "leitura" ? read : kind == "tarefa" || kind == "colar" ? task : kind == "qwen" ? qwen : kind == "continuar" ? go : test)[i];
+        const auto text = (kind == "leitura" ? read : kind == "tarefa" || kind == "colar" ? task : kind == "desfaz" ? task : kind == "qwen" ? qwen : kind == "continuar" ? go :
+            kind == "insere" || kind == "campo" || kind == "envio" ? place : kind == "voz" ? voice : kind == "comum" ? plain : test)[i];
         SetWindowTextW(g.buttons[i], text);
         ShowWindow(g.buttons[i], !last && kind != "espera" && *text ? SW_SHOW : SW_HIDE);
+    }
+    if (planting(kind)) {
+        g.clearing = true;
+        SetWindowTextW(g.field, marker);
+        g.clearing = false;
+        SendMessageW(g.field, EM_SETSEL, 1000, 1000);
     }
     SetFocus(g.field);
 }
@@ -728,8 +777,26 @@ void answer(int index) {
         g.clearing = false;
         if (g.marked && OpenClipboard(g.window)) { EmptyClipboard(); CloseClipboard(); }
     }
-    g.answers.push_back((kind == "leitura" ? reading : kind == "tarefa" || kind == "colar" ? alone : kind == "qwen" ? reviewing_answers : working)[index]);
+    if (planting(kind)) {
+        if (index < 2) {
+            const bool ok = untouched(g, kind == "desfaz");
+            ++g.planted;
+            g.intact += ok;
+            if (!ok) std::printf("passo %zu: o campo do roteiro não ficou como devia\n", g.at + 1);
+        }
+        g.clearing = true;
+        SetWindowTextW(g.field, L"");
+        g.clearing = false;
+    }
+    if (g.watcher) g.sent.confirmations = g.watcher->tally().confirmations;
+    g.pushes.push_back({g.sent.pastes - g.before.pastes, g.sent.enters - g.before.enters, g.sent.erased - g.before.erased, g.sent.confirmations - g.before.confirmations});
+    g.before = g.sent;
+    g.answers.push_back((kind == "leitura" ? reading : kind == "tarefa" || kind == "colar" || kind == "desfaz" ? alone : kind == "qwen" ? reviewing_answers :
+        kind == "insere" || kind == "campo" || kind == "envio" ? inserting : kind == "voz" ? voicing : kind == "comum" ? common_answers : working)[index]);
     g.changes.push_back(g.edits);
+    // Na hora, para um corte no meio não perder o que a pessoa já respondeu.
+    std::printf("resposta %zu (%s): %s\n", g.at + 1, kind.c_str(), g.answers.back().c_str());
+    std::fflush(stdout);
     ++g.at;
     present();
 }
@@ -782,6 +849,8 @@ bool build(Guide& g) {
 bool accepting = false;
 // Verdadeiro com accept_again.txt: só os passos que falharam, sem o revisor.
 bool again = false;
+// Verdadeiro com os roteiros de E10, accept_destinations.txt e accept_commands.txt. O revisor real só passa pela parte sem a pessoa.
+bool targeting = false;
 // Ditado com a pessoa. O ensaio passa os passos sozinho, não aperta atalho e sai.
 bool live(Jobs& jobs, const std::filesystem::path& program, const std::wstring& folder, const std::filesystem::path& path, bool rehearsal,
           const std::wstring& review = {}) {
@@ -797,11 +866,12 @@ bool live(Jobs& jobs, const std::filesystem::path& program, const std::wstring& 
     CHECK(build(g));
     // Instalado depois do programa, por isso vê o botão antes dele e o repassa.
     const auto hook = SetWindowsHookExW(WH_MOUSE_LL, count_button, GetModuleHandleW(nullptr), 0);
-    CHECK(hook);
+    const auto keys = SetWindowsHookExW(WH_KEYBOARD_LL, count_key, GetModuleHandleW(nullptr), 0);
+    CHECK(hook && keys);
     present();
     ShowWindow(g.window, rehearsal ? SW_SHOWNOACTIVATE : SW_SHOWNORMAL);
     if (!rehearsal) SetForegroundWindow(g.window);
-    const auto limit = Clock::now() + std::chrono::minutes(rehearsal ? 2 : 35);
+    const auto limit = Clock::now() + std::chrono::minutes(rehearsal ? 2 : targeting ? 50 : 35);
     bool closing = false;
     MSG message{};
     while (WaitForSingleObject(process.hProcess, 0) == WAIT_TIMEOUT) {
@@ -824,6 +894,7 @@ bool live(Jobs& jobs, const std::filesystem::path& program, const std::wstring& 
     }
     watcher.stop();
     UnhookWindowsHookEx(hook);
+    UnhookWindowsHookEx(keys);
     const auto left = GetWindowTextLengthW(g.field);
     guide = nullptr;
     DestroyWindow(g.window);
@@ -834,6 +905,21 @@ bool live(Jobs& jobs, const std::filesystem::path& program, const std::wstring& 
         g.steps[i].kind.c_str(), g.answers[i].c_str(), g.changes[i] - (i ? g.changes[i - 1] : 0));
     std::printf("passos respondidos %zu de %zu, botões comuns recebidos %d, confirmações %u, motor derrubado %d\n", g.answers.size(), g.steps.size(),
         g.browsed, t.confirmations, watcher.dropped());
+    bool orderly = g.planted == g.intact;
+    if (targeting) {
+        for (std::size_t i = 0; i < g.pushes.size(); ++i) {
+            const auto& p = g.pushes[i];
+            if (p.pastes || p.enters || p.erased || p.confirmations)
+                std::printf("passo %zu: confirmações %u, teclas do programa: colar %d, Enter %d, apagar %d\n", i + 1, p.confirmations, p.pastes, p.enters, p.erased);
+            // Enter só no passo do envio, e nunca mais teclas que confirmações. O Narrador repassa as teclas da pessoa.
+            const auto& kind = g.steps[i].kind;
+            if (kind == "teste") continue;
+            const bool ok = p.enters <= (kind == "envio" ? int(p.confirmations) : 0) && p.pastes <= int(p.confirmations);
+            if (!ok) std::printf("passo %zu: tecla sem pedido\n", i + 1);
+            orderly = orderly && ok;
+        }
+        std::printf("campo do roteiro com o marcador: %d de %d como devia\n", g.intact, g.planted);
+    }
     if (g.marked || g.unmarked) std::printf("cópias coladas com as três marcas %d, sem elas %d\n", g.marked, g.unmarked);
     std::printf("microfone: aberturas %d, sem pedido antes %d, aberto %.1f s, aberto sem indicador %d, indicador sem sessão %d, "
                 "em outro processo %d, duração andando fechada %d\n", t.openings, t.alone, std::chrono::duration<double>(t.open).count(),
@@ -849,6 +935,7 @@ bool live(Jobs& jobs, const std::filesystem::path& program, const std::wstring& 
         std::printf("  %s (%d)\n", text, times);
     }
     CHECK(code == DWORD{0});
+    CHECK(orderly);
     CHECK(rehearsal ? !t.openings : t.openings > 0);
     CHECK(!t.alone && !t.unseen && !t.hidden && !t.foreign && !t.moved && !g.unmarked);
     // Em D10, a pessoa edita texto e pode digitar neste campo por engano. O número acima separa os passos.
@@ -945,10 +1032,10 @@ bool accept(Jobs& jobs, const std::filesystem::path& program, const Plan& plan) 
         return ok;
     };
     jobs.phase("simulado");
-    bool ok = note("perfil simulado", meanwhile(std::wstring(L"Não mexa no mouse nem no teclado por cerca de ") + (again ? L"meio minuto" : L"um minuto e meio") + L".\r\n\r\n"
+    bool ok = note("perfil simulado", meanwhile(std::wstring(L"Não mexa no mouse nem no teclado por cerca de ") + (again || targeting ? L"meio minuto" : L"um minuto e meio") + L".\r\n\r\n"
             L"O Enuncy está aberto no modo de teste, sem microfone e sem motor de verdade. O roteiro vai apertar os botões sozinho. "
             L"A próxima parte aparece aqui.",
-            [&](HWND window) { return take_front(window) && fictional(jobs, program, plan.rehearsal || again ? 5 : plan.seconds, window); }, false));
+            [&](HWND window) { return take_front(window) && fictional(jobs, program, plan.rehearsal || again || targeting ? 5 : plan.seconds, window); }, false));
     jobs.phase("ditado");
     ok = note("ditado sem revisor", live(jobs, program, plan.folder, plan.sounds, plan.rehearsal)) && ok;
     if (again) return ok;
@@ -965,6 +1052,7 @@ bool accept(Jobs& jobs, const std::filesystem::path& program, const Plan& plan) 
             const bool voiced = jobs.finish(process, 300000) == DWORD{0};
             return broken_host(jobs, program, plan.folder, plan.review) && voiced;
         }, plan.rehearsal)) && ok;
+    if (targeting) return ok;
     jobs.phase("ditado com revisor");
     auto second = std::filesystem::path(plan.sounds);
     second.replace_filename(L"accept_review.txt");
@@ -1059,6 +1147,7 @@ int wmain(int argc, wchar_t** argv) {
     plan.seconds = _wtoi(argv[5]);
     if (accepting) plan.review = argv[6], plan.voices = argv[7];
     again = accepting && std::filesystem::path(plan.sounds).filename() == L"accept_again.txt";
+    targeting = accepting && std::filesystem::path(plan.sounds).filename() != L"accept.txt" && !again;
     if (plan.seconds < 5 || plan.seconds > 600) return 2;
     SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED);
     Sampler sampling;

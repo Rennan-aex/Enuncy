@@ -1,4 +1,4 @@
-// Roteiro de D4 a D7 e de D10 na tela em uso. Só roda com autorização e a pessoa avisada, porque abre janelas, move o mouse e digita.
+// Roteiro de D4 a D7, de D10 e de E10 na tela em uso. Só roda com autorização e a pessoa avisada, porque abre janelas, move o mouse e digita.
 // Não usa microfone. A parte "editar" apaga o que a pessoa tinha copiado. Se outra janela ficar na frente, para sem digitar nela.
 // Um painel próprio cobre o fundo, para que as imagens nunca mostrem o que está aberto no computador.
 #include "clipboard.hpp"
@@ -607,25 +607,91 @@ DWORD running(const wchar_t* name) {
     CloseHandle(list);
     return found;
 }
-bool narrating() {
+void finish(const wchar_t* name) {
+    const auto id = running(name);
+    const auto process = id ? OpenProcess(PROCESS_TERMINATE | SYNCHRONIZE, FALSE, id) : nullptr;
+    if (!process) return;
+    TerminateProcess(process, 0);
+    WaitForSingleObject(process, 5000);
+    CloseHandle(process);
+}
+// Só abre se a pessoa não estiver usando o Narrador. Assim o roteiro só fecha o que ele abriu.
+bool open_narrator() {
     CHECK(!running(L"Narrator.exe"));
-    const auto window = editor->window();
-    bool good = false;
-    ui([&] { good = bench->begin(L"Marquei a visita para quarta.\nLeve a planta da casa."); });
-    CHECK(good);
     ShellExecuteW(nullptr, L"open", L"narrator.exe", nullptr, nullptr, SW_SHOWMINNOACTIVE);
     CHECK(until([] { return running(L"Narrator.exe") != 0; }, 10000));
-    const auto finish = [](const wchar_t* name) {
-        const auto id = running(name);
-        const auto process = id ? OpenProcess(PROCESS_TERMINATE | SYNCHRONIZE, FALSE, id) : nullptr;
-        if (!process) return;
-        TerminateProcess(process, 0);
-        WaitForSingleObject(process, 5000);
-        CloseHandle(process);
-    };
     // A tela de boas-vindas do Narrador toma a frente alguns segundos depois de abrir.
     if (until([] { return running(L"NarratorQuickStart.exe") != 0; }, 15000)) { Sleep(1500); finish(L"NarratorQuickStart.exe"); }
     Sleep(1500);
+    return true;
+}
+// Os estados de E4 a E9 com o Narrador ligado. A bancada imprime o instante de cada um, para ligar à gravação da voz dele.
+bool speaking() {
+    CHECK(open_narrator());
+    const auto window = editor->window();
+    // Cada aviso só é dito uma vez por ditado e por fala, então cada cena leva um número novo.
+    Id serial = 0;
+    const auto show = [&](const wchar_t* name) {
+        auto scene = sample(name).scene;
+        scene.echo = ++serial;
+        if (scene.mood != Mood::idle || !scene.note) { ui([&] { editor->show(scene); }); return; }
+        // Como no produto: a entrega termina, a janela sai e o resultado fica no aviso.
+        auto going = sample(L"put").scene;
+        going.act = scene.note->glyph == Glyph::copy ? Act::copy : scene.note->glyph == Glyph::plane ? Act::send : Act::insert;
+        Scene over;
+        over.rest = true;
+        over.closed = serial;
+        over.note = scene.note;
+        ui([&] { editor->show(going); editor->show(over); });
+    };
+    const auto step = [](const char* name) { std::printf("%s, instante %llu\n", name, GetTickCount64()); Sleep(4500); };
+    show(L"s-pausa");
+    ui([] { editor->enter(); });
+    bool ok = until([&] { return front(window); }, 1000);
+    Sleep(6000);
+    const auto press = [&](WORD held, WORD code, const char* name) {
+        if (!front(window)) { std::printf("%s: outra janela na frente\n", name); ok = false; return; }
+        if (held) chord(held, code);
+        else { key(code, true); key(code, false); }
+        step(name);
+    };
+    press(VK_MENU, 'D', "Alt+D");
+    for (int i = 0; i < 3; ++i) press(0, VK_DOWN, "seta para baixo");
+    press(0, VK_ESCAPE, "Esc");
+    const auto tell = [&](std::initializer_list<std::pair<const wchar_t*, const char*>> list) {
+        for (const auto& [name, title] : list) {
+            // Uma pausa simples entre dois avisos, para o seguinte ser sempre uma mudança.
+            show(L"pausa");
+            Sleep(2000);
+            show(name);
+            step(title);
+        }
+    };
+    tell({{L"ins", "inserido"}, {L"s-env", "enviado"}, {L"s-sem", "não enviado"}, {L"s-inc", "envio sem confirmação"}, {L"n-nc", "não conferido"},
+          {L"a-copiado", "copiado"}, {L"e-admin", "administrador"}, {L"e-mudou", "destino mudou"}, {L"e-desfazer", "não desfeito"}, {L"cmd", "comando de voz"}});
+    const auto toggle = [&] {
+        ui([&] {
+            const auto at = editor->middle(Command::none);
+            const auto where = MAKELPARAM(at.x, at.y);
+            SendMessageW(window, WM_LBUTTONDOWN, MK_LBUTTON, where);
+            SendMessageW(window, WM_LBUTTONUP, 0, where);
+        });
+    };
+    // Só o indicador: o resultado toma o lugar do fio.
+    show(L"pausa");
+    toggle();
+    CHECK(until([] { return editor->look().compact; }, 1000));
+    tell({{L"ins", "indicador, inserido"}, {L"s-env", "indicador, enviado"}, {L"n-nc", "indicador, não conferido"}});
+    toggle();
+    finish(L"Narrator.exe");
+    CHECK(ok);
+    return true;
+}
+bool narrating() {
+    const auto window = editor->window();
+    bool good = false;
+    ui([&] { good = bench->begin(L"Marquei a visita para quarta.\nLeve a planta da casa."); });
+    CHECK(good && open_narrator());
     const auto said = [&](HWND expected, const char* step) {
         std::wstring value;
         if (!front(expected)) { std::printf("%s: outra janela na frente\n", step); return value; }
@@ -777,7 +843,7 @@ int live(const std::wstring& part, const std::wstring& folder) {
                 if (ours(p)) { move(p); button(true); button(false); }
                 if (until([&] { return front(outside); }, 1000))
                     passed = part == L"digitar" ? typing() : part == L"editar" ? editing() : part == L"rascunhos" ? drafting() : part == L"regras" ? correcting() :
-                        part == L"contraste" ? contrasting() : part == L"escala" ? scaling() : part == L"narrador" ? narrating() : opening() && states() && pull();
+                        part == L"contraste" ? contrasting() : part == L"escala" ? scaling() : part == L"narrador" ? narrating() : part == L"destinos" ? speaking() : opening() && states() && pull();
                 else std::printf("o campo não veio para a frente\n");
                 PostMessageW(hub, WM_NULL, 0, 0);
                 ui([] { PostQuitMessage(0); });

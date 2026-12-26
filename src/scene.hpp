@@ -87,6 +87,8 @@ struct Aim {
     bool lasting = true;
     // Site da página do campo. Identificado, a escolha é dele e não do programa.
     Site site{};
+    // O navegador ainda não disse onde está o cursor. Sair do campo e voltar resolve.
+    bool dozing = false;
     bool operator==(const Aim&) const = default;
 };
 // O que confirmar faz com este texto. Copia por escolha da pessoa, ou quando já se sabe que não dá para inserir.

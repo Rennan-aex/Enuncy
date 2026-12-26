@@ -1,12 +1,14 @@
-"""Auditoria de C10 e D10 em cópias Release. Só roda em bancada autorizada.
+"""Auditoria de C10, D10 e E10 em cópias Release. Só roda em bancada autorizada.
 
 Uso: python tests/audit.py <pasta do motor> <pasta da voz sintética> [segundos] [--sem-monitor]
      python tests/audit.py <pasta do motor> <pasta da voz sintética> --vivo|--fisico [--ensaio] [--sem-monitor]
-     python tests/audit.py <pasta do motor> <pasta da voz sintética> <pasta do revisor> --aceite|--repetir [--ensaio] [--sem-monitor]
+     python tests/audit.py <pasta do motor> <pasta da voz sintética> <pasta do revisor> --aceite|--repetir|--destinos|--comandos [--ensaio] [--sem-monitor]
 
 --vivo e --fisico abrem a janela com os passos de tests/live.txt ou tests/physical.txt para a pessoa ditar.
 --aceite é a sessão de D10: perfil simulado, os passos de tests/accept.txt e, no fim, os de tests/accept_review.txt com o revisor real.
 --repetir é a mesma sessão, só com os passos de tests/accept_again.txt e sem o revisor.
+--destinos é a sessão de E10, com os passos de tests/accept_destinations.txt. A pessoa insere nos programas dela, e o revisor real só passa pela parte automática.
+--comandos é a segunda parte dela, com os comandos de voz de tests/accept_commands.txt.
 --ensaio passa os passos sozinho, sem microfone e sem modelo. Com --aceite, ainda aperta os botões do perfil simulado.
 
 O programa e os observadores rodam como usuário comum. Só tests/monitor.ps1 pede elevação.
@@ -34,7 +36,10 @@ CONTROL_BYTES = 12345
 # Registros que o próprio driver de vídeo mantém. O conteúdo deles é conferido depois.
 DRIVER = re.compile(r"\\NVIDIA Corporation\\(ShadowPlay\\CaptureCore\.log|Drs\\nvAppTimestamps)$", re.IGNORECASE)
 PAGE = 4096
-LOOK = re.compile(r"\\Enuncy\\editor\.json(\.\d+\.tmp)?$", re.IGNORECASE)
+LOOK = re.compile(r"\\Enuncy\\(editor|profiles)\.json(\.\d+\.tmp)?$", re.IGNORECASE)
+# O que o roteiro de E10 deixa nos campos de destino, e as frases dos comandos de voz.
+MARKER = "abacaxi lilás 77"
+SAID = ["nova linha", "novo parágrafo", "abre aspas", "fecha aspas", "novo item", "apagar frase", "selecionar tudo"]
 
 
 def digest(path):
@@ -87,6 +92,28 @@ def spoken(script):
     return [part.encode(form) for phrase in phrases for part in {phrase[:20], phrase[-20:]} for form in ("utf-8", "utf-16-le")]
 
 
+def left_behind():
+    """O marcador e as frases dos comandos, como o motor pode escrevê-las. Desfazer é palavra comum demais para procurar."""
+    phrases = [MARKER, *SAID, *(phrase.capitalize() for phrase in SAID)]
+    return [phrase.encode(form) for phrase in phrases for form in ("utf-8", "utf-16-le")]
+
+
+def plain_profiles(path):
+    """Verdadeiro se o arquivo só tem nomes de programas e sites com uma ação conhecida."""
+    try:
+        kept = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    actions = {"copy", "insert", "send:enter", "send:ctrl+enter", "send:alt+enter"}
+    if type(kept) is not dict or set(kept) - {"version", "programs", "sites"} or kept.get("version") not in (1, 2):
+        return False
+    lists = [kept.get("programs", {}), kept.get("sites", {})]
+    if any(type(names) is not dict or set(names.values()) - actions for names in lists):
+        return False
+    return all(re.fullmatch(r"[\w .+()-]{1,64}", name) and not name.endswith(".") for name in lists[0]) \
+        and all(re.fullmatch(r"[a-z0-9.-]+(:\d+)?", name) for name in lists[1])
+
+
 def plain_look(path):
     """Verdadeiro se o arquivo só tem as escolhas conhecidas da janela, sem lugar para um texto."""
     try:
@@ -94,9 +121,9 @@ def plain_look(path):
     except (OSError, ValueError):
         return False
     numbers = {"version", "width", "height", "x", "y"}
-    return set(look) <= numbers | {"theme", "compact", "review"} and look.get("theme") in ("system", "light", "dark") \
+    return set(look) <= numbers | {"theme", "compact", "review", "voice"} and look.get("theme") in ("system", "light", "dark") \
         and all(type(look[name]) is int for name in numbers & set(look)) \
-        and all(type(look[name]) is bool for name in {"compact", "review"} & set(look))
+        and all(type(look[name]) is bool for name in {"compact", "review", "voice"} & set(look))
 
 
 def contains(path, wanted):
@@ -210,7 +237,7 @@ def judge_files(path, processes, lives, needed, look, wanted=()):
     print(f"escrita: eventos {total}, de outro programa com o mesmo PID {reused}, controles {controls}, cache do driver {dict(cache) or 'zero'}, outras {len(other)}, "
           f"arquivos abertos {dict(opened)}")
     if look:
-        print(f"escolhas da janela em editor.json: {dict(looks) or 'nenhuma'}")
+        print(f"escolhas da janela em editor.json e profiles.json: {dict(looks) or 'nenhuma'}")
     if system:
         print(f"páginas gravadas pelo Windows em arquivos que o programa não abriu: {dict(system)} bytes")
     for target, size in logs.items():
@@ -230,13 +257,15 @@ def main():
     options = [item for item in sys.argv[1:] if item.startswith("--")]
     values = [item for item in sys.argv[1:] if not item.startswith("--")]
     again = "--repetir" in options
-    accepting = "--aceite" in options or again
-    if len(values) not in ((3,) if accepting else (2, 3)) or set(options) - {"--sem-monitor", "--vivo", "--fisico", "--ensaio", "--aceite", "--repetir"}:
+    commanding = "--comandos" in options
+    targeting = "--destinos" in options or commanding
+    accepting = "--aceite" in options or again or targeting
+    if len(values) not in ((3,) if accepting else (2, 3)) or set(options) - {"--sem-monitor", "--vivo", "--fisico", "--ensaio", "--aceite", "--repetir", "--destinos", "--comandos"}:
         sys.exit(__doc__)
     engine, sounds = Path(values[0]).resolve(), Path(values[1]).resolve()
     seconds = values[2] if len(values) == 3 and not accepting else "60"
     monitored = "--sem-monitor" not in options
-    script = ROOT / ("tests/accept_again.txt" if again else "tests/accept.txt" if accepting else "tests/live.txt" if "--vivo" in options else "tests/physical.txt")
+    script = ROOT / ("tests/accept_commands.txt" if commanding else "tests/accept_destinations.txt" if targeting else "tests/accept_again.txt" if again else "tests/accept.txt" if accepting else "tests/live.txt" if "--vivo" in options else "tests/physical.txt")
     dictated = accepting or "--vivo" in options or "--fisico" in options
     if dictated and len(values) == 3 and not accepting or "--ensaio" in options and not dictated:
         sys.exit(__doc__)
@@ -257,7 +286,9 @@ def main():
     dump.unlink(missing_ok=True)
     if dictated:
         wanted += spoken(script)
-    if accepting:
+    if targeting:
+        wanted += left_behind()
+    elif accepting:
         wanted += spoken(ROOT / "tests/accept_review.txt")
     print(f"controle da busca por conteúdo: {'encontrado' if found else 'inválido'}")
     ok &= bool(found)
@@ -282,13 +313,16 @@ def main():
             probe.unlink()
             sys.exit("Monitor indisponível. Rodada anulada.")
     rehearsed = "--ensaio" in options
-    ran = subprocess.run([programs / "audit_tests.exe", *(["--rehearse-accept" if rehearsed else "--accept", work, engine, script, "60",
+    # Direto em arquivo. Se este programa cair no meio, as respostas da pessoa continuam lá.
+    told = work / "roteiro.txt"
+    with told.open("wb") as output:
+        ran = subprocess.run([programs / "audit_tests.exe", *(["--rehearse-accept" if rehearsed else "--accept", work, engine, script, "60",
                                                            Path(values[2]).resolve(), sounds] if accepting else
                                                           ["--rehearse" if rehearsed else "--live", work, engine, script, "60"]
                                                           if dictated else ["--audit", work, engine, sounds, seconds]),
                           *(["--blocked"] if monitored else [])],
-                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-    print(ran.stdout.decode("utf-8", "replace").strip())
+                         stdout=output, stderr=subprocess.STDOUT)
+    print(told.read_text(encoding="utf-8", errors="replace").strip())
     ok &= ran.returncode == 0
     processes, lives, rows = {}, {}, collections.Counter()
     listing = work / "processos.txt"
@@ -328,9 +362,10 @@ def main():
     after, _ = snapshot(watched)
     probe.unlink()
     fresh = [path for path, state in after.items() if before.get(path) != state and path != probe]
-    states = collections.Counter(contains(path, wanted) for path in fresh)
+    read = {path: contains(path, wanted) for path in fresh}
+    states = collections.Counter(read.values())
     ours = [path for path in fresh if "enuncy" in str(path).lower() and not path.is_relative_to(ROOT)
-            and not (accepting and LOOK.search(str(path)) and plain_look(path))]
+            and not (accepting and LOOK.search(str(path)) and (plain_profiles if path.name.startswith("profiles") else plain_look)(path))]
     print(f"pastas: {len(before)} arquivos comparados, controle {'visto' if probe in after else 'inválido'}, "
           f"subpastas sem acesso {len(closed)}")
     ok &= probe in after
@@ -339,6 +374,8 @@ def main():
           f"na pasta do motor {sum(path.is_relative_to(engine) for path in fresh)}")
     for path in ours:
         print(f"  {path}")
+    for path in (path for path, state in read.items() if state):
+        print(f"  conteúdo em {path}")
     ok &= not states[True] and not ours
     print("AUDITORIA APROVADA" if ok else "AUDITORIA REPROVADA")
     print(f"registros locais em {work}")

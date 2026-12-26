@@ -646,7 +646,7 @@ bool deliver(bool tiny, bool moving) {
     // No modo pequeno, o resultado ocupa o lugar do fio.
     CHECK(d.open() == tiny && desk::facing == front && !d.input.situation().active);
     CHECK(d.wait([&] { return !d.open() && !d.editor.farewell(); }, 12000));
-    // O resultado incerto espera a pessoa.
+    // O resultado incerto fica mais tempo, e também sai sozinho. O texto continua guardado.
     target.seen = false;
     CHECK(start());
     d.press(Action::confirm);
@@ -654,7 +654,12 @@ bool deliver(bool tiny, bool moving) {
     const auto end = GetTickCount64() + 8500;
     while (GetTickCount64() < end) { d.show(); pump(20); }
     CHECK(tiny ? d.open() : d.editor.farewell() != nullptr);
+    CHECK(d.wait([&] { return !d.open() && !d.editor.farewell(); }, 6000));
+    CHECK(d.input.closed());
     // Um ditado novo tira o aviso.
+    CHECK(start());
+    d.press(Action::confirm);
+    CHECK(d.wait([&] { return !d.input.delivering() && (tiny ? d.editor.told() == L"Não conferido. Olhe lá" : d.editor.farewell() != nullptr); }, 4000));
     target.seen = true;
     CHECK(start() && !d.editor.farewell());
     // Um ditado começado durante a animação aparece na hora, sem o aviso do anterior por cima.

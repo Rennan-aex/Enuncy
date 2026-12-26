@@ -98,7 +98,7 @@ struct Host {
         if (!at) return {};
         const auto kept = profiles.action(at->program, at->site.name);
         return {at->name, at->checked, !at->field.empty(), at->barrier, at->terminal, longest_paste(at->program), at->program,
-            held && held->serial == serial ? held->wanted : kept, kept, profiles.lasting(), at->site};
+            held && held->serial == serial ? held->wanted : kept, kept, profiles.lasting(), at->site, at->dozing};
     }
 
     // Falso quando o usuário pode não estar vendo o estado do microfone.

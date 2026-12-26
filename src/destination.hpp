@@ -32,6 +32,8 @@ struct Destination {
     Site site{};
     // Identidade do campo para a automação. Vazia quando só a janela foi reconhecida.
     std::vector<int> field;
+    // O navegador ainda não disse onde está o cursor. Até dizer, um campo que apareça ainda vale para este ditado.
+    bool dozing = false;
     // Falso enquanto a primeira consulta não termina.
     bool checked = false;
     // Por que o texto não poderia ser escrito agora. Só vale depois de checked.

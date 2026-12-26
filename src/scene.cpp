@@ -116,7 +116,7 @@ const wchar_t* obstacle(const Aim& aim) {
     switch (aim.barrier) {
     case Barrier::secret: return L"Campo de senha. Vai copiar";
     case Barrier::elevated: return L"Administrador. Vai copiar";
-    case Barrier::unsupported: return L"Campo não reconhecido. Vai copiar";
+    case Barrier::unsupported: return aim.dozing ? L"Clique fora e volte ao campo" : L"Campo não reconhecido. Vai copiar";
     case Barrier::changed: case Barrier::closed: return L"O destino mudou. Vai copiar";
     default: return L"Tem quebra de linha. Vai copiar";
     }

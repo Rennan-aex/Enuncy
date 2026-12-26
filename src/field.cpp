@@ -100,6 +100,72 @@ bool web(IUIAutomationElement* element) {
     return kind == L"Chrome" || kind == L"Gecko";
 }
 
+// O Firefox que acabou de ligar a acessibilidade ainda não sabe onde está o cursor. Responde com a janela ou com a página inteira.
+// Só acerta depois que o foco sai do campo e volta.
+bool dozing(IUIAutomationElement* element) {
+    BSTR name = nullptr;
+    CONTROLTYPEID type{};
+    return SUCCEEDED(element->get_CurrentControlType(&type)) && (type == UIA_WindowControlTypeId || type == UIA_DocumentControlTypeId) && SUCCEEDED(element->get_CurrentFrameworkId(&name)) && text_of(name) == L"Gecko";
+}
+std::wstring role_of(IUIAutomationElement* element) {
+    BSTR role = nullptr;
+    return SUCCEEDED(element->get_CurrentAriaRole(&role)) ? text_of(role) : std::wstring();
+}
+// Com uma sugestão marcada, até só pelo mouse, o navegador diz que o foco é a sugestão. As teclas continuam indo para o campo que abriu a lista.
+// Só vale o campo mais próximo que diz controlar aquela lista, e só se for um. Em uma página grande, procurar em tudo levaria mais de um segundo,
+// então a busca olha em volta da lista, até um número fixo de elementos.
+ComPtr<IUIAutomationElement> holder(IUIAutomation* api, IUIAutomationElement* item) {
+    if (!web(item) || role_of(item) != L"option") return {};
+    ComPtr<IUIAutomationTreeWalker> walker;
+    if (FAILED(api->get_ControlViewWalker(&walker))) return {};
+    std::vector<int> list;
+    ComPtr<IUIAutomationElement> at = item, found;
+    for (int up = 0; up < 4 && list.empty(); ++up) {
+        ComPtr<IUIAutomationElement> parent;
+        if (FAILED(walker->GetParentElement(at.Get(), &parent)) || !parent) return {};
+        if (role_of(parent.Get()) == L"listbox") list = identity(parent.Get());
+        at = parent;
+    }
+    if (list.empty()) return {};
+    const auto controls = [&](IUIAutomationElement* field) {
+        CONTROLTYPEID type{};
+        ComPtr<IUIAutomationElementArray> tied;
+        int count = 0;
+        if (FAILED(field->get_CurrentControlType(&type)) || (type != UIA_ComboBoxControlTypeId && type != UIA_EditControlTypeId) ||
+            FAILED(field->get_CurrentControllerFor(&tied)) || !tied || FAILED(tied->get_Length(&count))) return false;
+        for (int i = 0; i < count; ++i) {
+            ComPtr<IUIAutomationElement> each;
+            if (SUCCEEDED(tied->GetElement(i, &each)) && each && identity(each.Get()) == list) return true;
+        }
+        return false;
+    };
+    int left = 200, matches = 0;
+    const auto search = [&](const auto& self, IUIAutomationElement* parent, const std::vector<int>& seen) -> void {
+        ComPtr<IUIAutomationElement> child;
+        walker->GetFirstChildElement(parent, &child);
+        while (child && left-- > 0) {
+            // O ramo de onde a busca veio já foi visto.
+            if (seen.empty() || identity(child.Get()) != seen) {
+                if (controls(child.Get())) { found = child; ++matches; }
+                self(self, child.Get(), {});
+            }
+            ComPtr<IUIAutomationElement> next;
+            walker->GetNextSiblingElement(child.Get(), &next);
+            child = next;
+        }
+    };
+    while (left > 0 && !matches) {
+        ComPtr<IUIAutomationElement> parent;
+        CONTROLTYPEID type{};
+        if (FAILED(at->get_CurrentControlType(&type)) || type == UIA_DocumentControlTypeId ||
+            FAILED(walker->GetParentElement(at.Get(), &parent)) || !parent) return {};
+        search(search, parent.Get(), identity(at.Get()));
+        at = parent;
+    }
+    // Sem terminar de olhar em volta, não dá para dizer que é um só.
+    return matches == 1 && left > 0 ? found : nullptr;
+}
+
 // Papéis de uma lista que toma as teclas. Uma lista comum da página, como a de mensagens, tem outro papel.
 bool picks(CONTROLTYPEID type, const std::wstring& role) {
     if (role.empty()) return type == UIA_MenuControlTypeId;
@@ -205,6 +271,10 @@ Seen look(IUIAutomation* api, HWND window, HWND focus, const std::vector<int>& k
         if (FAILED(api->ElementFromHandle(focus, &element)) || !element) return seen;
         seen.id = identity(element.Get());
     }
+    if (auto field = holder(api, element.Get())) {
+        seen.id = identity(field.Get());
+        element = std::move(field);
+    }
     BOOL flag = FALSE;
     // A senha vem primeiro. Nada mais é pedido a um campo assim.
     if (FAILED(element->get_CurrentIsPassword(&flag))) return seen;
@@ -223,6 +293,7 @@ Seen look(IUIAutomation* api, HWND window, HWND focus, const std::vector<int>& k
     const bool has_value = SUCCEEDED(element->GetCurrentPatternAs(UIA_ValuePatternId, IID_PPV_ARGS(&value))) && value;
     const bool fixed = has_value && SUCCEEDED(value->get_CurrentIsReadOnly(&flag)) && flag;
     seen.editable = (has_text || has_value) && !fixed && !seen.id.empty() && !brittle(focus);
+    seen.dozing = !seen.editable && dozing(element.Get());
     seen.element = std::move(element);
     return seen;
 }

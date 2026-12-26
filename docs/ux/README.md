@@ -124,7 +124,7 @@ No modo pequeno, **Inserindo**, **Enviando** e **Copiando** chegam letra por let
 | Inserido sem enviar | **Inserido, mas não enviado**, com triângulo e o motivo |
 | Envio incerto | **Enter sem confirmação**, com olho e o pedido de olhar antes de enviar de novo |
 
-Notas com olho ou triângulo ficam até a próxima ação. As outras somem em 7 s.
+Notas com olho ou triângulo somem em 10 s. As outras, em 7 s. Até E9, as primeiras ficavam até a próxima ação. Rennan pediu a mudança na sessão guiada de E10.
 
 **Recusas.** Usam o cartão de erro, com **Não inserido** no lugar de **Atenção**, e o texto continua visível. São oito: campo não reconhecido, senha, programa de administrador, quebra de linha no terminal, programa sem resposta, área de transferência que não pode ser devolvida, tecla presa e destino que mudou. No modo pequeno, só o triângulo.
 

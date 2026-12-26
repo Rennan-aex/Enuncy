@@ -18,7 +18,7 @@ constexpr UINT synced = WM_APP + 1, invoked = WM_APP + 2;
 // Aviso curto do protótipo: entra e sai em 0,35 s e fica 2,4 s. O ícone volta antes.
 constexpr double toast_move = .35, toast_stay = 2.4, tick_stay = 1.3, remark_stay = 7;
 // O aviso com Reabrir fica 6 s. A lista se abre em 0,4 s e a troca de rascunho leva 0,34 s, como no protótipo.
-constexpr double offer_stay = 6, note_stay = 7, fold_time = .4, turn_time = .34;
+constexpr double offer_stay = 6, note_stay = 7, alert_stay = 10, fold_time = .4, turn_time = .34;
 // O mouse tem 0,32 s para ir do destaque ao balão, como no protótipo.
 constexpr UINT consult_stay = 320;
 // O Narrador descarta o aviso que chega junto com o foco. Depois desta espera, ele fala o texto em seguida ao nome da janela.
@@ -792,7 +792,7 @@ void EditorWindow::adopt(const Scene& scene, bool moving) {
         box_.scroll(0);
         stale_ = true;
     }
-    if (const std::wstring said = label(scene); said != label(scene_) || !visible) root_->name(said.c_str());
+    if (const std::wstring said = label(scene); !parked_ && (said != label(scene_) || !visible)) root_->name(said.c_str());
     if (scene.mood == Mood::delivering && scene_.mood != Mood::delivering) {
         put_ = time;
         away_.reset();
@@ -905,11 +905,12 @@ bool EditorWindow::show(const Scene& given) {
         // O botão não encolhe só para mostrar o resultado.
         if (sends(scene_)) scene.act = Act::send;
         if (!scene.note->brief.empty()) scene.note->title = scene.note->brief;
-        // O que pede para olhar o destino fica até a próxima ação.
-        if (!scene.note->attention) scene.fleeting = static_cast<unsigned>(note_stay * 1000);
+        // O que pede para olhar o destino fica um pouco mais. O texto continua guardado e reabre pela bandeja.
+        scene.fleeting = static_cast<unsigned>((scene.note->attention ? alert_stay : note_stay) * 1000);
         leave();
         said_ = scene.note->title;
-        root_->tell(said_.c_str());
+        // Vale como estado da janela. Um "Confirmado" logo depois calaria o resultado, até o que não foi conferido.
+        root_->name(said_.c_str());
     } else {
         if (!scene.rest) parked_ = 0;
         offer(scene);
@@ -2425,8 +2426,8 @@ void EditorWindow::offer(const Scene& scene) {
     paint_offer();
     SetTimer(window_, offer_timer, 15, nullptr);
 }
-// O que pede para olhar o destino fica até a próxima ação.
-double EditorWindow::staying() const { return !notice_ ? offer_stay : notice_->attention ? 1e9 : note_stay; }
+// O que pede para olhar o destino fica um pouco mais.
+double EditorWindow::staying() const { return !notice_ ? offer_stay : notice_->attention ? alert_stay : note_stay; }
 void EditorWindow::paint_offer() {
     const double age = now() - *offered_at_;
     const auto in = static_cast<float>(!motion_ ? 1 : spring(age / toast_move) * (1 - spring((age - staying()) / toast_move)));

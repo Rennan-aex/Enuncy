@@ -68,10 +68,12 @@ void Destinations::work(std::shared_ptr<Desk> desk, decltype(&GetForegroundWindo
             const auto still = [&] { return front() == at.window && focus_of(at.thread) == focus; };
             // Só no começo do ditado, ou na primeira vez na frente, o campo pode ser escolhido.
             // Depois disso, um campo reconhecido tarde pode já não ser o do ditado.
-            if (away) at.focus = target;
-            const bool choose = away || (first && at.focus == target);
+            // A exceção é o navegador que ainda não sabia responder: basta sair do campo e voltar.
+            if (away || at.dozing) at.focus = target;
+            const bool choose = away || at.dozing || (first && at.focus == target);
             auto seen = look(api.Get(), at.window, target, at.field);
-            for (const auto end = GetTickCount64() + limits.settle; choose && seen.ok && !seen.secret && !seen.editable && still() && GetTickCount64() < end;) {
+            const bool dozing = at.dozing || seen.dozing;
+            for (const auto end = GetTickCount64() + limits.settle; (first || away) && choose && seen.ok && !seen.secret && !seen.editable && still() && GetTickCount64() < end;) {
                 Sleep(25);
                 seen = look(api.Get(), at.window, target, at.field);
             }
@@ -79,6 +81,7 @@ void Destinations::work(std::shared_ptr<Desk> desk, decltype(&GetForegroundWindo
             if (still()) {
                 at.terminal = at.terminal || seen.terminal;
                 if (choose && seen.editable) at.field = seen.id;
+                if (choose) at.dozing = dozing && !seen.secret && !seen.editable;
                 // Uma página recém-aberta pode demorar a dizer o endereço. O campo é o mesmo, então o site também é.
                 if (seen.editable && seen.id == at.field && at.site.name.empty()) at.site = page_of(api.Get(), seen.element.Get());
                 verdict = seen.secret ? Barrier::secret : at.field.empty() || !seen.ok ? Barrier::unsupported :
