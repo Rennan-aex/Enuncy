@@ -45,9 +45,10 @@ Pedida pelo titular em 24/12/2026. Vem depois do bloco E. O [plano de R0](docs/p
 - [x] R2 — [Coletar as respostas do ajuste](docs/plans/r0.md#resultado-de-r2)
 - [x] R3 — [Filtro que julga cada mudança](docs/plans/r0.md#resultado-da-segunda-versão-de-r3), segunda versão, aprovada. A [primeira](docs/plans/r0.md#resultado-de-r3) é a base de comparação
 - [x] R4 — [Segunda prova](docs/plans/r0.md#resultado-da-segunda-prova) aprovada pelo titular: 41 acertos em 60 e um erro. A [primeira](docs/plans/r0.md#resultado-de-r4) deu 16 em 60
-- [ ] R5 — [Uso com a voz do titular e decisão](docs/plans/r0.md#r5--uso-com-a-voz-de-rennan-e-decisão)
+- [x] R5 — [Uso com a voz do titular e decisão](docs/plans/r0.md#resultado-da-sessão): dois acertos e dois erros em doze frases. O filtro novo fica, só para quem usa `--review`, e o revisor segue desligado por padrão
+- [ ] Terceira rodada — [Correção falada](docs/plans/r0.md#terceira-rodada-correção-falada), com filtro e prova em conversas separadas, antes de F0
 
-As outras pendências de E10 têm [lugar proposto](docs/plans/r0.md#pendências-da-e10): envio em conversa real em R5, "literalmente" no meio da frase em F e Narrador com outro programa na frente em H.
+As outras pendências de E10 têm [lugar proposto](docs/plans/r0.md#pendências-da-e10): envio em conversa real, opcional em R5 e ainda não feito, "literalmente" no meio da frase em F e Narrador com outro programa na frente em H.
 
 ## Bloco F · Etapa visual prevista
 
