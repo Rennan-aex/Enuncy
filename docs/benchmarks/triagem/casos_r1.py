@@ -2,7 +2,8 @@
 
 São os 64 ditados de D9, quatro conhecidos de D10 e E10 e 60 novos, com a composição da prova de R4 pela metade.
 Os novos foram escritos antes de existir qualquer resposta do modelo para eles e não mudam depois dela.
-"exportar <arquivo>" grava um ditado por linha para real_review_tests judge.
+"exportar <arquivo>" grava um ditado por linha para real_review_tests judge. "versoes <arquivo>" grava também as versões
+certas, como em versoes_r1.tsv, que changes_tests lê.
 """
 import re
 import sys
@@ -151,9 +152,13 @@ def composicao(casos):
     return dict(Counter(c.tipo for c in casos if c.origem == "novo"))
 
 
+def linhas(casos, versoes=False):
+    return "".join("\t".join(map(casos_regras.escapar, (c.ditado, *(c.versoes if versoes else ()))))+"\n" for c in casos)
+
+
 if __name__ == "__main__":
-    if len(sys.argv) != 3 or sys.argv[1] != "exportar":
+    if len(sys.argv) != 3 or sys.argv[1] not in ("exportar", "versoes"):
         raise SystemExit(__doc__)
     conferir(CASOS)
-    Path(sys.argv[2]).write_text("".join(casos_regras.escapar(c.ditado)+"\n" for c in CASOS), encoding="utf-8", newline="\n")
+    Path(sys.argv[2]).write_text(linhas(CASOS, sys.argv[1] == "versoes"), encoding="utf-8", newline="\n")
     print(len(CASOS), "ditados")
