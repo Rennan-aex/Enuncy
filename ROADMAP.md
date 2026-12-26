@@ -54,7 +54,7 @@ O [plano de E0](docs/plans/e0.md) define dez etapas, seis autorizações e três
 - [x] E6 — [Recuperar e desfazer a inserção](docs/plans/e0.md#resultado-de-e6). Desfazer só com o trecho igual e no lugar. O rascunho muda de destino só a pedido
 - [x] E7 — [Perfis por programa](docs/plans/e0.md#resultado-de-e7). Inserir ou copiar, escolhido na janela e guardado sem texto nem título
 - [x] E8 — [Sites e envio](docs/plans/e0.md#resultado-de-e8). Escolha por site e envio com Enter, Ctrl+Enter ou Alt+Enter, só com o texto conferido
-- [ ] E9 — Comandos de voz
+- [x] E9 — [Comandos de voz](docs/plans/e0.md#resultado-de-e9). Oito comandos no texto final da fala, desligados por padrão e experimentais, sem nenhum que confirme ou envie
 - [ ] E10 — Aceite do bloco, com a auditoria de rede e escrita pendente de D
 
 ## Bloco D · Revisão e editor flutuante

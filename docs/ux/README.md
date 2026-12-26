@@ -128,7 +128,7 @@ Notas com olho ou triângulo ficam até a próxima ação. As outras somem em 7 
 
 **Recusas.** Usam o cartão de erro, com **Não inserido** no lugar de **Atenção**, e o texto continua visível. São oito: campo não reconhecido, senha, programa de administrador, quebra de linha no terminal, programa sem resposta, área de transferência que não pode ser devolvida, tecla presa e destino que mudou. No modo pequeno, só o triângulo.
 
-**Comandos de voz.** A chave fica no topo, ao lado da revisão, e começa desligada e riscada. Ligada, fica azul.
+**Comandos de voz.** A chave fica no topo, ao lado da revisão, e começa desligada e riscada. Ligada, fica azul. Existe desde [E9](../plans/e0.md#resultado-de-e9). Uma fala com vários comandos mostra uma nota só, com até três nomes e **e mais 2**, e a contagem embaixo. Até 520 de largura, os botões do topo ficam mais juntos.
 
 **Janela estreita.** Até 600 de largura, saem os nomes das teclas. Até 520, a dica ganha uma linha própria, e saem do topo o tempo, a contagem e os botões Desfazer e Refazer, que continuam no teclado.
 

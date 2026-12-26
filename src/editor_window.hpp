@@ -57,6 +57,8 @@ public:
     void theme(Theme value);
     // Lembra se as regras locais estão ligadas. Quem liga é o host.
     void review(bool value) { look_.review = value; }
+    // O mesmo para os comandos de voz.
+    void voice(bool value) { look_.voice = value; }
     // Leva o foco ao texto, por pedido explícito, e lembra a janela que estava na frente.
     void enter();
     // Devolve o foco à janela lembrada, se ela ainda existir e o editor estiver na frente.
@@ -66,6 +68,8 @@ public:
     bool dismiss();
     // Aviso curto embaixo da janela.
     void tell(const std::wstring& text);
+    // Nota embaixo da janela, sem botão, que sai sozinha. O fio continua. O modo pequeno só fala com o leitor de tela.
+    void notice(const Note& note);
 
     // Só para testes e bancada.
     std::vector<Shot> still(const Scene& scene, std::vector<float> history, double time);
@@ -92,6 +96,9 @@ public:
     std::wstring status() const;
     // O último aviso curto, mesmo com a janela escondida.
     const std::wstring& told() const { return said_; }
+    // A última nota sem botão, até ela sair. O balão dela é nulo quando não está à vista.
+    const std::optional<Note>& remark() const { return remark_; }
+    HWND remarked() const;
     // Aviso com Reabrir. Nulo quando não está à vista.
     HWND farewell() const;
     const std::vector<float>& history() const { return history_; }
@@ -114,7 +121,7 @@ private:
     struct Layout {
         float width = 0, height = 0;
         Box status, scroll, corrections, card, card_button, wave, bottom, hint, move, aim, main, confirm, expand, alert, count, note, panel;
-        std::array<Box, 7> tools{};
+        std::array<Box, 8> tools{};
         std::vector<Hit> hits;
         float rest = 0;
         bool keys = true, narrow = false;
@@ -231,6 +238,8 @@ private:
     Look look_;
     Scene scene_;
     std::optional<Scene> dismissed_;
+    // O botão do modo pequeno vem depois das ferramentas da cena.
+    static constexpr int mini_tool = 7;
     Layout layout_;
     bool translucent_ = false, broken_ = false, motion_ = true, timer_ = false, frozen_ = false;
     std::optional<double> leave_;
@@ -281,7 +290,7 @@ private:
     ComPtr<ID2D1BitmapRenderTarget> layer_;
     ID2D1DeviceContext* owner_ = nullptr;
     bool stale_ = true;
-    std::unique_ptr<Bubble> note_, consult_, toast_, menu_;
+    std::unique_ptr<Bubble> note_, consult_, toast_, menu_, heard_;
 
     bool menu_open_ = false;
     double unfurled_ = -1e9;
@@ -305,6 +314,10 @@ private:
     bool keyed_ = false, lingering_ = false, held_ = false;
     std::vector<CHARRANGE> dimmed_;
     std::optional<double> copied_;
+    std::optional<Note> remark_;
+    double noted_ = 0;
+    // Último aviso de comandos já mostrado.
+    Id echo_ = 0;
     std::vector<std::pair<int, std::wstring>> told_;
 };
 } // namespace enuncy

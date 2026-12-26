@@ -525,7 +525,7 @@ bool access() {
     const auto ask = [&](const wchar_t* press) { return desk::read(d.editor.window(), press); };
     const auto names = desk::names;
     auto list = ask(nullptr);
-    CHECK(names(list) == L"Revisão automática*|Desfazer|Refazer*|Copiar|Novo rascunho*|Rascunhos*|Só o indicador|Texto do ditado<|Retomar|Inserir|");
+    CHECK(names(list) == L"Revisão automática*|Comandos de voz*|Desfazer|Refazer*|Copiar|Novo rascunho*|Rascunhos*|Só o indicador|Texto do ditado<|Retomar|Inserir|");
     for (const auto& s : list) CHECK(s.name == L"Texto do ditado" ? s.type != UIA_ButtonControlTypeId : s.type == UIA_ButtonControlTypeId && s.invoke);
     // Tab percorre o que está ligado e volta ao texto. Letras em um botão não escrevem.
     std::wstring order;

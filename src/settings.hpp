@@ -30,6 +30,8 @@ struct Look {
     int width = 660, height = 0;
     // Regras locais ligadas. Fica no mesmo arquivo porque o botão é da janela.
     bool review = false;
+    // Comandos de voz ligados, pelo mesmo motivo.
+    bool voice = false;
     bool operator==(const Look&) const = default;
 };
 // Caminho vazio mantém tudo em memória. Um arquivo que não se entende não é substituído.
@@ -72,6 +74,10 @@ private:
     List list_;
     bool lasting_ = true;
 };
+
+// As frases dos comandos de voz. Sem arquivo, valem as do programa. Com ele, só as dele.
+// Vazio se o arquivo não se entende, tem frase vazia ou tem frase repetida. flaw diz o motivo, e nada é adivinhado.
+std::optional<Phrases> read_phrases(const std::filesystem::path& path, Phrases::Flaw& flaw);
 
 struct Profile {
     std::filesystem::path directory;

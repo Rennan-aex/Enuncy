@@ -25,6 +25,13 @@ constexpr UINT themes = 9;
 constexpr Id noticed = 200;
 constexpr UINT reopen = 12, erase = 13, drafts = 14, withdraw = 15;
 
+const wchar_t* explain(Phrases::Flaw flaw) {
+    switch (flaw) {
+    case Phrases::Flaw::empty: return L"Comandos de voz desligados. Há uma frase vazia na lista";
+    case Phrases::Flaw::repeated: return L"Comandos de voz desligados. Há uma frase repetida na lista";
+    default: return L"Comandos de voz desligados. A lista de frases não foi entendida";
+    }
+}
 const wchar_t* explain(Refusal refusal) {
     switch (refusal) {
     case Refusal::recording: return L"Pause antes de trocar de rascunho";
@@ -71,6 +78,8 @@ struct Host {
     Composer composer{};
     LookFile look{};
     Profiles profiles{};
+    // Por que os comandos de voz não ligaram ao abrir o programa. Dito quando a janela aparecer.
+    const wchar_t* muted = nullptr;
     // Depois de confirmar, a escolha daquele ditado não muda mais. O que a pessoa escolher vale na próxima.
     struct Held { Id serial; Wish wanted; Pledge pledge; };
     std::optional<Held> held{};
@@ -194,6 +203,7 @@ struct Host {
         if (!soon && !later) KillTimer(icon.hWnd, 1);
         else if (!SetTimer(icon.hWnd, 1, soon ? 20 : 500, nullptr)) close(1);
         if (!display() && shell.source) input.interrupt(CaptureError::indicator);
+        if (muted && editor && input.situation().active && IsWindowVisible(editor->window())) editor->tell(std::exchange(muted, nullptr));
     }
 
     bool allowed(Action action) {
@@ -205,6 +215,14 @@ struct Host {
 
     void remember(const Look& next) { if (!look.save(next)) failed = true; }
 
+    // Lê a lista de novo a cada vez, porque a pessoa pode ter mudado o arquivo. Nulo se ligou.
+    const wchar_t* listen() {
+        auto flaw = Phrases::Flaw::none;
+        auto phrases = read_phrases(shell.phrases, flaw);
+        const bool on = phrases.has_value();
+        input.use_commands(std::move(phrases));
+        return on ? nullptr : explain(flaw);
+    }
     // A ação que a pessoa escolheu para um site ou um programa. Vale da próxima confirmação em diante.
     void choose(const Aim& at, Wish wish) {
         // O campo pode ter mudado com a escolha aberta.
@@ -270,6 +288,23 @@ struct Host {
             remember(editor->look());
             update_worker();
             editor->tell(on ? L"Revisão ligada para a próxima fala" : L"Revisão desligada. Vale o texto direto");
+            return;
+        }
+        if (command == Command::voice) {
+            if (!editor || !input.commands()) return;
+            const wchar_t* wrong = nullptr;
+            const bool on = !*input.commands();
+            if (on) wrong = listen();
+            else input.use_commands({});
+            if (!wrong) {
+                editor->voice(on);
+                failed = false;
+                remember(editor->look());
+            }
+            update_worker();
+            if (wrong) editor->tell(wrong);
+            else if (on) editor->notice({Glyph::voice, L"Comandos de voz ligados", L"Faça uma pausa e diga \"" + input.example() + L"\"", L""});
+            else editor->tell(L"Comandos de voz desligados");
             return;
         }
         const auto action = command == Command::confirm ? Action::confirm :
@@ -599,6 +634,8 @@ int serve(Host& host, HINSTANCE module) {
             host.input.use_drafts(host.editor != nullptr);
             if (host.insertion) host.input.use_target(*host.insertion);
             if (host.editor) host.input.use_rules(host.editor->look().review);
+            if (host.editor) host.input.use_commands({});
+            if (host.editor && host.editor->look().voice) host.muted = host.listen();
             if (host.shell.source) host.input.use_source(host.shell.source, {}, host.shell.warm);
             host.input.use_preview(host.shell.preview);
             receiver = &host;

@@ -13,7 +13,7 @@ namespace enuncy {
 enum class Mood { idle, opening, recording, transcribing, reviewing, paused, error, done, delivering };
 enum class Glyph { none, mic, pause, check, cross, copy, undo, redo, plus, layers, mini, spark, warn, down, flag, star, book, calendar, voice, eye, plane };
 // O que a pessoa pede pelos botões que já funcionam. O host decide se vale.
-enum class Command : unsigned { none, main, confirm, retry, recover, undo, redo, rules,
+enum class Command : unsigned { none, main, confirm, retry, recover, undo, redo, rules, voice,
     // Copia o texto e tira o aviso da recusa. A janela copia antes de pedir.
     copy,
     // Os de baixo levam também qual rascunho, qual ditado encerrado ou qual destaque.
@@ -145,8 +145,13 @@ struct Scene {
 
     // Regras locais ligadas.
     bool review = false;
-    // Revisão, desfazer, refazer, copiar, novo rascunho e rascunhos. Desligados até funcionarem.
-    std::array<bool, 6> tools{};
+    // Comandos de voz ligados.
+    bool voice = false;
+    // Revisão, desfazer, refazer, copiar, novo rascunho, rascunhos e comandos de voz. Desligados até funcionarem.
+    std::array<bool, 7> tools{};
+    // O aviso dos comandos da última fala. A janela mostra cada número uma vez só.
+    Id echo = 0;
+    std::optional<Note> heard{};
     std::vector<Underline> marks;
     std::vector<DraftEntry> drafts;
     std::size_t draft = 0;
@@ -173,6 +178,8 @@ std::size_t count_words(std::wstring_view text);
 // Sem trecho em comum, reticências marcam a falta.
 std::wstring stitch(const std::wstring& shown, const std::wstring& next);
 
+// O aviso dos comandos reconhecidos em uma fala.
+Note heard_note(const std::vector<Say>& said);
 // O que aparece entre o botão e a abertura da fonte.
 Scene opening_scene();
 

@@ -41,6 +41,8 @@ struct Shell {
     std::filesystem::path look{};
     // Ação escolhida para cada programa. Vazio guarda só em memória.
     std::filesystem::path profiles{};
+    // Frases dos comandos de voz. Só é lido. Vazio ou ausente usa as do programa.
+    std::filesystem::path phrases{};
     // Só nos testes, para ver ou completar a cena antes de ela aparecer.
     std::function<void(Scene&)> staged{};
 };

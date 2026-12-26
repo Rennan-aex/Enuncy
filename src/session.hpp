@@ -1,6 +1,6 @@
 #pragma once
 
-#include "document.hpp"
+#include "voice.hpp"
 
 #include <cstdint>
 #include <map>
@@ -31,6 +31,14 @@ struct Segment {
     bool shown = false;
     // Lugar em que foi ditado. Continua reservado depois de uma falha, para repetir.
     Id slot = 0;
+    // Edições da pessoa quando a fala começou.
+    Id edits = 0;
+};
+
+// Os comandos de voz de uma fala, na ordem. O número só cresce.
+struct Echo {
+    Id number = 0;
+    std::vector<Say> list;
 };
 
 // O que fazer com o texto confirmado. undo tira do destino o que acabou de entrar.
@@ -107,6 +115,10 @@ struct Draft {
     bool notice = false;
     // Como terminou a última entrega que chegou a escrever. Continua depois de reabrir, para avisar antes de repetir.
     std::optional<Receipt> delivered;
+    // Quantas vezes a pessoa mudou o texto. Um comando de voz não conta.
+    Id edits = 0;
+    // Os da última fala que tinha algum.
+    Echo echo;
 };
 
 struct SimulatedIntent {
@@ -131,6 +143,12 @@ public:
     void require_pause(bool value) { require_pause_ = value; }
     // Regras locais sobre cada fala que chegar daqui em diante. O texto direto continua em original e no desfazer.
     void use_rules(bool value) { rules_ = value; }
+    // Comandos de voz em cada fala que chegar daqui em diante. Vazio deixa o texto como veio.
+    // Nenhum deles confirma. Os que mudam o que já estava escrito ainda desfazem uma confirmação que espera a fala.
+    void use_commands(std::optional<Phrases> phrases) { phrases_ = std::move(phrases); }
+    // Quantas falas já tiveram comando. Uma sessão nova continua a contagem, para a janela não confundir as duas.
+    Id echoes() const { return echoes_; }
+    void echoes(Id value) { echoes_ = value; }
 
     // Com uma ação, confirmar cria um pedido e guarda o rascunho até settle. Sem ela, a confirmação é só simulada.
     // Vale para a próxima confirmação.
@@ -227,10 +245,14 @@ private:
     bool changed(bool done);
     static void refresh(Draft& draft);
     std::optional<SimulatedIntent> finish();
+    // Aplica os comandos do trecho que acabou de entrar e devolve o trecho como ficou.
+    Range obey(Draft& draft, Range part, std::vector<Say>& said);
     static void stop(Draft& draft);
     void close(Draft draft, bool confirmed);
 
     bool require_pause_, review_, keep_, rules_ = false;
+    std::optional<Phrases> phrases_;
+    Id echoes_ = 0, edits_ = 0;
     std::optional<Closed> closed_;
     std::optional<Act> act_;
     Pledge pledge_;

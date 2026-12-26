@@ -48,7 +48,7 @@ inline std::vector<Sample> all() {
         s.aim.name = L"Bloco de Notas";
         s.aim.program = L"notepad";
         const bool full = !s.text.empty();
-        s.tools = {true, false, false, full || mood == Mood::recording, true, true};
+        s.tools = {true, false, false, full || mood == Mood::recording, true, true, true};
         return s;
     };
     const auto add = [&](const wchar_t* name, Scene s, int history = 0, bool compact = false, int width = 660) {
@@ -121,8 +121,14 @@ inline std::vector<Sample> all() {
     add(L"dic", learned, 240);
     auto spoke = base(Mood::recording, L"Mouse 4 pausa. Mouse 5 insere", both, 14);
     spoke.level = .5f;
-    spoke.note = Note{Glyph::voice, L"Novo parágrafo", L"Comando de voz reconhecido", L""};
+    spoke.voice = true;
+    spoke.heard = heard_note({Say::paragraph});
     add(L"cmd", spoke, 240);
+    spoke.heard = heard_note({Say::open, Say::close, Say::paragraph, Say::item});
+    add(L"cmd-varios", spoke, 240);
+    add(L"cmd-estreita", spoke, 240, false, 380);
+    add(L"trans-estreita", trans, 240, false, 380);
+    add(L"limite-estreita", left, 240, false, 420);
 
     // Entrega de E3. As imagens param em um ponto da animação.
     auto put = base(Mood::delivering, L"Esc cancela", both, 12);

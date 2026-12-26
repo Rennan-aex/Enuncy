@@ -192,6 +192,7 @@ void Session::start(Id now_ms) {
     if (!active().serial) active().serial = ++serials_;
     invalidate(Phase::dictating);
     slot_ = active().document.reserve();
+    edits_ = active().edits;
     begin_ms_ = now_ms;
     voiced_ = false;
 }
@@ -210,6 +211,7 @@ bool Session::pause(Id now_ms) {
     }
     Segment segment{Task{next_task_++, active_, d.version, begin_ms_, now_ms, Engine::speech}};
     segment.slot = slot_;
+    segment.edits = edits_;
     d.segments.push_back(std::move(segment));
     refresh(d);
     return true;
@@ -221,6 +223,7 @@ void Session::resume(Id now_ms, bool seen) {
     invalidate(Phase::dictating);
     if (seen) active().notice = false;
     slot_ = active().document.reserve();
+    edits_ = active().edits;
     begin_ms_ = now_ms;
     voiced_ = false;
 }
@@ -247,11 +250,13 @@ void Session::edit(std::string text) {
     if (!editing()) return;
     auto& d = active();
     d.document.rewrite(widen(text));
+    ++d.edits;
     for (auto& segment : d.segments) segment.shown = false;
     invalidate(Phase::editing);
 }
 
 bool Session::changed(bool done) {
+    active().edits += done;
     // Escrever enquanto fala não encerra a gravação.
     if (done) invalidate(current().phase == Phase::dictating ? Phase::dictating : Phase::editing);
     return done;
@@ -397,6 +402,25 @@ std::optional<SimulatedIntent> Session::confirm(Id now_ms) {
     return {};
 }
 
+Range Session::obey(Draft& d, Range part, std::vector<Say>& said) {
+    auto& document = d.document;
+    auto after = document.text().size() - part.end, from = part.begin;
+    for (bool tight = false; const auto next = next_command(document.text(), {from, document.text().size() - after}, *phrases_, tight);) {
+        if (!document.command(next->range, next->text)) {
+            // Um ditado ainda espera o lugar dele ali ao lado.
+            if (tight) from = next->range.end;
+            tight = !tight;
+            continue;
+        }
+        tight = false;
+        from = next->range.begin + next->text.size();
+        part.begin = std::min(part.begin, next->range.begin);
+        after = std::min(after, document.text().size() - from);
+        if (next->say) said.push_back(*next->say);
+    }
+    return {part.begin, document.text().size() - after};
+}
+
 void Session::waive(Task review) {
     if (review.engine != Engine::review || !expects(review)) return;
     auto& d = drafts_.at(review.draft);
@@ -430,16 +454,48 @@ std::optional<SimulatedIntent> Session::complete(Task task, std::optional<std::s
                                   [&](const Segment& s) { return s.waiting && s.task == task; });
     segment.waiting = false;
     std::optional<Range> shown;
+    bool held = false;
     if (useful) {
         segment.text = std::move(*result);
-        const auto place = d.document.reserved(segment.slot);
-        const auto after = place ? d.document.text().size() - place->end : 0;
-        segment.shown = place && d.document.fill(segment.slot, fitted(widen(segment.text), d.document.text(), *place));
-        // Quem já confirmou não veria a mudança, então vale o texto direto.
-        if (rules_ && segment.shown && !pending)
-            d.document.revise(local_rules(d.document.text(), {place->begin, d.document.text().size() - after}));
-        if (segment.shown) shown = {place->begin, d.document.text().size() - after};
-        d.document.release(segment.slot);
+        auto& document = d.document;
+        auto place = document.reserved(segment.slot);
+        // Depois de uma edição da pessoa ou de uma fala posterior, o que já estava escrito é outro, e as palavras ficam como texto.
+        const bool latest = std::none_of(d.segments.begin() + (&segment - d.segments.data()) + 1, d.segments.end(), [](const Segment& s) { return !s.text.empty(); });
+        auto lone = phrases_ && place && latest && d.edits == segment.edits ? lone_command(widen(segment.text), *phrases_) : std::nullopt;
+        // Sem nada para mudar, também.
+        if (lone == Say::undo ? !document.can_undo() : lone && blank(narrow(document.text()))) lone.reset();
+        std::vector<Say> said;
+        if (lone == Say::undo) {
+            document.release(segment.slot);
+            document.undo();
+            said.push_back(*lone);
+        } else if (place) {
+            if (lone == Say::all) {
+                document.collapse(segment.slot);
+                place = document.reserved(segment.slot);
+            }
+            const auto after = document.text().size() - place->end;
+            // Com um trecho selecionado, ele é o que sai.
+            const auto from = lone == Say::erase && place->empty() ? last_sentence(document.text(), place->begin).begin : place->begin;
+            segment.shown = document.fill(segment.slot, fitted(widen(segment.text), document.text(), *place));
+            const auto part = [&] { return Range{place->begin, document.text().size() - after}; };
+            if (segment.shown && lone) {
+                const auto words = part();
+                if (lone == Say::erase ? document.command({from, words.end}, L"") : document.command(words, L"", Range{0, document.text().size() - (words.end - words.begin)})) said.push_back(*lone);
+                else shown = words;
+            } else if (segment.shown) {
+                // Quem já confirmou não veria a mudança, então vale o texto direto. Uma citação ditada fica como foi dita.
+                if (rules_ && !pending && !(phrases_ && cites(document.text(), part(), *phrases_))) document.revise(local_rules(document.text(), part()));
+                shown = phrases_ ? obey(d, part(), said) : part();
+                // Só quebras de linha não têm o que revisar.
+                if (blank(narrow(document.text().substr(shown->begin, shown->end - shown->begin)))) shown.reset();
+            }
+        }
+        document.release(segment.slot);
+        // A pessoa ainda não viu o que mudou no resto do texto. Só ela confirma, de novo.
+        held = lone && !said.empty();
+        if (!said.empty()) d.echo = {++echoes_, std::move(said)};
+        if (held && d.phase == Phase::pending) d.phase = Phase::paused;
     }
     refresh(d);
     if (!useful) {
@@ -462,6 +518,6 @@ std::optional<SimulatedIntent> Session::complete(Task task, std::optional<std::s
         d.phase = Phase::reviewing;
         return {};
     }
-    return pending ? finish() : std::nullopt;
+    return pending && !held ? finish() : std::nullopt;
 }
 } // namespace enuncy

@@ -16,7 +16,7 @@ constexpr UINT_PTR frame_timer = 0xE001, offer_timer = 0xE002, consult_timer = 0
 // O texto mudou fora das teclas. E o pedido de um leitor de tela, com a chave do botão.
 constexpr UINT synced = WM_APP + 1, invoked = WM_APP + 2;
 // Aviso curto do protótipo: entra e sai em 0,35 s e fica 2,4 s. O ícone volta antes.
-constexpr double toast_move = .35, toast_stay = 2.4, tick_stay = 1.3;
+constexpr double toast_move = .35, toast_stay = 2.4, tick_stay = 1.3, remark_stay = 7;
 // O aviso com Reabrir fica 6 s. A lista se abre em 0,4 s e a troca de rascunho leva 0,34 s, como no protótipo.
 constexpr double offer_stay = 6, note_stay = 7, fold_time = .4, turn_time = .34;
 // O mouse tem 0,32 s para ir do destaque ao balão, como no protótipo.
@@ -474,6 +474,7 @@ EditorWindow::~EditorWindow() {
     note_.reset();
     consult_.reset();
     toast_.reset();
+    heard_.reset();
     menu_.reset();
     offer_.reset();
     if (window_) DestroyWindow(window_);
@@ -606,11 +607,14 @@ void EditorWindow::measure() {
     made.width = std::max(380.f, std::min(static_cast<float>(std::clamp(look_.width, 380, 900)), room));
     // Estreita, a dica ganha uma linha própria. Saem do topo o tempo, a contagem, Desfazer e Refazer, que seguem no teclado.
     made.narrow = made.width <= 520;
-    const float tools = made.narrow ? 202.f : 278.f;
-    for (int i = 0, slot = 0; i < 7; ++i) {
+    // Aí os botões também ficam mais juntos, para o estado e o aviso do limite caberem.
+    const float pitch = made.narrow ? 34.f : 38.f, tools = made.narrow ? 210.f : 316.f;
+    int slot = 0;
+    // Os comandos de voz ficam ao lado da revisão.
+    for (const int i : {0, 6, 1, 2, 3, 4, 5, mini_tool}) {
         if (made.narrow && (i == 1 || i == 2)) continue;
-        made.tools[i] = {made.width - tools + slot++ * 38, 9, 36, 34};
-        if (i < 6) hits.push_back({made.tools[i], Part::tool, scene_.tools[i], i});
+        made.tools[i] = {made.width - tools + slot++ * pitch, 9, pitch - 2, 34};
+        if (i != mini_tool) hits.push_back({made.tools[i], Part::tool, scene_.tools[i], i});
         else hits.push_back({made.tools[i], Part::mini, true, i});
     }
     // Os rascunhos ficam por cima do texto. Fechada a lista, cada traço ainda leva ao dele.
@@ -950,6 +954,11 @@ bool EditorWindow::show(const Scene& given) {
         bubbles(true);
         InvalidateRect(window_, nullptr, FALSE);
     }
+    // Cada fala é avisada uma vez, mesmo que a pessoa volte ao rascunho dela.
+    if (scene.heard && scene.echo > echo_) {
+        echo_ = scene.echo;
+        notice(*scene.heard);
+    }
     animate();
     return IsWindowVisible(window_) && !broken_;
 }
@@ -970,6 +979,7 @@ void EditorWindow::hide() {
     turn_.reset();
     copied_.reset();
     said_.clear();
+    remark_.reset();
     closed_.reset();
     asked_.reset();
     returning_.reset();
@@ -998,7 +1008,7 @@ void EditorWindow::hide() {
 }
 
 bool EditorWindow::restless() const {
-    if (leave_ || copied_ || turn_ || later_ || scene_.mood == Mood::delivering || now() - folded_ < fold_time || sliding_ || !arrivals_.empty() || live() || scene_.mood == Mood::transcribing || scene_.mood == Mood::reviewing) return true;
+    if (leave_ || copied_ || remark_ || turn_ || later_ || scene_.mood == Mood::delivering || now() - folded_ < fold_time || sliding_ || !arrivals_.empty() || live() || scene_.mood == Mood::transcribing || scene_.mood == Mood::reviewing) return true;
     const auto close_to = [](float a, float b) { return std::abs(a - b) < .004f; };
     const bool main = over_ && over_->part == Part::main && over_->enabled, ok = over_ && over_->part == Part::confirm && over_->enabled;
     return !close_to(settle_, history_.size() > 4 ? 1.f : 0.f) || !close_to(swing_, 0) || !close_to(warm_, awake() ? 1.f : 0.f) ||
@@ -1067,6 +1077,11 @@ void EditorWindow::tick() {
         if (age > toast_stay + toast_move) copied_.reset();
         if (!copied_) said_.clear();
         if (!copied_ || age < toast_move + .05 || age > toast_stay) bubbles(true);
+    }
+    if (remark_) {
+        const double age = time - noted_;
+        if (age > remark_stay + toast_move) remark_.reset();
+        if (!remark_ || age < toast_move + .05 || age > remark_stay) bubbles(true);
     }
     present();
     if (!restless()) {
@@ -1156,19 +1171,19 @@ void EditorWindow::paint_top(Pen& pen) {
     }
     if ((!layout_.narrow || scene_.left) && x + counted <= end) pen.text(last, {x, 0, counted + 2, top}, scene_.left ? strong_type : status_type, tint(scene_.left ? p.attention : p.dim));
 
-    constexpr Glyph glyphs[]{Glyph::spark, Glyph::undo, Glyph::redo, Glyph::copy, Glyph::plus, Glyph::layers, Glyph::mini};
+    constexpr Glyph glyphs[]{Glyph::spark, Glyph::undo, Glyph::redo, Glyph::copy, Glyph::plus, Glyph::layers, Glyph::voice, Glyph::mini};
     const float shown_at = .75f + .25f * warm_;
-    for (int i = 0; i < 7; ++i) {
+    for (int i = 0; i < 8; ++i) {
         const auto& box = layout_.tools[i];
         if (!box) continue;
-        const bool on = i == 6 || scene_.tools[i], over = on && over_ && over_->index == i && (over_->part == Part::tool || over_->part == Part::mini);
+        const bool on = i == mini_tool || scene_.tools[i], over = on && over_ && over_->index == i && (over_->part == Part::tool || over_->part == Part::mini);
         const float opacity = delivering ? .35f : on ? shown_at : shown_at * .4f;
         if (over) pen.fill(box, tint(p.button), 8);
-        const auto color = tint(i == 0 && scene_.review ? p.blue : over ? p.ink : p.dim, opacity);
+        const auto color = tint((i == 0 && scene_.review) || (i == 6 && scene_.voice) ? p.blue : over ? p.ink : p.dim, opacity);
         const bool done = i == 3 && copied_ && said_ == copied_text && now() - *copied_ < tick_stay;
-        pen.icon(done ? Glyph::check : glyphs[i], box.x + 8, box.y + 7, 20, color);
-        if (i == 0 && !scene_.review) {
-            const float cx = box.x + 18, cy = box.y + 17, half = 12 * .7071f;
+        pen.icon(done ? Glyph::check : glyphs[i], box.x + box.w / 2 - 10, box.y + 7, 20, color);
+        if ((i == 0 && !scene_.review) || (i == 6 && !scene_.voice)) {
+            const float cx = box.x + box.w / 2, cy = box.y + 17, half = 12 * .7071f;
             pen.line(cx - half, cy - half, cx + half, cy + half, color, 1.8f);
         }
     }
@@ -1698,14 +1713,23 @@ void EditorWindow::bubbles(bool visible) {
         if (options_.screen) bubble->surface.present(r.right - r.left, r.bottom - r.top, bubble->paint);
     };
     const bool told = copied_.has_value(), noted = scene_.note && !compact() && !told;
-    float note_width = 0;
-    if (noted) {
-        const auto& note = *scene_.note;
-        note_width = 68 + std::max(kit_.width(note.title, button_type), kit_.width(note.detail, hint_type)) +
+    const auto span = [&](const Note& note) {
+        return 68 + std::max(kit_.width(note.title, button_type), kit_.width(note.detail, hint_type)) +
             (note.button.empty() ? 0 : 22 + kit_.width(note.button, button_type));
-    }
+    };
+    const float note_width = noted ? span(*scene_.note) : 0;
     prepare(note_, noted, note_width, 66, 0, to_.left, to_.bottom, to_.top, 12, [this, note = scene_.note, note_width](Pen& pen) {
         paint_note(pen, *note, note_width, 1);
+    });
+    const bool heard = remark_ && !compact() && !told && !scene_.note;
+    const float heard_width = heard ? span(*remark_) : 0;
+    prepare(heard_, heard, heard_width, 66, 14, to_.left, to_.bottom, to_.top, 12, [this, note = remark_, heard_width](Pen& pen) {
+        const double age = now() - noted_;
+        const auto in = static_cast<float>(!motion_ || frozen_ ? 1 : spring(age / toast_move) * (1 - spring((age - remark_stay) / toast_move)));
+        const Box box{0, -14 * (1 - in), heard_width, 66};
+        pen.fade(box, in);
+        paint_note(pen, *note, heard_width, 1);
+        pen.solid();
     });
 
     const auto said = said_;
@@ -1917,12 +1941,13 @@ std::vector<EditorWindow::Shot> EditorWindow::still(const Scene& scene, std::vec
     level_ = scene.level;
     swing_ = scene.mood == Mood::recording ? .05f + level_ : scene.mood == Mood::opening ? .05f : 0.f;
     adopt(scene, false);
+    remark_ = scene.heard;
     bubbles(true);
     std::vector<Shot> shots(1);
     shots[0].at = {to_.left, to_.top};
     const auto draw = [&](Surface& surface, const RECT& r, Image& image, auto paint) { return surface.picture(r.right - r.left, r.bottom - r.top, image, paint); };
     if (!draw(surface_, to_, shots[0].image, [&](ID2D1DeviceContext* target) { paint(target, time); })) shots.clear();
-    for (const auto& [bubble, wanted] : {std::pair(note_.get(), scene.note && !compact()), std::pair(consult_.get(), scene.consult.has_value()), std::pair(menu_.get(), choosing())}) {
+    for (const auto& [bubble, wanted] : {std::pair(note_.get(), scene.note && !compact()), std::pair(heard_.get(), remark_ && !scene.note && !compact()), std::pair(consult_.get(), scene.consult.has_value()), std::pair(menu_.get(), choosing())}) {
         if (!bubble || !wanted || shots.empty()) continue;
         Shot shot{{}, {bubble->rect.left, bubble->rect.top}};
         if (draw(bubble->surface, bubble->rect, shot.image, bubble->paint)) shots.push_back(std::move(shot));
@@ -2193,6 +2218,7 @@ void EditorWindow::press(const Hit found) {
     case Part::restore: restore(); break;
     case Part::tool:
         if (found.index == 0) send(Command::rules);
+        else if (found.index == 6) send(Command::voice);
         else if (found.index == 1) send(Command::undo);
         else if (found.index == 2) send(Command::redo);
         else if (found.index == 3) copy({0, scene_.text.size()});
@@ -2298,6 +2324,7 @@ bool EditorWindow::copy(Range part) {
 }
 void EditorWindow::tell(const std::wstring& text) {
     said_ = text;
+    remark_.reset();
     if (!IsWindowVisible(window_)) return;
     copied_ = now();
     root_->tell(text.c_str());
@@ -2305,6 +2332,19 @@ void EditorWindow::tell(const std::wstring& text) {
     InvalidateRect(window_, nullptr, FALSE);
     animate();
 }
+
+void EditorWindow::notice(const Note& note) {
+    if (!IsWindowVisible(window_)) return;
+    root_->tell((note.title + L". " + note.detail).c_str());
+    if (compact()) return;
+    copied_.reset();
+    said_.clear();
+    remark_ = note;
+    noted_ = now();
+    bubbles(true);
+    animate();
+}
+HWND EditorWindow::remarked() const { return heard_ && IsWindowVisible(heard_->window) ? heard_->window : nullptr; }
 
 double EditorWindow::eaten(double time) const {
     // Desfazer devolve o rascunho, então a fala continua na linha.
@@ -2429,7 +2469,7 @@ const EditorWindow::Hit* EditorWindow::chosen() const {
     return nullptr;
 }
 std::wstring EditorWindow::name(const Hit& hit) const {
-    constexpr const wchar_t* tools[]{L"Revisão automática", L"Desfazer", L"Refazer", L"Copiar", L"Novo rascunho", L"Rascunhos"};
+    constexpr const wchar_t* tools[]{L"Revisão automática", L"Desfazer", L"Refazer", L"Copiar", L"Novo rascunho", L"Rascunhos", L"Comandos de voz"};
     switch (hit.part) {
     case Part::main: return action(scene_.mood);
     case Part::confirm: return consent(scene_) + (scene_.act == Act::copy || place_name().empty() ? std::wstring() : L" em " + place_name()) +
@@ -2449,7 +2489,9 @@ std::wstring EditorWindow::name(const Hit& hit) const {
     case Part::choice:
         if (hit.index >= choice_rows) return std::wstring(L"Enviar com ") + key_name(send_keys[hit.index - choice_rows]);
         return std::wstring(choices[hit.index].title) + L". " + (hit.enabled ? choices[hit.index].detail : unsendable(scene_.aim) + std::wstring(off_text));
-    case Part::tool: return tools[hit.index] + std::wstring(hit.index || !hit.enabled ? L"" : scene_.review ? L", ligada" : L", desligada");
+    case Part::tool:
+        if (hit.index == 6 && hit.enabled) return tools[6] + std::wstring(scene_.voice ? L", ligados" : L", desligados");
+        return tools[hit.index] + std::wstring(hit.index || !hit.enabled ? L"" : scene_.review ? L", ligada" : L", desligada");
     case Part::next: return corrections(corrected(scene_.marks)) + L". Ir para a próxima";
     case Part::restore: return scene_.consult && scene_.consult->restored ? accept_text : restore_text;
     default: return L"";
