@@ -14,6 +14,8 @@
 
 **Bloco D encerrado com ressalvas.** O [editor flutuante](docs/plans/d0.md#resultado-de-d10) dita, edita, guarda rascunhos em memória, corrige com regras locais e copia, com teclado e Narrador. O titular confirmou o encerramento em 24/12/2026. O revisor real segue experimental e desligado por padrão. A auditoria de rede e escrita foi repetida em [E10](docs/plans/e0.md#resultado-de-e10), sem achados.
 
+**Bloco E encerrado com ressalvas.** O [modo local](docs/plans/e0.md#resultado-de-e10) insere o texto no programa, confere, desfaz, guarda a escolha por programa e site e envia quando a pessoa pede. O titular confirmou o encerramento em 25/12/2026. O envio em conversa real não foi ensaiado, e os comandos de voz seguem experimentais e desligados por padrão.
+
 Cada bloco começa por uma etapa de planejamento. Em X0, leia os requisitos, defina escolhas, riscos, dependências e testes, e desdobre apenas esse bloco em X1, X2 e quantas entregas pequenas forem necessárias. Registre o plano aqui ou vincule um documento se for extenso. Planejamento termina com critérios verificáveis para X1. Aguarde uma tarefa de implementação para começar X1.
 
 | Etapa | Planejar o bloco | Resultado esperado ao concluir o bloco |
@@ -22,7 +24,7 @@ Cada bloco começa por uma etapa de planejamento. Em X0, leia os requisitos, def
 | [x] B0 | [Base nativa do Windows](docs/plans/b0.md) | Compilação reproduzível, CI de código, bandeja, configurações, atalhos e ciclo de vida |
 | [x] C0 | [Captura e ditado local](docs/plans/c0.md) | Áudio desde o primeiro instante, detecção de fala, transcrição progressiva, pausa, retomada e descarregamento |
 | [x] D0 | [Revisão e editor flutuante](docs/plans/d0.md) | Visual aprovado em protótipo, revisão fiel, edição protegida, seleção, rascunhos, posição persistente, confirmação direta e [destaques reversíveis](README.md#conferir-e-restaurar-uma-correção) por mouse e teclado |
-| [x] E0 | [Destinos e perfis](docs/plans/e0.md), plano pronto. O modo local já insere e confere o texto, sem enviar | Inserção verificada, envio por perfil, recuperação, proteção da área de transferência e comandos de voz |
+| [x] E0 | [Destinos e perfis](docs/plans/e0.md) | Inserção verificada, envio por perfil, recuperação, proteção da área de transferência e comandos de voz |
 | [ ] F0 | Personalização e aprendizado | Visual dos painéis [aprovado em protótipo](#bloco-f--etapa-visual-prevista), painéis completos, dicionário adaptativo, controles de privacidade, importação e exportação |
 | [ ] G0 | Estatísticas e conquistas | Contadores sem duplicação, marcos, teste de digitação e estimativas locais |
 | [ ] H0 | Estabilização e distribuição | Testes de acessibilidade, desempenho, privacidade, instalação offline, atualização e documentação de compilação |
@@ -55,7 +57,7 @@ O [plano de E0](docs/plans/e0.md) define dez etapas, seis autorizações e três
 - [x] E7 — [Perfis por programa](docs/plans/e0.md#resultado-de-e7). Inserir ou copiar, escolhido na janela e guardado sem texto nem título
 - [x] E8 — [Sites e envio](docs/plans/e0.md#resultado-de-e8). Escolha por site e envio com Enter, Ctrl+Enter ou Alt+Enter, só com o texto conferido
 - [x] E9 — [Comandos de voz](docs/plans/e0.md#resultado-de-e9). Oito comandos no texto final da fala, desligados por padrão e experimentais, sem nenhum que confirme ou envie
-- [ ] E10 — [Aceite do bloco](docs/plans/e0.md#resultado-de-e10). Sessão guiada e auditoria aprovadas, inclusive a pendente de D. Falta a confirmação do titular
+- [x] E10 — [Aceite do bloco](docs/plans/e0.md#resultado-de-e10). Sessão guiada e auditoria aprovadas, inclusive a pendente de D, com o encerramento confirmado pelo titular
 
 ## Bloco D · Revisão e editor flutuante
 
