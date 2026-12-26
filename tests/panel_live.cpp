@@ -142,7 +142,9 @@ bool latency() {
     const auto time = [&](WORD code) {
         const int before = at->frames;
         const auto start = proof::Clock::now();
-        if (!press({code}) || !until([&] { return at->frames != before; }, 1000)) return false;
+        if (!press({code})) return false;
+        // Sleep dorme até 15,6 ms e esconderia o tempo de verdade.
+        while (at->frames == before) { if (proof::ms(proof::Clock::now() - start) > 1000) return false; SwitchToThread(); }
         all.push_back(proof::ms(proof::Clock::now() - start));
         Sleep(25);
         return true;
@@ -226,7 +228,7 @@ std::string narrow(const std::wstring& text) {
     return out;
 }
 // Narrador+Ctrl+X copia a última frase que ele falou. É a medida do que foi lido de verdade.
-bool reading() {
+bool reading(bool brief) {
     // Só abre se a pessoa não estiver usando o Narrador. Assim o roteiro só fecha o que ele abriu.
     CHECK(!running(L"Narrator.exe"));
     ShellExecuteW(nullptr, L"open", L"narrator.exe", nullptr, nullptr, SW_SHOWMINNOACTIVE);
@@ -254,13 +256,24 @@ bool reading() {
     };
     ui([] { at->focus(tabs); });
     Sleep(500);
+    if (brief) {
+        ui([] { at->focus(learn); });
+        Sleep(2500);
+        CHECK(step("deslizante", {{VK_TAB}}, {L"Opacidade", L"93%"}, 4500));
+        CHECK(step("deslizante movido", {{VK_RIGHT}}, {L"94%"}));
+        ui([] { at->focus(word); });
+        Sleep(2500);
+        CHECK(step("lista de opções", {{VK_TAB}}, {L"Vale em", L"Todos os programas"}, 4500));
+        ui([] { at->close(); });
+        return !wrong;
+    }
     CHECK(step("campo de busca", {{VK_TAB}}, {L"Buscar no dicionário"}));
     CHECK(step("lista de opções", {{VK_TAB}, {VK_TAB}, {VK_TAB}, {VK_TAB}}, {L"Vale em", L"Todos os programas"}));
     CHECK(step("opção", {{VK_RETURN}, {VK_DOWN}}, {L"Editor de Código"}));
     CHECK(step("chave", {{VK_RETURN}, {VK_TAB}}, {L"Aprender com as correções"}, 4500));
     CHECK(step("chave ligada", {{VK_SPACE}}, {}));
-    CHECK(step("deslizante", {{VK_TAB}}, {L"Opacidade"}, 4500));
-    CHECK(step("deslizante movido", {{VK_RIGHT}}, {L"94"}));
+    CHECK(step("deslizante", {{VK_TAB}}, {L"Opacidade", L"93%"}, 4500));
+    CHECK(step("deslizante movido", {{VK_RIGHT}}, {L"94%"}));
     CHECK(step("captura de tecla", {{VK_TAB}}, {L"Iniciar um ditado"}, 4500));
     CHECK(step("lista", {{VK_TAB}}, {}, 4500));
     const auto second = ask([] { return at->term(1).name; });
@@ -301,7 +314,7 @@ int proof::live(const std::wstring& part, const std::wstring& folder) {
         std::unique_ptr<EditorWindow> editor;
         if (!hub || !kit.create()) return 1;
         std::thread driver([&] {
-            if (part != L"live-narrador") {
+            if (part != L"live-narrador" && part != L"live-valor") {
                 // Primeiro sem nenhum outro campo de texto vivo, depois como no produto, com a janela do ditado escondida.
                 passed = opening("abrir, sem a janela do ditado", 5);
                 ui([&] { editor = std::make_unique<EditorWindow>(); passed = editor->create({}, {}) && passed; });
@@ -309,7 +322,7 @@ int proof::live(const std::wstring& part, const std::wstring& folder) {
                 passed = latency() && passed;
                 passed = hands() && passed;
             }
-            if (part != L"live-uso") passed = reading() && passed;
+            if (part != L"live-uso") passed = reading(part == L"live-valor") && passed;
             ui([] { at->close(); PostQuitMessage(0); });
         });
         for (MSG message{}; GetMessageW(&message, nullptr, 0, 0) > 0;) { TranslateMessage(&message); DispatchMessageW(&message); }

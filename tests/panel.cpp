@@ -327,7 +327,8 @@ public:
         if (pattern == UIA_InvokePatternId && is({Kind::button, Kind::keys, Kind::row})) *value = static_cast<IInvokeProvider*>(this);
         if (pattern == UIA_TogglePatternId && k == Kind::toggle) *value = static_cast<IToggleProvider*>(this);
         if (pattern == UIA_RangeValuePatternId && k == Kind::slider) *value = static_cast<IRangeValueProvider*>(this);
-        if (pattern == UIA_ValuePatternId && is({Kind::choice, Kind::keys})) *value = static_cast<IValueProvider*>(this);
+        // Sem o valor escrito, o Narrador diz a posição entre 80 e 100: 65% para 93%.
+        if (pattern == UIA_ValuePatternId && is({Kind::choice, Kind::keys, Kind::slider})) *value = static_cast<IValueProvider*>(this);
         if (pattern == UIA_ExpandCollapsePatternId && k == Kind::choice) *value = static_cast<IExpandCollapseProvider*>(this);
         if (pattern == UIA_SelectionPatternId && is({Kind::tabs, Kind::choice, Kind::list})) *value = static_cast<ISelectionProvider*>(this);
         if (pattern == UIA_SelectionItemPatternId && is({Kind::tab, Kind::option, Kind::row})) *value = static_cast<ISelectionItemProvider*>(this);
@@ -366,18 +367,30 @@ public:
         return S_OK;
     }
     HRESULT STDMETHODCALLTYPE get_Value(double* value) override { const auto* owner = root_->owner(); *value = owner ? owner->level_ : 0; return S_OK; }
-    HRESULT STDMETHODCALLTYPE get_IsReadOnly(BOOL* value) override { *value = kind(id_) != Kind::slider; return S_OK; }
+    HRESULT STDMETHODCALLTYPE get_IsReadOnly(BOOL* value) override { *value = kind(id_) == Kind::keys; return S_OK; }
     HRESULT STDMETHODCALLTYPE get_Maximum(double* value) override { *value = 100; return S_OK; }
     HRESULT STDMETHODCALLTYPE get_Minimum(double* value) override { *value = 80; return S_OK; }
     HRESULT STDMETHODCALLTYPE get_LargeChange(double* value) override { *value = 5; return S_OK; }
     HRESULT STDMETHODCALLTYPE get_SmallChange(double* value) override { *value = 1; return S_OK; }
-    // Só mostra. Escolher é pela lista, e a tecla nova é capturada.
-    HRESULT STDMETHODCALLTYPE SetValue(LPCWSTR) override { return UIA_E_INVALIDOPERATION; }
+    // A tecla nova só é capturada. A lista aceita o nome de uma opção.
+    HRESULT STDMETHODCALLTYPE SetValue(LPCWSTR value) override {
+        auto* owner = root_->owner();
+        if (!owner) return UIA_E_ELEMENTNOTAVAILABLE;
+        if (!value) return E_INVALIDARG;
+        if (kind(id_) == Kind::keys) return UIA_E_INVALIDOPERATION;
+        if (kind(id_) == Kind::slider) return SetValue(std::wcstod(value, nullptr));
+        const auto options = owner->options(id_);
+        const auto found = std::ranges::find(options, std::wstring_view(value));
+        if (found == options.end()) return E_INVALIDARG;
+        owner->open_ = id_;
+        owner->choose(static_cast<int>(found - options.begin()));
+        return S_OK;
+    }
     HRESULT STDMETHODCALLTYPE get_Value(BSTR* value) override {
         const auto* owner = root_->owner();
         *value = nullptr;
         if (!owner) return UIA_E_ELEMENTNOTAVAILABLE;
-        *value = SysAllocString(id_ == shortcut ? owner->key_.c_str() : owner->options(id_)[owner->chosen(id_)].c_str());
+        *value = SysAllocString(id_ == opacity ? (std::to_wstring(owner->level_) + L"%").c_str() : id_ == shortcut ? owner->key_.c_str() : owner->options(id_)[owner->chosen(id_)].c_str());
         return S_OK;
     }
     HRESULT STDMETHODCALLTYPE Expand() override { return unfold(true); }
@@ -1014,6 +1027,7 @@ void Panel::level(int value) {
     if (value == level_) return;
     const int before = std::exchange(level_, value);
     root_->changed(opacity, UIA_RangeValueValuePropertyId, said(double(before)), said(double(value)));
+    root_->changed(opacity, UIA_ValueValuePropertyId, said(std::to_wstring(before) + L"%"), said(std::to_wstring(value) + L"%"));
     saved();
 }
 void Panel::capture(bool on) {

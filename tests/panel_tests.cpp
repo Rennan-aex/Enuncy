@@ -150,7 +150,7 @@ bool access_at(UINT dpi, SIZE size = {960, 680}) {
         {search, L"Buscar no dicionário", UIA_EditControlTypeId, L""}, {order, L"Ordem", UIA_ComboBoxControlTypeId, L"Mais usados"},
         {add, L"Adicionar termo", UIA_ButtonControlTypeId, L""}, {word, L"Grafia certa", UIA_EditControlTypeId, L"Vila Aurora"},
         {scope, L"Vale em", UIA_ComboBoxControlTypeId, L"Todos os programas"}, {learn, L"Aprender com as correções", UIA_ButtonControlTypeId, L"desligado"},
-        {opacity, L"Opacidade", UIA_SliderControlTypeId, L"93"}, {shortcut, L"Iniciar um ditado", UIA_ButtonControlTypeId, L"Ctrl + Mouse 4"},
+        {opacity, L"Opacidade", UIA_SliderControlTypeId, L"93%"}, {shortcut, L"Iniciar um ditado", UIA_ButtonControlTypeId, L"Ctrl + Mouse 4"},
         {list, L"Termos", UIA_ListControlTypeId, L""}};
     // Em janela estreita, ou em tela pequena, as páginas viram uma lista de opções.
     if (!panel.view(tabs)) {
@@ -265,6 +265,13 @@ bool access() {
         range->get_CurrentMinimum(&low);
         range->get_CurrentMaximum(&high);
         if (low != 80 || high != 100 || FAILED(range->SetValue(85)) || SUCCEEDED(range->SetValue(20))) return false;
+        // A lista aceita o nome de uma opção, e recusa o que não existe.
+        const auto order_value = pattern<IUIAutomationValuePattern>(named(c, root, L"Ordem").Get(), UIA_ValuePatternId);
+        const auto wanted = SysAllocString(L"De A a Z"), unknown = SysAllocString(L"Nenhuma");
+        const bool set = SUCCEEDED(order_value->SetValue(wanted)) && FAILED(order_value->SetValue(unknown)) && describe(named(c, root, L"Ordem").Get()).value == L"De A a Z";
+        SysFreeString(wanted);
+        SysFreeString(unknown);
+        if (!set) return false;
         const auto combo = named(c, root, L"Vale em");
         const auto fold = pattern<IUIAutomationExpandCollapsePattern>(combo.Get(), UIA_ExpandCollapsePatternId);
         ExpandCollapseState state{};
