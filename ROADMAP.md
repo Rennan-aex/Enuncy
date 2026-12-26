@@ -56,7 +56,7 @@ As outras pendências de E10 têm [lugar proposto](docs/plans/r0.md#pendências-
 O [plano de F0](docs/plans/f0.md) define catorze etapas, seis autorizações e dez decisões do titular, cada uma com recomendação. O titular aprovou os protótipos no visual Fio e aceitou as dez recomendações. Nenhum painel foi programado ainda. Tudo que grava conteúdo no disco começa desligado. O filtro do revisor não muda.
 
 - [x] F1 — [Protótipos dos painéis](docs/plans/f0.md#resultado-de-f1), do menu e do ícone da bandeja e de três sons, aprovados pelo titular. Só protótipo
-- [ ] F2 — Prova técnica da janela, fora do produto
+- [x] F2 — [Prova técnica da janela](docs/plans/f0.md#resultado-de-f2), fora do produto. Leitor de tela, teclado, tempo, escalas, custo e convivência com um ditado passaram, e os painéis terão desenho próprio
 - [ ] F3 — Preferências do programa inteiro, inclusive no modo local
 - [ ] F4 — Janela dos painéis, com Geral, Transcrição e revisão e a bandeja. Aqui entra o lugar para ligar e desligar o revisor
 - [ ] F5 — Áudio e atalhos
