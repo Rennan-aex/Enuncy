@@ -134,6 +134,116 @@ Notas com olho ou triângulo somem em 10 s. As outras, em 7 s. Até E9, as prime
 
 **Cores novas.** Laranja sobre o preto dos botões e notas: `#ff9d52` no tema claro e `#be4100` no escuro. As demais são as já aprovadas.
 
+## Painéis, bandeja e aprendizado (F1)
+
+**Aprovado por Rennan em 26/12/2026**, na primeira rodada, sem ajuste no visual. O [protótipo](paineis.html) mostra as 12 páginas, o menu e o ícone da bandeja, os avisos de aprendizado, a estrela com três modos e três sons. Vale a mesma regra de mudança. Abre com dois cliques e sem internet. Nada é guardado, o nível do microfone é simulado, e os nomes, textos e números são inventados. Nenhum painel existe no programa ainda. A programação começa em [F4](../plans/f0.md#f4--janela-dos-painéis-geral-transcrição-e-bandeja).
+
+**Organização escolhida: 1. Lista**, com as páginas à esquerda e o conteúdo à direita. Foi a recomendação aceita. O arquivo guarda também a segunda, **Início com busca**, só como registro. Ela não será programada.
+
+A janela do ditado que aparece no arquivo é uma cópia do editor aprovado, só para mostrar as novidades. Para o editor, vale [fio.html](fio.html), e para os destinos, [fio-destinos.html](fio-destinos.html).
+
+**Cores novas.** As outras são as já aprovadas.
+
+| Uso | Claro | Escuro |
+| --- | --- | --- |
+| Fundo da página, sem transparência | `#ffffff` | `#141517` |
+| Barra de título e lista de páginas | `#f5f6f8` | `#1a1c1f` |
+| Contorno de controles e traços da lista | `#868d97` | `#767c85` |
+
+Azul marca o que está ligado ou escolhido. Preto, ou branco no escuro, marca o botão principal. Vermelho fica só para a página atual, o que acabou de ser guardado e a gravação. Laranja é atenção.
+
+**Medidas**, em pixels a 100%
+
+| Item | Valor |
+| --- | --- |
+| Janela | 960 × 680, cantos de 10. Conferida também com 700 e 480 de largura |
+| Barra de título | 40 de altura |
+| Lista de páginas | 236 de largura, itens de 38, texto de 15, quatro grupos separados por 12 |
+| Marca da página atual | Traço vermelho de 22 × 3. Os demais têm 12 × 3 |
+| Título da página | 24, com o fio de 2 embaixo |
+| Margem do conteúdo | 32 dos lados. Com menos de 720 de largura, 20 |
+| Linha de ajuste | Nome de 15, explicação de 13, 13 acima e abaixo e uma linha de separação |
+| Botão e lista de opções | 36 de altura, cantos de 9, texto de 14 |
+| Chave | 44 × 24 |
+| Menu da bandeja | 318 de largura, itens de 36, ou 30 quando falta altura |
+
+Com menos de 720 de largura, a lista some e o título vira um campo que troca de página. Com até 560, o controle desce para baixo do nome.
+
+**Movimentos**
+
+| Momento | O que acontece | Duração |
+| --- | --- | --- |
+| Trocar de página | O traço vermelho desliza até a nova, e o conteúdo sobe 10 e aparece | 0,45 s e 0,32 s |
+| Guardar um ajuste | Um vermelho passa no fio sob o título, e **Guardado** aparece ao lado | 0,9 s |
+| Ligar uma chave | A bolinha desliza | 0,3 s |
+| Conferir a pasta | O fio se enche de vermelho | Até terminar |
+
+Com animações desligadas no Windows, tudo aparece no estado final.
+
+### As 12 páginas
+
+Os quatro grupos da lista são Geral a Desempenho, Comandos de voz a Destinos, Histórico e Estatísticas, e Privacidade e Importar e exportar. Os textos completos estão no protótipo, e valem como estão lá.
+
+| Página | O que tem | Estados e textos que importam |
+| --- | --- | --- |
+| Geral | Pasta do motor de fala, **Iniciar com o Windows** e **Suspender atalhos** | Primeira abertura: **Falta o motor de fala**. Conferindo, com porcentagem e **Cancelar**. Ausente: **Pasta não encontrada**. Alterada: **Um arquivo mudou desde a última conferência**. Nos três últimos o microfone não abre |
+| Transcrição e revisão | Três modos, exemplo do que cada um muda, pasta do revisor, estrela, prévia, exigir pausa e modelo em uso | **Regras e modelo** leva **Experimental**. Revisor sem pasta: valem as regras locais. Sem memória: o texto direto continua. Em uso. O modelo aparece sem escolha |
+| Áudio e atalhos | Aparelho, teste de nível, quatro teclas, três formas de iniciar e **Restaurar teclas padrão** | Aparelho ausente: **O Enuncy não troca sozinho**, com **Usar o padrão do Windows**. Teste: **Microfone aberto**, até 10 s. Troca: **Aperte a nova tecla**. Conflito, tecla ocupada e tecla perigosa dizem o motivo, e a anterior continua. Toque duplo fica desligado quando a tecla é do mouse |
+| Aparência e sons | Exemplo ao vivo, tema, opacidade de 80% a 100%, largura, posição, animações, avisos de sucesso e sons | Larguras de 380, 660 e 900. Cada som tem o desenho da onda, **Ouvir** e uma chave |
+| Desempenho | Quatro perfis, o que cada perfil define, memória de RAM e vídeo e **Liberar agora** | Mudar um item passa para **Personalizado**. Sem modelo na memória, o botão vira **Carregar modelos** |
+| Comandos de voz | Chave, frases de oito ações, **Restaurar frases padrão** e a explicação de **literalmente** | **A frase está vazia**. **“nova linha” já é de Nova linha**. **Só letras, números e espaços**. Uma ação sem frase não age |
+| Dicionário | Busca, ordem, termos com variantes e uso, edição, regra por programa, pausa e **Limpar tudo** | Vazio: **Nenhum termo ainda**. Busca sem resultado. No limite: **5.000 de 5.000 termos**. Remover mostra **Desfazer**. Pausado fica riscado |
+| Destinos | Programas e sites, a ação de cada um e as teclas do envio | Vazio: **Tudo usa Inserir**. Quando o texto não pode ser conferido, o envio fica desligado e a linha diz por quê |
+| Histórico | Ditados por dia, busca, copiar, reabrir, apagar um ou o dia e **Salvar como texto** | Desligado, com **Ligar o histórico**. Ligado e vazio. Busca sem resultado. Apagar pede **Apagar mesmo** |
+| Estatísticas | Hoje, semana e total, tempo, velocidade, tempo poupado, recordes e marcos | **Só visual.** A página entra em G. Comparações e tempo poupado aparecem como estimativa. Vazio: **Ainda sem números** |
+| Privacidade | Histórico, rascunhos, recuperação e aprendizado, cada um com chave, espaço, pasta e apagar. **Apagar tudo**, o que nunca é gravado e a lista de arquivos | Tudo começa desligado. Desligar com dados pergunta entre **Apagar agora** e **Manter guardado**. Apagar tudo pede confirmação. Arquivo em uso: **Um arquivo não foi apagado** |
+| Importar e exportar | O que levar, **Salvar arquivo**, prévia do que muda, **Juntar** ou **Substituir** | Avisa que o arquivo **não é cifrado**. **Arquivo recusado**, sem mudar nada. **Importado** lembra o que ficou desligado |
+
+**Em qualquer página**
+
+- **Arquivo que não se entende:** **O Enuncy não entendeu settings.json**, ou o arquivo daquela página. Mostra os padrões, bloqueia só ali e oferece **Abrir a pasta** e **Ler de novo**.
+- **Falha ao guardar:** **Não deu para guardar**. A mudança vale até o Enuncy fechar, com **Tentar de novo**.
+- **Ditado em curso:** a mudança vale a partir da próxima fala.
+- **Item desligado:** sempre com o motivo ao lado.
+- **Foco do teclado:** contorno azul de 2. Tab passa pelos controles, e setas mudam opções e páginas. Espaço e Enter acionam, e Esc fecha ou desiste.
+
+### Bandeja
+
+O ícone muda de forma junto com a cor: **fio** quando parado, **círculo vermelho cheio com o fio** quando grava e **fio cortado** quando suspenso. Foi desenhado para 16, 20, 24 e 32 pixels, em barra clara e escura.
+
+O menu começa pelo estado e segue esta ordem. Cada item aparece só quando vale.
+
+1. **Iniciar ditado**, com a tecla, **Abrir editor vazio** e **Abrir rascunhos**.
+2. **Transcrever sem detector de fala** e **Descartar trecho sem texto**, só depois de um trecho sem texto.
+3. **Reabrir último ditado**, **Apagar último ditado da memória** e **Desfazer última inserção**.
+4. **Suspender atalhos** ou **Retomar atalhos**, e **Liberar modelos** ou **Carregar modelos**.
+5. **Painéis** e **Sair**.
+
+Os estados são **Pronto**, com ou sem rascunhos, **Gravando**, **Atalhos suspensos**, **Motor não encontrado** e **Trecho sem texto**. Os dois últimos ficam em laranja, com triângulo.
+
+### Novidades na janela do ditado
+
+| Situação | O que aparece |
+| --- | --- |
+| Palavra aprendida | Nota com um livro, **Rennan adicionado ao dicionário** e **Desfazer**. Vem depois do aviso da entrega, nunca junto. No modo pequeno, **Rennan no dicionário** |
+| Dúvida | **Sempre trocar “cloud” por “Claude”?**, com **Trocar sempre** e **Não** |
+| Troca pausada | **Renan não será mais trocado**, com **Voltar a trocar**, depois de restaurar duas vezes |
+| Palavra trocada pelo dicionário | Sublinhado azul reto, como as regras locais. A consulta diz **Dicionário** e oferece **Restaurar o original** |
+
+**Estrela.** Azul em contorno, regras locais. Azul com uma segunda estrela pequena, regras e modelo. Riscada, suspensa ou em **Direto**. O clique suspende e religa o modo escolhido no painel. Em **Direto** não há o que religar, e a nota **A revisão está em Direto** oferece **Escolher modo**.
+
+### Três primeiros sons
+
+Todos começam desligados. O timbre é de corda dedilhada, feito por cálculo dentro do próprio arquivo.
+
+| Som | Notas | Duração |
+| --- | --- | --- |
+| Pode falar | Uma aguda, 880 Hz | 0,20 s |
+| Texto entregue | Duas que sobem, 659 e 988 Hz | 0,42 s |
+| Precisa de atenção | Três graves que descem, 370, 311 e 247 Hz | 0,68 s |
+
+Rennan gostou da ideia e pediu sons no programa inteiro. Eles têm uma etapa própria, a [F6B](../plans/f0.md#f6b--sons-no-programa-inteiro).
+
 ## Conferência
 
 Feita no Edge, com um roteiro automático e leitura das telas. São 60 verificações de uso, todas aprovadas: gravar, pausar, revisar, restaurar, desfazer, ditar no cursor, confirmar uma vez, cancelar, reabrir, rascunhos, erros nos dois tamanhos, notas e revisão desligada. A janela coube em 1366 × 768 a 100% e 150% e em 1920 × 1080 a 100% e 200%. Nenhum erro e nenhuma requisição de rede.
@@ -174,3 +284,11 @@ A [D4](../plans/d0.md#resultado-de-d4) comparou a janela real com o protótipo n
 **Acessibilidade**
 
 - A [D5](../plans/d0.md#resultado-de-d5) testou o teclado e os nomes para leitores de tela por programa. A [D10](../plans/d0.md#resultado-de-d10) conferiu o Narrador e o uso só por teclado com uma pessoa na janela real.
+
+**Painéis de F1.** Conferidos no Edge sem janela em 26/12/2026, com **7.408 verificações e nenhuma falha**, em 18 s: uso, teclado em todas as páginas, captura e recusa de teclas, confirmações, busca, menu, avisos, estrela, nomes para o leitor de tela, encaixe e contraste. Inclui as duas organizações, os dois temas e os tamanhos 1366 × 768 a 100% e 150%, 1920 × 1080 a 100% e 200% e janelas de 700 e 480 de largura. Nenhum erro, nenhuma requisição de rede e nenhum pedido de microfone. Quatro animações filmadas quadro a quadro também passaram. O volume e a duração dos sons foram calculados, não ouvidos pelo roteiro.
+
+| Menor contraste medido | Claro | Escuro |
+| --- | --- | --- |
+| Texto | 4,75 | 5,71 |
+| Contorno de controle | 3,1 | 3,8 |
+| Traço vermelho da página atual | 4,1 | 6,0 |
