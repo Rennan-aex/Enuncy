@@ -444,6 +444,15 @@ set_tests_properties(voice_phrases local_voice settings_voice PROPERTIES LABELS 
 add_test(NAME settings_look COMMAND settings_tests look)
 set_tests_properties(settings_look PROPERTIES LABELS D4 TIMEOUT 10)
 add_test(NAME review_parity COMMAND review_tests parity "${CMAKE_CURRENT_SOURCE_DIR}/tests/review.txt")
+# As respostas gravadas do modelo passam pelo filtro sem placa de vídeo, e a saída é a que está no repositório.
+function(add_apply_test scenario input expected)
+    add_test(NAME review_apply_${scenario} COMMAND "${CMAKE_COMMAND}" "-DPROGRAM=$<TARGET_FILE:review_tests>"
+        "-DINPUT=${CMAKE_CURRENT_SOURCE_DIR}/${input}" "-DEXPECTED=${CMAKE_CURRENT_SOURCE_DIR}/${expected}"
+        "-DOUTPUT=${CMAKE_CURRENT_BINARY_DIR}/review_apply_${scenario}.tsv" -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/review_apply.cmake")
+    set_tests_properties(review_apply_${scenario} PROPERTIES LABELS R1 TIMEOUT 60)
+endfunction()
+add_apply_test(pairs tests/review.txt tests/review.txt)
+add_apply_test(answers docs/benchmarks/triagem/respostas_r1.tsv docs/benchmarks/triagem/mudancas_r1.tsv)
 foreach(scenario IN ITEMS pattern session document)
     add_test(NAME review_${scenario} COMMAND review_tests ${scenario})
     set_tests_properties(review_${scenario} PROPERTIES LABELS D8 TIMEOUT 60)

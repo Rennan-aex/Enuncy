@@ -41,7 +41,7 @@ Pedida pelo titular em 24/12/2026. Vem depois do bloco E. O [plano de R0](docs/p
 - **Ordem decidida pelo titular em 24/12/2026:** [depois do bloco E e antes de F0](docs/plans/e0.md#etapa-extra-do-revisor-depois-de-e).
 
 - [x] R0 — [Plano da etapa](docs/plans/r0.md)
-- [ ] R1 — [Medida e casos de ajuste](docs/plans/r0.md#r1--medida-e-casos-de-ajuste). Não precisa de autorização
+- [x] R1 — [Medida e casos de ajuste](docs/plans/r0.md#resultado-de-r1)
 - [ ] R2 — [Coletar as respostas do ajuste](docs/plans/r0.md#r2--coletar-as-respostas-do-ajuste)
 - [ ] R3 — [Filtro que julga cada mudança](docs/plans/r0.md#r3--filtro-que-julga-cada-mudança)
 - [ ] R4 — [Prova com casos novos](docs/plans/r0.md#r4--prova-com-casos-novos), escritos depois de o filtro ficar pronto
