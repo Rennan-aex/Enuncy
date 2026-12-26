@@ -164,6 +164,8 @@ class Respostas(unittest.TestCase):
         linhas = medida_r1.abrir(medida_r1.MUDANCAS)
         self.assertEqual(pares, [(ditado, resposta) for ditado, (resposta, _) in linhas.items()])
         self.assertEqual([d for d, _ in pares], [c.ditado for c in CASOS][:len(pares)])
+        # O teste em C++ lê as versões certas deste arquivo.
+        self.assertEqual((casos_r1.PASTA/"versoes_r1.tsv").read_text(encoding="utf-8"), casos_r1.linhas(CASOS, versoes=True))
 
     def test_d9(self):
         """O filtro de D9 dava 6 acertos em 34 sem erro. Outro número é defeito da medida ou da leitura."""
@@ -171,18 +173,20 @@ class Respostas(unittest.TestCase):
         linhas = medida_r1.abrir(medida_r1.MUDANCAS)
         feitos, caminhos = medida_r1.medir(casos, {c.ditado: linhas[c.ditado] for c in casos})
         contas = {nome: medida_r1.placar(feitos, x) for nome, x in caminhos.items()}
-        self.assertEqual([contas["filtro"][x] for x in ("com erro", "acertos", "parciais", "erros", "neutros", "sem mudança")], [34, 6, 0, 0, 0, 58])
+        # Até R2, só com o catálogo, eram 6 acertos, nenhum parcial, nenhum erro e 58 sem mudança.
+        self.assertEqual([contas["filtro"][x] for x in ("com erro", "acertos", "parciais", "erros", "neutros", "sem mudança")], [34, 19, 2, 0, 0, 43])
         self.assertEqual([contas["regras locais"][x] for x in ("acertos", "erros")], [2, 0])
         self.assertEqual(contas["modelo sem filtro"]["acertos"], 16)
 
     def test_ajuste(self):
-        """Uma resposta por caso. O filtro atual não acerta nenhum dos casos novos, e o modelo sem filtro acerta 17 deles."""
+        """Uma resposta por caso e o filtro congelado em R3. O modelo sem filtro acerta 17 dos casos novos."""
         linhas = medida_r1.abrir(medida_r1.MUDANCAS)
         self.assertEqual(list(linhas), [c.ditado for c in CASOS])
         feitos, caminhos = medida_r1.medir(CASOS, linhas)
         contas = {nome: medida_r1.placar(feitos, x) for nome, x in caminhos.items()}
         medidas = ("com erro", "acertos", "parciais", "erros", "graves", "erros em ditado certo", "neutros", "sem mudança")
-        self.assertEqual([contas["filtro"][x] for x in medidas], [68, 6, 0, 0, 0, 0, 0, 122])
+        # Até R2, só com o catálogo: 6 acertos, nenhum parcial, nenhum erro e 122 sem mudança.
+        self.assertEqual([contas["filtro"][x] for x in medidas], [68, 39, 3, 0, 0, 0, 0, 86])
         self.assertEqual([contas["regras locais"][x] for x in medidas], [68, 2, 0, 0, 0, 0, 0, 126])
         self.assertEqual([contas["modelo sem filtro"][x] for x in medidas], [68, 33, 2, 58, 30, 31, 0, 35])
 

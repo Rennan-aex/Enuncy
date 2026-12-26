@@ -1,5 +1,5 @@
 #include "scheduler.hpp"
-#include "review.hpp"
+#include "changes.hpp"
 #include <algorithm>
 
 namespace enuncy {
@@ -33,7 +33,7 @@ void Scheduler::launch(Lane& lane) {
                 auto response = worker(request.task, request.input, stop, timeout, request.audio);
                 std::vector<Revision> changes;
                 if (review && response.failure == Failure::none) {
-                    if (auto accepted = review_changes(widen(request.input), widen(response.text))) changes = std::move(*accepted);
+                    if (auto accepted = accepted_changes(widen(request.input), widen(response.text))) changes = std::move(*accepted);
                     else response.failure = Failure::invalid;
                 }
                 return Completion{request.task, std::move(response), start - request.queued,

@@ -1,7 +1,7 @@
 // Bancada com o revisor real e textos fictícios. Fora do CTest, porque exige os artefatos locais e a GPU.
 #include "local.hpp"
 #include "metrics.hpp"
-#include "review.hpp"
+#include "changes.hpp"
 
 #include <algorithm>
 #include <cstdio>
@@ -135,7 +135,7 @@ int judge(const ReviewHelper& helper, const char* path, const char* output) {
         const auto got = reviewer.run(task, text, {}, timeout, helper);
         const auto spent = since(begin);
         const auto shown = widen(text);
-        const auto changes = got.failure == Failure::none ? review_changes(shown, widen(got.text)) : std::nullopt;
+        const auto changes = got.failure == Failure::none ? accepted_changes(shown, widen(got.text)) : std::nullopt;
         std::string reasons;
         if (changes) for (const auto& change : *changes) reasons += (reasons.empty() ? "" : "|") + narrow(change.reason);
         out << line << '\t' << int(got.failure) << '\t' << escaped(got.text) << '\t' << !changes << '\t'

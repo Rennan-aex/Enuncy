@@ -1,6 +1,6 @@
 // O filtro da sugestão, igual ao da versão em Python, e a entrada dela no texto.
+#include "changes.hpp"
 #include "pattern.hpp"
-#include "review.hpp"
 #include "session.hpp"
 
 #include <algorithm>
@@ -55,8 +55,8 @@ std::vector<std::string> shown(const std::optional<std::vector<Revision>>& list)
     return fields;
 }
 
-// Passa pelo filtro respostas já gravadas. Só os dois primeiros campos de cada linha são lidos.
-int apply(const char* path, const char* output) {
+// Passa respostas já gravadas pelo filtro inteiro ou só pelo catálogo. Só os dois primeiros campos de cada linha são lidos.
+int apply(const char* path, const char* output, bool catalog) {
     std::ifstream file(path, std::ios::binary);
     std::ofstream out(output, std::ios::binary);
     std::string line;
@@ -65,7 +65,8 @@ int apply(const char* path, const char* output) {
         const auto fields = split(line);
         CHECK(fields.size() >= 2);
         out << escaped(fields[0]) << '\t' << escaped(fields[1]);
-        for (const auto& field : shown(review_changes(widen(fields[0]), widen(fields[1])))) out << '\t' << escaped(field);
+        const auto text = widen(fields[0]), answer = widen(fields[1]);
+        for (const auto& field : shown(catalog ? review_changes(text, answer) : accepted_changes(text, answer))) out << '\t' << escaped(field);
         out << '\n';
         ++cases;
     }
@@ -231,7 +232,7 @@ int document() {
 int main(int argc, char** argv) {
     const std::string_view mode = argc > 1 ? argv[1] : "";
     if (mode == "parity" && argc == 3) return parity(argv[2]) ? 1 : 0;
-    if (mode == "apply" && argc == 4) return apply(argv[2], argv[3]) ? 1 : 0;
+    if ((mode == "apply" || mode == "catalog") && argc == 4) return apply(argv[2], argv[3], mode == "catalog") ? 1 : 0;
     if (mode == "pattern") return pattern() ? 1 : 0;
     if (mode == "session") return session() ? 1 : 0;
     if (mode == "document") return document() ? 1 : 0;

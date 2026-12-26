@@ -16,7 +16,7 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-add_library(enuncy_core STATIC src/preview.cpp src/capture.cpp src/audio_converter.cpp src/audio_queue.cpp src/resources.cpp src/core.cpp src/settings.cpp src/site.cpp src/document.cpp src/rules.cpp src/voice.cpp src/pattern.cpp src/review.cpp src/session.cpp src/delivery.cpp src/destination.cpp src/field.cpp src/insertion.cpp src/clipboard.cpp src/shortcuts.cpp src/scene.cpp src/scheduler.cpp src/worker.cpp)
+add_library(enuncy_core STATIC src/preview.cpp src/capture.cpp src/audio_converter.cpp src/audio_queue.cpp src/resources.cpp src/core.cpp src/settings.cpp src/site.cpp src/document.cpp src/rules.cpp src/voice.cpp src/pattern.cpp src/review.cpp src/changes.cpp src/session.cpp src/delivery.cpp src/destination.cpp src/field.cpp src/insertion.cpp src/clipboard.cpp src/shortcuts.cpp src/scene.cpp src/scheduler.cpp src/worker.cpp)
 target_link_libraries(enuncy_core PUBLIC dxgi pdh shell32 ole32 oleaut32 advapi32 version)
 target_include_directories(enuncy_core PUBLIC src)
 # Janela do editor. Só quem monta o host precisa dela.
@@ -167,6 +167,9 @@ add_dependencies(llama_tests review_llama enuncy_llama fake_llama)
 # O filtro da sugestão e a entrada dela no texto. review.txt tem a saída da versão em Python.
 add_executable(review_tests tests/review.cpp)
 target_link_libraries(review_tests PRIVATE enuncy_core)
+# A segunda camada do filtro, com respostas já gravadas e geradas.
+add_executable(changes_tests tests/changes.cpp)
+target_link_libraries(changes_tests PRIVATE enuncy_core)
 # Bancada com o revisor real e textos fictícios, fora do CTest.
 add_executable(real_review_tests tests/real_review.cpp tests/metrics.cpp src/local.cpp src/whisper_files.cpp src/llama_files.cpp src/engine_files.cpp src/worker.cpp)
 target_compile_definitions(real_review_tests PRIVATE WORKER_TEST)
@@ -269,7 +272,7 @@ target_compile_definitions(scene_tests PRIVATE WORKER_TEST)
 target_link_libraries(scene_tests PRIVATE enuncy_core)
 add_dependencies(scene_tests speech_engine enuncy_speech)
 
-foreach(target IN ITEMS together_tests enuncy_llama review_llama fake_llama llama_tests review_tests real_review_tests enuncy_editor editor_tests edit_tests drafts_tests rules_tests voice_tests scene_tests document_tests delivery_tests destination_tests insertion_tests targets_tests window_tests onset_tests audit_tests contention_tests gpu_occupier overlap_tests local_tests setup_tests whisper_measured resident_tests real_tests enuncy_whisper speech_whisper fake_whisper whisper_tests budget_tests speech_measured measure_tests resume_tests preview_tests speech_engine engine_tests speech_detect detection_tests speech_exact transport_tests capture_tests audio_converter_tests audio_queue_tests resource_tests review_barrier priority_tests enuncy_speech enuncy_review worker_tests enuncy_core enuncy enuncy_tests host_tests settings_tests session_tests shortcut_tests)
+foreach(target IN ITEMS together_tests enuncy_llama review_llama fake_llama llama_tests review_tests changes_tests real_review_tests enuncy_editor editor_tests edit_tests drafts_tests rules_tests voice_tests scene_tests document_tests delivery_tests destination_tests insertion_tests targets_tests window_tests onset_tests audit_tests contention_tests gpu_occupier overlap_tests local_tests setup_tests whisper_measured resident_tests real_tests enuncy_whisper speech_whisper fake_whisper whisper_tests budget_tests speech_measured measure_tests resume_tests preview_tests speech_engine engine_tests speech_detect detection_tests speech_exact transport_tests capture_tests audio_converter_tests audio_queue_tests resource_tests review_barrier priority_tests enuncy_speech enuncy_review worker_tests enuncy_core enuncy enuncy_tests host_tests settings_tests session_tests shortcut_tests)
     target_compile_definitions(${target} PRIVATE UNICODE _UNICODE)
     target_compile_options(${target} PRIVATE /W4 /permissive- /utf-8)
 endforeach()
@@ -445,14 +448,26 @@ add_test(NAME settings_look COMMAND settings_tests look)
 set_tests_properties(settings_look PROPERTIES LABELS D4 TIMEOUT 10)
 add_test(NAME review_parity COMMAND review_tests parity "${CMAKE_CURRENT_SOURCE_DIR}/tests/review.txt")
 # As respostas gravadas do modelo passam pelo filtro sem placa de vídeo, e a saída é a que está no repositório.
-function(add_apply_test scenario input expected)
-    add_test(NAME review_apply_${scenario} COMMAND "${CMAKE_COMMAND}" "-DPROGRAM=$<TARGET_FILE:review_tests>"
+function(add_apply_test scenario mode input expected)
+    add_test(NAME review_apply_${scenario} COMMAND "${CMAKE_COMMAND}" "-DPROGRAM=$<TARGET_FILE:review_tests>" "-DMODE=${mode}"
         "-DINPUT=${CMAKE_CURRENT_SOURCE_DIR}/${input}" "-DEXPECTED=${CMAKE_CURRENT_SOURCE_DIR}/${expected}"
         "-DOUTPUT=${CMAKE_CURRENT_BINARY_DIR}/review_apply_${scenario}.tsv" -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/review_apply.cmake")
     set_tests_properties(review_apply_${scenario} PROPERTIES LABELS R1 TIMEOUT 60)
 endfunction()
-add_apply_test(pairs tests/review.txt tests/review.txt)
-add_apply_test(answers docs/benchmarks/triagem/respostas_r1.tsv docs/benchmarks/triagem/mudancas_r1.tsv)
+add_apply_test(pairs catalog tests/review.txt tests/review.txt)
+add_apply_test(answers apply docs/benchmarks/triagem/respostas_r1.tsv docs/benchmarks/triagem/mudancas_r1.tsv)
+# A segunda camada, que julga cada mudança.
+set(answers "${CMAKE_CURRENT_SOURCE_DIR}/docs/benchmarks/triagem/respostas_r1.tsv")
+add_test(NAME changes_kinds COMMAND changes_tests kinds)
+add_test(NAME changes_protected COMMAND changes_tests protected)
+add_test(NAME changes_split COMMAND changes_tests split)
+add_test(NAME changes_catalog COMMAND changes_tests catalog "${CMAKE_CURRENT_SOURCE_DIR}/tests/review.txt" "${answers}")
+add_test(NAME changes_random COMMAND changes_tests random "${answers}")
+add_test(NAME changes_restore COMMAND changes_tests restore "${answers}")
+add_test(NAME changes_speed COMMAND changes_tests speed)
+add_test(NAME changes_adjust COMMAND changes_tests adjust "${answers}" "${CMAKE_CURRENT_SOURCE_DIR}/docs/benchmarks/triagem/versoes_r1.tsv")
+set_tests_properties(changes_kinds changes_protected changes_split changes_catalog changes_restore changes_speed changes_adjust PROPERTIES LABELS R3 TIMEOUT 120)
+set_tests_properties(changes_random PROPERTIES LABELS R3 TIMEOUT 600)
 foreach(scenario IN ITEMS pattern session document)
     add_test(NAME review_${scenario} COMMAND review_tests ${scenario})
     set_tests_properties(review_${scenario} PROPERTIES LABELS D8 TIMEOUT 60)
