@@ -37,6 +37,7 @@ jobs:
       - run: python -B docs/benchmarks/triagem/test_r1.py -v
       - run: python -B docs/benchmarks/triagem/test_r4.py -v
       - run: python -B docs/benchmarks/triagem/test_r4b.py -v
+      - run: python -B docs/benchmarks/triagem/test_r4c.py -v
       - run: python -B docs/benchmarks/triagem/test_ajuste.py -v
       - run: python -B docs/benchmarks/triagem/test_rodada3.py -v
       - run: python -B docs/benchmarks/triagem/casos_regras.py
