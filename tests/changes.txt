@@ -1,0 +1,528 @@
+Compre dois pacotes de arroz, quer dizer, três pacotes.	Compre três pacotes de arroz.
+Comprar dois pacotes de arroz, quer dizer, três pacotes.	Comprar três pacotes de arroz.
+compra dois pacotes de arroz quer dizer, três pacotes	compra três pacotes de arroz
+comprar dois pacotes de arroz quer dizer, três pacotes	comprar três pacotes de arroz
+compra dois pacotes de arroz quer dizer três pacotes	compra três pacotes de arroz
+Nós vamos viajar na quarta. Não. Na quinta de manhã.	Nós vamos viajar na quinta de manhã.
+Nós vamos viajar na quarta Não, na quinta de manhã	Nós vamos viajar na quinta de manhã
+Nós vamos viajar na quarta, não na quinta de manhã.	Nós vamos viajar na quarta, não na quinta de manhã.
+Entrega a chave pra Marta. Não, pra Sônia.	Entrega a chave pra Sônia.
+Na sexta não, porque o Caio trabalha até tarde	Na sexta não, porque o Caio trabalha até tarde
+comprar dois pacotes de arroz quer dizer, três pacotes Nós vamos na quarta... não, na quinta.	comprar três pacotes de arroz Nós vamos na quinta.
+Pega três caixas de leite no mercado, digo, quatro caixas.	Pega quatro caixas de leite no mercado.
+Pega três caixas de leite, digo, quatro caixas de suco.	Pega quatro caixas de suco.
+Pega três caixas de leite, digo, quatro de suco.	Pega quatro caixas de suco.
+Pega três caixas de leite, digo, quatro caixas no depósito.	Pega quatro caixas de leite no depósito.
+Pega três caixas de leite. Digo, quatro caixas e uma dúzia de ovos.	Pega quatro caixas de leite e uma dúzia de ovos.
+Pega três caixas de leite, digo, de suco.	Pega três caixas de suco.
+Falei com o João na terça, não, com o Pedro.	Falei com o Pedro na terça.
+Falei com o João na terça, não, na quarta.	Falei com o João na quarta.
+O encontro é às três da tarde no clube, não, às quatro.	O encontro é às quatro da tarde no clube.
+O encontro é às três da tarde no clube, não, às oito da noite.	O encontro é às oito da noite no clube.
+O encontro é às três da tarde, digo, às 16h.	O encontro é às 16h.
+O ônibus sai na quarta à noite, não, na quinta de manhã.	O ônibus sai na quinta de manhã.
+O ônibus sai na quarta à noite, não, na quinta.	O ônibus sai na quinta à noite.
+A mensalidade é de vinte reais por mês, digo, trinta reais.	A mensalidade é de trinta reais por mês.
+A reunião é às três. Não. Às quatro.	A reunião é às quatro.
+A reunião é às três. Não, às quatro.	A reunião é às quatro.
+A reunião é às três. Quer dizer, às quatro.	A reunião é às quatro.
+A reunião é às três. Digo às quatro.	A reunião é às quatro.
+A reunião é na quarta digo na quinta	A reunião é na quinta
+A reunião é na quarta ou melhor na quinta	A reunião é na quinta
+A reunião é na quarta aliás, na quinta	A reunião é na quinta
+A reunião é na quarta, aliás na quinta.	A reunião é na quinta.
+A reunião é na quarta, quer dizer na quinta.	A reunião é na quinta.
+A reunião é na quarta, desculpa na quinta.	A reunião é na quinta.
+A reunião é na quarta, ah, não, na quinta.	A reunião é na quinta.
+A reunião é na quarta. Ih, não, na quinta.	A reunião é na quinta.
+A reunião é na quarta, não, é na quinta.	A reunião é na quinta.
+A reunião vai ser na quarta, não, não, na quinta.	A reunião vai ser na quinta.
+A reunião vai ser na quarta, eu quis dizer na quinta.	A reunião vai ser na quinta.
+A reunião vai ser na quarta, quero dizer, na quinta.	A reunião vai ser na quinta.
+A reunião vai ser na quarta, me confundi, na quinta.	A reunião vai ser na quinta.
+A reunião vai ser na quarta — não, na quinta.	A reunião vai ser na quinta.
+Vou na quarta, não, vou na quinta.	Vou na quinta.
+Me liga às dez. Não, desculpa, às onze.	Me liga às onze.
+me liga às dez, não, às onze	me liga às onze
+Marca a consulta para terça às dez, não, para quarta.	Marca a consulta para quarta às dez.
+Marca a consulta pra terça. Não, quarta.	Marca a consulta pra quarta.
+A consulta é na terça. Não, quarta.	A consulta é na quarta.
+A consulta é no sábado. Quer dizer, domingo.	A consulta é no domingo.
+Deixa o livro na mesa com a Ana, digo, na estante.	Deixa o livro na estante com a Ana.
+Deixa a chave na gaveta do quarto, digo, na mesa.	Deixa a chave na mesa.
+Traz o martelo, quer dizer, a chave de fenda.	Traz a chave de fenda.
+Ele mora em Recife. Não. Em Olinda.	Ele mora em Olinda.
+Ele mora em Recife, não, Olinda.	Ele mora em Olinda.
+Chama a Marta. Não. A Sônia.	Chama a Sônia.
+O remédio custou R$ 45,00. Não, R$ 54,00.	O remédio custou R$ 54,00.
+O remédio custou 45 reais, não, 54.	O remédio custou 54 reais.
+O remédio custou 45 reais na farmácia, não, 54 reais.	O remédio custou 54 reais na farmácia.
+São vinte e dois convidados, quer dizer, trinta e dois.	São trinta e dois convidados.
+São 22 convidados. Quer dizer, 32.	São 32 convidados.
+Passa na padaria. Não, no açougue.	Passa no açougue.
+Passa na padaria da esquina, não, no açougue.	Passa no açougue.
+O portão azul, quer dizer, verde, quebrou.	O portão verde, quebrou.
+O aluguel vence dia cinco, não, dia dez de março.	O aluguel vence dia dez de março.
+O aluguel vence dia cinco de março, não, dia dez.	O aluguel vence dia dez de março.
+O aluguel vence em março, não, em abril.	O aluguel vence em abril.
+Quem ligou foi a Paula. Não, foi a Carla.	Quem ligou foi a Carla.
+Quem ligou foi o Paulo, ou melhor, foi a Carla.	Quem ligou foi a Carla.
+Manda dois quilos de carne moída, digo, três quilos.	Manda três quilos de carne moída.
+Manda dois quilos de carne moída, digo, três.	Manda três quilos de carne moída.
+Manda uma caixa de bombom, digo, duas caixas.	Manda duas caixas de bombom.
+Manda uma caixa de bombom, digo, duas.	Manda duas caixas de bombom.
+Reserva uma mesa para quatro pessoas, não, para cinco.	Reserva uma mesa para cinco pessoas.
+Reserva uma mesa para quatro pessoas na varanda, não, para cinco pessoas.	Reserva uma mesa para cinco pessoas na varanda.
+Fui na quarta. Não. Na quinta também.	Fui na quarta. Não. Na quinta também.
+Comprei na feira. Não. No mercado estava caro.	Comprei na feira. Não. No mercado estava caro.
+Vou na padaria. Não, no mercado não tem.	Vou na padaria. Não, no mercado não tem.
+Na sexta, não. No sábado eu posso.	Na sexta, não. No sábado eu posso.
+Na sexta, não. No sábado.	Na sexta, não. No sábado.
+Falei com o Pedro. Não. Obrigado.	Falei com o Pedro. Não. Obrigado.
+Isso quer dizer três pacotes.	Isso quer dizer três pacotes.
+Eu digo na quinta o que aconteceu na quarta.	Eu digo na quinta o que aconteceu na quarta.
+Na quarta eu digo na frente de todos.	Na quarta eu digo na frente de todos.
+Vamos na quarta não, na quinta.	Vamos na quarta não, na quinta.
+Hoje não, amanhã.	Hoje não, amanhã.
+Você quer na quarta ou na quinta?	Você quer na quarta ou na quinta?
+Prefiro na quarta ou melhor ainda na quinta.	Prefiro na quarta ou melhor ainda na quinta.
+Não é na quarta, é na quinta.	Não é na quarta, é na quinta.
+Vai ser na quarta, não é, na sala dois?	Vai ser na quarta, não é, na sala dois?
+Comprei pão na padaria, na verdade no mercado tinha também.	Comprei pão na padaria, na verdade no mercado tinha também.
+Ele vem na quarta, né, na quinta eu confirmo.	Ele vem na quarta, né, na quinta eu confirmo.
+O jogo é na quarta. Não, o jogo foi cancelado.	O jogo é na quarta. Não, o jogo foi cancelado.
+Fica na quarta, melhor na sombra.	Fica na quarta, melhor na sombra.
+Ele pediu três, não quatro.	Ele pediu três, não quatro.
+Trabalhei na segunda. Não, na terça foi feriado.	Trabalhei na segunda. Não, na terça foi feriado.
+Eles moram em duas casas, não, em três cidades diferentes.	Eles moram em três cidades diferentes.
+Você vem na quarta, não vem?	Você vem na quarta, não vem?
+Comprei uma pera, uma maçã e uma uva.	Comprei uma pera, uma maçã e uma uva.
+Ele tem dois filhos, desculpa, três filhas.	Ele tem três filhas.
+Você mora na rua dez, não mora?	Você mora na rua dez, não mora?
+A senha é 4512, não, 4521.	A senha é 4521.
+Chega às sete e quinze, quer dizer, sete e meia.	Chega às sete e meia.
+Chega às 7h15. Não, 7h30.	Chega às 7h30.
+Vira à direita, não, à esquerda.	Vira à esquerda.
+Vira à direita. Não, à esquerda, depois do posto.	Vira à esquerda, depois do posto.
+Fala com o seu João, digo, com o seu Pedro.	Fala com o seu Pedro.
+Fala com a dona Rita. Não, com a dona Cida, da limpeza.	Fala com a dona Cida, da limpeza.
+A palestra começa às nove. Não, desculpa, às nove e meia.	A palestra começa às nove e meia.
+Comprei quatro ingressos para o show, digo, cinco ingressos.	Comprei cinco ingressos para o show.
+Comprei quatro ingressos para o show, digo, cinco.	Comprei cinco ingressos para o show.
+Pinta a sala de branco, não, de bege.	Pinta a sala de bege.
+Pede uma pizza de calabresa, não, de frango.	Pede uma pizza de frango.
+Pede duas pizzas de calabresa grandes, não, três pizzas.	Pede três pizzas de calabresa grandes.
+O voo sai do Galeão às dez, não, do Santos Dumont.	O voo sai do Santos Dumont às dez.
+O voo sai do Galeão. Não, do Santos Dumont.	O voo sai do Santos Dumont.
+Transfere cem reais para a Lívia, não, duzentos.	Transfere duzentos reais para a Lívia.
+Transfere cem reais para a Lívia, não, para a Lúcia.	Transfere cem reais para a Lúcia.
+Transfere R$ 100,00 para a Lívia. Não, R$ 200,00.	Transfere R$ 200,00 para a Lívia.
+Transfere R$ 100,00 para a Lívia. Digo, 200 reais.	Transfere 200 reais para a Lívia.
+O bebê nasceu com três quilos, digo, três quilos e duzentos.	O bebê nasceu com três quilos e duzentos.
+Tomei o remédio às oito, quer dizer, às oito e dez.	Tomei o remédio às oito e dez.
+A prova é no dia 12. Não, no dia 13.	A prova é no dia 13.
+A prova é dia 12 de maio às oito, não, dia 13.	A prova é dia 13 de maio às oito.
+A prova é dia 12 de maio, não, de junho.	A prova é dia 12 de junho.
+A prova é dia 12 de maio, não, junho.	A prova é dia 12 de junho.
+O telefone termina em 34, não, 43.	O telefone termina em 43.
+Fica no terceiro andar, digo, no quarto andar.	Fica no quarto andar.
+Fica no 3º andar. Não, no 4º.	Fica no 4º andar.
+Avisa o Carlos que a reunião mudou, digo, a Carla.	Avisa o Carlos que a reunião mudou, digo, a Carla.
+Avisa o Carlos, digo, a Carla, que a reunião mudou.	Avisa a Carla, que a reunião mudou.
+Vou levar a Bia amanhã, não, a Clara.	Vou levar a Clara amanhã.
+Vou levar a Bia amanhã, não, depois de amanhã.	Vou levar a Bia amanhã, não, depois de amanhã.
+Vou chegar tarde na segunda, não, na terça.	Vou chegar tarde na terça.
+Liga para o cliente de Curitiba, digo, de Londrina.	Liga para o cliente de Londrina.
+Coloca no carrinho seis ovos, não, doze ovos.	Coloca no carrinho doze ovos.
+Coloca seis ovos no carrinho, não, uma dúzia.	Coloca seis ovos no carrinho, não, uma dúzia.
+A TV é de 50 polegadas, não, 55.	A TV é de 55 polegadas.
+A TV é de 50 polegadas. Não, de 55.	A TV é de 55 polegadas.
+Foi o Marcos que pagou, não, o Mateus.	Foi o Marcos que pagou, não, o Mateus.
+Quem pagou foi o Marcos. Não, o Mateus.	Quem pagou foi o Mateus.
+Quem pagou foi o Marcos Vinícius, digo, o Mateus.	Quem pagou foi o Mateus.
+O carro é prata. Não, preto.	O carro é prata. Não, preto.
+O carro é branco. Não, preto.	O carro é preto.
+O carro é branco, não, preto	O carro é preto
+Tem reunião na sexta de manhã com o Fábio, não, com a Lara.	Tem reunião na sexta de manhã com a Lara.
+Tem reunião na sexta de manhã com o Fábio, não, na quinta.	Tem reunião na quinta de manhã com o Fábio.
+Tem reunião na sexta de manhã com o Fábio, não, na quinta de tarde.	Tem reunião na quinta de tarde com o Fábio.
+Busca o Léo na escola ao meio-dia, não, à uma.	Busca o Léo na escola à uma.
+Busca o Léo às cinco na escola, não, às seis.	Busca o Léo às seis na escola.
+Busca o Léo às cinco na escola, não, às seis, tá?	Busca o Léo às seis na escola, tá?
+Precisa de dois metros de fio, digo, vinte metros.	Precisa de vinte metros de fio.
+Precisa de dois metros de fio, digo, vinte metros de cabo.	Precisa de vinte metros de cabo.
+Precisa de dois parafusos, digo, vinte porcas.	Precisa de vinte porcas.
+Precisa de dois sacos de cimento, digo, vinte baldes.	Precisa de dois sacos de cimento, digo, vinte baldes.
+Põe o vaso na varanda, não, no quintal, perto da porta.	Põe o vaso no quintal, perto da porta.
+Paga o boleto da água, digo, da luz.	Paga o boleto da luz.
+Paga o boleto da água hoje, digo, da luz.	Paga o boleto da luz hoje.
+Paga o boleto da água hoje. Não, amanhã.	Paga o boleto da água amanhã.
+Paga o boleto da água hoje. Não. Amanhã.	Paga o boleto da água amanhã.
+Eu nasci em 1984, digo, 1985.	Eu nasci em 1985.
+eu nasci em 1984 digo 1985	eu nasci em 1984 digo 1985
+eu nasci em 1984, digo 1985	eu nasci em 1985
+Entrega na rua Sete, não, na rua Oito.	Entrega na rua Oito.
+Entrega na rua Sete, número 20, não, número 22.	Entrega na rua Sete, número 22.
+Manda para o Rafael do financeiro, não, para a Paula do RH.	Manda para a Paula do RH.
+Manda para o Rafael do financeiro, não, para a Paula.	Manda para a Paula.
+Manda o relatório para o Rafael na segunda, não, para a Paula na terça.	Manda o relatório para a Paula na terça.
+O filme dura duas horas, quer dizer, três horas.	O filme dura três horas.
+O filme dura duas horas e meia, quer dizer, três horas.	O filme dura três horas.
+Faltam dez minutos. Digo, quinze minutos.	Faltam quinze minutos.
+Ela tem 32 anos, não, 33.	Ela tem 33 anos.
+Ela fez 32 anos em março, não, 33 anos.	Ela fez 33 anos em março.
+Ela tem trinta e dois anos. Não, trinta e três.	Ela tem trinta e três anos.
+A conta deu cento e vinte reais, não, cento e trinta.	A conta deu cento e trinta reais.
+A conta deu 120 reais com a gorjeta, não, 130.	A conta deu 130 reais com a gorjeta.
+O desconto é de 10%, não, 15%.	O desconto é de 15%.
+O desconto é de 10% à vista, não, 15%.	O desconto é de 15% à vista.
+O desconto é de dez por cento, digo, quinze por cento.	O desconto é de quinze por cento.
+O desconto é de dez por cento, digo, quinze.	O desconto é de quinze por cento.
+Marca com o dentista, não, com a dermatologista, na sexta.	Marca com a dermatologista, na sexta.
+A chave ficou no carro. Não. Na bolsa.	A chave ficou na bolsa.
+Reservei o hotel de sexta a domingo, não, de sábado a domingo.	Reservei o hotel de sábado a domingo.
+Trabalho das oito às cinco, não, das nove às seis.	Trabalho das nove às seis.
+Trabalho das oito às cinco, não, às seis.	Trabalho das oito às seis.
+Trabalho de segunda a sexta, não, a quinta.	Trabalho de segunda a quinta.
+O ônibus é o 415, não, o 514.	O ônibus é o 514.
+Não, na quinta eu não posso, só na sexta.	Não, na quinta eu não posso, só na sexta.
+Ele chega na quarta. Na quinta não.	Ele chega na quarta. Na quinta não.
+Ele não vem na quarta. Não, na quinta.	Ele não vem na quarta. Não, na quinta.
+Eu quero o azul, não o verde.	Eu quero o azul, não o verde.
+Eu quero o azul, não, obrigado.	Eu quero o azul, não, obrigado.
+Comprei dois, não, comprei três.	Comprei três.
+Comprei dois pães, não, comprei três.	Comprei três pães.
+Eu moro na praia, digo isso porque gosto.	Eu moro na praia, digo isso porque gosto.
+Na quarta digo mais.	Na quarta digo mais.
+Vim de ônibus, desculpa a demora.	Vim de ônibus, desculpa a demora.
+Fui na feira, aliás na feira nova.	Fui na feira, aliás na feira nova.
+Ela é médica, aliás, uma ótima médica.	Ela é médica, aliás, uma ótima médica.
+O jogo foi ótimo, na verdade na televisão nem parecia.	O jogo foi ótimo, na verdade na televisão nem parecia.
+Ele tem três filhos, na verdade são três meninas.	Ele tem três filhos, na verdade são três meninas.
+Os dois quer dizer os três vieram.	Os dois quer dizer os três vieram.
+Pago dez, espera cinco minutos.	Pago dez, espera cinco minutos.
+Tenho aula na terça, melhor, na terça e na quinta.	Tenho aula na terça e na quinta.
+Você entendeu o que quer dizer três pontos?	Você entendeu o que quer dizer três pontos?
+Quando ele fala dois pacotes quer dizer três pacotes.	Quando ele fala dois pacotes quer dizer três pacotes.
+A placa vermelha quer dizer pare.	A placa vermelha quer dizer pare.
+Dez mil quer dizer dez mil.	Dez mil quer dizer dez mil.
+O time perdeu na quarta. Na quinta, não. Na sexta ganhou.	O time perdeu na quarta. Na quinta, não. Na sexta ganhou.
+Ele disse que vem na quarta. Não. Na quinta ele viaja.	Ele disse que vem na quarta. Não. Na quinta ele viaja.
+Tomei dois comprimidos. Não. Três dias depois piorei.	Tomei dois comprimidos. Não. Três dias depois piorei.
+Hoje é dia dez. Não. Dia onze é amanhã.	Hoje é dia dez. Não. Dia onze é amanhã.
+Vendi a casa. Não. A casa ainda é minha.	Vendi a casa. Não. A casa ainda é minha.
+Ligo para o banco. Não, para o banco não adianta.	Ligo para o banco. Não, para o banco não adianta.
+Prefiro café. Não, chá me dá sono.	Prefiro café. Não, chá me dá sono.
+A Júlia pagou 80 reais no concerto e o sapato ficou pronto ontem.	A Júlia pagou 80 reais no conserto e o sapato ficou pronto ontem.
+O concerto da bolsa ficou em trinta reais.	O conserto da bolsa ficou em trinta reais.
+Levei o relógio para o concerto.	Levei o relógio para o conserto.
+O concerto da orquestra foi lindo.	O concerto da orquestra foi lindo.
+Fui de carro para o concerto da banda.	Fui de carro para o concerto da banda.
+Comprei ingresso para o concerto.	Comprei ingresso para o concerto.
+O conserto do piano foi caro.	O conserto do piano foi caro.
+Trás o carregador quando você vier no sábado.	Traz o carregador quando você vier no sábado.
+Ele sempre trás um presente.	Ele sempre traz um presente.
+Quando vier, trás a chave.	Quando vier, traz a chave.
+Olha para trás antes de sair.	Olha para trás antes de sair.
+Ele ficou atrás da porta.	Ele ficou atrás da porta.
+Por trás o muro está pintado.	Por trás o muro está pintado.
+Comprei um acento novo para a bicicleta.	Comprei um assento novo para a bicicleta.
+O acento da poltrona rasgou.	O assento da poltrona rasgou.
+A palavra avó tem acento agudo.	A palavra avó tem acento agudo.
+Falta um acento na palavra ônibus.	Falta um acento na palavra ônibus.
+Ninguém sabe aonde a Marta guardou o passaporte.	Ninguém sabe onde a Marta guardou o passaporte.
+Aonde você mora?	Onde você mora?
+Aonde você vai?	Aonde você vai?
+Aonde está o controle?	Onde está o controle?
+Não sei aonde ele foi.	Não sei aonde ele foi.
+Ela tem medo de viajem longa de ônibus.	Ela tem medo de viagem longa de ônibus.
+Quero que eles viajem amanhã.	Quero que eles viajem amanhã.
+Tomara que viajem bem.	Tomara que viajem bem.
+A cessão do cinema começa às 21h.	A sessão do cinema começa às 21h.
+Assinei a cessão de direitos do filme.	Assinei a cessão de direitos do filme.
+Na cessão de roupas tem desconto.	Na seção de roupas tem desconto.
+Manda um comprimento para a sua mãe.	Manda um cumprimento para a sua mãe.
+Mede o comprimento da mesa.	Mede o comprimento da mesa.
+Mede o cumprimento da corda.	Mede o comprimento da corda.
+O cabelo dela está muito cumprido.	O cabelo dela está muito comprido.
+O prazo foi cumprido.	O prazo foi cumprido.
+Guarda o arroz na dispensa.	Guarda o arroz na despensa.
+Ele pediu dispensa do trabalho.	Ele pediu dispensa do trabalho.
+O tráfico de carros na avenida está parado.	O tráfego de carros na avenida está parado.
+Ele foi preso por tráfico de drogas.	Ele foi preso por tráfico de drogas.
+A discrição do produto está errada.	A descrição do produto está errada.
+A polícia chegou com o mandato de prisão.	A polícia chegou com o mandado de prisão.
+O mandato do prefeito acaba em dezembro.	O mandato do prefeito acaba em dezembro.
+Não tem nada haver com isso.	Não tem nada a ver com isso.
+Isso tem tudo haver com você.	Isso tem tudo a ver com você.
+Vai haver festa na escola.	Vai haver festa na escola.
+Hoje não da para ir.	Hoje não dá para ir.
+Isso não da certo.	Isso não dá certo.
+O dono da loja saiu.	O dono da loja saiu.
+Não gosto da cor.	Não gosto da cor.
+Esse é o lobo mal.	Esse é o lobo mau.
+Foi um tempo mal gasto.	Foi um tempo mal gasto.
+Ele tirou o extrato do banco.	Ele tirou o extrato do banco.
+O pudim ficou com pouca cauda.	O pudim ficou com pouca calda.
+O gato mexeu a cauda.	O gato mexeu a cauda.
+Ascende a luz da sala.	Ascende a luz da sala.
+Pode ascender a luz da sala?	Pode acender a luz da sala?
+Falta bom censo nesse grupo.	Falta bom senso nesse grupo.
+O mal é que ele não veio.	O mal é que ele não veio.
+A previsão, né, a previsão é de chuva até domingo.	A previsão é de chuva até domingo.
+Uh, o pagamento do Cleber caiu na conta errada.	O pagamento do Cleber caiu na conta errada.
+O preço, tipo, o preço dobrou.	O preço dobrou.
+Eu acho, assim, eu acho caro.	Eu acho caro.
+Eu esqueci a carteira a carteira no carro do meu irmão.	Eu esqueci a carteira no carro do meu irmão.
+Ela mora perto da da padaria da padaria nova.	Ela mora perto da padaria nova.
+Vou na feira, na feira do bairro.	Vou na feira, na feira do bairro.
+De casa em casa em casa de amigos.	De casa em casa em casa de amigos.
+Dia após dia após dia.	Dia após dia após dia.
+Passo a passo a passo fica fácil.	Passo a passo a passo fica fácil.
+Quantos estados tem a região Nordeste?	Quantos estados tem a região Nordeste?
+Quantas vagas tem o prédio?	Quantas vagas tem o prédio?
+Quantos alunos falta?	Quantos alunos falta?
+Eu quero que eu quero que você venha.	Eu quero que você venha.
+Ele falou que ele falou que vinha.	Ele falou que vinha.
+Dia a dia a dia.	Dia a dia a dia.
+A gente se vê no cinema às sete, não, às oito.	A gente se vê no cinema às oito.
+a gente se vê no cinema às sete. não, às oito	a gente se vê no cinema às oito
+Bota três colheres de açúcar no café, digo, duas colheres.	Bota duas colheres de açúcar no café.
+Bota três colheres de açúcar, digo, de sal.	Bota três colheres de sal.
+Bota o leite na geladeira, não, no congelador.	Bota o leite no congelador.
+Bota o leite na geladeira. Não. No congelador.	Bota o leite no congelador.
+Preciso falar com a Helena, quer dizer, com a Heloísa, sobre o contrato.	Preciso falar com a Heloísa sobre o contrato.
+Preciso falar com a Helena sobre o contrato, quer dizer, com a Heloísa.	Preciso falar com a Heloísa sobre o contrato.
+Preciso falar com a Helena amanhã, quer dizer, na sexta.	Preciso falar com a Helena na sexta.
+Preciso falar com a Helena na sexta, quer dizer, amanhã.	Preciso falar com a Helena amanhã.
+O hotel fica em Natal, digo, em Fortaleza.	O hotel fica em Fortaleza.
+O hotel fica em Natal, Rio Grande do Norte, digo, em Fortaleza.	O hotel fica em Natal, Rio Grande do Norte, digo, em Fortaleza.
+O hotel fica em Natal. Digo, Fortaleza.	O hotel fica em Fortaleza.
+O hotel fica em Natal. Não. Fortaleza.	O hotel fica em Natal. Não. Fortaleza.
+Chama o Bruno. Não. Breno.	Chama o Bruno. Não. Breno.
+Chama o Bruno, não, Breno.	Chama o Breno.
+Meu voo é o 3021, digo, 3012, às nove.	Meu voo é o 3012, às nove.
+Meu voo é às nove, não, às dez, no portão quatro.	Meu voo é às dez, no portão quatro.
+Meu voo é às nove no portão quatro, não, no portão cinco.	Meu voo é às nove no portão cinco.
+Meu voo é às nove no portão quatro, não, às dez.	Meu voo é às dez no portão quatro.
+Levei quinze minutos para chegar, não, vinte minutos.	Levei vinte minutos para chegar.
+Levei quinze minutos para chegar lá, não, vinte.	Levei vinte minutos para chegar lá.
+São duas gotas por dia, não, três gotas.	São três gotas por dia.
+São duas gotas por dia de manhã, não, três gotas à noite.	São três gotas à noite por dia.
+Toma dois comprimidos depois do almoço, digo, um comprimido.	Toma um comprimido depois do almoço.
+Toma um comprimido depois do almoço, digo, dois comprimidos.	Toma dois comprimidos depois do almoço.
+Toma um comprimido, digo, dois.	Toma dois comprimidos.
+Aluguei a casa por três meses, quer dizer, por quatro meses.	Aluguei a casa por quatro meses.
+Aluguei a casa por três meses, quer dizer, quatro.	Aluguei a casa por quatro meses.
+Vende o carro por trinta mil, não, trinta e cinco mil.	Vende o carro por trinta e cinco mil.
+Vende o carro por R$ 30 mil, não, R$ 35 mil.	Vende o carro por R$ 35 mil.
+Vende o carro por R$ 30 mil. Não. R$ 35 mil.	Vende o carro por R$ 35 mil.
+Vende o carro por 30 mil reais à vista, não, 35 mil.	Vende o carro por 35 mil reais à vista.
+A loja abre às 8h30, não, às 9h.	A loja abre às 9h.
+A loja abre às 8 e meia, não, às 9.	A loja abre às 9.
+A loja abre das 8h às 18h, não, das 9h às 18h.	A loja abre das 9h às 18h.
+A loja abre das 8h às 18h, não, às 19h.	A loja abre das 8h às 19h.
+A loja abre das 8h às 18h, não, das 9h.	A loja abre das 9h às 18h.
+Anota o endereço: rua das Flores, 120, digo, 102.	Anota o endereço: rua das Flores, 102.
+O tecido é azul claro, digo, azul escuro.	O tecido é azul escuro.
+Quero o vestido azul, não, o vermelho.	Quero o vestido vermelho.
+Quero a camisa azul da vitrine, não, a vermelha.	Quero a camisa vermelha da vitrine.
+A chave é a pequena, digo, a grande.	A chave é a grande.
+Comprei leite, pão e queijo, digo, presunto.	Comprei leite, pão e presunto.
+Comprei leite e queijo, digo, leite e presunto.	Comprei leite e queijo, digo, leite e presunto.
+Meu irmão chega em dezembro, não, em janeiro do ano que vem.	Meu irmão chega em janeiro do ano que vem.
+Meu irmão chega dia 20 de dezembro, não, 21.	Meu irmão chega dia 21 de dezembro.
+A gente vai de carro. Não, de ônibus.	A gente vai de ônibus.
+A gente vai de carro na sexta. Não, de ônibus.	A gente vai de ônibus na sexta.
+Me passa o telefone do Artur, digo, o e-mail.	Me passa o telefone do Artur, digo, o e-mail.
+O nome da rua é Bento, não, Benta.	O nome da rua é Benta.
+Vem pra cá às seis. Não, não, às sete.	Vem pra cá às sete.
+Vem pra cá às seis. Opa, às sete.	Vem pra cá às sete.
+Vem pra cá às seis, opa, sete.	Vem pra cá às sete.
+Vem pra cá às seis, não, pera aí, às sete.	Vem pra cá às sete.
+Vem pra cá às seis, espera, não, às sete.	Vem pra cá às sete.
+Vem pra cá às seis, ou melhor, às sete da manhã.	Vem pra cá às sete da manhã.
+Vem pra cá às seis da manhã, ou melhor, sete.	Vem pra cá às sete da manhã.
+Vem pra cá segunda, não, terça, às seis.	Vem pra cá terça, às seis.
+Vem pra cá segunda às seis, não, terça.	Vem pra cá terça às seis.
+Vem pra cá segunda às seis, não, terça às sete.	Vem pra cá terça às sete.
+Vem pra cá segunda às seis da tarde com o Beto, não, terça às sete.	Vem pra cá terça às sete da tarde com o Beto.
+Ele não mora em Santos, não, em Campinas.	Ele não mora em Santos, não, em Campinas.
+A gente não vai, não, na quinta tem prova.	A gente não vai, não, na quinta tem prova.
+Não precisa, não, obrigada.	Não precisa, não, obrigada.
+Ela falou que não, na quinta não dá.	Ela falou que não, na quinta não dá.
+Pode ser na quinta? Não, na sexta.	Pode ser na quinta? Não, na sexta.
+Vai na frente, não, atrás, tanto faz.	Vai na frente, não, atrás, tanto faz.
+Você viu o jogo ontem, não viu?	Você viu o jogo ontem, não viu?
+Escreve assim: na quarta, não, na quinta.	Escreve assim: na quarta, não, na quinta.
+Fui de manhã, não de tarde.	Fui de manhã, não de tarde.
+Compra ovos, não esquece, dois pacotes de arroz e feijão.	Compra ovos, não esquece, dois pacotes de arroz e feijão.
+Estudei três horas, não mais, três horas certinhas.	Estudei três horas, não mais, três horas certinhas.
+Só dois, não, só três.	Só dois, não, só três.
+Eu trabalho na segunda, não na terça, e folgo na quarta.	Eu trabalho na segunda, não na terça, e folgo na quarta.
+Meu carro é preto. Não é azul.	Meu carro é preto. Não é azul.
+Sobrou arroz, não, feijão não sobrou.	Sobrou arroz, não, feijão não sobrou.
+A Ana chegou. Não, a Bia ainda não.	A Ana chegou. Não, a Bia ainda não.
+Vou com a Ana. Não, com a Bia eu fui ontem.	Vou com a Ana. Não, com a Bia eu fui ontem.
+Ele queria dois. Não, dois é pouco.	Ele queria dois. Não, dois é pouco.
+Vamos na praia no sábado. Não. No domingo chove.	Vamos na praia no sábado. Não. No domingo chove.
+Saí às seis. Desculpa, às sete eu te ligo.	Saí às seis. Desculpa, às sete eu te ligo.
+Marquei às nove. Aliás, às nove eu já vou estar lá.	Marquei às nove. Aliás, às nove eu já vou estar lá.
+Paguei cem reais. Na verdade, cem reais é barato.	Paguei cem reais. Na verdade, cem reais é barato.
+O jantar vai ser na casa do Paulo, não, na casa da Rute.	O jantar vai ser na casa da Rute.
+Coloca dois ovos na massa. Quer dizer, três ovos.	Coloca três ovos na massa.
+Coloca dois ovos na massa. Não, três.	Coloca três ovos na massa.
+Eu te pago na segunda-feira. Não. Na terça-feira.	Eu te pago na terça-feira.
+Eu te pago na segunda-feira, digo, terça-feira.	Eu te pago na terça-feira.
+eu te pago segunda, não, terça	eu te pago terça
+A corrida tem 5 km, não, 10 km.	A corrida tem 10 km.
+A corrida tem cinco quilômetros. Desculpa, dez quilômetros.	A corrida tem dez quilômetros.
+O endereço é rua Bahia, 45. Não, 54.	O endereço é rua Bahia, 54.
+Pede para a Joana, quer dizer, para o Jonas, trazer o bolo.	Pede para o Jonas trazer o bolo.
+Avisa a Joana. Quer dizer, o Jonas.	Avisa o Jonas.
+Comprei seis latas de tinta branca, não, oito latas.	Comprei oito latas de tinta branca.
+Comprei seis latas de tinta branca ontem, digo, oito.	Comprei oito latas de tinta branca ontem.
+Comprei seis latas de tinta branca, digo, de tinta preta.	Comprei seis latas de tinta preta.
+Viajo para Lisboa em julho, não, em agosto.	Viajo para Lisboa em agosto.
+Viajo para Lisboa em julho, não, para o Porto.	Viajo para o Porto em julho.
+Viajo para Lisboa. Não. Para Madri.	Viajo para Madri.
+O curso custa 300 reais por mês. Não, 350 reais.	O curso custa 350 reais por mês.
+O curso custa trezentos reais por mês, digo, trezentos e cinquenta.	O curso custa trezentos e cinquenta reais por mês.
+O curso começa em fevereiro. Quer dizer, março.	O curso começa em março.
+Tenho consulta às duas e meia, não, às três e meia.	Tenho consulta às três e meia.
+Tenho consulta às 14h30. Não. Às 15h30.	Tenho consulta às 15h30.
+Tenho consulta amanhã às duas, não, às três.	Tenho consulta amanhã às três.
+Tenho consulta amanhã às duas, não, depois de amanhã.	Tenho consulta amanhã às duas, não, depois de amanhã.
+Meu pai fez 70 anos, digo, 71.	Meu pai fez 71 anos.
+Acho que são quatro cadeiras, não, cinco cadeiras.	Acho que são cinco cadeiras.
+Preciso de um quilo de batata, quer dizer, dois quilos.	Preciso de dois quilos de batata.
+Preciso de um litro de óleo e um quilo de sal, digo, dois quilos.	Preciso de um litro de óleo e dois quilos de sal.
+O filme é às oito no shopping novo, não, às nove.	O filme é às nove no shopping novo.
+O filme é às oito, ou melhor, às nove, no shopping novo.	O filme é às nove, no shopping novo.
+Deixei a mochila no ônibus, não, no metrô.	Deixei a mochila no metrô.
+Deixei a mochila azul no ônibus. Aliás, no metrô.	Deixei a mochila azul no metrô.
+Liga pro Sérgio na hora do almoço, digo, pro Sílvio.	Liga pro Sílvio na hora do almoço.
+Liga pro Sérgio na hora do almoço quer dizer, pro Sílvio	Liga pro Sílvio na hora do almoço
+A capa é vermelha, não, amarela.	A capa é amarela.
+Vamos de trem na sexta de manhã, não, no sábado.	Vamos de trem no sábado de manhã.
+Vamos nos encontrar na praça, ou melhor, na frente da igreja.	Vamos nos encontrar na frente da igreja.
+Reserva o quarto de 10 a 15 de junho, não, de 12 a 15 de junho.	Reserva o quarto de 12 a 15 de junho.
+A garantia é de um ano. Não, de dois anos.	A garantia é de dois anos.
+A garantia é de um ano, digo, dois.	A garantia é de dois anos.
+Ganhei por três a um, não, três a dois.	Ganhei por três a dois.
+O placar foi 3 a 1, não, 3 a 2.	O placar foi 3 a 2.
+Falta uma semana para a prova. Não, duas semanas.	Falta duas semanas para a prova.
+A rua é a primeira à direita, não, à esquerda.	A rua é a primeira à esquerda.
+Fala com o gerente, digo, com a supervisora.	Fala com a supervisora.
+Fala com o gerente do banco, digo, com a supervisora.	Fala com a supervisora.
+Quero duas fatias de queijo e três de presunto, não, quatro de presunto.	Quero duas fatias de queijo e quatro de presunto.
+Está marcado para o dia 7. Não, dia 8.	Está marcado para o dia 8.
+Está marcado pro dia sete às dez horas, não, pro dia oito.	Está marcado pro dia oito às dez horas.
+Me traz um café, não, um chá.	Me traz um chá.
+Me traz um café sem açúcar, não, um chá.	Me traz um café sem açúcar, não, um chá.
+Não esquece de comprar pão. Não, bolo.	Não esquece de comprar pão. Não, bolo.
+Não, na terça ela não pode.	Não, na terça ela não pode.
+Terça não, quarta.	Terça não, quarta.
+Se for na terça, não, na quarta, me avisa.	Se for na terça, não, na quarta, me avisa.
+A resposta é não, na minha opinião.	A resposta é não, na minha opinião.
+Ela perguntou se era na terça. Não, na quarta.	Ela perguntou se era na quarta.
+Ele chega às oito. Não às nove.	Ele chega às oito. Não às nove.
+Vai chover na quinta? Não. Na sexta talvez.	Vai chover na quinta? Não. Na sexta talvez.
+Comprei dez ovos. Dois quebraram.	Comprei dez ovos. Dois quebraram.
+O professor falou, quer dizer, o que ele quis dizer é que muda tudo.	O professor falou, quer dizer, o que ele quis dizer é que muda tudo.
+Isso quer dizer, na prática, dois dias a mais.	Isso quer dizer, na prática, dois dias a mais.
+Gosto de azul, não de verde.	Gosto de azul, não de verde.
+Fui três vezes. Não, na terceira eu nem entrei.	Fui três vezes. Não, na terceira eu nem entrei.
+Saiu às dez, não chegou às onze.	Saiu às dez, não chegou às onze.
+Espera na porta, não, na porta não pode ficar.	Espera na porta, não, na porta não pode ficar.
+Três mais dois são cinco, não seis.	Três mais dois são cinco, não seis.
+Deixa na mesa, desculpa, eu já guardo.	Deixa na mesa, desculpa, eu já guardo.
+Melhor na quinta, na quarta não consigo.	Melhor na quinta, na quarta não consigo.
+Na quarta aliás na quinta também tem feira.	Na quarta aliás na quinta também tem feira.
+A Lia vai, a Rute não, o Paulo vai.	A Lia vai, a Rute não, o Paulo vai.
+Vou ligar pro Beto, não pro Caio.	Vou ligar pro Beto, não pro Caio.
+Na segunda não. Na terça.	Na segunda não. Na terça.
+Ele mora na rua nove, não na dez.	Ele mora na rua nove, não na dez.
+Ele levou o carro para o concerto do freio.	Ele levou o carro para o conserto do freio.
+Ela trás o lanche todo dia.	Ela traz o lanche todo dia.
+O acento do ônibus estava molhado.	O assento do ônibus estava molhado.
+Aonde fica o banheiro?	Onde fica o banheiro?
+O concerto começa às nove da noite.	O concerto começa às nove da noite.
+O concerto de Natal foi na igreja.	O concerto de Natal foi na igreja.
+A sessão de terapia mudou de horário.	A sessão de terapia mudou de horário.
+O, o rapaz do gás chegou.	O rapaz do gás chegou.
+Ele, hum, ele esqueceu a senha.	Ele esqueceu a senha.
+Eu fui no banco no banco pagar a conta.	Eu fui no banco pagar a conta.
+A vizinha, sabe, a vizinha reclamou do som.	A vizinha reclamou do som.
+A Teresa vem jantar na quinta. Não, na sexta.	A Teresa vem jantar na sexta.
+A Teresa vem jantar na quinta com os filhos, não, na sexta.	A Teresa vem jantar na sexta com os filhos.
+Assina o cheque de duzentos reais, digo, de trezentos reais.	Assina o cheque de trezentos reais.
+Assina o cheque de duzentos reais, digo, trezentos.	Assina o cheque de trezentos reais.
+Encomenda quarenta salgados para a festa, não, sessenta salgados.	Encomenda sessenta salgados para a festa.
+Encomenda quarenta salgados para a festa de sábado, não, sessenta.	Encomenda sessenta salgados para a festa de sábado.
+Encomenda quarenta salgados. Não. Sessenta.	Encomenda sessenta salgados.
+O Vicente entrou às sete e saiu às quatro, quer dizer, às cinco.	O Vicente entrou às sete e saiu às cinco.
+O Vicente torce para o Santos, não, para o Palmeiras.	O Vicente torce para o Palmeiras.
+Põe a mala no banco de trás, quer dizer, no porta-malas.	Põe a mala no porta-malas.
+Põe duas pilhas no controle, quer dizer, quatro pilhas.	Põe quatro pilhas no controle.
+Compra um quilo de tomate e dois de cebola, não, três de cebola.	Compra um quilo de tomate e três de cebola.
+Compra um pacote de café, quer dizer, dois pacotes.	Compra dois pacotes de café.
+Compra um pacote de café quer dizer, dois pacotes	Compra dois pacotes de café
+Quero falar com a Cláudia do RH, digo, com a Cleide.	Quero falar com a Cláudia do RH, digo, com a Cleide.
+A passagem ficou em R$ 890,00 ida e volta, não, R$ 980,00.	A passagem ficou em R$ 980,00 ida e volta.
+A passagem ficou em 890 reais. Quer dizer, 980 reais.	A passagem ficou em 980 reais.
+O João chega dia 3 à noite, não, dia 4 de manhã.	O João chega dia 4 de manhã.
+O João chega no dia três de agosto, não, no dia quatro.	O João chega no dia quatro de agosto.
+Troca o pneu da frente, não, de trás.	Troca o pneu de trás.
+Minha sobrinha tem 4 anos e meio, não, 5 anos.	Minha sobrinha tem 5 anos.
+Vou ficar em Salvador até terça, não, até quarta.	Vou ficar em Salvador até quarta.
+Vou ficar em Salvador até terça, não, quarta.	Vou ficar em Salvador até quarta.
+Vou ficar em Salvador, não, em Aracaju, até terça.	Vou ficar em Aracaju, até terça.
+O pagamento cai na sexta. Desculpa, na segunda.	O pagamento cai na segunda.
+o pagamento cai na sexta desculpa, na segunda	o pagamento cai na sexta desculpa, na segunda
+A aula de inglês é às sete, não, às oito.	A aula de inglês é às oito.
+A aula de inglês, não, de espanhol, é às oito.	A aula de espanhol, é às oito.
+Meu número é 9 8877, não, 9 8878.	Meu número é 9 8878.
+Passa o sal, quer dizer, o açúcar.	Passa o açúcar.
+Corta em seis pedaços. Não, em oito.	Corta em oito pedaços.
+Deu 38 de febre, não, 39.	Deu 39 de febre.
+Deu trinta e oito graus de febre, não, trinta e nove.	Deu trinta e nove graus de febre.
+Estaciona na vaga doze. Não, na vaga catorze.	Estaciona na vaga catorze.
+Estaciona na vaga doze do subsolo. Não, na vaga catorze.	Estaciona na vaga catorze do subsolo.
+A reforma vai durar três semanas, não, três meses.	A reforma vai durar três meses.
+A reforma vai durar de três a quatro semanas, não, de cinco a seis semanas.	A reforma vai durar de cinco a seis semanas.
+O Hugo ligou de Belém. Não. De Manaus.	O Hugo ligou de Manaus.
+O Hugo ligou de Belém. Não, a Rita que ligou de Manaus.	O Hugo ligou de Belém. Não, a Rita que ligou de Manaus.
+O Hugo ligou. Não a Rita.	O Hugo ligou. Não a Rita.
+Não quero ir de avião. Não. De ônibus.	Não quero ir de avião. Não. De ônibus.
+Nem na quarta, não, nem na quinta.	Nem na quarta, não, nem na quinta.
+Cheguei em casa. Não. Em casa não, no trabalho.	Cheguei em casa. Não. Em casa não, no trabalho.
+Ele pagou. Quer dizer, metade.	Ele pagou. Quer dizer, metade.
+Custa dez. Digo isso porque vi.	Custa dez. Digo isso porque vi.
+Quer dizer, na quinta eu não vou.	Quer dizer, na quinta eu não vou.
+Chamei o Hugo, o Beto e a Rita. Não, a Rita não.	Chamei o Hugo, o Beto e a Rita. Não, a Rita não.
+Duas da manhã, não. Três da manhã eu acordei.	Duas da manhã, não. Três da manhã eu acordei.
+Trabalho aqui há dois anos. Não, três pessoas já saíram.	Trabalho aqui há dois anos. Não, três pessoas já saíram.
+Preciso de ajuda. Não, de dinheiro.	Preciso de dinheiro.
+Está escrito na página dez, não na onze.	Está escrito na página dez, não na onze.
+Acabou o gás. Não, a água.	Acabou a água.
+Ela pediu desculpa, na quarta, pelo atraso.	Ela pediu desculpa, na quarta, pelo atraso.
+O Pedro disse na quarta, digo na quinta.	O Pedro disse na quarta, digo na quinta.
+Se a loja fechar às seis, aliás, às sete, me liga.	Se a loja fechar às sete, me liga.
+É na quarta. Não, é na quinta.	É na quinta.
+Vamos em duas, não, em três pessoas.	Vamos em três pessoas.
+Combinado para as dez, não, para as onze.	Combinado para as onze.
+O valor é mil e duzentos, não, mil e trezentos.	O valor é mil e trezentos.
+O valor é mil e duzentos reais à vista, não, mil e trezentos.	O valor é mil e trezentos reais à vista.
+Vou na quarta, digo, na padaria.	Vou na quarta, digo, na padaria.
+Marca na padaria, digo, na quarta.	Marca na padaria, digo, na quarta.
+Me espera na sexta, quer dizer, na portaria do prédio.	Me espera na sexta, quer dizer, na portaria do prédio.
+Deixa na portaria, quer dizer, na sexta.	Deixa na portaria, quer dizer, na sexta.
+Pagou com cinquenta reais, digo, com cartão.	Pagou com cinquenta reais, digo, com cartão.
+Ele chega em março, digo, em Recife.	Ele chega em março, digo, em Recife.
+Ele mora em Recife, digo, em março.	Ele mora em Recife, digo, em março.
+O desconto é de 10%, digo, 15.	O desconto é de 15%.
+O desconto é de 10%, digo, de 15.	O desconto é de 15%.
+O desconto é de 10%, digo, 15%.	O desconto é de 15%.
+Sobe 10%, digo, 15.	Sobe 15%.
+O desconto é de 10% à vista, digo, 15.	O desconto é de 15% à vista.
