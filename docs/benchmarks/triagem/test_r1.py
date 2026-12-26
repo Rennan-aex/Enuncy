@@ -175,6 +175,17 @@ class Respostas(unittest.TestCase):
         self.assertEqual([contas["regras locais"][x] for x in ("acertos", "erros")], [2, 0])
         self.assertEqual(contas["modelo sem filtro"]["acertos"], 16)
 
+    def test_ajuste(self):
+        """Uma resposta por caso. O filtro atual não acerta nenhum dos casos novos, e o modelo sem filtro acerta 17 deles."""
+        linhas = medida_r1.abrir(medida_r1.MUDANCAS)
+        self.assertEqual(list(linhas), [c.ditado for c in CASOS])
+        feitos, caminhos = medida_r1.medir(CASOS, linhas)
+        contas = {nome: medida_r1.placar(feitos, x) for nome, x in caminhos.items()}
+        medidas = ("com erro", "acertos", "parciais", "erros", "graves", "erros em ditado certo", "neutros", "sem mudança")
+        self.assertEqual([contas["filtro"][x] for x in medidas], [68, 6, 0, 0, 0, 0, 0, 122])
+        self.assertEqual([contas["regras locais"][x] for x in medidas], [68, 2, 0, 0, 0, 0, 0, 126])
+        self.assertEqual([contas["modelo sem filtro"][x] for x in medidas], [68, 33, 2, 58, 30, 31, 0, 35])
+
     def test_resposta_sem_caso(self):
         with self.assertRaises(ValueError):
             medida_r1.medir(CASOS, {"Ditado que não existe.": ("", [])})

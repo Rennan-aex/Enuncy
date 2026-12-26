@@ -277,7 +277,7 @@ Um trecho sem destaque também pode ter erro. **Confira o texto antes de usá-lo
 
 Execute `ctest --preset win-x64-debug -L "^D8$" --no-tests=error --output-on-failure` e repita em Release. Espere 14 [cenários de D8](docs/plans/d0.md#resultado-de-d8) e 368 testes na suíte completa.
 
-Para ver quanto o revisor acerta e erra em [128 ditados fictícios](docs/benchmarks/triagem/casos_r1.py), execute `python -B docs/benchmarks/triagem/medida_r1.py`. Ele usa [respostas do modelo já gravadas](docs/benchmarks/triagem/respostas_r1.tsv), por enquanto as de 64 ditados, e não carrega nada. Depois de mudar o filtro, grave de novo a saída dele com `review_tests apply docs/benchmarks/triagem/respostas_r1.tsv docs/benchmarks/triagem/mudancas_r1.tsv`, usando o `review_tests.exe` da pasta compilada. Os dois testes R1 e o [teste da medida](docs/benchmarks/triagem/test_r1.py) conferem o resultado.
+Para ver quanto o revisor acerta e erra em [128 ditados fictícios](docs/benchmarks/triagem/casos_r1.py), execute `python -B docs/benchmarks/triagem/medida_r1.py`. Ele usa [respostas do modelo já gravadas](docs/benchmarks/triagem/respostas_r1.tsv), uma por ditado, e não carrega nada. Depois de mudar o filtro, grave de novo a saída dele com `review_tests apply docs/benchmarks/triagem/respostas_r1.tsv docs/benchmarks/triagem/mudancas_r1.tsv`, usando o `review_tests.exe` da pasta compilada. Os dois testes R1 e o [teste da medida](docs/benchmarks/triagem/test_r1.py) conferem o resultado.
 
 ### Modelo de edição (D3)
 
