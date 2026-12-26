@@ -8,6 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import casos_r1
 import casos_r4
 import medida_r1
+import medida_r4b
 from casos_r4b import CASOS
 from medida_r1 import inteira, julgar
 
@@ -31,6 +32,27 @@ class Casos(unittest.TestCase):
                     texto = "".join(base[:inicio]+novos+base[fim:])
                     with self.subTest(texto):
                         self.assertIn(julgar(c, inteira(c.ditado, texto)).resultado, ("acerto", "parcial"))
+
+
+class Respostas(unittest.TestCase):
+    def test_arquivos(self):
+        """Uma resposta por caso, na ordem, e os dois filtros medidos sobre as mesmas respostas."""
+        pares = [tuple(map(medida_r1.ler, x.split("\t"))) for x in medida_r4b.RESPOSTAS.read_text(encoding="utf-8").splitlines()]
+        self.assertEqual([d for d, _ in pares], [c.ditado for c in CASOS])
+        for arquivo in (medida_r4b.NOVO, medida_r4b.BASE):
+            self.assertEqual(pares, [(d, resposta) for d, (resposta, _) in medida_r1.abrir(arquivo).items()])
+
+    def test_contagem(self):
+        """A contagem da rodada única. Não muda depois dela."""
+        feitos, caminhos = medida_r4b.medir()
+        contas = {nome: medida_r1.placar(feitos, x) for nome, x in caminhos.items()}
+        medidas = ("com erro", "acertos", "parciais", "erros", "graves", "erros em ditado certo", "neutros", "sem mudança")
+        for nome, esperado in (
+            ("base", [60, 15, 6, 1, 0, 1, 0, 98]), ("filtro novo", [60, 41, 3, 1, 0, 1, 0, 75]),
+            ("regras locais", [60, 0, 0, 0, 0, 0, 0, 120]), ("modelo sem filtro", [60, 25, 0, 58, 31, 29, 0, 37]),
+        ):
+            with self.subTest(nome):
+                self.assertEqual([contas[nome][x] for x in medidas], esperado)
 
 
 if __name__ == "__main__":
