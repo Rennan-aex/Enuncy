@@ -1,7 +1,7 @@
-"""Compara o filtro atual com o da primeira prova, sobre as mesmas respostas dos 248 ditados de ajuste. Sem modelo nem rede.
+"""Compara o filtro da segunda prova com o da primeira, sobre as mesmas respostas dos 248 ditados de ajuste. Sem modelo nem rede.
 
 São os 128 de R1 e os 120 da prova de R4, que agora também servem de ajuste. ajuste_r1.tsv e ajuste_r4.tsv são a saída
-de "review_tests apply" com o filtro atual. mudancas_r1.tsv e mudancas_r4.tsv são a do filtro de f89ac0c e não mudam.
+de "review_tests apply" com o filtro de 3802005. mudancas_r1.tsv e mudancas_r4.tsv são a do filtro de f89ac0c. Nenhuma muda. O filtro atual está em medida_rodada3.py.
 """
 import casos_r1
 import casos_r4

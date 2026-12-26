@@ -296,6 +296,12 @@ int spoken() {
         {L"Ele vem na quarta, não, desculpa, na quinta.", nullptr, L"Ele vem na quinta.", why},
         {L"Fala com o Caio, digo, com a Bia, sobre a nota.", nullptr, L"Fala com a Bia sobre a nota.", why},
         {L"Não esquece. Vou na terça, não, na quarta.", nullptr, L"Não esquece. Vou na quarta.", why},
+        // O que o Turbo escreveu em R5: com ponto, sem uma das pausas e em minúscula.
+        {L"Nós vamos viajar na quarta. Não. Na quinta de manhã.", L"Nós vamos viajar na quinta-feira de manhã.", L"Nós vamos viajar na quinta de manhã.", why},
+        {L"Nós vamos viajar na quarta Não, na quinta de manhã", L"Nós vamos viajar na quinta-feira de manhã.", L"Nós vamos viajar na quinta de manhã", why},
+        {L"Nós vamos viajar na quarta, não na quinta de manhã.", L"Nós vamos viajar na quarta, não na quinta pela manhã.", nullptr},
+        {L"Compre dois pacotes de arroz, quer dizer, três pacotes.", L"Compre dois pacotes de arroz, ou seja, três pacotes.", L"Compre três pacotes de arroz.", why},
+        {L"compra dois pacotes de arroz quer dizer, três pacotes", L"Comprar dois pacotes de arroz quer dizer três pacotes.", L"compra três pacotes de arroz", why},
         // O que o modelo escreveu não muda a escolha.
         {L"Marca na terça, não, na quinta.", L"Marca na terça.", L"Marca na quinta.", why},
         {L"Compra cinco pães, não, seis pães.", L"Compra onze pães.", L"Compra seis pães.", why},
@@ -322,6 +328,22 @@ int spoken() {
         {L"Quando eu disser na sexta, não, no sábado, escreva tudo.", nullptr},
         {L"O bilhete diz \"na terça, não, na quarta\" em azul.", nullptr},
     }));
+    return 0;
+}
+
+// As frases de tests/changes.txt, com o modelo calado: o ditado e o texto que deve ficar.
+int phrases(const char* file) {
+    int all = 0, wrong = 0;
+    for (const auto& row : read(file)) {
+        ++all;
+        const auto list = accepted_changes(row[0], row[0]);
+        const auto result = list ? applied(row[0], *list) : row[0];
+        if (result == row[1]) continue;
+        ++wrong;
+        std::fprintf(stderr, "ditado   [%s]\nveio     [%s]\nesperado [%s]\n", narrow(row[0]).c_str(), narrow(result).c_str(), narrow(row[1]).c_str());
+    }
+    std::printf("%d frases, %d diferentes\n", all, wrong);
+    CHECK(all > 400 && !wrong);
     return 0;
 }
 
@@ -442,7 +464,7 @@ int random(const char* answers) {
         {L"eu eu", L"eu"}, {L"não não", L"não"}, {L", hum,", L""}, {L", ah,", L","}, {L"não", L"não,"}, {L"Marina", L"Marinas"}, {L"três", L"três,"}, {L"cinco", L"seis"},
         {L"na terça", L"na terça,"}, {L"voce", L"você"}, {L"eles foi", L"eles foram"}, {L"se der tempo", L"se der tempo,"}, {L"quando parar", L"quando parar,"},
         {L"a gente vamos", L"a gente vai"}, {L"duas caixa", L"duas caixas"}, {L"só", L""}, {L"dois dois", L"dois"}, {L"o medico", L"o médico"}, {L"passa", L"passa"},
-        {L"do Paulo", L"do Paulos"}, {L"50 kg", L"50 kgs"}, {L"mais", L"mas"}, {L"na terça, não, na quinta", L"na quinta"}, {L"três, digo, cinco", L"três"}, {L"com o Paulo, não, com a Marina", L"com a Marina"}, {L", mais ela", L", mas ela"}, {L"da casa", L"da casa"}, {L"haviam três", L"havia três"}, {L"ou", L""}};
+        {L"do Paulo", L"do Paulos"}, {L"50 kg", L"50 kgs"}, {L"mais", L"mas"}, {L"na terça, não, na quinta", L"na quinta"}, {L"três, digo, cinco", L"três"}, {L"dois copos de vidro na mesa, digo, três copos", L"três copos"}, {L"na terça Não. Na quinta", L"na quinta"}, {L"do Paulo às três, não, da Marina", L"da Marina"}, {L"concerto do carro", L"conserto do carro"}, {L"com o Paulo, não, com a Marina", L"com a Marina"}, {L", mais ela", L", mas ela"}, {L"da casa", L"da casa"}, {L"haviam três", L"havia três"}, {L"ou", L""}};
     const std::vector<std::wstring> words{L"não", L"nunca", L"três", L"cinco", L"terça", L"você", L"Marina", L"copos", L"estão", L"foram", L"a", L"e", L",", L".", L"na", L"mais"};
     int accepted = 0, touched = 0, repairs = 0;
     for (int n = 0; n < 10000; ++n) {
@@ -500,10 +522,16 @@ int random(const char* answers) {
         for (const auto& piece : pieces(text, {})) if (piece.name) names.insert(piece.low);
         const auto result = applied(text, second);
         const auto has = [](const Revision& r, const wchar_t* part) { return r.reason.find(part) != std::wstring::npos; };
+        // "Do Paulo do Paulo": sai só a segunda vez, e o que fica é igual ao que saiu.
+        const auto twice = [&](const Revision& r) {
+            const auto cut = facts(text.substr(r.range.begin, r.range.end - r.range.begin), names), left = facts(r.text, names);
+            return has(r, L"epetição") && cut.size() == 2 * left.size() && std::equal(left.begin(), left.end(), cut.begin()) &&
+                std::equal(left.begin(), left.end(), std::next(cut.begin(), static_cast<std::ptrdiff_t>(left.size())));
+        };
         // Sem as correções faladas e os recomeços, todos os itens protegidos ficam, na mesma ordem.
         List plain;
         for (const auto& r : second)
-            if (!has(r, L"orreção falada") && !(has(r, L"epetição") && text.substr(r.range.begin, r.range.end - r.range.begin).find_first_of(L",.…") != std::wstring::npos)) plain.push_back(r);
+            if (!has(r, L"orreção falada") && !twice(r) && !(has(r, L"epetição") && text.substr(r.range.begin, r.range.end - r.range.begin).find_first_of(L",.…") != std::wstring::npos)) plain.push_back(r);
         const auto before = facts(text, names), after = facts(applied(text, plain), names);
         bool good = before == after;
         // "Mais" no lugar de "mas" é a única palavra protegida que o som pode trocar.
@@ -513,15 +541,14 @@ int random(const char* answers) {
             std::erase(y, L"mais");
             good = x == y;
         }
-        // Uma correção falada só tira o que vem antes dela: nada novo aparece, e o que sobra continua na ordem.
+        // Uma correção falada só tira: nenhum item protegido novo aparece. O que ela não troca pode ficar depois do pedaço novo.
         for (const auto& r : second) {
-            const auto cut = facts(text.substr(r.range.begin, r.range.end - r.range.begin), names), left = facts(r.text, names);
-            auto at = cut.begin();
-            for (const auto& fact : left) {
+            auto cut = facts(text.substr(r.range.begin, r.range.end - r.range.begin), names);
+            for (const auto& fact : facts(r.text, names)) {
                 if (has(r, L"palavra parecida")) break;
-                at = std::find(at, cut.end(), fact);
+                const auto at = std::find(cut.begin(), cut.end(), fact);
                 good = good && at != cut.end();
-                if (at != cut.end()) ++at;
+                if (at != cut.end()) cut.erase(at);
             }
             repairs += has(r, L"orreção falada");
         }
@@ -604,7 +631,7 @@ int speed() {
 }
 
 // A contagem do ajuste registrada em docs/plans/r0.md, sobre as respostas de R1 ou da prova. medida_ajuste.py separa parciais e erros nas mesmas mudanças.
-int adjust(const char* answers, const char* versions, std::size_t cases, int errors, int right_now) {
+int adjust(const char* answers, const char* versions, std::size_t cases, int errors, int right_now, int partial) {
     std::map<std::wstring, std::set<std::wstring>> right;
     for (const auto& row : read(versions)) right[row[0]] = {row.begin() + 1, row.end()};
     int wrong = 0, hits = 0, incomplete = 0, spoiled = 0, same = 0, refused = 0, old = 0;
@@ -625,7 +652,7 @@ int adjust(const char* answers, const char* versions, std::size_t cases, int err
     }
     std::printf("%d acertos em %d, %d incompletos, %d certos mudados, %d sem mudança, %d recusadas. Catálogo sozinho: %d\n", hits, wrong, incomplete, spoiled, same, refused, old);
     for (const auto& [reason, count] : reasons) std::printf("  %d %s\n", count, reason.empty() ? "espaço" : narrow(reason).c_str());
-    CHECK(right.size() == cases && wrong == errors && hits == right_now && !incomplete && !spoiled && same + refused == static_cast<int>(cases) - hits);
+    CHECK(right.size() == cases && wrong == errors && hits == right_now && incomplete == partial && !spoiled && same + refused == static_cast<int>(cases) - hits - partial);
     return 0;
 }
 } // namespace
@@ -636,11 +663,12 @@ int main(int argc, char** argv) {
     if (mode == "kinds") return kinds() ? 1 : 0;
     if (mode == "protected") return guard() ? 1 : 0;
     if (mode == "spoken") return spoken() ? 1 : 0;
+    if (mode == "phrases" && argc == 3) return phrases(argv[2]) ? 1 : 0;
     if (mode == "split") return separate() ? 1 : 0;
     if (mode == "catalog" && argc == 4) return catalog(argv[2], argv[3]) ? 1 : 0;
     if (mode == "random" && argc == 3) return random(argv[2]) ? 1 : 0;
     if (mode == "restore" && argc == 3) return restore(argv[2]) ? 1 : 0;
     if (mode == "speed") return speed() ? 1 : 0;
-    if (mode == "adjust" && argc == 7) return adjust(argv[2], argv[3], std::atoi(argv[4]), std::atoi(argv[5]), std::atoi(argv[6])) ? 1 : 0;
+    if (mode == "adjust" && argc == 8) return adjust(argv[2], argv[3], std::atoi(argv[4]), std::atoi(argv[5]), std::atoi(argv[6]), std::atoi(argv[7])) ? 1 : 0;
     return 1;
 }
