@@ -239,7 +239,9 @@ bool dictate(unsigned action = start) {
     speak();
     const int opens = device.opens;
     press(action);
-    return until([&] { return device.opens == opens + 1; }) && spoken();
+    return until([&] { return device.opens == opens + 1; }) && spoken() &&
+        // O título muda antes de a janela receber a cena. Sem esperar por ela, o teste leria a do ditado anterior. Fora do modo local não há janela.
+        (!shows(L"Enuncy LOCAL") || until([] { return scene().mood == Mood::recording; }));
 }
 bool paused(const wchar_t* status = L"| Pausa |") {
     return until([&] { return device.closed() && shows(status); });
