@@ -1023,6 +1023,10 @@ bool sending() {
 // Confirmado durante a fala, o texto ainda demora. Escolher outra ação nesse meio tempo vale só na próxima.
 bool profiles_pending() {
     SetEnvironmentVariableW(L"ENUNCY_FAKE", L"slow");
+    // O texto espera a escolha. Sem isso, em um computador lento ele chegaria antes dela.
+    const auto name = L"Local\\Enuncy.Pendente." + std::to_wstring(GetCurrentProcessId());
+    const auto gate = CreateEventW(nullptr, TRUE, FALSE, name.c_str());
+    CHECK(gate && SetEnvironmentVariableW(L"ENUNCY_GATE", name.c_str()));
     Outside outside;
     CHECK(outside.window && outside.focus(101));
     facing = outside.window;
@@ -1030,7 +1034,7 @@ bool profiles_pending() {
     CHECK(dictate() && until([] { return scene().aim.checked; }) && scene().act == Act::insert);
     press(confirm);
     CHECK(until([] { return device.closed(); }) && !confirmations && pick(Act::copy));
-    CHECK(scene().act == Act::insert && scene().aim.wanted == Act::insert && !confirmations);
+    CHECK(scene().act == Act::insert && scene().aim.wanted == Act::insert && !confirmations && SetEvent(gate));
     CHECK(until([] { return confirmations == 1; }, 20000) && until([] { return scene().note && scene().note->title.starts_with(L"Inserido"); }));
     CHECK(outside.text(101) != empty && taken().empty() && !typed);
     const auto before = outside.text(101);
