@@ -1,4 +1,5 @@
 // Preferências do programa inteiro, pela montagem de opened.hpp.
+#include "aside.hpp"
 #include "opened.hpp"
 
 namespace {
@@ -571,12 +572,14 @@ bool starting() {
 
 int wmain(int argc, wchar_t** argv) {
     if (argc == 5 && argv[1] == L"doomed"sv) return doomed(argv[2], argv[3], _wtoi(argv[4]));
-    if (argc != 2) return 1;
+    // Em uma tela dividida com outros testes, o Windows fecha o menu da bandeja quando outro programa pega a frente, e a escolha se perde.
+    if (argc == 2) return aside(L"\""s + argv[1] + L"\"");
+    if (argc != 3 || argv[1] != L"run"sv) return 1;
     Folder made;
     folder = &made;
     const std::map<std::wstring_view, bool (*)()> all{{L"upgrade", upgrade}, {L"foreign", foreign}, {L"local", local}, {L"crash", crash}, {L"open", open},
         {L"folder", folders}, {L"review", review}, {L"arguments", arguments}, {L"startup", starting}};
-    const auto found = all.find(argv[1]);
+    const auto found = all.find(argv[2]);
     const bool passed = found != all.end() && found->second();
     const bool clean = until(exited);
     if (!clean) std::fprintf(stderr, "saída com processo\n");
