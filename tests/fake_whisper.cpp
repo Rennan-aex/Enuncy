@@ -90,6 +90,13 @@ int whisper_full(whisper_context* context, whisper_full_params p, const float* s
     if (mode(L"rules")) { text = " Marque na terça, não, na quinta. Houveram problemas , viu."; return 0; }
     if (mode(L"voice")) { text = " Comprei arroz. Nova linha. Comprei feijão."; return 0; }
     if (mode(L"utf8")) { text = "texto \xC3"; return 0; }
+    // O texto final só sai quando o teste deixa. As prévias seguem.
+    if (const auto name = variable(L"ENUNCY_GATE"); !name.empty() && !p.abort_callback) {
+        if (const auto gate = OpenEventW(SYNCHRONIZE, FALSE, name.c_str())) {
+            WaitForSingleObject(gate, 30000);
+            CloseHandle(gate);
+        }
+    }
     if (p.abort_callback && mode(L"slow"))
         for (int i = 0; i < 500; ++i) {
             if (p.abort_callback(p.abort_callback_user_data)) return -8;
