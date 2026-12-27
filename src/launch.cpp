@@ -24,6 +24,10 @@ Shell make_shell(const Request& request, const Profile& profile, const Settings&
     if (local || request.kind == Request::Kind::capture) {
         shell.source = machine.source(local ? settings.microphone : std::string{});
         shell.warm = machine.warm;
+        if (local) {
+            shell.sources = machine.source;
+            shell.microphones = machine.microphones;
+        }
     }
     if (!local) return shell;
     if (request.engine.empty()) {

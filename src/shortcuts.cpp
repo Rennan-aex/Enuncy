@@ -3,23 +3,14 @@
 
 namespace enuncy {
 namespace {
-UINT virtual_key(const std::string& name) {
-    if (name == "Esc") return VK_ESCAPE;
-    if (name == "F8") return VK_F8;
-    if (name == "F9") return VK_F9;
-    if (name == "F10") return VK_F10;
-    if (name == "F11") return VK_F11;
-    if (name == "F12") return VK_F12;
-    return 0;
-}
 // Ctrl+F2. F2 já é a tecla de editar no Windows.
 constexpr int summon_id = 5;
 }
 
 void Shortcuts::release() {
     for (int i = 0; i < 4; ++i) {
-        if (registered_[i]) keys_.release(window_, i + 1);
-        registered_[i] = 0;
+        if (registered_[i].key) keys_.release(window_, i + 1);
+        registered_[i] = {};
     }
     if (summoning_) keys_.release(window_, summon_id);
     summoning_ = false;
@@ -44,6 +35,8 @@ void Shortcuts::suspend() {
     if (delivery_) delivery_->suspend(GetTickCount64());
     conclude();
     release();
+    held_.reset();
+    tapped_.reset();
     if (keep_) salvage();
     enabled_ = false;
     scheduler_.cancel_all();
@@ -263,6 +256,8 @@ void Shortcuts::disable() {
     conclude();
     unload();
     release();
+    held_.reset();
+    tapped_.reset();
     // Desligar os atalhos não apaga o que foi falado. Tudo continua nos rascunhos.
     if (keep_) salvage();
     enabled_ = active_ = conflict_ = false;
@@ -297,15 +292,17 @@ void Shortcuts::context(bool active) {
     active_ = active;
     enabled_ = true;
     for (int i = 0; i < 4; ++i) {
-        if ((i != 0) != active) continue;
-        const auto vk = virtual_key(settings_.shortcuts[i]);
-        if (!vk) continue;
-        if (!keys_.bind(window_, i + 1, MOD_NOREPEAT, vk)) {
+        // Segurar de novo volta a gravar, então essa tecla continua valendo durante o ditado.
+        if ((i != 0) != active && (i || settings_.starting != Starting::hold)) continue;
+        const auto chord = read_chord(settings_.shortcuts[i]);
+        if (!chord || chord->mouse()) continue;
+        if (!keys_.bind(window_, i + 1, MOD_NOREPEAT | chord->mods, chord->key)) {
             disable();
             conflict_ = true;
+            clash_ = i;
             return;
         }
-        registered_[i] = vk;
+        registered_[i] = *chord;
     }
     if (active && summon_) summoning_ = keys_.bind(window_, summon_id, MOD_NOREPEAT | MOD_CONTROL, VK_F2) != FALSE;
 }
@@ -320,19 +317,79 @@ bool Shortcuts::editable() const {
 }
 
 std::optional<Action> Shortcuts::keyboard(WPARAM id, LPARAM key) const {
-    if (id && id <= 4 && registered_[id - 1] && registered_[id - 1] == HIWORD(key))
+    if (id && id <= 4 && registered_[id - 1].key && registered_[id - 1].key == HIWORD(key))
         return static_cast<Action>(id - 1);
     return {};
 }
 
-std::optional<Action> Shortcuts::mouse(unsigned button, bool ctrl, bool other) const {
-    if (!enabled_ || other) return {};
-    const char* name = button == 1 ? (ctrl ? "Ctrl+Mouse4" : "Mouse4")
-                                   : (ctrl ? "Ctrl+Mouse5" : "Mouse5");
+std::optional<Action> Shortcuts::mouse(unsigned button, UINT mods) const {
+    if (!enabled_) return {};
+    const auto name = write_chord({mods, button == 1 ? UINT{VK_XBUTTON1} : UINT{VK_XBUTTON2}});
     for (unsigned i = 0; i < 4; ++i)
-        if ((i != 0) == active_ && settings_.shortcuts[i] == name)
+        if (((i != 0) == active_ || (!i && settings_.starting == Starting::hold)) && settings_.shortcuts[i] == name)
             return static_cast<Action>(i);
     return {};
+}
+
+void Shortcuts::press(Action action, Id focus, Id now) {
+    if (enabled_ && active_ && action == Action::pause && settings_.starting == Starting::hold) {
+        const auto chord = read_chord(settings_.shortcuts[1]).value_or(Chord{});
+        // A mesma tecla desceu de novo, então a subida dela se perdeu.
+        if (held_ && held_->chord.key == chord.key) held_.reset();
+        const auto recording = [&] { return session_.current().phase == Phase::dictating && (!stopping_ || resume_); };
+        const bool before = recording();
+        execute(action, focus, now);
+        // Quem segura espera que soltar feche o microfone. Também acontece com Mouse 4 um instante antes do Ctrl.
+        if (!held_ && !before && recording()) held_ = Hold{chord, now, false, true};
+        return;
+    }
+    if (!enabled_ || action != Action::start || settings_.starting == Starting::tap) return execute(action, focus, now);
+    if (settings_.starting == Starting::twice) {
+        if (active_) return;
+        const auto first = std::exchange(tapped_, now);
+        if (!first || now - *first > double_tap) return;
+        tapped_.reset();
+        return execute(action, focus, now);
+    }
+    // A repetição do teclado não é outro toque.
+    if (held_) return;
+    held_ = Hold{read_chord(settings_.shortcuts[0]).value_or(Chord{}), now, !active_};
+    if (!active_) execute(action, focus, now);
+    // Já grava por outro comando. Daqui em diante, soltar pausa.
+    else if (session_.current().phase != Phase::dictating || (stopping_ && !resume_)) execute(Action::pause, focus, now);
+}
+
+void Shortcuts::let_go(Id now) {
+    if (!held_) return;
+    const auto hold = *std::exchange(held_, std::nullopt);
+    if (hold.toggled && now < hold.since + shortest_hold) return;
+    if (!active_ || session_.current().phase != Phase::dictating) return;
+    if (resume_) return stay();
+    if (stopping_) return;
+    // A subida pode ter hora anterior à da descida, se a janela demorou a atender.
+    if (now >= hold.since + shortest_hold) {
+        if (capture_) {
+            stopping_ = now;
+            capture_->stop();
+            hush();
+        } else {
+            session_.pause(now);
+            if (auto intent = advance()) confirmed(std::move(*intent));
+        }
+        return;
+    }
+    // Um toque não deixa trecho, nem um ditado vazio na tela.
+    reset_capture();
+    session_.abandon();
+    if (!hold.fresh || !session_.pristine()) return;
+    if (keep_) shelve();
+    else {
+        session_.cancel();
+        forget();
+    }
+    scheduler_.sync(session_);
+    prune();
+    context(false);
 }
 
 void Shortcuts::execute(Action action, Id focus, Id now) {
@@ -714,6 +771,7 @@ Situation Shortcuts::situation() const {
     now.conflict = conflict_;
     now.opening = resume_ || (!stopping_ && capture_ && capture_->active() && capture_->view().state == CaptureState::opening);
     now.stopping = stopping_ && !resume_;
+    now.holding = held_ && !held_->toggled;
     now.limited = signs().limited;
     now.silent = signs().silent;
     now.waived = signs().waived;

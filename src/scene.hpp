@@ -21,8 +21,8 @@ enum class Command : unsigned { none, main, confirm, retry, recover, undo, redo,
     // Os de baixo levam também qual rascunho, qual ditado encerrado ou qual destaque.
     // withdraw desfaz a última inserção, e move leva o rascunho para o campo em uso.
     add, open, drop, reopen, restore, withdraw, move,
-    // Abre os painéis na página da revisão.
-    panels };
+    // Abre os painéis na página da revisão, ou na dos microfones.
+    panels, microphones };
 
 struct Card {
     std::wstring title, body, button;
@@ -203,6 +203,8 @@ public:
     std::function<bool()> strayed;
     // Por que uma pasta guardada ainda não serve. Título e explicação, ou vazio sem nada a dizer além do de sempre.
     std::function<std::optional<Card>()> engine;
+    // Há um microfone escolhido, e não o padrão do Windows.
+    std::function<bool()> picked;
     // O modo escolhido nos painéis. Sem isto, só existem as regras locais.
     std::function<Reviewing()> mode;
     // Por que o revisor não veio. Vazio usa a frase de sempre.

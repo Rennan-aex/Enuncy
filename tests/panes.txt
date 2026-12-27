@@ -409,3 +409,519 @@ texto-modelo-n|C|163.1|525.9|105.2|36.0|
 texto-modelo-n|C|442.6|678.0|97.4|36.0|
 texto-modelo-n|C|496.0|804.4|44.0|24.0|
 texto-modelo-n|C|496.0|872.2|44.0|24.0|
+audio-ok|W|0|0|960|1066|
+audio-ok|T|268.0|62.0|166.2|32.0|Áudio e atalhos
+audio-ok|T|268.0|133.0|70.2|20.0|Microfone
+audio-ok|T|268.0|172.5|60.1|20.0|Aparelho
+audio-ok|T|268.0|194.5|177.7|17.0|Escolher não abre o microfone.
+audio-ok|T|665.2|183.4|230.8|19.0|Padrão do Windows (Fone Bluetooth)
+audio-ok|T|268.0|240.3|86.3|20.0|Testar o nível
+audio-ok|T|268.0|262.3|378.0|35.8|Abre o microfone por até 10 segundos, só para ver o nível. Nada é guardado.
+audio-ok|T|307.0|315.9|37.4|19.0|Testar
+audio-ok|T|268.0|384.0|40.1|20.0|Teclas
+audio-ok|T|268.0|410.5|489.4|40.0|Clique em uma tecla para trocar. Valem os botões laterais do mouse, F1 a F24, e letra ou número com dois modificadores.
+audio-ok|T|268.0|475.5|112.0|20.0|Iniciar um ditado
+audio-ok|T|268.0|497.5|240.4|17.0|Fora de um ditado, só esta tecla é tratada.
+audio-ok|T|806.6|486.5|94.9|19.0|Ctrl + Mouse 4
+audio-ok|T|268.0|543.4|112.0|20.0|Pausar e retomar
+audio-ok|T|268.0|565.4|111.8|17.0|Durante um ditado.
+audio-ok|T|826.6|554.3|54.9|19.0|Mouse 4
+audio-ok|T|268.0|611.2|65.9|20.0|Confirmar
+audio-ok|T|268.0|633.2|245.7|17.0|Insere, copia ou envia, conforme o destino.
+audio-ok|T|826.7|622.1|54.6|19.0|Mouse 5
+audio-ok|T|268.0|679.1|56.7|20.0|Cancelar
+audio-ok|T|268.0|701.1|234.8|17.0|O último ditado ainda pode ser reaberto.
+audio-ok|T|844.1|690.0|19.9|19.0|Esc
+audio-ok|T|268.0|759.9|85.6|20.0|Como iniciar
+audio-ok|T|300.0|797.4|68.1|20.0|Um toque
+audio-ok|T|300.0|818.9|354.7|17.0|Um toque começa. Outro toque pausa, com a tecla de pausar.
+audio-ok|T|300.0|860.8|121.7|20.0|Segurar para falar
+audio-ok|T|300.0|882.2|474.4|17.0|Grava enquanto a tecla estiver presa. Um toque de menos de 0,3 s não grava nada.
+audio-ok|T|300.0|924.1|85.4|20.0|Toque duplo
+audio-ok|T|300.0|945.6|580.8|17.0|Só com tecla do teclado. No botão do mouse, o primeiro toque já faria o navegador voltar de página.
+audio-ok|T|282.0|997.3|148.8|19.0|Restaurar teclas padrão
+audio-ok|C|653.2|174.9|274.8|36.0|
+audio-ok|C|268.0|308.0|90.4|36.0|
+audio-ok|C|780.0|478.0|148.0|36.0|
+audio-ok|C|780.0|545.8|148.0|36.0|
+audio-ok|C|780.0|613.6|148.0|36.0|
+audio-ok|C|780.0|681.5|148.0|36.0|
+audio-ok|C|256.0|785.4|684.0|63.3|
+audio-ok|C|256.0|848.8|684.0|63.3|
+audio-ok|C|256.0|912.1|684.0|63.3|
+audio-ok|C|268.0|989.4|176.8|36.0|
+audio-nomic|W|0|0|960|1173|
+audio-nomic|T|268.0|62.0|166.2|32.0|Áudio e atalhos
+audio-nomic|T|268.0|133.0|70.2|20.0|Microfone
+audio-nomic|T|268.0|172.5|60.1|20.0|Aparelho
+audio-nomic|T|268.0|194.5|177.7|17.0|Escolher não abre o microfone.
+audio-nomic|T|292.0|219.3|278.8|35.8|O aparelho escolhido sumiu. O Enuncy não troca sozinho, e o microfone não abre.
+audio-nomic|T|649.6|205.3|246.4|19.0|Microfone USB de mesa (desconectado)
+audio-nomic|T|282.0|291.9|172.7|19.0|Usar o padrão do Windows
+audio-nomic|T|268.0|347.0|86.3|20.0|Testar o nível
+audio-nomic|T|268.0|369.0|378.0|35.8|Abre o microfone por até 10 segundos, só para ver o nível. Nada é guardado.
+audio-nomic|T|307.0|422.6|37.4|19.0|Testar
+audio-nomic|T|268.0|490.7|40.1|20.0|Teclas
+audio-nomic|T|268.0|517.2|489.4|40.0|Clique em uma tecla para trocar. Valem os botões laterais do mouse, F1 a F24, e letra ou número com dois modificadores.
+audio-nomic|T|268.0|582.2|112.0|20.0|Iniciar um ditado
+audio-nomic|T|268.0|604.2|240.4|17.0|Fora de um ditado, só esta tecla é tratada.
+audio-nomic|T|806.6|593.1|94.9|19.0|Ctrl + Mouse 4
+audio-nomic|T|268.0|650.1|112.0|20.0|Pausar e retomar
+audio-nomic|T|268.0|672.1|111.8|17.0|Durante um ditado.
+audio-nomic|T|826.6|661.0|54.9|19.0|Mouse 4
+audio-nomic|T|268.0|717.9|65.9|20.0|Confirmar
+audio-nomic|T|268.0|739.9|245.7|17.0|Insere, copia ou envia, conforme o destino.
+audio-nomic|T|826.7|728.8|54.6|19.0|Mouse 5
+audio-nomic|T|268.0|785.8|56.7|20.0|Cancelar
+audio-nomic|T|268.0|807.8|234.8|17.0|O último ditado ainda pode ser reaberto.
+audio-nomic|T|844.1|796.7|19.9|19.0|Esc
+audio-nomic|T|268.0|866.6|85.6|20.0|Como iniciar
+audio-nomic|T|300.0|904.1|68.1|20.0|Um toque
+audio-nomic|T|300.0|925.6|354.7|17.0|Um toque começa. Outro toque pausa, com a tecla de pausar.
+audio-nomic|T|300.0|967.4|121.7|20.0|Segurar para falar
+audio-nomic|T|300.0|988.9|474.4|17.0|Grava enquanto a tecla estiver presa. Um toque de menos de 0,3 s não grava nada.
+audio-nomic|T|300.0|1030.8|85.4|20.0|Toque duplo
+audio-nomic|T|300.0|1052.3|580.8|17.0|Só com tecla do teclado. No botão do mouse, o primeiro toque já faria o navegador voltar de página.
+audio-nomic|T|282.0|1104.0|148.8|19.0|Restaurar teclas padrão
+audio-nomic|C|637.6|196.8|290.4|36.0|
+audio-nomic|C|268.0|284.0|200.7|36.0|
+audio-nomic|C|268.0|414.7|90.4|36.0|
+audio-nomic|C|780.0|584.6|148.0|36.0|
+audio-nomic|C|780.0|652.5|148.0|36.0|
+audio-nomic|C|780.0|720.3|148.0|36.0|
+audio-nomic|C|780.0|788.2|148.0|36.0|
+audio-nomic|C|256.0|892.1|684.0|63.3|
+audio-nomic|C|256.0|955.4|684.0|63.3|
+audio-nomic|C|256.0|1018.8|684.0|63.3|
+audio-nomic|C|268.0|1096.1|176.8|36.0|
+audio-test|W|0|0|960|1120|
+audio-test|T|268.0|62.0|166.2|32.0|Áudio e atalhos
+audio-test|T|268.0|133.0|70.2|20.0|Microfone
+audio-test|T|268.0|172.5|60.1|20.0|Aparelho
+audio-test|T|268.0|194.5|177.7|17.0|Escolher não abre o microfone.
+audio-test|T|665.2|183.4|230.8|19.0|Padrão do Windows (Fone Bluetooth)
+audio-test|T|268.0|240.3|115.3|20.0|Microfone aberto
+audio-test|T|268.0|262.3|239.5|17.0|Fale normalmente. Fecha sozinho em 10 s.
+audio-test|T|307.0|369.1|79.8|19.0|Parar o teste
+audio-test|T|268.0|437.2|40.1|20.0|Teclas
+audio-test|T|268.0|463.7|489.4|40.0|Clique em uma tecla para trocar. Valem os botões laterais do mouse, F1 a F24, e letra ou número com dois modificadores.
+audio-test|T|268.0|528.7|112.0|20.0|Iniciar um ditado
+audio-test|T|268.0|550.7|240.4|17.0|Fora de um ditado, só esta tecla é tratada.
+audio-test|T|806.6|539.6|94.9|19.0|Ctrl + Mouse 4
+audio-test|T|268.0|596.5|112.0|20.0|Pausar e retomar
+audio-test|T|268.0|618.5|111.8|17.0|Durante um ditado.
+audio-test|T|826.6|607.5|54.9|19.0|Mouse 4
+audio-test|T|268.0|664.4|65.9|20.0|Confirmar
+audio-test|T|268.0|686.4|245.7|17.0|Insere, copia ou envia, conforme o destino.
+audio-test|T|826.7|675.3|54.6|19.0|Mouse 5
+audio-test|T|268.0|732.2|56.7|20.0|Cancelar
+audio-test|T|268.0|754.2|234.8|17.0|O último ditado ainda pode ser reaberto.
+audio-test|T|844.1|743.1|19.9|19.0|Esc
+audio-test|T|268.0|813.1|85.6|20.0|Como iniciar
+audio-test|T|300.0|850.6|68.1|20.0|Um toque
+audio-test|T|300.0|872.1|354.7|17.0|Um toque começa. Outro toque pausa, com a tecla de pausar.
+audio-test|T|300.0|913.9|121.7|20.0|Segurar para falar
+audio-test|T|300.0|935.4|474.4|17.0|Grava enquanto a tecla estiver presa. Um toque de menos de 0,3 s não grava nada.
+audio-test|T|300.0|977.2|85.4|20.0|Toque duplo
+audio-test|T|300.0|998.8|580.8|17.0|Só com tecla do teclado. No botão do mouse, o primeiro toque já faria o navegador voltar de página.
+audio-test|T|282.0|1050.5|148.8|19.0|Restaurar teclas padrão
+audio-test|C|653.2|174.9|274.8|36.0|
+audio-test|C|268.0|289.2|660.0|64.0|
+audio-test|C|268.0|361.2|132.8|36.0|
+audio-test|C|780.0|531.1|148.0|36.0|
+audio-test|C|780.0|599.0|148.0|36.0|
+audio-test|C|780.0|666.8|148.0|36.0|
+audio-test|C|780.0|734.6|148.0|36.0|
+audio-test|C|256.0|838.6|684.0|63.3|
+audio-test|C|256.0|901.9|684.0|63.3|
+audio-test|C|256.0|965.2|684.0|63.3|
+audio-test|C|268.0|1042.6|176.8|36.0|
+audio-cap|W|0|0|960|1066|
+audio-cap|T|268.0|62.0|166.2|32.0|Áudio e atalhos
+audio-cap|T|268.0|133.0|70.2|20.0|Microfone
+audio-cap|T|268.0|172.5|60.1|20.0|Aparelho
+audio-cap|T|268.0|194.5|177.7|17.0|Escolher não abre o microfone.
+audio-cap|T|665.2|183.4|230.8|19.0|Padrão do Windows (Fone Bluetooth)
+audio-cap|T|268.0|240.3|86.3|20.0|Testar o nível
+audio-cap|T|268.0|262.3|378.0|35.8|Abre o microfone por até 10 segundos, só para ver o nível. Nada é guardado.
+audio-cap|T|307.0|315.9|37.4|19.0|Testar
+audio-cap|T|268.0|384.0|40.1|20.0|Teclas
+audio-cap|T|268.0|410.5|489.4|40.0|Clique em uma tecla para trocar. Valem os botões laterais do mouse, F1 a F24, e letra ou número com dois modificadores.
+audio-cap|T|268.0|475.5|112.0|20.0|Iniciar um ditado
+audio-cap|T|268.0|497.5|240.4|17.0|Fora de um ditado, só esta tecla é tratada.
+audio-cap|T|723.3|486.5|119.2|19.0|Aperte a nova tecla
+audio-cap|T|872.9|485.9|47.1|19.0|Desistir
+audio-cap|T|268.0|543.4|112.0|20.0|Pausar e retomar
+audio-cap|T|268.0|565.4|111.8|17.0|Durante um ditado.
+audio-cap|T|826.6|554.3|54.9|19.0|Mouse 4
+audio-cap|T|268.0|611.2|65.9|20.0|Confirmar
+audio-cap|T|268.0|633.2|245.7|17.0|Insere, copia ou envia, conforme o destino.
+audio-cap|T|826.7|622.1|54.6|19.0|Mouse 5
+audio-cap|T|268.0|679.1|56.7|20.0|Cancelar
+audio-cap|T|268.0|701.1|234.8|17.0|O último ditado ainda pode ser reaberto.
+audio-cap|T|844.1|690.0|19.9|19.0|Esc
+audio-cap|T|268.0|759.9|85.6|20.0|Como iniciar
+audio-cap|T|300.0|797.4|68.1|20.0|Um toque
+audio-cap|T|300.0|818.9|354.7|17.0|Um toque começa. Outro toque pausa, com a tecla de pausar.
+audio-cap|T|300.0|860.8|121.7|20.0|Segurar para falar
+audio-cap|T|300.0|882.2|474.4|17.0|Grava enquanto a tecla estiver presa. Um toque de menos de 0,3 s não grava nada.
+audio-cap|T|300.0|924.1|85.4|20.0|Toque duplo
+audio-cap|T|300.0|945.6|580.8|17.0|Só com tecla do teclado. No botão do mouse, o primeiro toque já faria o navegador voltar de página.
+audio-cap|T|282.0|997.3|148.8|19.0|Restaurar teclas padrão
+audio-cap|C|653.2|174.9|274.8|36.0|
+audio-cap|C|268.0|308.0|90.4|36.0|
+audio-cap|C|708.9|478.0|148.0|36.0|
+audio-cap|C|864.9|478.0|63.1|36.0|
+audio-cap|C|780.0|545.8|148.0|36.0|
+audio-cap|C|780.0|613.6|148.0|36.0|
+audio-cap|C|780.0|681.5|148.0|36.0|
+audio-cap|C|256.0|785.4|684.0|63.3|
+audio-cap|C|256.0|848.8|684.0|63.3|
+audio-cap|C|256.0|912.1|684.0|63.3|
+audio-cap|C|268.0|989.4|176.8|36.0|
+audio-conf|W|0|0|960|1110|
+audio-conf|T|268.0|62.0|166.2|32.0|Áudio e atalhos
+audio-conf|T|268.0|133.0|70.2|20.0|Microfone
+audio-conf|T|268.0|172.5|60.1|20.0|Aparelho
+audio-conf|T|268.0|194.5|177.7|17.0|Escolher não abre o microfone.
+audio-conf|T|665.2|183.4|230.8|19.0|Padrão do Windows (Fone Bluetooth)
+audio-conf|T|268.0|240.3|86.3|20.0|Testar o nível
+audio-conf|T|268.0|262.3|378.0|35.8|Abre o microfone por até 10 segundos, só para ver o nível. Nada é guardado.
+audio-conf|T|307.0|315.9|37.4|19.0|Testar
+audio-conf|T|268.0|384.0|40.1|20.0|Teclas
+audio-conf|T|268.0|410.5|489.4|40.0|Clique em uma tecla para trocar. Valem os botões laterais do mouse, F1 a F24, e letra ou número com dois modificadores.
+audio-conf|T|268.0|475.5|112.0|20.0|Iniciar um ditado
+audio-conf|T|268.0|497.5|240.4|17.0|Fora de um ditado, só esta tecla é tratada.
+audio-conf|T|806.6|486.5|94.9|19.0|Ctrl + Mouse 4
+audio-conf|T|268.0|543.4|112.0|20.0|Pausar e retomar
+audio-conf|T|268.0|565.4|111.8|17.0|Durante um ditado.
+audio-conf|T|826.6|554.3|54.9|19.0|Mouse 4
+audio-conf|T|268.0|611.2|65.9|20.0|Confirmar
+audio-conf|T|268.0|633.2|245.7|17.0|Insere, copia ou envia, conforme o destino.
+audio-conf|T|292.0|658.1|342.8|35.8|Mouse 4 já é de Pausar e retomar. A tecla de antes continua valendo.
+audio-conf|T|723.3|644.0|119.2|19.0|Aperte a nova tecla
+audio-conf|T|872.9|643.4|47.1|19.0|Desistir
+audio-conf|T|268.0|722.8|56.7|20.0|Cancelar
+audio-conf|T|268.0|744.8|234.8|17.0|O último ditado ainda pode ser reaberto.
+audio-conf|T|844.1|733.7|19.9|19.0|Esc
+audio-conf|T|268.0|803.6|85.6|20.0|Como iniciar
+audio-conf|T|300.0|841.1|68.1|20.0|Um toque
+audio-conf|T|300.0|862.6|354.7|17.0|Um toque começa. Outro toque pausa, com a tecla de pausar.
+audio-conf|T|300.0|904.4|121.7|20.0|Segurar para falar
+audio-conf|T|300.0|925.9|474.4|17.0|Grava enquanto a tecla estiver presa. Um toque de menos de 0,3 s não grava nada.
+audio-conf|T|300.0|967.8|85.4|20.0|Toque duplo
+audio-conf|T|300.0|989.3|580.8|17.0|Só com tecla do teclado. No botão do mouse, o primeiro toque já faria o navegador voltar de página.
+audio-conf|T|282.0|1041.0|148.8|19.0|Restaurar teclas padrão
+audio-conf|C|653.2|174.9|274.8|36.0|
+audio-conf|C|268.0|308.0|90.4|36.0|
+audio-conf|C|780.0|478.0|148.0|36.0|
+audio-conf|C|780.0|545.8|148.0|36.0|
+audio-conf|C|708.9|635.5|148.0|36.0|
+audio-conf|C|864.9|635.5|63.1|36.0|
+audio-conf|C|780.0|725.2|148.0|36.0|
+audio-conf|C|256.0|829.1|684.0|63.3|
+audio-conf|C|256.0|892.4|684.0|63.3|
+audio-conf|C|256.0|955.8|684.0|63.3|
+audio-conf|C|268.0|1033.1|176.8|36.0|
+audio-ocup|W|0|0|960|1110|
+audio-ocup|T|268.0|62.0|166.2|32.0|Áudio e atalhos
+audio-ocup|T|268.0|133.0|70.2|20.0|Microfone
+audio-ocup|T|268.0|172.5|60.1|20.0|Aparelho
+audio-ocup|T|268.0|194.5|177.7|17.0|Escolher não abre o microfone.
+audio-ocup|T|665.2|183.4|230.8|19.0|Padrão do Windows (Fone Bluetooth)
+audio-ocup|T|268.0|240.3|86.3|20.0|Testar o nível
+audio-ocup|T|268.0|262.3|378.0|35.8|Abre o microfone por até 10 segundos, só para ver o nível. Nada é guardado.
+audio-ocup|T|307.0|315.9|37.4|19.0|Testar
+audio-ocup|T|268.0|384.0|40.1|20.0|Teclas
+audio-ocup|T|268.0|410.5|489.4|40.0|Clique em uma tecla para trocar. Valem os botões laterais do mouse, F1 a F24, e letra ou número com dois modificadores.
+audio-ocup|T|268.0|475.5|112.0|20.0|Iniciar um ditado
+audio-ocup|T|268.0|497.5|240.4|17.0|Fora de um ditado, só esta tecla é tratada.
+audio-ocup|T|292.0|522.4|374.3|35.8|Outro programa já usa Ctrl + Shift + M. A tecla de antes continua valendo.
+audio-ocup|T|723.3|508.3|119.2|19.0|Aperte a nova tecla
+audio-ocup|T|872.9|507.7|47.1|19.0|Desistir
+audio-ocup|T|268.0|587.1|112.0|20.0|Pausar e retomar
+audio-ocup|T|268.0|609.1|111.8|17.0|Durante um ditado.
+audio-ocup|T|826.6|598.0|54.9|19.0|Mouse 4
+audio-ocup|T|268.0|654.9|65.9|20.0|Confirmar
+audio-ocup|T|268.0|676.9|245.7|17.0|Insere, copia ou envia, conforme o destino.
+audio-ocup|T|826.7|665.8|54.6|19.0|Mouse 5
+audio-ocup|T|268.0|722.8|56.7|20.0|Cancelar
+audio-ocup|T|268.0|744.8|234.8|17.0|O último ditado ainda pode ser reaberto.
+audio-ocup|T|844.1|733.7|19.9|19.0|Esc
+audio-ocup|T|268.0|803.6|85.6|20.0|Como iniciar
+audio-ocup|T|300.0|841.1|68.1|20.0|Um toque
+audio-ocup|T|300.0|862.6|354.7|17.0|Um toque começa. Outro toque pausa, com a tecla de pausar.
+audio-ocup|T|300.0|904.4|121.7|20.0|Segurar para falar
+audio-ocup|T|300.0|925.9|474.4|17.0|Grava enquanto a tecla estiver presa. Um toque de menos de 0,3 s não grava nada.
+audio-ocup|T|300.0|967.8|85.4|20.0|Toque duplo
+audio-ocup|T|300.0|989.3|580.8|17.0|Só com tecla do teclado. No botão do mouse, o primeiro toque já faria o navegador voltar de página.
+audio-ocup|T|282.0|1041.0|148.8|19.0|Restaurar teclas padrão
+audio-ocup|C|653.2|174.9|274.8|36.0|
+audio-ocup|C|268.0|308.0|90.4|36.0|
+audio-ocup|C|708.9|499.8|148.0|36.0|
+audio-ocup|C|864.9|499.8|63.1|36.0|
+audio-ocup|C|780.0|589.5|148.0|36.0|
+audio-ocup|C|780.0|657.3|148.0|36.0|
+audio-ocup|C|780.0|725.2|148.0|36.0|
+audio-ocup|C|256.0|829.1|684.0|63.3|
+audio-ocup|C|256.0|892.4|684.0|63.3|
+audio-ocup|C|256.0|955.8|684.0|63.3|
+audio-ocup|C|268.0|1033.1|176.8|36.0|
+audio-hold|W|0|0|960|1066|
+audio-hold|T|268.0|62.0|166.2|32.0|Áudio e atalhos
+audio-hold|T|268.0|133.0|70.2|20.0|Microfone
+audio-hold|T|268.0|172.5|60.1|20.0|Aparelho
+audio-hold|T|268.0|194.5|177.7|17.0|Escolher não abre o microfone.
+audio-hold|T|665.2|183.4|230.8|19.0|Padrão do Windows (Fone Bluetooth)
+audio-hold|T|268.0|240.3|86.3|20.0|Testar o nível
+audio-hold|T|268.0|262.3|378.0|35.8|Abre o microfone por até 10 segundos, só para ver o nível. Nada é guardado.
+audio-hold|T|307.0|315.9|37.4|19.0|Testar
+audio-hold|T|268.0|384.0|40.1|20.0|Teclas
+audio-hold|T|268.0|410.5|489.4|40.0|Clique em uma tecla para trocar. Valem os botões laterais do mouse, F1 a F24, e letra ou número com dois modificadores.
+audio-hold|T|268.0|475.5|112.0|20.0|Iniciar um ditado
+audio-hold|T|268.0|497.5|240.4|17.0|Fora de um ditado, só esta tecla é tratada.
+audio-hold|T|806.6|486.5|94.9|19.0|Ctrl + Mouse 4
+audio-hold|T|268.0|543.4|112.0|20.0|Pausar e retomar
+audio-hold|T|268.0|565.4|111.8|17.0|Durante um ditado.
+audio-hold|T|826.6|554.3|54.9|19.0|Mouse 4
+audio-hold|T|268.0|611.2|65.9|20.0|Confirmar
+audio-hold|T|268.0|633.2|245.7|17.0|Insere, copia ou envia, conforme o destino.
+audio-hold|T|826.7|622.1|54.6|19.0|Mouse 5
+audio-hold|T|268.0|679.1|56.7|20.0|Cancelar
+audio-hold|T|268.0|701.1|234.8|17.0|O último ditado ainda pode ser reaberto.
+audio-hold|T|844.1|690.0|19.9|19.0|Esc
+audio-hold|T|268.0|759.9|85.6|20.0|Como iniciar
+audio-hold|T|300.0|797.4|68.1|20.0|Um toque
+audio-hold|T|300.0|818.9|354.7|17.0|Um toque começa. Outro toque pausa, com a tecla de pausar.
+audio-hold|T|300.0|860.8|121.7|20.0|Segurar para falar
+audio-hold|T|300.0|882.2|474.4|17.0|Grava enquanto a tecla estiver presa. Um toque de menos de 0,3 s não grava nada.
+audio-hold|T|300.0|924.1|85.4|20.0|Toque duplo
+audio-hold|T|300.0|945.6|580.8|17.0|Só com tecla do teclado. No botão do mouse, o primeiro toque já faria o navegador voltar de página.
+audio-hold|T|282.0|997.3|148.8|19.0|Restaurar teclas padrão
+audio-hold|C|653.2|174.9|274.8|36.0|
+audio-hold|C|268.0|308.0|90.4|36.0|
+audio-hold|C|780.0|478.0|148.0|36.0|
+audio-hold|C|780.0|545.8|148.0|36.0|
+audio-hold|C|780.0|613.6|148.0|36.0|
+audio-hold|C|780.0|681.5|148.0|36.0|
+audio-hold|C|256.0|785.4|684.0|63.3|
+audio-hold|C|256.0|848.8|684.0|63.3|
+audio-hold|C|256.0|912.1|684.0|63.3|
+audio-hold|C|268.0|989.4|176.8|36.0|
+audio-dup|W|0|0|960|1066|
+audio-dup|T|268.0|62.0|166.2|32.0|Áudio e atalhos
+audio-dup|T|268.0|133.0|70.2|20.0|Microfone
+audio-dup|T|268.0|172.5|60.1|20.0|Aparelho
+audio-dup|T|268.0|194.5|177.7|17.0|Escolher não abre o microfone.
+audio-dup|T|665.2|183.4|230.8|19.0|Padrão do Windows (Fone Bluetooth)
+audio-dup|T|268.0|240.3|86.3|20.0|Testar o nível
+audio-dup|T|268.0|262.3|378.0|35.8|Abre o microfone por até 10 segundos, só para ver o nível. Nada é guardado.
+audio-dup|T|307.0|315.9|37.4|19.0|Testar
+audio-dup|T|268.0|384.0|40.1|20.0|Teclas
+audio-dup|T|268.0|410.5|489.4|40.0|Clique em uma tecla para trocar. Valem os botões laterais do mouse, F1 a F24, e letra ou número com dois modificadores.
+audio-dup|T|268.0|475.5|112.0|20.0|Iniciar um ditado
+audio-dup|T|268.0|497.5|240.4|17.0|Fora de um ditado, só esta tecla é tratada.
+audio-dup|T|846.6|486.5|14.8|19.0|F8
+audio-dup|T|268.0|543.4|112.0|20.0|Pausar e retomar
+audio-dup|T|268.0|565.4|111.8|17.0|Durante um ditado.
+audio-dup|T|826.6|554.3|54.9|19.0|Mouse 4
+audio-dup|T|268.0|611.2|65.9|20.0|Confirmar
+audio-dup|T|268.0|633.2|245.7|17.0|Insere, copia ou envia, conforme o destino.
+audio-dup|T|826.7|622.1|54.6|19.0|Mouse 5
+audio-dup|T|268.0|679.1|56.7|20.0|Cancelar
+audio-dup|T|268.0|701.1|234.8|17.0|O último ditado ainda pode ser reaberto.
+audio-dup|T|844.1|690.0|19.9|19.0|Esc
+audio-dup|T|268.0|759.9|85.6|20.0|Como iniciar
+audio-dup|T|300.0|797.4|68.1|20.0|Um toque
+audio-dup|T|300.0|818.9|354.7|17.0|Um toque começa. Outro toque pausa, com a tecla de pausar.
+audio-dup|T|300.0|860.8|121.7|20.0|Segurar para falar
+audio-dup|T|300.0|882.2|474.4|17.0|Grava enquanto a tecla estiver presa. Um toque de menos de 0,3 s não grava nada.
+audio-dup|T|300.0|924.1|85.4|20.0|Toque duplo
+audio-dup|T|300.0|945.6|365.4|17.0|Dois toques rápidos começam. Um toque sozinho não faz nada.
+audio-dup|T|282.0|997.3|148.8|19.0|Restaurar teclas padrão
+audio-dup|C|653.2|174.9|274.8|36.0|
+audio-dup|C|268.0|308.0|90.4|36.0|
+audio-dup|C|780.0|478.0|148.0|36.0|
+audio-dup|C|780.0|545.8|148.0|36.0|
+audio-dup|C|780.0|613.6|148.0|36.0|
+audio-dup|C|780.0|681.5|148.0|36.0|
+audio-dup|C|256.0|785.4|684.0|63.3|
+audio-dup|C|256.0|848.8|684.0|63.3|
+audio-dup|C|256.0|912.1|684.0|63.3|
+audio-dup|C|268.0|989.4|176.8|36.0|
+audio-live|W|0|0|960|1186|
+audio-live|T|268.0|62.0|166.2|32.0|Áudio e atalhos
+audio-live|T|314.0|146.0|159.6|20.0|Há um ditado em curso
+audio-live|T|314.0|168.5|323.6|19.0|O que você mudar aqui vale a partir da próxima fala.
+audio-live|T|268.0|219.5|70.2|20.0|Microfone
+audio-live|T|268.0|259.0|60.1|20.0|Aparelho
+audio-live|T|268.0|281.0|177.7|17.0|Escolher não abre o microfone.
+audio-live|T|665.2|269.9|230.8|19.0|Padrão do Windows (Fone Bluetooth)
+audio-live|T|268.0|326.8|86.3|20.0|Testar o nível
+audio-live|T|268.0|348.8|378.0|35.8|Abre o microfone por até 10 segundos, só para ver o nível. Nada é guardado.
+audio-live|T|307.0|402.4|37.4|19.0|Testar
+audio-live|T|292.0|444.5|275.2|17.0|Há um ditado em curso, que já usa o microfone.
+audio-live|T|268.0|503.4|40.1|20.0|Teclas
+audio-live|T|268.0|529.9|489.4|40.0|Clique em uma tecla para trocar. Valem os botões laterais do mouse, F1 a F24, e letra ou número com dois modificadores.
+audio-live|T|268.0|594.9|112.0|20.0|Iniciar um ditado
+audio-live|T|268.0|616.9|240.4|17.0|Fora de um ditado, só esta tecla é tratada.
+audio-live|T|806.6|605.8|94.9|19.0|Ctrl + Mouse 4
+audio-live|T|268.0|662.7|112.0|20.0|Pausar e retomar
+audio-live|T|268.0|684.7|111.8|17.0|Durante um ditado.
+audio-live|T|826.6|673.6|54.9|19.0|Mouse 4
+audio-live|T|268.0|730.6|65.9|20.0|Confirmar
+audio-live|T|268.0|752.6|245.7|17.0|Insere, copia ou envia, conforme o destino.
+audio-live|T|826.7|741.5|54.6|19.0|Mouse 5
+audio-live|T|268.0|798.4|56.7|20.0|Cancelar
+audio-live|T|268.0|820.4|234.8|17.0|O último ditado ainda pode ser reaberto.
+audio-live|T|844.1|809.3|19.9|19.0|Esc
+audio-live|T|268.0|879.2|85.6|20.0|Como iniciar
+audio-live|T|300.0|916.8|68.1|20.0|Um toque
+audio-live|T|300.0|938.2|354.7|17.0|Um toque começa. Outro toque pausa, com a tecla de pausar.
+audio-live|T|300.0|980.1|121.7|20.0|Segurar para falar
+audio-live|T|300.0|1001.6|474.4|17.0|Grava enquanto a tecla estiver presa. Um toque de menos de 0,3 s não grava nada.
+audio-live|T|300.0|1043.4|85.4|20.0|Toque duplo
+audio-live|T|300.0|1064.9|580.8|17.0|Só com tecla do teclado. No botão do mouse, o primeiro toque já faria o navegador voltar de página.
+audio-live|T|282.0|1116.7|148.8|19.0|Restaurar teclas padrão
+audio-live|C|653.2|261.4|274.8|36.0|
+audio-live|C|268.0|394.5|90.4|36.0|
+audio-live|C|780.0|597.3|148.0|36.0|
+audio-live|C|780.0|665.1|148.0|36.0|
+audio-live|C|780.0|733.0|148.0|36.0|
+audio-live|C|780.0|800.8|148.0|36.0|
+audio-live|C|256.0|904.8|684.0|63.3|
+audio-live|C|256.0|968.1|684.0|63.3|
+audio-live|C|256.0|1031.4|684.0|63.3|
+audio-live|C|268.0|1108.8|176.8|36.0|
+audio-lock|W|0|0|960|1173|
+audio-lock|T|268.0|62.0|166.2|32.0|Áudio e atalhos
+audio-lock|T|314.0|145.0|251.9|20.0|O Enuncy não entendeu settings.json
+audio-lock|T|314.0|167.5|344.7|40.0|Nada foi alterado nele. Esta página mostra os padrões e fica bloqueada até o arquivo ser corrigido.
+audio-lock|T|703.9|166.2|81.0|19.0|Abrir a pasta
+audio-lock|T|825.0|166.2|75.0|19.0|Ler de novo
+audio-lock|T|268.0|239.5|70.2|20.0|Microfone
+audio-lock|T|268.0|279.0|60.1|20.0|Aparelho
+audio-lock|T|268.0|301.0|177.7|17.0|Escolher não abre o microfone.
+audio-lock|T|665.2|289.9|230.8|19.0|Padrão do Windows (Fone Bluetooth)
+audio-lock|T|268.0|346.8|86.3|20.0|Testar o nível
+audio-lock|T|268.0|368.8|378.0|35.8|Abre o microfone por até 10 segundos, só para ver o nível. Nada é guardado.
+audio-lock|T|307.0|422.4|37.4|19.0|Testar
+audio-lock|T|268.0|490.5|40.1|20.0|Teclas
+audio-lock|T|268.0|517.0|489.4|40.0|Clique em uma tecla para trocar. Valem os botões laterais do mouse, F1 a F24, e letra ou número com dois modificadores.
+audio-lock|T|268.0|582.0|112.0|20.0|Iniciar um ditado
+audio-lock|T|268.0|604.0|240.4|17.0|Fora de um ditado, só esta tecla é tratada.
+audio-lock|T|806.6|593.0|94.9|19.0|Ctrl + Mouse 4
+audio-lock|T|268.0|649.9|112.0|20.0|Pausar e retomar
+audio-lock|T|268.0|671.9|111.8|17.0|Durante um ditado.
+audio-lock|T|826.6|660.8|54.9|19.0|Mouse 4
+audio-lock|T|268.0|717.7|65.9|20.0|Confirmar
+audio-lock|T|268.0|739.7|245.7|17.0|Insere, copia ou envia, conforme o destino.
+audio-lock|T|826.7|728.6|54.6|19.0|Mouse 5
+audio-lock|T|268.0|785.6|56.7|20.0|Cancelar
+audio-lock|T|268.0|807.6|234.8|17.0|O último ditado ainda pode ser reaberto.
+audio-lock|T|844.1|796.5|19.9|19.0|Esc
+audio-lock|T|268.0|866.4|85.6|20.0|Como iniciar
+audio-lock|T|300.0|903.9|68.1|20.0|Um toque
+audio-lock|T|300.0|925.4|354.7|17.0|Um toque começa. Outro toque pausa, com a tecla de pausar.
+audio-lock|T|300.0|967.2|121.7|20.0|Segurar para falar
+audio-lock|T|300.0|988.8|474.4|17.0|Grava enquanto a tecla estiver presa. Um toque de menos de 0,3 s não grava nada.
+audio-lock|T|300.0|1030.6|85.4|20.0|Toque duplo
+audio-lock|T|300.0|1052.1|580.8|17.0|Só com tecla do teclado. No botão do mouse, o primeiro toque já faria o navegador voltar de página.
+audio-lock|T|282.0|1103.8|148.8|19.0|Restaurar teclas padrão
+audio-lock|C|689.9|158.2|109.0|36.0|
+audio-lock|C|811.0|158.2|103.0|36.0|
+audio-lock|C|653.2|281.4|274.8|36.0|
+audio-lock|C|268.0|414.5|90.4|36.0|
+audio-lock|C|780.0|584.5|148.0|36.0|
+audio-lock|C|780.0|652.3|148.0|36.0|
+audio-lock|C|780.0|720.1|148.0|36.0|
+audio-lock|C|780.0|788.0|148.0|36.0|
+audio-lock|C|256.0|891.9|684.0|63.3|
+audio-lock|C|256.0|955.2|684.0|63.3|
+audio-lock|C|256.0|1018.6|684.0|63.3|
+audio-lock|C|268.0|1095.9|176.8|36.0|
+audio-ok-n|W|0|0|560|1301|
+audio-ok-n|T|32.0|66.5|96.2|19.0|Áudio e atalhos
+audio-ok-n|T|20.0|133.0|70.2|20.0|Microfone
+audio-ok-n|T|20.0|172.5|60.1|20.0|Aparelho
+audio-ok-n|T|20.0|194.5|177.7|17.0|Escolher não abre o microfone.
+audio-ok-n|T|32.0|229.8|230.8|19.0|Padrão do Windows (Fone Bluetooth)
+audio-ok-n|T|20.0|284.3|86.3|20.0|Testar o nível
+audio-ok-n|T|20.0|306.3|378.0|35.8|Abre o microfone por até 10 segundos, só para ver o nível. Nada é guardado.
+audio-ok-n|T|59.0|359.9|37.4|19.0|Testar
+audio-ok-n|T|20.0|428.0|40.1|20.0|Teclas
+audio-ok-n|T|20.0|454.5|489.4|40.0|Clique em uma tecla para trocar. Valem os botões laterais do mouse, F1 a F24, e letra ou número com dois modificadores.
+audio-ok-n|T|20.0|519.5|112.0|20.0|Iniciar um ditado
+audio-ok-n|T|20.0|541.5|240.4|17.0|Fora de um ditado, só esta tecla é tratada.
+audio-ok-n|T|46.6|576.9|94.9|19.0|Ctrl + Mouse 4
+audio-ok-n|T|20.0|631.4|112.0|20.0|Pausar e retomar
+audio-ok-n|T|20.0|653.4|111.8|17.0|Durante um ditado.
+audio-ok-n|T|66.6|688.7|54.9|19.0|Mouse 4
+audio-ok-n|T|20.0|743.2|65.9|20.0|Confirmar
+audio-ok-n|T|20.0|765.2|245.7|17.0|Insere, copia ou envia, conforme o destino.
+audio-ok-n|T|66.7|800.6|54.6|19.0|Mouse 5
+audio-ok-n|T|20.0|855.1|56.7|20.0|Cancelar
+audio-ok-n|T|20.0|877.1|234.8|17.0|O último ditado ainda pode ser reaberto.
+audio-ok-n|T|84.1|912.4|19.9|19.0|Esc
+audio-ok-n|T|20.0|979.9|85.6|20.0|Como iniciar
+audio-ok-n|T|52.0|1017.4|68.1|20.0|Um toque
+audio-ok-n|T|52.0|1038.9|354.7|17.0|Um toque começa. Outro toque pausa, com a tecla de pausar.
+audio-ok-n|T|52.0|1080.8|121.7|20.0|Segurar para falar
+audio-ok-n|T|52.0|1102.2|474.4|17.0|Grava enquanto a tecla estiver presa. Um toque de menos de 0,3 s não grava nada.
+audio-ok-n|T|52.0|1144.1|85.4|20.0|Toque duplo
+audio-ok-n|T|52.0|1165.6|481.3|35.8|Só com tecla do teclado. No botão do mouse, o primeiro toque já faria o navegador voltar de página.
+audio-ok-n|T|34.0|1236.2|148.8|19.0|Restaurar teclas padrão
+audio-ok-n|C|20.0|221.3|274.8|36.0|
+audio-ok-n|C|20.0|352.0|90.4|36.0|
+audio-ok-n|C|20.0|568.4|148.0|36.0|
+audio-ok-n|C|20.0|680.2|148.0|36.0|
+audio-ok-n|C|20.0|792.1|148.0|36.0|
+audio-ok-n|C|20.0|903.9|148.0|36.0|
+audio-ok-n|C|8.0|1005.4|544.0|63.3|
+audio-ok-n|C|8.0|1068.8|544.0|63.3|
+audio-ok-n|C|8.0|1132.1|544.0|82.2|
+audio-ok-n|C|20.0|1228.3|176.8|36.0|
+audio-conf-n|W|0|0|560|1326|
+audio-conf-n|T|32.0|66.5|96.2|19.0|Áudio e atalhos
+audio-conf-n|T|20.0|133.0|70.2|20.0|Microfone
+audio-conf-n|T|20.0|172.5|60.1|20.0|Aparelho
+audio-conf-n|T|20.0|194.5|177.7|17.0|Escolher não abre o microfone.
+audio-conf-n|T|32.0|229.8|230.8|19.0|Padrão do Windows (Fone Bluetooth)
+audio-conf-n|T|20.0|284.3|86.3|20.0|Testar o nível
+audio-conf-n|T|20.0|306.3|378.0|35.8|Abre o microfone por até 10 segundos, só para ver o nível. Nada é guardado.
+audio-conf-n|T|59.0|359.9|37.4|19.0|Testar
+audio-conf-n|T|20.0|428.0|40.1|20.0|Teclas
+audio-conf-n|T|20.0|454.5|489.4|40.0|Clique em uma tecla para trocar. Valem os botões laterais do mouse, F1 a F24, e letra ou número com dois modificadores.
+audio-conf-n|T|20.0|519.5|112.0|20.0|Iniciar um ditado
+audio-conf-n|T|20.0|541.5|240.4|17.0|Fora de um ditado, só esta tecla é tratada.
+audio-conf-n|T|46.6|576.9|94.9|19.0|Ctrl + Mouse 4
+audio-conf-n|T|20.0|631.4|112.0|20.0|Pausar e retomar
+audio-conf-n|T|20.0|653.4|111.8|17.0|Durante um ditado.
+audio-conf-n|T|66.6|688.7|54.9|19.0|Mouse 4
+audio-conf-n|T|20.0|743.2|65.9|20.0|Confirmar
+audio-conf-n|T|20.0|765.2|245.7|17.0|Insere, copia ou envia, conforme o destino.
+audio-conf-n|T|44.0|790.1|394.6|17.0|Mouse 4 já é de Pausar e retomar. A tecla de antes continua valendo.
+audio-conf-n|T|34.4|825.4|119.2|19.0|Aperte a nova tecla
+audio-conf-n|T|184.0|824.8|47.1|19.0|Desistir
+audio-conf-n|T|20.0|879.9|56.7|20.0|Cancelar
+audio-conf-n|T|20.0|901.9|234.8|17.0|O último ditado ainda pode ser reaberto.
+audio-conf-n|T|84.1|937.2|19.9|19.0|Esc
+audio-conf-n|T|20.0|1004.8|85.6|20.0|Como iniciar
+audio-conf-n|T|52.0|1042.2|68.1|20.0|Um toque
+audio-conf-n|T|52.0|1063.8|354.7|17.0|Um toque começa. Outro toque pausa, com a tecla de pausar.
+audio-conf-n|T|52.0|1105.6|121.7|20.0|Segurar para falar
+audio-conf-n|T|52.0|1127.1|474.4|17.0|Grava enquanto a tecla estiver presa. Um toque de menos de 0,3 s não grava nada.
+audio-conf-n|T|52.0|1168.9|85.4|20.0|Toque duplo
+audio-conf-n|T|52.0|1190.4|481.3|35.8|Só com tecla do teclado. No botão do mouse, o primeiro toque já faria o navegador voltar de página.
+audio-conf-n|T|34.0|1261.0|148.8|19.0|Restaurar teclas padrão
+audio-conf-n|C|20.0|221.3|274.8|36.0|
+audio-conf-n|C|20.0|352.0|90.4|36.0|
+audio-conf-n|C|20.0|568.4|148.0|36.0|
+audio-conf-n|C|20.0|680.2|148.0|36.0|
+audio-conf-n|C|20.0|816.9|148.0|36.0|
+audio-conf-n|C|176.0|816.9|63.1|36.0|
+audio-conf-n|C|20.0|928.8|148.0|36.0|
+audio-conf-n|C|8.0|1030.2|544.0|63.3|
+audio-conf-n|C|8.0|1093.6|544.0|63.3|
+audio-conf-n|C|8.0|1156.9|544.0|82.2|
+audio-conf-n|C|20.0|1253.1|176.8|36.0|

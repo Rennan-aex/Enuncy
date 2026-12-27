@@ -1,4 +1,5 @@
 #pragma once
+#include "chord.hpp"
 #include "session.hpp"
 
 #include <array>
@@ -33,6 +34,8 @@ struct Settings {
     bool preview = true;
     Power power = Power::balanced;
     EngineFolder engine{}, reviewer{};
+    // O que a tecla de iniciar faz.
+    Starting starting = Starting::tap;
     bool operator==(const Settings&) const = default;
 };
 

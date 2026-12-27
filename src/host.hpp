@@ -18,6 +18,7 @@ namespace enuncy {
 struct Scene;
 class FolderCheck;
 // tray só guarda preferências e atalhos. test liga os auxiliares fictícios. local é o de uso, com a janela do editor.
+bool desk_reachable();
 enum class Mode { tray, test, local };
 struct Shell {
     const wchar_t* instance = L"Local\\Enuncy.Host";
@@ -27,6 +28,14 @@ struct Shell {
     // Presente só no modo local e no teste com microfone.
     SourceFactory source = {};
     SourceWarmth warm = {};
+    // Quanto o teste de nível pode durar.
+    std::chrono::milliseconds testing = std::chrono::seconds(10);
+    // A fonte de outro microfone, para a escolha valer sem reiniciar. Vazio mantém source.
+    std::function<SourceFactory(const std::string& microphone)> sources = {};
+    // Os microfones ligados, sem abrir nenhum. Roda em outra thread.
+    MicrophoneList microphones = {};
+    // Falso com a tela bloqueada ou em um pedido de administrador. Aí o soltar de uma tecla não chega aqui.
+    bool (*reachable)() = desk_reachable;
     // Prévia durante a fala, quando não há preferências. Falso deixa só a transcrição integral.
     bool preview = true;
     decltype(&GetForegroundWindow) foreground = GetForegroundWindow;

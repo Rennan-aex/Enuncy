@@ -14,6 +14,7 @@
 #include <shellscalingapi.h>
 #include <shobjidl.h>
 #include <windowsx.h>
+#include <wtsapi32.h>
 
 namespace enuncy {
 namespace {
@@ -30,8 +31,18 @@ constexpr UINT stored = WM_APP + 5;
 constexpr UINT checked = WM_APP + 6;
 // Um controle dos painéis. wParam é o PanelAct.
 constexpr UINT panel_request = WM_APP + 7;
+// O botão do mouse que segurava a gravação subiu. wParam é o VK_.
+constexpr UINT released = WM_APP + 8;
+// Uma combinação apertada enquanto a pessoa troca uma tecla. wParam é a tecla, e lParam, os modificadores.
+constexpr UINT chorded = WM_APP + 9;
+// Chegou a lista de microfones.
+constexpr UINT listed = WM_APP + 10;
 // O andamento da conferência nos painéis, e a folga devolvida depois de fechar.
 constexpr UINT_PTR progress_timer = 2, spare_timer = 3;
+// O desenho do teste de nível, e a conferência dos microfones com a página aberta.
+constexpr UINT_PTR level_timer = 4, list_timer = 5;
+// Só para perguntar ao Windows se outro programa já usa uma combinação.
+constexpr int probe_id = 9;
 // Tempo para a pessoa ver que vai enviar antes de a confirmação valer como envio.
 constexpr Id noticed = 200;
 
@@ -162,6 +173,27 @@ std::wstring tail(std::string_view text, std::size_t longest, bool breaks) {
     return L"…" + wide.substr(begin);
 }
 
+// A fonte em uso. A thread da captura lê, e a escolha da pessoa troca para a próxima abertura.
+struct Line {
+    std::mutex mutex;
+    SourceFactory factory;
+    void set(SourceFactory next) {
+        std::lock_guard lock(mutex);
+        factory = std::move(next);
+    }
+    SourceFactory get() {
+        std::lock_guard lock(mutex);
+        return factory;
+    }
+};
+// Pergunta os microfones ao Windows em outra thread, uma vez por vez. Ele pode demorar, e a janela não espera.
+struct Lister {
+    std::mutex mutex;
+    bool busy = false, again = false;
+    std::string chosen;
+    Microphones found;
+};
+
 struct Host {
     Shell shell;
     UINT taskbar;
@@ -208,6 +240,20 @@ struct Host {
     bool halted = false;
     // A última revisão não coube na memória.
     bool cramped = false;
+    std::shared_ptr<Line> line = std::make_shared<Line>();
+    std::shared_ptr<Lister> lister = std::make_shared<Lister>();
+    std::optional<Microphones> heard{};
+    LevelTest meter{shell.testing};
+    CaptureError trouble = CaptureError::none;
+    bool testing = false;
+    // Qual tecla a pessoa está trocando, e por que a última não serviu.
+    int capturing = -1;
+    std::wstring refused{};
+    // As teclas mudaram com um ditado aberto, e valem no próximo.
+    bool rebinding = false;
+    // As teclas de antes de restaurar as padrão, para desfazer.
+    struct Kept { std::array<std::string, 4> keys; Starting starting; };
+    std::optional<Kept> restored{};
     int spares = 0;
     Composer composer{};
     LookFile look{};
@@ -510,17 +556,144 @@ struct Host {
         if (insertion) insertion->tend(GetTickCount64());
     }
     void execute(Action action) { execute(action, focus()); }
-    void execute(Action action, Id focused) {
+    void execute(Action action, Id focused, bool key = false) {
         const auto dictating = [&] { return input.draft().phase == Phase::dictating; };
+        // Só uma fonte aberta por vez. O teste de nível dá lugar ao ditado.
+        if (action == Action::start || action == Action::pause) hush();
         // Um rascunho ainda vazio vale para o campo em que a pessoa começar a falar.
         const bool blank = !dictating() && (action == Action::start || input.pristine());
         // A confirmação pode criar o pedido na mesma hora.
         if (action == Action::confirm && destinations) plan();
-        input.execute(action, focused, GetTickCount64());
+        if (key) input.press(action, focused, GetTickCount64());
+        else input.execute(action, focused, GetTickCount64());
         if (blank && dictating()) follow(true);
     }
 
+    // Fecha o teste de nível, se houver um.
+    void hush() {
+        if (!testing) return;
+        testing = false;
+        trouble = CaptureError::none;
+        meter.stop();
+        KillTimer(icon.hWnd, level_timer);
+        push();
+    }
+    void test_level() {
+        const auto facts = audio_facts();
+        if (testing || facts.missing() || input.situation().active || input.busy() || !shell.source) return;
+        trouble = CaptureError::none;
+        testing = true;
+        meter.start(line->get());
+        SetTimer(icon.hWnd, level_timer, 30, nullptr);
+    }
+    void read_level() {
+        if (!testing) return;
+        const auto now = meter.view();
+        if (!now.running) {
+            hush();
+            trouble = now.error;
+            if (trouble == CaptureError::missing || trouble == CaptureError::lost) list_microphones();
+        } else if (panel) panel->level(now.peak > 0 ? std::clamp(1.f + 20.f * std::log10(now.peak) / 48.f, 0.f, 1.f) : 0.f);
+        push();
+    }
+    // Só enquanto a página está à vista. Nenhum microfone abre por causa disto.
+    bool listening() const { return panel && panel->window() && panel->page() == PanelPage::audio; }
+    void list_microphones() {
+        if (!shell.microphones) return;
+        std::lock_guard lock(lister->mutex);
+        lister->chosen = settings.microphone;
+        if (lister->busy) { lister->again = true; return; }
+        lister->busy = true;
+        try {
+            std::thread([state = lister, ask = shell.microphones, window = icon.hWnd] {
+                for (bool more = true; more;) {
+                    std::string chosen;
+                    { std::lock_guard lock(state->mutex); chosen = state->chosen; state->again = false; }
+                    Microphones found;
+                    try { found = ask(chosen); }
+                    catch (...) {}
+                    std::lock_guard lock(state->mutex);
+                    state->found = std::move(found);
+                    more = state->again;
+                    if (!more) state->busy = false;
+                }
+                PostMessageW(window, listed, 0, 0);
+            }).detach();
+        } catch (const std::system_error&) { lister->busy = false; }
+    }
+    // Vale da próxima abertura em diante. Uma gravação em curso continua no microfone dela.
+    void use_microphone(const std::string& chosen) {
+        if (unread || !shell.sources) return;
+        hush();
+        trouble = CaptureError::none;
+        if (settings.microphone != chosen) {
+            settings.microphone = chosen;
+            line->set(shell.sources(chosen));
+            telling = true;
+            persist();
+            list_microphones();
+        }
+        push();
+    }
+    // As teclas novas valem agora, ou quando o ditado aberto terminar.
+    void rebind() {
+        rebinding = input.situation().active;
+        if (!rebinding) configure(settings);
+    }
+    void stop_capturing() {
+        capturing = -1;
+        refused.clear();
+        push();
+    }
+    // A combinação que a pessoa apertou para uma das teclas.
+    void take_key(const Chord& chord) {
+        if (capturing < 0 || unread) return;
+        const auto which = static_cast<std::size_t>(capturing);
+        const auto name = write_chord(chord);
+        if (settings.shortcuts[which] == name) return stop_capturing();
+        auto why = objection(chord, which, settings.shortcuts, settings.starting);
+        // O Windows só diz que está ocupada para quem tenta registrar.
+        if (why.empty() && !chord.mouse() && !input.owns(chord)) {
+            if (shell.bind(icon.hWnd, probe_id, MOD_NOREPEAT | chord.mods, chord.key)) shell.release(icon.hWnd, probe_id);
+            else why = L"Outro programa já usa " + show_chord(chord) + L". A tecla de antes continua valendo.";
+        }
+        if (!why.empty()) {
+            refused = std::move(why);
+            return push();
+        }
+        settings.shortcuts[which] = name;
+        capturing = -1;
+        refused.clear();
+        telling = true;
+        persist();
+        rebind();
+        update_worker();
+    }
+    void set_keys(const Kept& next) {
+        capturing = -1;
+        refused.clear();
+        if (settings.shortcuts != next.keys || settings.starting != next.starting) {
+            settings.shortcuts = next.keys;
+            settings.starting = next.starting;
+            telling = true;
+            persist();
+        }
+        rebind();
+    }
+    // A tecla presa subiu, ou não dá mais para saber dela.
+    void watch_hold() {
+        const auto* chord = input.held();
+        if (!chord) return;
+        const bool up = !chord->mouse() && shell.hands.key(static_cast<int>(chord->key)) >= 0;
+        if (up || !shell.reachable()) input.let_go(GetTickCount64());
+    }
+
     void update_worker() {
+        if (rebinding && !input.situation().active && !input.delivering()) {
+            rebinding = false;
+            input.enable(icon.hWnd, settings);
+            if (sleeping) input.suspend();
+        }
         // Vale para o próximo ditado, não para o que está aberto.
         if (!input.situation().active) input.require_pause(settings.require_pause);
         const bool monitor = input.maintain(GetTickCount64());
@@ -529,7 +702,7 @@ struct Host {
         else if (input.reviewing()) cramped = false;
         follow();
         if (shell.engine && warned && warned != shell.engine->state()) announce();
-        const bool soon = input.busy() || (destinations && destinations->busy()) || (insertion && insertion->lending());
+        const bool soon = input.busy() || (destinations && destinations->busy()) || (insertion && insertion->lending()) || input.held();
         // Com um ditado aberto, o destino continua sendo conferido.
         const bool later = monitor || (destinations && input.situation().active);
         if (!soon && !later) KillTimer(icon.hWnd, 1);
@@ -567,6 +740,22 @@ struct Host {
         facts.locked = unread;
         facts.failed = failed || unkept;
         facts.dictating = input.situation().active;
+        facts.audio = audio_facts();
+        return facts;
+    }
+    AudioFacts audio_facts() const {
+        AudioFacts facts;
+        facts.known = heard.has_value();
+        if (heard) facts.microphones = *heard;
+        facts.chosen = settings.microphone;
+        facts.keys = settings.shortcuts;
+        facts.starting = settings.starting;
+        facts.capturing = capturing;
+        facts.refused = refused;
+        facts.clash = input.situation().conflict ? input.clash() : -1;
+        facts.testing = testing;
+        facts.left = testing ? meter.view().left : 0;
+        facts.trouble = trouble;
         return facts;
     }
     void push() {
@@ -579,13 +768,35 @@ struct Host {
         }
         if (reading) SetTimer(icon.hWnd, progress_timer, 100, nullptr);
         else KillTimer(icon.hWnd, progress_timer);
+        const bool looking = listening();
+        if (looking && !std::exchange(looked, looking)) {
+            list_microphones();
+            SetTimer(icon.hWnd, list_timer, 2000, nullptr);
+        } else if (!looking && std::exchange(looked, looking)) KillTimer(icon.hWnd, list_timer);
     }
+    bool looked = false;
     void open_panels(PanelPage page) {
         if (!editor || closing) return;
         if (!panel) {
             panel = std::make_unique<PanelWindow>(editor->kit());
             panel->ask = [window = icon.hWnd](PanelAct act) { PostMessageW(window, panel_request, static_cast<WPARAM>(act), 0); };
+            panel->pick = [this](const std::string& chosen) { use_microphone(chosen); };
+            // Depois de a janela terminar a mensagem dela.
+            panel->pressed = [window = icon.hWnd](const Chord& chord) { PostMessageW(window, chorded, chord.key, chord.mods); };
+            panel->turned = [this, window = icon.hWnd] {
+                hush();
+                capturing = -1;
+                refused.clear();
+                trouble = CaptureError::none;
+                PostMessageW(window, WM_TIMER, progress_timer, 0);
+            };
             panel->closed = [this] {
+                hush();
+                capturing = -1;
+                refused.clear();
+                trouble = CaptureError::none;
+                looked = false;
+                KillTimer(icon.hWnd, list_timer);
                 spares = 2;
                 SetTimer(icon.hWnd, spare_timer, 1000, nullptr);
             };
@@ -643,9 +854,10 @@ struct Host {
         }
         unread = false;
         const auto next = preferences->current();
-        const bool rebind = next.shortcuts != settings.shortcuts || next.suspended != settings.suspended;
+        const bool rebind = next.shortcuts != settings.shortcuts || next.starting != settings.starting || next.suspended != settings.suspended;
         if (shell.engine) shell.engine->choose(next.engine.path, next.engine.seal);
         if (shell.reviewer) shell.reviewer->choose(next.reviewer.path, next.reviewer.seal);
+        if (shell.sources && next.microphone != settings.microphone) line->set(shell.sources(next.microphone));
         settings = next;
         if (rebind) configure(next);
         input.use_preview(settings.preview);
@@ -706,6 +918,32 @@ struct Host {
             if (shell.reviewer) choose_folder(*shell.reviewer, settings.reviewer);
             break;
         case PanelAct::see_star: see_editor(); return;
+        case PanelAct::usual: use_microphone({}); break;
+        case PanelAct::test: test_level(); break;
+        case PanelAct::test_stop: hush(); break;
+        case PanelAct::key_start: case PanelAct::key_pause: case PanelAct::key_confirm: case PanelAct::key_cancel:
+            hush();
+            // Escolher de novo a mesma não apaga o motivo que está à vista.
+            if (const int which = static_cast<int>(act) - static_cast<int>(PanelAct::key_start); capturing != which) {
+                capturing = which;
+                refused.clear();
+            }
+            break;
+        case PanelAct::give_up: stop_capturing(); break;
+        case PanelAct::tap: case PanelAct::hold: case PanelAct::twice: {
+            const auto next = act == PanelAct::tap ? Starting::tap : act == PanelAct::hold ? Starting::hold : Starting::twice;
+            if (next != settings.starting && fit(settings.shortcuts, next)) set_keys({settings.shortcuts, next});
+            break;
+        }
+        case PanelAct::default_keys:
+            restored = Kept{settings.shortcuts, settings.starting};
+            set_keys({Settings{}.shortcuts, Settings{}.starting});
+            panel->toast(L"Teclas padrão de volta", PanelAct::undo_keys);
+            break;
+        case PanelAct::undo_keys:
+            if (const auto was = std::exchange(restored, std::nullopt)) set_keys(*was);
+            panel->untoast();
+            break;
         case PanelAct::save_again:
             if (startup_wanted) settings.startup = *startup_wanted;
             if (unkept) remember(editor->look());
@@ -756,6 +994,7 @@ struct Host {
     void manage(Command command, Id id, unsigned generation) {
         if (menu_open) return;
         if (command == Command::panels) return open_panels(PanelPage::review);
+        if (command == Command::microphones) return open_panels(PanelPage::audio);
         if (command == Command::reopen) {
             if (id != input.closed()) return;
             input.reopen();
@@ -783,6 +1022,7 @@ struct Host {
     }
     // Os botões da janela pedem as mesmas ações dos atalhos, com as mesmas regras.
     void obey(Command command, unsigned generation) {
+        if (command == Command::microphones) return open_panels(PanelPage::audio);
         if (generation != input.generation() || menu_open || !input.situation().active) return;
         if (command == Command::undo || command == Command::redo) {
             if (command == Command::undo ? input.undo() : input.redo()) update_worker();
@@ -836,6 +1076,7 @@ struct Host {
 
     void configure(const Settings& next) {
         settings = next;
+        rebinding = false;
         input.enable(icon.hWnd, settings);
         if (sleeping) input.suspend();
         update_worker();
@@ -975,12 +1216,20 @@ LRESULT CALLBACK mouse_event_proc(int code, WPARAM w, LPARAM l) {
         (w == WM_XBUTTONDOWN || w == WM_XBUTTONUP)) {
         const auto button = HIWORD(reinterpret_cast<MSLLHOOKSTRUCT*>(l)->mouseData);
         auto& host = *receiver;
+        // Segurando, soltar fecha o microfone. Outra descida sem a subida quer dizer que ela se perdeu.
+        const UINT key = button == XBUTTON1 ? VK_XBUTTON1 : VK_XBUTTON2;
+        const auto* hold = host.input.held();
+        // Uma troca do jeito de iniciar com a gravação aberta só vale no próximo ditado.
+        const bool holding = hold || host.settings.starting == Starting::hold;
+        const auto pressed = [](int vk) { return GetAsyncKeyState(vk) < 0; };
+        const auto action = host.input.mouse(button, (pressed(VK_CONTROL) ? MOD_CONTROL : 0u) | (pressed(VK_MENU) ? MOD_ALT : 0u) |
+            (pressed(VK_SHIFT) ? MOD_SHIFT : 0u) | (pressed(VK_LWIN) || pressed(VK_RWIN) ? MOD_WIN : 0u));
+        // A tecla de pausar resolve sozinha a subida perdida. Soltar antes faria o mesmo aperto retomar.
+        if (w == WM_XBUTTONUP ? holding : hold && hold->key == key && action != Action::pause) PostMessageW(host.icon.hWnd, released, key, 0);
         if ((button == XBUTTON1 || button == XBUTTON2) &&
             host.buttons.event(button, w == WM_XBUTTONDOWN, [&] {
-                if (host.menu_open) return false;
-                auto held = [](int key) { return GetAsyncKeyState(key) < 0; };
-                auto action = host.input.mouse(button, held(VK_CONTROL),
-                    held(VK_MENU) || held(VK_SHIFT) || held(VK_LWIN) || held(VK_RWIN));
+                // Trocando uma tecla, o botão vai para a janela dos painéis.
+                if (host.menu_open || host.capturing >= 0) return false;
                 if (!action) return false;
                 const auto token = static_cast<WPARAM>(host.input.generation()) << 8;
                 return PostMessageW(host.icon.hWnd, shortcut, token | static_cast<unsigned>(*action),
@@ -1006,8 +1255,49 @@ LRESULT CALLBACK dispatch(HWND window, UINT message, WPARAM w, LPARAM l) {
             if (message == WM_DRAWITEM && host->popup->draw(*reinterpret_cast<const DRAWITEMSTRUCT*>(l))) return TRUE;
             if (message == WM_MENUCHAR) if (const auto found = host->popup->letter(LOWORD(w), reinterpret_cast<HMENU>(l))) return *found;
         }
+        if (message == released) {
+            const auto now = GetTickCount64();
+            // O instante em que o botão subiu, e não o em que a mensagem foi atendida.
+            if (const auto* hold = host->input.held(); hold && hold->key == w) {
+                host->input.let_go(now - std::min<Id>(GetTickCount() - static_cast<DWORD>(GetMessageTime()), 5000));
+                host->update_worker();
+            }
+            return 0;
+        }
+        if (message == chorded) {
+            host->take_key({static_cast<UINT>(l), static_cast<UINT>(w)});
+            return 0;
+        }
+        if (message == listed) {
+            {
+                std::lock_guard lock(host->lister->mutex);
+                host->heard = host->lister->found;
+            }
+            host->push();
+            return 0;
+        }
+        if (message == WM_TIMER && w == level_timer) {
+            host->read_level();
+            return 0;
+        }
+        if (message == WM_TIMER && w == list_timer) {
+            if (host->listening() && !IsIconic(host->panel->window())) host->list_microphones();
+            return 0;
+        }
+        // Com a tela bloqueada, ninguém vê o microfone aberto por uma tecla presa.
+        if (message == WM_WTSSESSION_CHANGE && (w == WTS_SESSION_LOCK || w == WTS_CONSOLE_DISCONNECT || w == WTS_REMOTE_DISCONNECT)) {
+            host->hush();
+            host->input.let_go(GetTickCount64());
+            host->update_worker();
+            return 0;
+        }
         if (message == shortcut || message == WM_HOTKEY) {
             if (host->menu_open) return 0;
+            // Trocando uma tecla, nem as do Enuncy agem. Esc continua com o caminho de baixo.
+            if (message == WM_HOTKEY && host->capturing >= 0 && HIWORD(l) != VK_ESCAPE) {
+                host->take_key({LOWORD(l), HIWORD(l)});
+                return 0;
+            }
             const auto focus = host->shell.foreground();
             if (message == WM_HOTKEY && host->editor && host->input.summoned(w, l)) {
                 if (focus == host->editor->window()) host->editor->leave();
@@ -1026,7 +1316,7 @@ LRESULT CALLBACK dispatch(HWND window, UINT message, WPARAM w, LPARAM l) {
                 return 0;
             }
             if (action && host->allowed(*action)) {
-                host->execute(*action);
+                host->execute(*action, host->focus(), true);
                 host->update_worker();
                 host->explain_refusal();
             }
@@ -1070,6 +1360,7 @@ LRESULT CALLBACK dispatch(HWND window, UINT message, WPARAM w, LPARAM l) {
             return 0;
         }
         if (message == WM_TIMER && w == 1) {
+            host->watch_hold();
             // Sem indicador, uma retomada que espera a drenagem não abre a fonte.
             if (host->input.resuming() && !host->display()) host->input.stay();
             if (host->input.busy()) host->input.poll(host->focus());
@@ -1079,6 +1370,7 @@ LRESULT CALLBACK dispatch(HWND window, UINT message, WPARAM w, LPARAM l) {
         if (message == WM_POWERBROADCAST) {
             if (w == PBT_APMSUSPEND) {
                 host->sleeping = true;
+                host->hush();
                 host->input.suspend();
                 host->update_worker();
             } else if (w == PBT_APMRESUMEAUTOMATIC || w == PBT_APMRESUMESUSPEND) {
@@ -1142,6 +1434,7 @@ int serve(Host& host, HINSTANCE module) {
     }
     HHOOK hook{};
     HWINEVENTHOOK front{};
+    bool locked = false;
     if (icon.hIcon && host.install()) {
         if (host.local()) {
             host.look = LookFile(host.shell.look);
@@ -1152,6 +1445,7 @@ int serve(Host& host, HINSTANCE module) {
                 PostMessageW(window, request, static_cast<WPARAM>(command) | static_cast<WPARAM>(id) << 8, generation);
             };
             host.destinations = std::make_unique<Destinations>(host.shell.foreground, host.shell.aiming);
+            host.composer.picked = [&host] { return !host.settings.microphone.empty(); };
             host.composer.mode = [&host] { return host.settings.review; };
             host.composer.place = [&host](Id serial) { return host.aim(serial); };
             if (host.shell.engine) host.composer.engine = [&host] { return std::optional(host.lack()); };
@@ -1204,7 +1498,13 @@ int serve(Host& host, HINSTANCE module) {
             if (host.editor) host.apply_review();
             if (host.editor) host.input.use_commands({});
             if (host.editor && host.editor->look().voice) host.muted = host.listen();
-            if (host.shell.source) host.input.use_source(host.shell.source, {}, host.shell.warm);
+            if (host.shell.source) {
+                host.line->set(host.shell.source);
+                host.input.use_source([line = host.line]() -> std::unique_ptr<CaptureSource> {
+                    const auto open = line->get();
+                    return open ? open() : nullptr;
+                }, {}, host.shell.warm);
+            }
             host.input.use_preview(host.settings.preview);
             receiver = &host;
             if (host.editor) {
@@ -1212,6 +1512,7 @@ int serve(Host& host, HINSTANCE module) {
                 front = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, nullptr, front_event_proc, 0, 0, WINEVENT_OUTOFCONTEXT);
             }
             if (host.shell.mouse) hook = SetWindowsHookExW(WH_MOUSE_LL, mouse_event_proc, module, 0);
+            locked = WTSRegisterSessionNotification(window, NOTIFY_FOR_THIS_SESSION) != FALSE;
             if (host.shell.mouse && !hook) host.close(1);
             else host.configure(host.settings);
         }
@@ -1243,6 +1544,8 @@ int serve(Host& host, HINSTANCE module) {
         folder->watch({});
         folder->cancel();
     }
+    host.meter.stop();
+    if (locked) WTSUnRegisterSessionNotification(window);
     if (hook) UnhookWindowsHookEx(hook);
     if (front) UnhookWinEvent(front);
     host.input.disable();
@@ -1258,6 +1561,13 @@ int serve(Host& host, HINSTANCE module) {
     return host.result;
 }
 } // namespace
+
+// Falha quando a área à vista é outra, como a de bloqueio e a do pedido de administrador.
+bool desk_reachable() {
+    const auto desk = OpenInputDesktop(0, FALSE, DESKTOP_READOBJECTS);
+    if (desk) CloseDesktop(desk);
+    return desk != nullptr;
+}
 
 int run_host(Shell shell, Preferences* preferences) {
     HANDLE lock = CreateMutexW(nullptr, FALSE, shell.instance);
