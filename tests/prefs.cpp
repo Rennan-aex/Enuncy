@@ -568,6 +568,25 @@ bool crash() {
     // A sobra de um processo que caiu com o mesmo número dá lugar à gravação nova.
     write_bytes(folder->profile.directory / (L"settings.json." + std::to_wstring(GetCurrentProcessId()) + L".tmp"), "metade");
     CHECK(Preferences(folder->profile).save({}) && Preferences(folder->profile).current() == Settings{});
+    // Outro programa lendo o arquivo na hora da troca só atrasa a gravação. Se não solta, vale o arquivo antigo.
+    for (const DWORD busy_ms : {200, 3000}) {
+        static DWORD wait_ms;
+        wait_ms = busy_ms;
+        static std::jthread reader;
+        passing = [](const char* step) {
+            if (step != "registered"sv) return;
+            const auto held = CreateFileW(folder->file(Store::settings).c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+            reader = std::jthread([held] { Sleep(wait_ms); CloseHandle(held); });
+        };
+        const auto before = read_bytes(file);
+        Preferences store(folder->profile);
+        auto next = store.current();
+        next.idle_seconds = static_cast<int>(busy_ms);
+        const bool kept = store.save(next);
+        passing = nullptr;
+        reader.join();
+        CHECK(kept == (busy_ms == 200) && (kept ? Preferences(folder->profile).current() == next : read_bytes(file) == before) && folder->names().size() == 1);
+    }
     for (const auto* name : {L"settings.json", L"settings.v2.json", L"editor.json", L"profiles.json", L"commands.json", L"editor.json.12.tmp", L"settings.12.tmp"}) CHECK(recognize(name));
     for (const auto* name : {L"", L"settings", L"settings.json.bak", L"settings.json..tmp", L"settings.json.x.tmp", L"settings..tmp", L"meusettings.json", L"notas.txt"}) CHECK(!recognize(name));
     CHECK(local_files().size() == 5 && local_file({}, Store::look).empty());
