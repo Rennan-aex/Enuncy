@@ -258,6 +258,8 @@ int messages() {
 
 // O texto validado não depende da saída do motor.
 int release() {
+    // Aqui vale o prazo do produto.
+    release_ms = 3000;
     Signals signals;
     use(L"linger");
     const auto audio = sound(true);

@@ -10,12 +10,16 @@ namespace enuncy {
 extern std::wstring fixture;
 void observe(HANDLE process);
 void before_payload();
+// Mutável só nos testes. Quem não mede este prazo dá folga a um computador lento.
+Id release_ms = 3000;
 #endif
 namespace {
 using namespace ipc;
 
+#ifndef WORKER_TEST
 // Prazo do recibo e da saída, contado depois de o host guardar o resultado.
 constexpr Id release_ms = 3000;
+#endif
 // Envio de uma janela e espera pela interrupção na pausa. Depois disso, outro processo assume.
 constexpr Id preview_grace_ms = 1000;
 // Um motor mais lento que isto não serve para prévia.
