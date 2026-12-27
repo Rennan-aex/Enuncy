@@ -431,6 +431,8 @@ bool applied() {
         CHECK(panes::press(L"Tentar de novo") && until([] { return !panes::says(unsaved); }) && until([] { return !kept().require_pause; }) && app.close());
     }
     // Uma conferência longa mostra o andamento e para a pedido. Os arquivos são grandes só no nome.
+    // Sem conteúdo no disco. A conferência é cancelada no meio, e precisa durar mais do que a janela leva para abrir.
+    constexpr auto huge = 16ll << 30;
     const auto large = folder->root / L"grande";
     fs::create_directories(large / L"cuda");
     fs::copy_file(folder->root / L"motor" / L"modelo.bin", large / L"modelo.bin");
@@ -439,11 +441,11 @@ bool applied() {
         const auto one = CreateFileW((large / L"cuda" / name).c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);
         DWORD ignored = 0;
         FILE_END_OF_FILE_INFO end{};
-        end.EndOfFile.QuadPart = 4ll << 30;
+        end.EndOfFile.QuadPart = huge;
         CHECK(DeviceIoControl(one, FSCTL_SET_SPARSE, nullptr, 0, nullptr, 0, &ignored, nullptr) && SetFileInformationByHandle(one, FileEndOfFileInfo, &end, sizeof end));
         CloseHandle(one);
     }
-    SetEnvironmentVariableW(L"ENUNCY_FAKE_BYTES", std::to_wstring(4ll << 30).c_str());
+    SetEnvironmentVariableW(L"ENUNCY_FAKE_BYTES", std::to_wstring(huge).c_str());
     write_bytes(file, with({{"engine", json(large)}}));
     Opened app;
     CHECK(resting() && panel(general) && until([] { return panes::says(L"Conferindo os arquivos, "); }));

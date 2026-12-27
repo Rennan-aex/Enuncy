@@ -2,6 +2,7 @@
 // A área de transferência também é própria do teste. A da pessoa nunca é lida nem alterada.
 #include "clipboard.hpp"
 #include "desk.hpp"
+#include "patient.hpp"
 
 #include <atomic>
 #include <functional>
@@ -591,7 +592,7 @@ int peek(HWND window, bool hear) {
         ComPtr<IUIAutomation> automation;
         ComPtr<IUIAutomationElement> root, at;
         ComPtr<IUIAutomationTreeWalker> walker;
-        if (FAILED(CoCreateInstance(CLSID_CUIAutomation8, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&automation))) ||
+        if (FAILED(CoCreateInstance(CLSID_CUIAutomation8, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&automation))) || FAILED(patient(automation.Get())) ||
             FAILED(automation->ElementFromHandle(window, &root)) || FAILED(automation->get_RawViewWalker(&walker))) return 1;
         walker->GetFirstChildElement(root.Get(), &at);
         for (BOOL focus = FALSE; at;) {
@@ -661,7 +662,7 @@ int overhear(HWND window) {
         ComPtr<IUIAutomation5> newer;
         ComPtr<IUIAutomationElement> root;
         Listener own;
-        if (FAILED(CoCreateInstance(CLSID_CUIAutomation8, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&automation))) || FAILED(automation.As(&newer)) ||
+        if (FAILED(CoCreateInstance(CLSID_CUIAutomation8, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&automation))) || FAILED(patient(automation.Get())) || FAILED(automation.As(&newer)) ||
             FAILED(automation->ElementFromHandle(window, &root)) || FAILED(newer->AddNotificationEventHandler(root.Get(), TreeScope_Subtree, nullptr, &own))) return 2;
         SetEvent(ready);
         WaitForSingleObject(end, 12000);
