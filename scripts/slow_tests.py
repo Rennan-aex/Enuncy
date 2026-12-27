@@ -1,0 +1,84 @@
+"""Procura testes que só passam em um computador rápido.
+
+Copia o código para out/build/slow, põe paradas curtas nos pontos em que o CI costuma demorar, compila em Release e roda
+os testes uma vez com cada parada. Um teste que cai aqui depende do tempo e pode falhar no CI. O código do projeto não muda.
+
+Use no terminal x64 do Visual Studio, na raiz: python scripts/slow_tests.py [argumentos do ctest, como -L "^F5$"]
+"""
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+COPY = ROOT / "out/build/slow"
+HEADER = """#pragma once
+#include <chrono>
+#include <cstdlib>
+#include <thread>
+#pragma warning(disable : 4996)
+inline void slow(const char* point) {
+    if (const char* ms = std::getenv(point)) std::this_thread::sleep_for(std::chrono::milliseconds(std::atoi(ms)));
+}
+"""
+# Ponto, milissegundos, arquivo, trecho de referência e o que entra no lugar dele.
+POINTS = [
+    ("SLOW_OPEN", 300, "tests/fake_source.hpp", "        ++device_.opens;", '        slow("SLOW_OPEN"); ++device_.opens;'),
+    ("SLOW_CLOSE", 300, "tests/fake_source.hpp", "        open_ = false;\n        ++device_.closes;",
+     '        slow("SLOW_CLOSE"); open_ = false;\n        ++device_.closes;'),
+    ("SLOW_COUNT", 300, "src/worker.cpp", "        observe(process.value);", '        slow("SLOW_COUNT"); observe(process.value);'),
+    ("SLOW_START", 300, "src/helper.cpp", "int main() {", 'int main() {\n    slow("SLOW_START");'),
+    ("SLOW_EXIT", 300, "src/helper.cpp", '    slow("SLOW_START");',
+     '    slow("SLOW_START"); struct Exit { ~Exit() { slow("SLOW_EXIT"); } } leaving;'),
+    ("SLOW_TITLE", 60, "tests/opened.hpp", "    if (window) editor = window;", '    if (window) editor = window;\n    slow("SLOW_TITLE");'),
+]
+# Os que não abrem microfone falso, auxiliar nem janela do programa inteiro. Uma parada não muda nada neles.
+UNTOUCHED = "^(changes|document|delivery|insertion|targets|destination|shortcuts|settings|audio_converter|audio_queue|measure|setup|session|core|window)_|_parity$"
+
+
+def copy_tree():
+    source = COPY / "src"
+    listed = subprocess.run(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"], cwd=ROOT, check=True, capture_output=True)
+    names = {name for name in listed.stdout.decode("utf-8").split("\0") if name and (ROOT / name).is_file()}
+    if source.exists():
+        shutil.rmtree(source)
+    for name in names:
+        (source / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / name, source / name)
+    (source / "src/slow.hpp").write_text(HEADER, encoding="utf-8")
+    for point, _, name, old, new in POINTS:
+        path = source / name
+        text = path.read_text(encoding="utf-8")
+        if text.count(old) != 1:
+            raise SystemExit(f"{point}: o trecho mudou em {name}. Atualize scripts/slow_tests.py.")
+        text = text.replace(old, new)
+        if '#include "slow.hpp"' not in text:
+            # Antes do primeiro include, mas depois de um eventual #pragma once.
+            text = re.sub(r"(?m)^#include", '#include "slow.hpp"\n#include', text, count=1)
+        path.write_text(text, encoding="utf-8")
+    return source
+
+
+def main():
+    source, build = copy_tree(), COPY / "build"
+    subprocess.run(["cmake", "--preset", "win-x64-release", "-B", str(build)], cwd=source, check=True, stdout=subprocess.DEVNULL)
+    subprocess.run(["cmake", "--build", str(build)], cwd=source, check=True, stdout=subprocess.DEVNULL)
+    chosen = sys.argv[1:] or ["-E", UNTOUCHED]
+    failed = False
+    for point, ms, *_ in POINTS:
+        done = subprocess.run(["ctest", "--parallel", "4", "--output-on-failure", "--no-tests=error", *chosen], cwd=build,
+                              env=os.environ | {point: str(ms)}, capture_output=True)
+        text = done.stdout.decode("utf-8", "replace")
+        (COPY / f"{point}.log").write_text(text, encoding="utf-8")
+        failed |= done.returncode != 0
+        print(f"{point} {ms} ms:", (re.findall(r".*tests passed.*", text) or ["sem resultado"])[0], flush=True)
+        for line in re.findall(r"Test +#\d+: (\S+) .*\*\*\*", text):
+            print("   ", line)
+    print("Registros em", COPY)
+    return failed
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -475,7 +475,7 @@ int overlap() {
     CHECK(rig.wait(L"Processando"));
     CHECK(rig.speak(Action::pause, 210) && rig.status(L"Gravando") && rig.device.opens == 2);
     // O segundo auxiliar espera. A prévia deste trecho começa depois dele.
-    CHECK(launches() == 1 && input.draft().original.empty() && !input.preview().active());
+    CHECK(until([] { return launches() == 1; }) && input.draft().original.empty() && !input.preview().active());
     ResetEvent(rig.signals.loaded);
     rig.signals.release();
     CHECK(until([&] { input.poll(42); return launches() == 2; }));
@@ -487,11 +487,11 @@ int overlap() {
         until([&] { input.poll(42); return !input.preview().text().empty(); }, 1000);
     }
     CHECK(!input.preview().text().empty() && until([&] { input.poll(42); return rig.device.drained(); }));
-    CHECK(rig.status(L"Gravando") && launches() == 2 && Rig::at(input.draft().original, 20) == 0);
+    CHECK(rig.status(L"Gravando") && until([] { return launches() == 2; }) && Rig::at(input.draft().original, 20) == 0);
     const auto first = input.draft().original;
     rig.press(Action::pause);
     CHECK(input.preview().text().empty() && rig.settle(L"Pausa") && rig.ordered(20, packets));
-    CHECK(input.draft().original.starts_with(first) && launches() == 2);
+    CHECK(input.draft().original.starts_with(first) && until([] { return launches() == 2; }));
 
     // Pausar de novo antes do primeiro final. O segundo parte sem auxiliar preparado.
     rig.signals.hold();
@@ -499,9 +499,9 @@ int overlap() {
     rig.press(Action::pause);
     CHECK(rig.wait(L"Processando") && rig.speak(Action::pause, 50));
     rig.press(Action::pause);
-    CHECK(rig.wait(L"Processando") && launches() == 3);
+    CHECK(rig.wait(L"Processando") && until([] { return launches() == 3; }));
     rig.signals.release();
-    CHECK(rig.settle(L"Pausa") && launches() == 4);
+    CHECK(rig.settle(L"Pausa") && until([] { return launches() == 4; }));
     const auto& text = input.draft().original;
     CHECK(Rig::at(text, 40) != std::string::npos && Rig::at(text, 40) < Rig::at(text, 50));
     CHECK(!input.confirmations() && rig.clean());
@@ -675,7 +675,7 @@ int limit() {
         rig.press(Action::pause);
         CHECK(!input.resuming() && rig.wait(L"Processando — aguarde para retomar"));
         rig.press(Action::pause);
-        CHECK(rig.device.attempts == 3 && launches() == 1);
+        CHECK(rig.device.attempts == 3 && until([] { return launches() == 1; }));
         rig.signals.release();
         CHECK(rig.settle(L"Pausa") && rig.speak(Action::pause, 50));
         rig.press(Action::confirm);

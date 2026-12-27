@@ -93,7 +93,8 @@ bool until(Check check) {
 
 // Só a geração vigente do mapa aceita a mensagem interna de atalho.
 void press(unsigned action) {
-    for (WPARAM generation = 0; generation < 32; ++generation)
+    // Do maior para o menor: a ação aceita avança a situação, e na ordem contrária o pedido seguinte também valeria.
+    for (WPARAM generation = 32; generation-- > 0;)
         PostMessageW(tray, WM_APP + 2, generation << 8 | action, 42);
 }
 

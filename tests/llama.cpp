@@ -195,6 +195,8 @@ int truncated() {
 int cancel() {
     const Folder folder;
     const Event load(L"load"), stopped(L"stopped"), token(L"token"), freed(L"freed");
+    // Aqui importa que o auxiliar saia sozinho. Um computador lento passa dos 200 ms do produto.
+    goodbye_ms = 5000;
     for (const bool loading : {true, false}) {
         use(loading ? L"slow_load" : L"slow");
         std::stop_source stop;
@@ -209,6 +211,7 @@ int cancel() {
         // Parou por conta própria. Quem é encerrado à força não chega a avisar.
         CHECK(!last_code() && (loading ? stopped.seen(0) : freed.seen(0)));
     }
+    goodbye_ms = 200;
     // Um motor que não termina cai no prazo.
     use(L"slow");
     const auto result = once(folder, std::string(300, 'a'), {}, 600);
@@ -219,6 +222,7 @@ int cancel() {
 // Um processo para várias revisões, sem resto da anterior. Uma falha troca de processo.
 int resident() {
     const Folder folder;
+    goodbye_ms = 5000;
     use(L"");
     Reviewer reviewer;
     CHECK(reviewer.run(task, "primeiro", {}, 8000, folder.helper()).text == "primeiro");

@@ -1299,6 +1299,8 @@ LRESULT CALLBACK dispatch(HWND window, UINT message, WPARAM w, LPARAM l) {
                 return 0;
             }
             const auto focus = host->shell.foreground();
+            // A ação vale para a janela em que a tecla chegou, mesmo que a pessoa troque de janela enquanto o Enuncy responde.
+            const Id where = host->focus();
             if (message == WM_HOTKEY && host->editor && host->input.summoned(w, l)) {
                 if (focus == host->editor->window()) host->editor->leave();
                 else host->editor->enter();
@@ -1316,7 +1318,7 @@ LRESULT CALLBACK dispatch(HWND window, UINT message, WPARAM w, LPARAM l) {
                 return 0;
             }
             if (action && host->allowed(*action)) {
-                host->execute(*action, host->focus(), true);
+                host->execute(*action, where, true);
                 host->update_worker();
                 host->explain_refusal();
             }

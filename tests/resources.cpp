@@ -8,6 +8,7 @@ using namespace enuncy;
 
 namespace enuncy {
 std::wstring fixture;
+extern Id goodbye_ms;
 HANDLE observed{};
 void observe(HANDLE child) {
     if (observed) CloseHandle(observed);
@@ -103,6 +104,8 @@ Id sample(const char* phase, HANDLE process, std::optional<Id>* video = nullptr)
 }
 
 int cycle(bool real) {
+    // Aqui importa que o revisor saia sozinho. Um computador lento passa dos 200 ms do produto.
+    if (!real) goodbye_ms = 5000;
     auto host = GetCurrentProcess();
     std::optional<Id> gpu_base, gpu_after;
     auto base = sample("base", host, &gpu_base);
