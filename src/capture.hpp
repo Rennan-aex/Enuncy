@@ -37,6 +37,22 @@ using SourceFactory = std::function<std::unique_ptr<CaptureSource>()>;
 // Roda uma vez na thread de captura, antes do primeiro ditado e sem abrir a fonte.
 using SourceWarmth = std::function<void()>;
 
+// Um aparelho de entrada, com o identificador do Windows.
+struct InputDevice {
+    std::string id;
+    std::wstring name;
+    bool operator==(const InputDevice&) const = default;
+};
+struct Microphones {
+    std::vector<InputDevice> list;
+    // O nome do padrão do Windows. Vazio se não há nenhum.
+    std::wstring usual;
+    // O nome do escolhido, mesmo desligado. Vazio se o Windows não o conhece mais.
+    std::wstring chosen;
+    bool operator==(const Microphones&) const = default;
+};
+using MicrophoneList = std::function<Microphones(const std::string& chosen)>;
+
 enum class CaptureState { idle, opening, recording, stopping, done, failed };
 
 struct CaptureView {
@@ -112,5 +128,36 @@ private:
     std::shared_ptr<Run> run_;
     Audio audio_;
     CaptureView view_;
+};
+
+// O teste de nível. Abre a fonte, olha cada pacote e guarda só o maior valor dele. Nenhuma amostra fica em lugar nenhum.
+// A própria thread fecha no prazo, mesmo que a janela trave.
+class LevelTest {
+public:
+    explicit LevelTest(std::chrono::milliseconds longest = std::chrono::seconds(10)) : longest_(longest) {}
+    ~LevelTest() { stop(); }
+    LevelTest(const LevelTest&) = delete;
+    LevelTest& operator=(const LevelTest&) = delete;
+
+    void start(SourceFactory factory);
+    // Pede o fechamento e espera um pouco por ele, para um ditado não encontrar a fonte aberta. Falso se ela ainda não fechou.
+    bool stop();
+    struct View {
+        // Da ordem de abrir até o fechamento.
+        bool running = false;
+        bool open = false;
+        // Maior módulo do último pacote, de 0 a 1.
+        float peak = 0;
+        // Segundos que faltam, arredondados para cima.
+        int left = 0;
+        CaptureError error = CaptureError::none;
+    };
+    View view() const;
+
+private:
+    struct Run;
+    static void listen(Run& run, const SourceFactory& factory, std::chrono::milliseconds longest);
+    std::chrono::milliseconds longest_;
+    std::shared_ptr<Run> run_;
 };
 } // namespace enuncy

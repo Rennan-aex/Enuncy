@@ -13,6 +13,10 @@ enum class Action : unsigned { start, pause, confirm, cancel };
 // Trechos na fila de transcrição antes de recusar outra retomada. Com o que está em gravação,
 // limita o áudio dos rascunhos a quatro vezes dez minutos. O último ditado encerrado pode guardar outro tanto.
 constexpr std::size_t piece_limit = 3;
+// Segurar por menos que isto foi um toque, e não uma fala.
+constexpr Id shortest_hold = 300;
+// Intervalo máximo entre os dois toques rápidos, igual ao do Windows de fábrica.
+constexpr Id double_tap = 500;
 
 struct Keys {
     decltype(&RegisterHotKey) bind = RegisterHotKey;
@@ -24,6 +28,8 @@ struct Situation {
     // Há um ditado aberto, mesmo com os atalhos suspensos pelo Windows.
     bool active = false, conflict = false;
     bool opening = false, stopping = false, limited = false, silent = false;
+    // A tecla de iniciar está presa, e soltar pausa.
+    bool holding = false;
     // Por que a última revisão não veio.
     Failure waived = Failure::none;
     CaptureError capture = CaptureError::none;
@@ -225,9 +231,20 @@ public:
     void poll(Id focus);
     void enable(HWND window, const Settings& settings);
     void disable();
-    std::optional<Action> mouse(unsigned button, bool ctrl, bool other) const;
+    std::optional<Action> mouse(unsigned button, bool ctrl, bool other) const { return other ? std::nullopt : mouse(button, ctrl ? MOD_CONTROL : 0u); }
+    // Só um botão lateral escolhido, com exatamente os modificadores escolhidos.
+    std::optional<Action> mouse(unsigned button, UINT mods) const;
     std::optional<Action> keyboard(WPARAM id, LPARAM key) const;
     void execute(Action action, Id focus, Id now);
+    // O mesmo comando vindo de uma tecla, que segue o jeito de iniciar escolhido.
+    void press(Action action, Id focus, Id now);
+    // A tecla que começou a gravar, enquanto está presa. O microfone fecha ao soltar, em qualquer janela.
+    const Chord* held() const { return held_ ? &held_->chord : nullptr; }
+    void let_go(Id now);
+    // Alguma das quatro já está registrada aqui, e não em outro programa.
+    // Qual das quatro o Windows recusou por estar com outro programa. Só vale com conflict.
+    int clash() const { return clash_; }
+    bool owns(const Chord& chord) const { return std::ranges::find(registered_, chord) != registered_.end(); }
     const wchar_t* status() const;
     Situation situation() const;
     // Entrega uma vez o texto da última confirmação, para a janela se despedir dele.
@@ -353,7 +370,13 @@ private:
     std::optional<Order> ordered_;
     bool chosen_ = false, ordered_chosen_ = false;
     std::optional<Conclusion> conclusion_;
-    std::array<UINT, 4> registered_{};
+    std::array<Chord, 4> registered_{};
+    // fresh diz que o ditado nasceu desta vez que a tecla foi presa. toggled, que foi a de pausar, e um toque nela só retoma.
+    struct Hold { Chord chord; Id since; bool fresh; bool toggled = false; };
+    std::optional<Hold> held_;
+    // O primeiro de dois toques.
+    std::optional<Id> tapped_;
+    int clash_ = -1;
     unsigned generation_ = 0, confirmations_ = 0;
     std::string confirmed_;
     bool enabled_ = false, active_ = false, conflict_ = false;

@@ -18,6 +18,8 @@ namespace fs = std::filesystem;
 
 constexpr DWORD settings_limit = 16 * 1024;
 constexpr View review_names[]{"\"direct\"", "\"rules\"", "\"model\""};
+// Ausente no arquivo de quem usa um toque, para as versões anteriores continuarem lendo.
+constexpr View starting_names[]{"\"tap\"", "\"hold\"", "\"double\""};
 constexpr View power_names[]{"\"economy\"", "\"balanced\"", "\"performance\"", "\"custom\""};
 
 std::optional<std::wstring> unpacked(View bytes);
@@ -35,13 +37,7 @@ bool valid(const Settings& s) {
     if (s.microphone.size() > 256 || std::ranges::any_of(s.microphone, [](char c) { return c < ' ' || c > '~' || c == '"' || c == '\\'; })) return false;
     if (!valid(s.engine) || !valid(s.reviewer)) return false;
     if (s.idle_seconds < -1 || s.idle_seconds > 86400) return false;
-    constexpr View keys[]{"Mouse4", "Mouse5", "Esc", "Ctrl+Mouse4", "Ctrl+Mouse5",
-                          "F8", "F9", "F10", "F11", "F12"};
-    for (const auto& key : s.shortcuts) {
-        if (std::ranges::find(keys, key) == std::end(keys) ||
-            std::ranges::count(s.shortcuts, key) != 1) return false;
-    }
-    return true;
+    return fit(s.shortcuts, s.starting);
 }
 
 // Flat JSON subset. Keep quotes on tokens to distinguish strings from literals.
@@ -146,7 +142,8 @@ std::optional<Decoded> decode(View input) {
     if (!boolean(fields, "suspended", s.suspended)) return {};
     if (fields["version"] == "1" && fields.size() == 2) return Decoded{s, 1};
     const bool older = fields["version"] == "2";
-    if ((!older && fields["version"] != "3") || fields.size() != (older ? 9u : 17u) ||
+    const bool chosen = !older && fields.contains("starting");
+    if ((!older && fields["version"] != "3") || fields.size() != (older ? 9u : 17u) + chosen ||
         !boolean(fields, "startup", s.startup) || !boolean(fields, "requirePause", s.require_pause)) return {};
 
     if (!integer(fields["idleSeconds"], s.idle_seconds)) return {};
@@ -169,6 +166,11 @@ std::optional<Decoded> decode(View input) {
         s.microphone = *microphone;
         s.review = static_cast<Reviewing>(review - review_names);
         s.power = static_cast<Power>(power - power_names);
+        if (chosen) {
+            const auto starting = std::ranges::find(starting_names, fields["starting"]);
+            if (starting == std::end(starting_names)) return {};
+            s.starting = static_cast<Starting>(starting - starting_names);
+        }
     }
     if (!valid(s)) return {};
     return Decoded{s, older ? 2 : 3};
@@ -178,11 +180,12 @@ std::string encode(const Settings& s) {
     return std::format(
         R"({{"version":3,"start":"{}","pause":"{}","confirm":"{}","cancel":"{}",)"
         R"("suspended":{},"requirePause":{},"idleSeconds":{},"startup":{},)"
-        R"("microphone":"{}","review":{},"preview":{},"power":{},"engine":"{}","engineSeal":"{}","reviewer":"{}","reviewerSeal":"{}"}})" "\n",
+        R"("microphone":"{}","review":{},"preview":{},"power":{},"engine":"{}","engineSeal":"{}","reviewer":"{}","reviewerSeal":"{}"{}}})" "\n",
         s.shortcuts[0], s.shortcuts[1], s.shortcuts[2], s.shortcuts[3],
         s.suspended, s.require_pause, s.idle_seconds, s.startup,
         s.microphone, review_names[static_cast<int>(s.review)], s.preview, power_names[static_cast<int>(s.power)],
-        escaped(s.engine.path), s.engine.seal, escaped(s.reviewer.path), s.reviewer.seal);
+        escaped(s.engine.path), s.engine.seal, escaped(s.reviewer.path), s.reviewer.seal,
+        s.starting == Starting::tap ? "" : std::format(R"(,"starting":{})", starting_names[static_cast<int>(s.starting)]));
 }
 
 bool read_file(const fs::path& path, std::optional<std::string>& bytes, DWORD limit = 4096) {

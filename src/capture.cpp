@@ -1,7 +1,9 @@
 #include "capture.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
+#include <cstring>
 #include <stop_token>
 #include <thread>
 
@@ -270,5 +272,112 @@ void Capture::record(Run& run, const SourceFactory& factory) {
 
     std::lock_guard lock(run.mutex);
     run.error = error;
+}
+
+struct LevelTest::Run {
+    std::stop_source stop;
+    std::mutex mutex;
+    std::condition_variable ended;
+    bool finished = false;
+    std::atomic<bool> open = false;
+    std::atomic<float> peak = 0;
+    std::atomic<CaptureError> error = CaptureError::none;
+    // Conta do primeiro instante com a fonte aberta.
+    std::atomic<Clock::time_point> until = Clock::time_point{};
+};
+
+namespace {
+float loudest(const AudioPacket& packet, SampleEncoding encoding) {
+    if (packet.silent) return 0;
+    float peak = 0;
+    if (encoding == SampleEncoding::pcm16) {
+        for (std::size_t at = 0; at + 2 <= packet.data.size(); at += 2) {
+            std::int16_t value;
+            std::memcpy(&value, packet.data.data() + at, 2);
+            peak = (std::max)(peak, std::abs(value / 32768.f));
+        }
+    } else for (std::size_t at = 0; at + 4 <= packet.data.size(); at += 4) {
+        float value;
+        std::memcpy(&value, packet.data.data() + at, 4);
+        if (std::isfinite(value)) peak = (std::max)(peak, std::abs(value));
+    }
+    return (std::min)(peak, 1.f);
+}
+} // namespace
+
+void LevelTest::listen(Run& run, const SourceFactory& factory, std::chrono::milliseconds longest) {
+    const auto source = factory ? factory() : nullptr;
+    SourceFormat format{};
+    if (const auto error = source ? source->open(format) : CaptureError::failed; error != CaptureError::none) {
+        run.error = error;
+        return;
+    }
+    const auto begun = Clock::now();
+    run.until = begun + longest;
+    run.open = true;
+    auto heard = begun;
+    try {
+        while (!run.stop.stop_requested() && Clock::now() < begun + longest) {
+            const auto reading = source->read();
+            if (reading.error != CaptureError::none) {
+                run.error = reading.error;
+                break;
+            }
+            // Sem pacote por um tempo, o nível volta a zero.
+            if (reading.packet) {
+                run.peak = loudest(*reading.packet, format.encoding);
+                heard = Clock::now();
+            } else if (Clock::now() - heard > std::chrono::milliseconds(200)) run.peak = 0;
+        }
+    } catch (...) {
+        run.error = CaptureError::failed;
+    }
+    source->close();
+    run.peak = 0;
+    run.open = false;
+}
+
+void LevelTest::start(SourceFactory factory) {
+    if (!stop()) return;
+    auto run = std::make_shared<Run>();
+    run_ = run;
+    try {
+        std::thread([run, factory = std::move(factory), longest = longest_] {
+            try { listen(*run, factory, longest); }
+            catch (...) { run->error = CaptureError::failed; }
+            std::lock_guard lock(run->mutex);
+            run->finished = true;
+            run->ended.notify_all();
+        }).detach();
+    } catch (const std::exception&) {
+        run->error = CaptureError::failed;
+        run->finished = true;
+    }
+}
+
+bool LevelTest::stop() {
+    if (!run_) return true;
+    run_->stop.request_stop();
+    std::unique_lock lock(run_->mutex);
+    // Uma leitura espera até 20 ms. Mais que isto é um driver travado, que não pode segurar a janela.
+    if (!run_->ended.wait_for(lock, std::chrono::milliseconds(500), [&] { return run_->finished; })) return false;
+    lock.unlock();
+    run_.reset();
+    return true;
+}
+
+LevelTest::View LevelTest::view() const {
+    if (!run_) return {};
+    View view;
+    {
+        std::lock_guard lock(run_->mutex);
+        view.running = !run_->finished;
+    }
+    view.open = run_->open;
+    view.peak = run_->peak;
+    view.error = run_->error;
+    const auto left = view.open ? run_->until.load() - Clock::now() : Clock::duration(longest_);
+    view.left = static_cast<int>(std::clamp<long long>(std::chrono::ceil<std::chrono::seconds>(left).count(), 0, 999));
+    return view;
 }
 } // namespace enuncy

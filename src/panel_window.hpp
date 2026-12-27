@@ -1,6 +1,8 @@
 #pragma once
 // Janela dos painéis, no visual aprovado em F1 e provado em F2. Mostra os fatos que recebe e pede as ações ao host.
 // Cada página é uma lista de blocos. Uma página nova só acrescenta blocos.
+#include "capture.hpp"
+#include "chord.hpp"
 #include "surface.hpp"
 
 #include <functional>
@@ -10,8 +12,8 @@
 
 namespace enuncy {
 // Só as páginas que já existem.
-enum class PanelPage { general, review };
-constexpr int panel_pages = 2;
+enum class PanelPage { general, review, audio };
+constexpr int panel_pages = 3;
 const wchar_t* page_name(PanelPage page);
 
 // O que a pessoa pede. É também o número do controle, o mesmo para o clique, o teclado e o leitor de tela.
@@ -20,7 +22,12 @@ enum class PanelAct : unsigned { none, direct, rules, model, startup, suspend, p
     // Mostra a janela do editor, e religa a revisão que a estrela suspendeu.
     see_star, resume_review,
     // A pasta de settings.json, ler o arquivo de novo e tentar guardar outra vez.
-    open_folder, read_again, save_again };
+    open_folder, read_again, save_again,
+    // Áudio e atalhos. Voltar ao microfone padrão do Windows, e abrir e fechar o teste de nível.
+    usual, test, test_stop,
+    // Trocar uma das quatro teclas, na ordem de Action, e desistir.
+    key_start, key_pause, key_confirm, key_cancel, give_up,
+    tap, hold, twice, default_keys, undo_keys };
 
 // Uma pasta de motor, como a pessoa precisa saber dela.
 struct FolderFacts {
@@ -31,6 +38,26 @@ struct FolderFacts {
     // Hora da conferência feita nesta execução, já escrita.
     std::wstring when{};
     bool operator==(const FolderFacts&) const = default;
+};
+struct AudioFacts {
+    // Falso até o Windows responder quais microfones existem.
+    bool known = false;
+    Microphones microphones{};
+    // Vazio segue o padrão do Windows.
+    std::string chosen{};
+    std::array<std::string, 4> keys{Settings{}.shortcuts};
+    Starting starting = Starting::tap;
+    // Qual das quatro teclas a pessoa está trocando, e por que a última que ela apertou não serviu.
+    int capturing = -1;
+    std::wstring refused{};
+    // Qual das quatro está com outro programa, e por isso os atalhos não funcionam.
+    int clash = -1;
+    // O teste de nível, com os segundos que faltam, ou por que ele não abriu.
+    bool testing = false;
+    int left = 0;
+    CaptureError trouble = CaptureError::none;
+    bool missing() const { return known && !chosen.empty() && std::ranges::find(microphones.list, chosen, &InputDevice::id) == microphones.list.end(); }
+    bool operator==(const AudioFacts&) const = default;
 };
 struct PanelFacts {
     bool startup = false, suspended = false, preview = true, require_pause = false;
@@ -44,15 +71,18 @@ struct PanelFacts {
     bool visible = true;
     // settings.json não foi entendido, a última gravação falhou, ou há um ditado aberto.
     bool locked = false, failed = false, dictating = false;
+    AudioFacts audio{};
     bool operator==(const PanelFacts&) const = default;
 };
 
 struct PanelButton {
     PanelAct act = PanelAct::none;
     std::wstring text{};
-    enum class Look { normal, primary, link } look = Look::normal;
+    enum class Look { normal, primary, link, key, live } look = Look::normal;
     Glyph glyph = Glyph::none;
     bool enabled = true;
+    // Para o leitor de tela, quando text não basta.
+    std::wstring name{};
     bool operator==(const PanelButton&) const = default;
 };
 struct PanelBlock {
@@ -73,6 +103,13 @@ struct PanelBlock {
     bool swapped = false, bare = false;
     // Ícone do aviso do topo.
     Glyph glyph = Glyph::none;
+    // O que a lista de microfones mostra fechada.
+    std::wstring select{};
+    // Em janela estreita, o controle passa para baixo do texto.
+    bool folding = false;
+    // O nível do microfone entre o texto e os botões, e o aviso depois deles.
+    bool level = false, after = false;
+    bool enabled = true;
     bool operator==(const PanelBlock&) const = default;
 };
 // O conteúdo de uma página. Não depende da janela.
@@ -92,7 +129,7 @@ public:
         std::optional<Palette> colors{};
         SIZE size{960, 680};
     };
-    enum class Kind { none, tabs, tab, heading, text, pages, choice, group, radio, toggle, button, progress };
+    enum class Kind { none, tabs, tab, heading, text, pages, choice, group, radio, toggle, button, progress, image };
     struct Node {
         int id = 0;
         Kind kind = Kind::none;
@@ -102,6 +139,8 @@ public:
         std::wstring name{}, help{};
         bool on = false, enabled = true;
         int parent = 0;
+        // O que está escrito, quando o nome diz mais.
+        std::wstring shown{};
         PanelButton::Look look = PanelButton::Look::normal;
         Glyph glyph = Glyph::none;
         unsigned percent = 0;
@@ -110,7 +149,7 @@ public:
     };
     // Cada texto desenhado: o espaço que pedia e o que recebeu.
     struct Said { std::wstring text; Box box; float width, height; bool wrapped, flow; };
-    enum : int { nothing = 0, tabs = 100, title, pages, group, engine_progress, reviewer_progress, tab0 = 200, choice0 = 300, text0 = 1000 };
+    enum : int { nothing = 0, tabs = 100, title, pages, group, engine_progress, reviewer_progress, microphone, level_meter, tab0 = 200, choice0 = 300, text0 = 1000 };
 
     explicit PanelWindow(Kit& kit) : kit_(kit), surface_(kit) {}
     ~PanelWindow() { close(); }
@@ -120,6 +159,12 @@ public:
     std::function<void(PanelAct)> ask;
     // A janela fechou, por qualquer caminho.
     std::function<void()> closed;
+    // A pessoa escolheu um microfone. Vazio é o padrão do Windows.
+    std::function<void(const std::string&)> pick;
+    // A combinação apertada enquanto uma tecla é trocada.
+    std::function<void(const Chord&)> pressed;
+    // A pessoa foi para outra página.
+    std::function<void()> turned;
 
     // Aberta, traz a mesma janela para a frente, na página pedida.
     bool open(PanelPage page, const PanelFacts& facts, Theme theme, const Options& options);
@@ -133,6 +178,11 @@ public:
     // O vermelho passa pelo fio e "Guardado" aparece.
     void saved();
     void tell(const std::wstring& text);
+    // Um aviso no pé da janela, por sete segundos, com Desfazer.
+    void toast(const std::wstring& text, PanelAct undo);
+    void untoast();
+    // O nível do teste, de 0 a 1. Só muda o desenho.
+    void level(float value);
     // Um segundo depois de fechar, devolve a folga que o driver e a memória do processo guardam para o próximo desenho.
     static void spare(Kit& kit);
 
@@ -177,7 +227,9 @@ private:
     void paint(ID2D1DeviceContext* target);
     void paint_page(Pen& pen, bool inside);
     void paint_node(Pen& pen, const Node& node);
-    void paint_pages(Pen& pen);
+    void paint_select(Pen& pen, int id, const std::wstring& text);
+    void paint_toast(Pen& pen);
+    void paint_level(Pen& pen, const Box& box);
     void paint_menu(Pen& pen);
     enum Style : unsigned { plain = 0, right = 1, centered = 2, wrapped = 4, flowing = 8 };
     void write(Pen& pen, const std::wstring& text, const Box& box, Type type, COLORREF color, unsigned style = plain, float opacity = 1, Range strong = {});
@@ -186,7 +238,12 @@ private:
     const Node* node(int id) const;
     std::wstring name(int id) const;
     std::vector<int> children(int parent) const;
+    // As opções da lista aberta, ou de outra.
+    struct Item { std::wstring text, value; bool on = false; };
+    std::vector<Item> items(int list) const;
+    void choose(int index);
     Box choice_box(int index) const;
+    bool capture(UINT message, WPARAM key, LPARAM detail);
     int hit(float x, float y) const;
     std::vector<int> stops() const;
     void step(bool back);
@@ -195,7 +252,8 @@ private:
     void reveal(const Box& box);
     void go(int page);
     void drift(float y);
-    void unfold();
+    void unfold(int list);
+    float button_width(const PanelButton& button) const;
     void fold();
     void point(int index);
     void act(int id);
@@ -228,6 +286,8 @@ private:
     int page_ = 0, at_ = tabs;
     bool keyed_ = false;
     int open_ = nothing, pick_ = 0;
+    // A primeira opção à vista em uma lista longa.
+    int roll_ = 0;
     int over_ = nothing, pressed_ = nothing, caption_ = 0;
     std::optional<float> grab_;
 
@@ -235,6 +295,15 @@ private:
     int switched_id_ = nothing;
     double saved_ = -1e9, switched_ = -1e9, paged_ = -1e9, unfolded_ = -1e9;
     float mark_from_ = 0;
+    struct Toast { std::wstring text; PanelAct undo; };
+    std::optional<Toast> toast_;
+    Box toast_box_{};
+    float level_ = 0, swing_ = 0;
+    // Trocando uma tecla: os modificadores já apertados, e a tecla que chegou.
+    UINT mods_ = 0;
+    WPARAM last_down_ = 0;
+    // O botão da tecla que está sendo trocada, para o foco voltar a ele.
+    int left_key_ = nothing;
     std::vector<Said>* said_ = nullptr;
 };
 } // namespace enuncy

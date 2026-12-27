@@ -1,4 +1,5 @@
 // Janela dos painéis, menu da bandeja e ícone de F4. Tudo em uma área de trabalho própria, com pasta e registro do teste.
+#include "aside.hpp"
 #include "clipboard.hpp"
 #include "opened.hpp"
 #include "panel_window.hpp"
@@ -47,9 +48,23 @@ PanelFacts facts_of(const std::string& scene) {
     facts.locked = has("-lock");
     facts.failed = has("-fail");
     facts.dictating = has("-live");
+    auto& audio = facts.audio;
+    audio.known = true;
+    audio.microphones = {{{"usb", L"Microfone USB de mesa"}, {"note", L"Microfone embutido"}}, L"Fone Bluetooth", {}};
+    if (has("-nomic")) {
+        audio.chosen = "usb";
+        audio.microphones.chosen = L"Microfone USB de mesa";
+        audio.microphones.list.erase(audio.microphones.list.begin());
+    }
+    if (has("-test")) audio.testing = true, audio.left = 10;
+    if (has("-cap") || has("-ocup")) audio.capturing = 0;
+    if (has("-ocup")) audio.refused = L"Outro programa já usa Ctrl + Shift + M. A tecla de antes continua valendo.";
+    if (has("-conf")) audio.capturing = 2, audio.refused = objection({0, VK_XBUTTON1}, 2, audio.keys, audio.starting);
+    if (has("-hold")) audio.starting = Starting::hold;
+    if (has("-dup")) audio.keys[0] = "F8", audio.starting = Starting::twice;
     return facts;
 }
-PanelPage page_of(const std::string& scene) { return scene.starts_with("geral") ? PanelPage::general : PanelPage::review; }
+PanelPage page_of(const std::string& scene) { return scene.starts_with("geral") ? PanelPage::general : scene.starts_with("audio") ? PanelPage::audio : PanelPage::review; }
 struct Measure { char kind; float x, y, w, h; std::wstring text; };
 std::map<std::string, std::vector<Measure>> prototype(const wchar_t* path) {
     std::map<std::string, std::vector<Measure>> scenes;
@@ -84,7 +99,7 @@ bool pages(const wchar_t* path) {
     Kit kit;
     CHECK(kit.create());
     const auto scenes = prototype(path);
-    CHECK(scenes.size() == 16);
+    CHECK(scenes.size() == 28);
     // Sem a fonte do protótipo, como em um Windows Server, os textos têm outra largura. As frases e a ordem continuam conferidas.
     const bool same_font = has_font(L"Segoe UI Variable Text");
     {
@@ -127,10 +142,10 @@ bool pages(const wchar_t* path) {
             said.erase(found);
         }
         // Nada a mais, fora do título da janela e dos nomes das páginas.
-        for (const auto& s : said) if (s.text != L"Enuncy" && s.text != general && s.text != speaking) { wrong({'T', 0, 0, 0, 0, s.text}, L"frase a mais", s.box); same = false; }
+        for (const auto& s : said) if (s.text != L"Enuncy" && s.text != general && s.text != speaking && s.text != sounds) { wrong({'T', 0, 0, 0, 0, s.text}, L"frase a mais", s.box); same = false; }
         std::vector<Box> made;
         for (const auto& n : panel.nodes()) {
-            if (n.kind == PanelWindow::Kind::radio || n.kind == PanelWindow::Kind::toggle || n.kind == PanelWindow::Kind::button || n.kind == PanelWindow::Kind::progress) made.push_back(panel.view(n.id));
+            if (n.kind == PanelWindow::Kind::radio || n.kind == PanelWindow::Kind::toggle || n.kind == PanelWindow::Kind::button || n.kind == PanelWindow::Kind::progress || n.kind == PanelWindow::Kind::image || (n.kind == PanelWindow::Kind::pages && n.flow)) made.push_back(panel.view(n.id));
         }
         CHECK(made.size() == controls.size());
         const auto order = [](const auto& a, const auto& b) { return std::abs(a.y - b.y) > 4 ? a.y < b.y : a.x < b.x; };
@@ -147,7 +162,7 @@ bool pages(const wchar_t* path) {
         CHECK(near_to(pixel(image, frame.w - 14, frame.h - 4), dark ? RGB(0x14, 0x15, 0x17) : RGB(255, 255, 255)));
         CHECK(near_to(pixel(image, 300, 4), dark ? RGB(0x1a, 0x1c, 0x1f) : RGB(0xf5, 0xf6, 0xf8)));
         const auto live = (dark ? dark_palette() : light_palette()).live;
-        CHECK(thin || (near_to(pixel(image, 100, frame.h - 4), dark ? RGB(0x1a, 0x1c, 0x1f) : RGB(0xf5, 0xf6, 0xf8)) && near_to(pixel(image, 29, page_of(scene) == PanelPage::general ? 67.f : 105.f), live)));
+        CHECK(thin || (near_to(pixel(image, 100, frame.h - 4), dark ? RGB(0x1a, 0x1c, 0x1f) : RGB(0xf5, 0xf6, 0xf8)) && near_to(pixel(image, 29, 67.f + 38 * static_cast<float>(page_of(scene))), live)));
     }
     CHECK(good);
     // Nada é cortado em outra escala, em janela estreita ou em alto contraste.
@@ -165,7 +180,7 @@ bool pages(const wchar_t* path) {
         }
         for (const auto& n : panel.nodes()) for (const auto& m : panel.nodes()) {
             using K = PanelWindow::Kind;
-            const auto act = [](K k) { return k == K::button || k == K::toggle || k == K::radio; };
+            const auto act = [](K k) { return k == K::button || k == K::toggle || k == K::radio || k == K::pages; };
             if (&n == &m || !act(n.kind) || !act(m.kind)) continue;
             const auto a = panel.view(n.id), b = panel.view(m.id);
             CHECK(a.x + a.w <= b.x + .5f || b.x + b.w <= a.x + .5f || a.y + a.h <= b.y + .5f || b.y + b.h <= a.y + .5f);
@@ -280,7 +295,7 @@ struct Place {
     }
 };
 
-// Abre, passa pelas duas páginas, lê tudo como um leitor de tela e fecha, pelos dois caminhos. Nada do ditado pode mudar.
+// Abre, passa pelas páginas, lê tudo como um leitor de tela e fecha, pelos dois caminhos. Nada do ditado pode mudar.
 bool tour() {
     const auto file = folder->file(Store::settings);
     const int opens = device.opens, attempts = device.attempts;
@@ -294,7 +309,7 @@ bool tour() {
     for (const bool key : {false, true}) {
         CHECK(panel(general));
         facing = panes::window();
-        CHECK(panel(speaking) && !panes::all().empty() && panel(general) && panel(speaking));
+        CHECK(panel(speaking) && !panes::all().empty() && panel(general) && panel(sounds) && panel(speaking));
         // Tempo para algo dar errado por trás.
         Sleep(120);
         if (key) type(VK_ESCAPE);
@@ -720,7 +735,7 @@ bool access() {
     // Uma janela comum do Windows, com barra de título, que o Narrador lê com as setas.
     CHECK((GetWindowLongPtrW(window, GWL_STYLE) & WS_CAPTION) == WS_CAPTION && !(GetWindowLongPtrW(window, GWL_EXSTYLE) & (WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW)));
     const auto focused = [] { for (const auto& it : panes::all()) if (it.focused) return it.name; return std::wstring{}; };
-    for (const auto* page : {general, speaking}) {
+    for (const auto* page : {general, speaking, sounds}) {
         CHECK(panel(page));
         std::set<std::wstring> wanted, reached;
         std::size_t options = 0;
@@ -746,7 +761,7 @@ bool access() {
         for (int i = 0; i < 24 && focused() != name; ++i) { const auto before = focused(); type(VK_TAB); if (!until([&] { return focused() != before; })) return false; }
         return focused() == name;
     };
-    CHECK(reach(speaking));
+    CHECK(panel(speaking) && reach(speaking));
     type(VK_UP);
     CHECK(until([] { return panes::on(general); }) && focused() == general);
     type(VK_DOWN);
@@ -776,35 +791,6 @@ bool access() {
 }
 #include "panes_live.hpp"
 } // namespace
-
-// Abre este mesmo teste em uma área de trabalho própria. Nada aparece na tela em uso, nem se ele for encerrado no meio.
-int aside(const std::wstring& arguments) {
-    const auto name = L"Enuncy.F4." + std::to_wstring(GetCurrentProcessId());
-    const auto desktop = CreateDesktopW(name.c_str(), nullptr, nullptr, 0, GENERIC_ALL, nullptr);
-    if (!desktop) return 3;
-    wchar_t path[32768]{}, station[128]{};
-    GetModuleFileNameW(nullptr, path, 32768);
-    GetUserObjectInformationW(GetProcessWindowStation(), UOI_NAME, station, sizeof(station), nullptr);
-    auto line = L"\"" + std::wstring(path) + L"\" run " + arguments, where = std::wstring(station) + L"\\" + name;
-    STARTUPINFOW start{sizeof(start)};
-    start.lpDesktop = where.data();
-    PROCESS_INFORMATION info{};
-    const auto job = CreateJobObjectW(nullptr, nullptr);
-    JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
-    limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
-    SetInformationJobObject(job, JobObjectExtendedLimitInformation, &limits, sizeof(limits));
-    if (!CreateProcessW(nullptr, line.data(), nullptr, nullptr, TRUE, CREATE_SUSPENDED, nullptr, nullptr, &start, &info)) return 3;
-    AssignProcessToJobObject(job, info.hProcess);
-    ResumeThread(info.hThread);
-    WaitForSingleObject(info.hProcess, INFINITE);
-    DWORD code = 3;
-    GetExitCodeProcess(info.hProcess, &code);
-    CloseHandle(info.hThread);
-    CloseHandle(info.hProcess);
-    CloseHandle(job);
-    CloseDesktop(desktop);
-    return static_cast<int>(code);
-}
 
 int wmain(int argc, wchar_t** argv) {
     setvbuf(stdout, nullptr, _IONBF, 0);

@@ -465,6 +465,7 @@ Scene Composer::compose(Shortcuts& input) {
         scene.mood = now.opening ? Mood::opening : now.stopping ? Mood::transcribing : Mood::recording;
         scene.hint = now.opening ? L"Espere \"Gravando\" para falar" : now.stopping ? L"Seu texto já aparece aqui" :
             now.retained || now.silent || now.failure != Failure::none ? L"Confira o trecho anterior ao pausar" :
+            now.holding && !now.stopping ? std::wstring(L"Solte a tecla para pausar") :
             scene.act == Act::send ? scene.keys[1] + L" insere e envia" : scene.keys[0] + L" pausa. " + scene.keys[1] + (scene.act == Act::copy ? L" copia" : L" insere");
         if (scene.mood != Mood::recording) scene.level = 0;
     } else if (now.retained || now.capture != CaptureError::none || now.failure != Failure::none || now.silent) {
@@ -473,6 +474,9 @@ Scene Composer::compose(Shortcuts& input) {
         if (now.retained) scene.card = retained_card(now);
         else if (now.capture != CaptureError::none) {
             scene.card = source_card(now.capture, kept_text);
+            // Nunca troca sozinho. A troca é um botão dos painéis.
+            if (now.capture == CaptureError::missing && picked && picked())
+                scene.card = Card{L"O microfone escolhido sumiu", sentence(L"O Enuncy não troca sozinho. Conecte-o de novo ou use o padrão do Windows.", kept_text), L"Escolher microfone", Command::microphones};
             if (now.capture == CaptureError::engine && engine) if (const auto why = engine()) {
                 scene.card->title = why->title;
                 scene.card->body = sentence(why->body, kept_text);

@@ -43,7 +43,7 @@ void before_payload() {}
 namespace fs = std::filesystem;
 using Kind = Request::Kind;
 constexpr UINT toggle = 1, startup = 3;
-constexpr auto pausing = L"Exigir pausa para confirmar", glimpse = L"Mostrar prévia", starting_up = L"Iniciar com o Windows", speaking = L"Transcrição e revisão", unsaved = L"Não deu para guardar";
+constexpr auto pausing = L"Exigir pausa para confirmar", glimpse = L"Mostrar prévia", starting_up = L"Iniciar com o Windows", speaking = L"Transcrição e revisão", sounds = L"Áudio e atalhos", unsaved = L"Não deu para guardar";
 #ifdef REAL_ENGINES
 constexpr auto speech_exe = L"enuncy_whisper.exe", review_exe = L"enuncy_llama.exe";
 #else
@@ -175,6 +175,10 @@ inline std::wstring tooltip;
 inline std::vector<BYTE> badge_bits;
 inline int badge_size = 0;
 inline std::map<int, UINT> bound;
+// Os mesmos registros com os modificadores, e as combinações que já são de outro programa.
+using Combo = enuncy::Chord;
+inline std::map<int, Combo> chords;
+inline std::vector<Combo> busy;
 inline std::vector<std::string> microphones;
 inline Scene scene() {
     std::lock_guard lock(text_mutex);
@@ -227,14 +231,19 @@ inline BOOL WINAPI indicate(HWND window, LPCWSTR text) {
     }
     return SetWindowTextW(window, text);
 }
-inline BOOL WINAPI bind_key(HWND, int id, UINT, UINT key) {
+inline BOOL WINAPI bind_key(HWND, int id, UINT mods, UINT key) {
     std::lock_guard lock(text_mutex);
+    const Combo chord{mods & ~static_cast<UINT>(MOD_NOREPEAT), key};
+    // O Windows também recusa a que o próprio programa já registrou.
+    if (std::ranges::find(busy, chord) != busy.end() || std::ranges::any_of(chords, [&](const auto& one) { return one.second == chord; })) return FALSE;
     bound[id] = key;
+    chords[id] = chord;
     return TRUE;
 }
 inline BOOL WINAPI release_key(HWND, int id) {
     std::lock_guard lock(text_mutex);
     bound.erase(id);
+    chords.erase(id);
     return TRUE;
 }
 inline Memory roomy{8192, 8192};
@@ -245,17 +254,36 @@ inline std::wstring copied;
 inline bool copy_aside(HWND, std::wstring_view text) { copied = text; return true; }
 inline std::optional<std::wstring> paste_aside(HWND) { return copied; }
 inline UINT WINAPI type_aside(UINT, LPINPUT, int) { return 0; }
-inline SHORT WINAPI key_aside(int) { return 0; }
+// A tecla que a pessoa está segurando, e a tela ao alcance dela.
+inline std::atomic<int> down_key = 0;
+inline std::atomic<bool> unlocked = true;
+inline SHORT WINAPI key_aside(int key) { return down_key && key == down_key ? SHORT(-32768) : SHORT(0); }
 inline std::atomic<HWND> raised = nullptr;
 inline BOOL WINAPI raise_aside(HWND window) { raised = window; facing = window; return FALSE; }
 // A pasta que a pessoa escolheria na janela do Windows. Vazia, ela desistiu.
 inline fs::path picked;
 inline std::atomic<int> picks = 0, browsed = 0;
 
-inline const Machine machine{[](const std::string& microphone) {
+// Os microfones que o Windows mostraria. O escolhido só tem nome se já foi conectado alguma vez.
+inline std::mutex plugs;
+inline Microphones plugged;
+inline std::atomic<int> looks = 0;
+// Quais microfones foram abertos, na ordem.
+inline std::vector<std::string> opened_as;
+inline Microphones look(const std::string& chosen) {
+    ++looks;
+    std::lock_guard lock(plugs);
+    auto now = plugged;
+    if (chosen.empty()) now.chosen.clear();
+    return now;
+}
+inline const Machine machine{[](const std::string& microphone) -> SourceFactory {
     microphones.push_back(microphone);
-    return device.factory();
-}, {}, speech_exe, review_exe};
+    return [microphone] {
+        { std::lock_guard lock(plugs); opened_as.push_back(microphone); }
+        return device.factory()();
+    };
+}, {}, look, speech_exe, review_exe};
 
 // Última mudança na montagem antes de abrir.
 inline std::function<void(Shell&)> adjust;
@@ -273,6 +301,7 @@ public:
         shell_.bind = bind_key;
         shell_.release = release_key;
         shell_.mouse = false;
+        shell_.reachable = [] { return unlocked.load(); };
         shell_.memory = plenty;
         shell_.aiming = {5000, 300, 20000, 0, 100};
         shell_.hands = {nullptr, raise_aside, key_aside, type_aside, copy_aside, paste_aside};
@@ -285,6 +314,8 @@ public:
         {
             std::lock_guard lock(text_mutex);
             balloons.clear();
+            bound.clear();
+            chords.clear();
             last.clear();
             staged = {};
         }
@@ -372,7 +403,9 @@ inline Shown look_at_menu() {
 
 enum { start, pause, confirm, cancel };
 inline void press(unsigned action) {
-    for (WPARAM generation = 0; generation < 64; ++generation) PostMessageW(tray, WM_APP + 2, generation << 8 | action, reinterpret_cast<LPARAM>(facing.load()));
+    // Em volta da situação à vista, que passa de 64 depois de muitos ditados na mesma abertura.
+    const WPARAM now = scene().generation, first = now > 32 ? now - 32 : 0;
+    for (WPARAM generation = first; generation < first + 64; ++generation) PostMessageW(tray, WM_APP + 2, generation << 8 | action, reinterpret_cast<LPARAM>(facing.load()));
 }
 inline bool resting() { return until([] { return shows(L"| Repouso |"); }); }
 inline bool dictate(unsigned action = start) {

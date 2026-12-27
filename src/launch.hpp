@@ -19,6 +19,7 @@ struct Machine {
     // Recebe o identificador guardado do microfone. Vazio segue o padrão do Windows.
     std::function<SourceFactory(const std::string& microphone)> source;
     SourceWarmth warm;
+    MicrophoneList microphones;
     const wchar_t* speech = L"enuncy_whisper.exe";
     const wchar_t* review = L"enuncy_llama.exe";
 };

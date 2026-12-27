@@ -4,6 +4,7 @@
 #include <ks.h>
 #include <ksmedia.h>
 #include <mmdeviceapi.h>
+#include <functiondiscoverykeys_devpkey.h>
 #include <wrl/client.h>
 
 #include <cstring>
@@ -94,6 +95,9 @@ private:
         result = CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, IID_PPV_ARGS(&devices));
         // Um dispositivo escolhido assim não acompanha mudanças do padrão.
         if (SUCCEEDED(result)) result = microphone_.empty() ? devices->GetDefaultAudioEndpoint(eCapture, eConsole, &device) : devices->GetDevice(microphone_.c_str(), &device);
+        // Desligado, ele ainda existe para o Windows, e abrir daria o erro de quem some no meio da fala.
+        if (DWORD state = 0; SUCCEEDED(result) && !microphone_.empty() && SUCCEEDED(result = device->GetState(&state)) && state != DEVICE_STATE_ACTIVE)
+            result = HRESULT_FROM_WIN32(ERROR_NOT_FOUND);
         if (SUCCEEDED(result)) result = device->Activate(__uuidof(IAudioClient), CLSCTX_ALL, nullptr,
                                                          reinterpret_cast<void**>(client_.GetAddressOf()));
         WAVEFORMATEX* mix = nullptr;
@@ -185,6 +189,47 @@ CaptureError capture_error(HRESULT result) {
 }
 
 std::unique_ptr<CaptureSource> wasapi_source(const std::wstring& microphone) { return std::make_unique<WasapiSource>(microphone); }
+
+namespace {
+std::wstring name_of(IMMDevice* device) {
+    ComPtr<IPropertyStore> store;
+    PROPVARIANT value;
+    PropVariantInit(&value);
+    std::wstring name;
+    if (SUCCEEDED(device->OpenPropertyStore(STGM_READ, &store)) && SUCCEEDED(store->GetValue(PKEY_Device_FriendlyName, &value)) &&
+        value.vt == VT_LPWSTR && value.pwszVal) name = value.pwszVal;
+    PropVariantClear(&value);
+    return name;
+}
+} // namespace
+
+Microphones wasapi_microphones(const std::string& chosen) {
+    Microphones found;
+    const auto started = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    {
+        ComPtr<IMMDeviceEnumerator> devices;
+        ComPtr<IMMDeviceCollection> all;
+        ComPtr<IMMDevice> device;
+        UINT count = 0;
+        if (SUCCEEDED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, IID_PPV_ARGS(&devices))) &&
+            SUCCEEDED(devices->EnumAudioEndpoints(eCapture, DEVICE_STATE_ACTIVE, &all)) && SUCCEEDED(all->GetCount(&count))) {
+            for (UINT i = 0; i < count; ++i) {
+                LPWSTR id = nullptr;
+                if (FAILED(all->Item(i, &device)) || FAILED(device->GetId(&id))) continue;
+                // O identificador só tem letras, números, chaves e pontos.
+                const std::wstring wide(id);
+                CoTaskMemFree(id);
+                std::string plain;
+                for (const auto c : wide) plain += c < 128 ? static_cast<char>(c) : '?';
+                found.list.push_back({std::move(plain), name_of(device.Get())});
+            }
+            if (SUCCEEDED(devices->GetDefaultAudioEndpoint(eCapture, eConsole, &device))) found.usual = name_of(device.Get());
+            if (!chosen.empty() && SUCCEEDED(devices->GetDevice(std::wstring(chosen.begin(), chosen.end()).c_str(), &device))) found.chosen = name_of(device.Get());
+        }
+    }
+    if (SUCCEEDED(started)) CoUninitialize();
+    return found;
+}
 
 void wasapi_warm() {
     if (FAILED(CoInitializeEx(nullptr, COINIT_MULTITHREADED))) return;
