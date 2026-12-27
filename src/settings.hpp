@@ -130,6 +130,8 @@ public:
     const Settings& current() const { return settings_; }
     bool writable() const { return writable_; }
     bool save(const Settings& next);
+    // Lê o arquivo de novo, depois que a pessoa mexeu nele. Falso se ele ainda não foi entendido.
+    bool reload();
 
 private:
     Profile profile_;

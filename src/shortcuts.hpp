@@ -4,6 +4,7 @@
 #include "resources.hpp"
 #include "settings.hpp"
 #include "host.hpp"
+#include <algorithm>
 #include <string_view>
 #include <utility>
 
@@ -84,6 +85,12 @@ public:
     void wake();
     void unload() { resources_.request(); }
     bool maintain(Id now);
+    // Deixa a fala pronta para o próximo ditado, sem abrir o microfone. Falso durante uma gravação ou sem motor aceito.
+    bool load();
+    bool loadable() const { return external_ && preload_ && !sleeping_ && !busy() && session_.current().phase != Phase::dictating; }
+    bool loaded() { return resources_.loaded(); }
+    // Verdadeiro uma vez quando o que foi pedido não coube ou não abriu.
+    bool take_load_failure() { return resources_.take_failed(); }
     // Troca os quadros fictícios por uma fonte real ou de teste.
     void use_source(SourceFactory factory, CaptureLimits limits = {}, SourceWarmth warm = {}) {
         capture_ = std::make_unique<Capture>(std::move(factory), limits, std::move(warm));
@@ -113,6 +120,12 @@ public:
     }
     // Liga ou dispensa o revisor com o programa aberto. Dispensado, a revisão em curso para, o texto direto fica e o auxiliar sai.
     void use_review(bool enabled);
+    // Um revisor trabalha agora em algum rascunho.
+    bool reviewing() const {
+        return std::any_of(session_.drafts().begin(), session_.drafts().end(), [](const auto& d) { return d.second.task && d.second.task->engine == Engine::review; });
+    }
+    // Se confirmar exige pausa. Vale na hora, sem mexer no ditado aberto.
+    void require_pause(bool required) { settings_.require_pause = required; session_.require_pause(required); }
     // Prévia durante a fala, com o auxiliar preparado. Vale a partir do próximo trecho.
     void use_preview(bool enabled) { previews_ = enabled; }
     // Só para exibição. Vazia fora da gravação e nunca entra no rascunho.
@@ -177,6 +190,8 @@ public:
     void open_draft(Id draft);
     // Apaga o texto e o áudio, sem volta.
     void drop_draft(Id draft);
+    // Um rascunho novo e vazio, para escrever ou falar depois. Não abre o microfone.
+    bool open_blank(Id focus);
     // Mostra os rascunhos guardados, sem abrir o microfone.
     bool open_drafts();
     // Zero se não houver ditado encerrado guardado.

@@ -38,9 +38,19 @@ constexpr const char* paths[]{
     "M4 10v4M8 7v10M12 4v16M16 8v8M20 10.5v3",
     "M2.5 12C2.5 12 6 5.5 12 5.5C18 5.5 21.5 12 21.5 12C21.5 12 18 18.5 12 18.5C6 18.5 2.5 12 2.5 12zM9.2 12A2.8 2.8 0 0 1 14.8 12A2.8 2.8 0 0 1 9.2 12z",
     "M20.5 3.5L3.5 10.5l6.5 3l3 6.5zM10 13.5l4.5 -4.5",
+    "M3.5 18.5v-13h6l2 2.5h9v10.5z",
+    "M3.5 12A8.5 8.5 0 0 1 20.5 12A8.5 8.5 0 0 1 3.5 12zM12 11v5M12 8v.1",
+    "M7 11h10a2 2 0 0 1 2 2v5a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-5a2 2 0 0 1 2 -2zM8 11V8a4 4 0 0 1 8 0v3",
+    "M8 5.5v13l10.5 -6.5z",
+    "M8.5 6.5h7a2 2 0 0 1 2 2v7a2 2 0 0 1 -2 2h-7a2 2 0 0 1 -2 -2v-7a2 2 0 0 1 2 -2zM10 3v3.5M14 3v3.5M10 17.5V21M14 17.5V21M3 10h3.5M3 14h3.5M17.5 10H21M17.5 14H21",
+    "M4.5 7h15M9.5 7V4.5h5V7M7 7l1 13h8l1 -13",
+    "M4 7h9M19 7h1M4 17h1M11 17h9M13.5 7A2.5 2.5 0 0 1 18.5 7A2.5 2.5 0 0 1 13.5 7zM5.5 17A2.5 2.5 0 0 1 10.5 17A2.5 2.5 0 0 1 5.5 17z",
+    "M12 4v8M7.5 6.8a7.5 7.5 0 1 0 9 0",
+    "M19.5 .5c.4 2.7 1.5 3.8 4 4.2c-2.5 .4 -3.6 1.5 -4 4.2c-.4 -2.7 -1.5 -3.8 -4 -4.2c2.5 -.4 3.6 -1.5 4 -4.2z",
 };
+static_assert(std::size(paths) == static_cast<std::size_t>(Glyph::count));
 
-void trace(const char* at, ID2D1GeometrySink* sink) {
+void trace(const char* at, ID2D1GeometrySink* sink, bool full) {
     D2D1_POINT_2F p{}, first{};
     char command = 0;
     bool open = false;
@@ -65,7 +75,7 @@ void trace(const char* at, ID2D1GeometrySink* sink) {
             close(D2D1_FIGURE_END_OPEN);
             p.x = from.x + number();
             p.y = from.y + number();
-            sink->BeginFigure(first = p, D2D1_FIGURE_BEGIN_HOLLOW);
+            sink->BeginFigure(first = p, full ? D2D1_FIGURE_BEGIN_FILLED : D2D1_FIGURE_BEGIN_HOLLOW);
             open = true;
             break;
         case 'L': p.x = from.x + number(); p.y = from.y + number(); sink->AddLine(p); break;
@@ -181,7 +191,7 @@ ID2D1Geometry* Kit::glyph(Glyph glyph) {
     if (!path) {
         ComPtr<ID2D1GeometrySink> sink;
         if (FAILED(drawing_->CreatePathGeometry(&path)) || FAILED(path->Open(&sink))) return nullptr;
-        trace(paths[index], sink.Get());
+        trace(paths[index], sink.Get(), glyph == Glyph::gleam);
         sink->Close();
     }
     return path.Get();
@@ -256,7 +266,8 @@ void Pen::icon(Glyph glyph, float x, float y, float size, const D2D1_COLOR_F& co
     target_->GetTransform(&before);
     const float s = size / 24;
     target_->SetTransform(D2D1::Matrix3x2F(s, 0, 0, s, x, y) * *D2D1::Matrix3x2F::ReinterpretBaseType(&before));
-    target_->DrawGeometry(path, brush(color).Get(), 1.8f, kit_.round());
+    if (glyph == Glyph::gleam) target_->FillGeometry(path, brush(color).Get());
+    else target_->DrawGeometry(path, brush(color).Get(), 1.8f, kit_.round());
     target_->SetTransform(before);
 }
 float Pen::text(const std::wstring& text, const Box& box, Type type, const D2D1_COLOR_F& color, bool centered) {

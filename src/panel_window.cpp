@@ -1,0 +1,1481 @@
+#include "panel_window.hpp"
+
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <cwctype>
+#include <dwmapi.h>
+#include <dwrite_1.h>
+#include <shellscalingapi.h>
+#include <uiautomation.h>
+#include <utility>
+#include <windowsx.h>
+
+namespace enuncy {
+namespace {
+constexpr wchar_t window_class[] = L"Enuncy.Paineis";
+constexpr UINT_PTR frame_timer = 0xF401;
+constexpr UINT invoked = WM_APP + 2;
+constexpr float bar = 40, side = 236, body_top = 112, item = 36;
+constexpr Type nav_type{Face::text, 15}, nav_strong{Face::strong, 15}, title_type{Face::strong, 24}, heading_type{Face::strong, 15, 22.5f}, label_type{Face::text, 15, 21},
+    help_type{Face::text, 13, 18.85f}, body_type{Face::text, 14, 21}, control_type{Face::text, 14}, button_type{Face::strong, 14}, tag_type{Face::strong, 12},
+    count_type{Face::text, 13};
+constexpr float tab_top(int index) { return bar + 8 + 38.f * index; }
+
+double curve(double x) {
+    // A mola do protótipo, cubic-bezier(.2, 1, .3, 1), por bisseção.
+    if (x <= 0) return 0;
+    if (x >= 1) return 1;
+    const auto along = [](double t, double a, double b) { return 3 * (1 - t) * (1 - t) * t * a + 3 * (1 - t) * t * t * b + t * t * t; };
+    double low = 0, high = 1;
+    for (int i = 0; i < 24; ++i) {
+        const double middle = (low + high) / 2;
+        (along(middle, .2, .3) < x ? low : high) = middle;
+    }
+    return along(low, 1, 1);
+}
+Box inset(const Box& b, float by) { return {b.x + by, b.y + by, b.w - 2 * by, b.h - 2 * by}; }
+bool down(int key) { return GetKeyState(key) < 0; }
+void outline(Pen& pen, const Box& box, float radius, const D2D1_COLOR_F& color, float width = 1) {
+    const auto r = inset(box, width / 2);
+    pen.target()->DrawRoundedRectangle({r.rect(), radius, radius}, pen.brush(color).Get(), width);
+}
+
+using Block = PanelBlock;
+using Button = PanelButton;
+using Stand = FolderFacts::Stand;
+
+Block heading(const wchar_t* text) { return {.kind = Block::Kind::heading, .title = text}; }
+Block paragraph(const wchar_t* text) { return {.kind = Block::Kind::paragraph, .detail = text}; }
+Block toggle(PanelAct act, const wchar_t* title, const wchar_t* detail, bool on) { return {.kind = Block::Kind::toggle, .act = act, .title = title, .detail = detail, .on = on}; }
+
+struct FolderActs { PanelAct stop, check, choose; };
+constexpr FolderActs engine_acts{PanelAct::engine_stop, PanelAct::engine_check, PanelAct::engine_choose};
+constexpr FolderActs reviewer_acts{PanelAct::reviewer_stop, PanelAct::reviewer_check, PanelAct::reviewer_choose};
+
+// O estado de uma pasta, com a consequência dela no fim da frase.
+void explain(Block& block, const FolderFacts& folder, const FolderActs& acts, const wchar_t* waiting, const wchar_t* without, const wchar_t* fine) {
+    const auto offer = [&](const wchar_t* check, const wchar_t* choose, bool first = false) {
+        if (check) block.buttons.push_back({acts.check, check, first ? Button::Look::primary : Button::Look::normal});
+        block.buttons.push_back({acts.choose, choose});
+    };
+    block.alarm = true;
+    switch (folder.stand) {
+    case Stand::none: break;
+    case Stand::foreign:
+        block.note = std::wstring(L"Use uma pasta deste computador, com o caminho completo. ") + without;
+        offer(nullptr, L"Escolher outra");
+        break;
+    case Stand::waiting: case Stand::checking:
+        block.alarm = false;
+        block.percent = folder.percent;
+        block.detail = L"Conferindo os arquivos, " + std::to_wstring(folder.percent) + L"%. " + waiting;
+        block.buttons.push_back({acts.stop, L"Cancelar"});
+        break;
+    case Stand::ready:
+        block.alarm = false;
+        block.note = (folder.when.empty() ? std::wstring(L"Conferida antes. ") : L"Conferida " + folder.when + L". ") + fine;
+        offer(L"Conferir de novo", L"Trocar pasta");
+        break;
+    case Stand::absent:
+        block.note = std::wstring(L"Pasta não encontrada. O disco pode estar desconectado. ") + without;
+        offer(L"Procurar de novo", L"Escolher outra");
+        break;
+    case Stand::lacking:
+        block.note = std::wstring(L"Falta um arquivo nesta pasta, ou ele tem outro tamanho. ") + without;
+        offer(L"Conferir de novo", L"Escolher outra");
+        break;
+    case Stand::other:
+        block.note = std::wstring(L"Um arquivo desta pasta não é o esperado. ") + without;
+        offer(L"Conferir de novo", L"Escolher outra");
+        break;
+    case Stand::changed:
+        block.note = std::wstring(L"Um arquivo mudou desde a última conferência. ") + waiting;
+        offer(L"Conferir agora", L"Trocar pasta", true);
+        break;
+    case Stand::stopped:
+        block.note = std::wstring(L"A conferência parou no meio. ") + waiting;
+        offer(L"Conferir agora", L"Trocar pasta", true);
+        break;
+    case Stand::given:
+        block.alarm = false;
+        block.note = L"Pedida ao abrir o programa. Vale só nesta execução.";
+        break;
+    }
+}
+
+void general(std::vector<Block>& page, const PanelFacts& facts) {
+    if (facts.engine.stand == Stand::none) {
+        page.push_back(heading(L"Falta o motor de fala"));
+        page.push_back(paragraph(L"O Enuncy não baixa nada. Mostre a pasta onde o motor e o modelo Turbo já estão. Os arquivos são conferidos antes do primeiro uso, e o microfone só abre depois."));
+        page.push_back({.kind = Block::Kind::column, .buttons = {{PanelAct::engine_choose, L"Escolher a pasta", Button::Look::primary, Glyph::folder}}, .bare = true});
+    } else {
+        page.push_back(heading(L"Motor de fala"));
+        Block block{.kind = Block::Kind::column, .title = facts.engine.path};
+        const bool running = facts.engine.stand == Stand::waiting || facts.engine.stand == Stand::checking;
+        explain(block, facts.engine, engine_acts, running ? L"O microfone abre depois disso." : L"O microfone não abre até a pasta ser conferida.",
+            L"O microfone não abre sem ela.", L"Os arquivos são os esperados.");
+        page.push_back(std::move(block));
+    }
+    page.push_back(heading(L"No dia a dia"));
+    page.push_back(toggle(PanelAct::startup, L"Iniciar com o Windows", L"Abre só o ícone na bandeja. O microfone continua fechado.", facts.startup));
+    page.push_back(toggle(PanelAct::suspend, L"Suspender atalhos", L"Mouse e teclado voltam a funcionar como se o Enuncy não estivesse aberto.", facts.suspended));
+}
+
+void review(std::vector<Block>& page, const PanelFacts& facts) {
+    page.push_back(heading(L"Revisão do texto"));
+    page.push_back(paragraph(L"Vale para a próxima fala. O texto direto sempre aparece primeiro, e toda mudança pode ser restaurada."));
+    const auto option = [&](PanelAct act, Reviewing mode, const wchar_t* detail, const wchar_t* tag = L"") {
+        page.push_back({.kind = Block::Kind::option, .act = act, .title = mode_name(mode), .detail = detail, .on = facts.review == mode, .tag = tag});
+    };
+    option(PanelAct::direct, Reviewing::direct, L"O texto fica como o motor de fala devolveu.");
+    option(PanelAct::rules, Reviewing::rules, L"Três ajustes pequenos, feitos sem modelo: troca de dia, “houveram” e espaço antes da vírgula.");
+    option(PanelAct::model, Reviewing::model, L"O Qwen3-4B também sugere concordância, vírgulas, repetições e correções faladas. Pode errar. Confira os destaques.", L"Experimental");
+    if (facts.review == Reviewing::model) {
+        Block block{.kind = Block::Kind::column, .title = L"Pasta do revisor"};
+        if (facts.reviewer.stand == Stand::none) {
+            block.note = L"Nenhuma pasta escolhida. Até lá, valem as regras locais.";
+            block.alarm = true;
+            block.buttons.push_back({PanelAct::reviewer_choose, L"Escolher a pasta", Button::Look::primary, Glyph::folder});
+        } else {
+            explain(block, facts.reviewer, reviewer_acts, L"Até lá, valem as regras locais.", L"Sem ela, valem as regras locais.", L"Carrega quando houver o que revisar.");
+            block.detail = facts.reviewer.path + (block.detail.empty() ? L"" : L"\n" + block.detail);
+            const bool useful = facts.reviewer.stand == Stand::ready || facts.reviewer.stand == Stand::given;
+            if (useful && facts.reviewing) block.note = L"Em uso. Revisando a última fala.";
+            else if (useful && facts.cramped) {
+                block.note = L"Sem memória livre na placa agora. O texto direto continua, e o revisor tenta de novo na próxima fala. Ele precisa de perto de 4,2 GB livres.";
+                block.alarm = true;
+            }
+        }
+        page.push_back(std::move(block));
+    }
+    page.push_back({.kind = Block::Kind::row, .title = facts.review == Reviewing::direct ? L"Na terça, não, na quinta. Houveram problemas com o vidro." : L"Na quinta. Houve problemas com o vidro.",
+        .detail = L"Exemplo. Você fala: “na terça, não, na quinta, houveram problemas com o vidro”.", .swapped = true});
+    Block star{.kind = Block::Kind::row, .title = L"A estrela da janela"};
+    if (facts.review == Reviewing::direct) star.detail = L"Em Direto, ela fica riscada. Um clique avisa e traz até aqui.";
+    else {
+        const std::wstring name = mode_name(facts.review), before = facts.resting ? L"Suspendeu " : L"Suspende e religa ";
+        star.detail = before + name + (facts.resting ? L". Vale o texto direto até você religar." : L", sem abrir os painéis.");
+        star.strong = {before.size(), before.size() + name.size()};
+    }
+    star.buttons.push_back(facts.resting && facts.review != Reviewing::direct ? Button{PanelAct::resume_review, L"Religar", Button::Look::link} :
+        Button{PanelAct::see_star, L"Ver na janela", Button::Look::link, Glyph::none, facts.visible});
+    page.push_back(std::move(star));
+    page.push_back(heading(L"Enquanto você fala"));
+    page.push_back(toggle(PanelAct::preview, L"Mostrar prévia", L"O texto provisório aparece durante a gravação.", facts.preview));
+    page.push_back(toggle(PanelAct::require_pause, L"Exigir pausa para confirmar", L"Mouse 5 só confirma com o ditado pausado.", facts.require_pause));
+    page.push_back(heading(L"Modelo em uso"));
+    page.push_back({.kind = Block::Kind::row, .title = L"Whisper Large V3 Turbo", .detail = L"Português, na placa de vídeo. É a única combinação aprovada até agora."});
+}
+} // namespace
+
+const wchar_t* page_name(PanelPage page) { return page == PanelPage::general ? L"Geral" : L"Transcrição e revisão"; }
+
+std::vector<PanelBlock> compose_page(PanelPage page, const PanelFacts& facts) {
+    std::vector<Block> list;
+    if (facts.locked)
+        list.push_back({.kind = Block::Kind::banner, .title = L"O Enuncy não entendeu settings.json", .detail = L"Nada foi alterado nele. Esta página mostra os padrões e fica bloqueada até o arquivo ser corrigido.",
+            .buttons = {{PanelAct::open_folder, L"Abrir a pasta"}, {PanelAct::read_again, L"Ler de novo"}}, .alarm = true, .glyph = Glyph::lock});
+    if (facts.failed)
+        list.push_back({.kind = Block::Kind::banner, .title = L"Não deu para guardar", .detail = L"O disco recusou a gravação. A mudança vale até o Enuncy fechar.",
+            .buttons = {{PanelAct::save_again, L"Tentar de novo"}}, .alarm = true, .glyph = Glyph::warn});
+    if (facts.dictating)
+        // Suspender é o único controle daqui que mexe no ditado aberto.
+        list.push_back({.kind = Block::Kind::banner, .title = L"Há um ditado em curso", .detail = page == PanelPage::general ?
+            L"O que você mudar aqui vale a partir da próxima fala. Só suspender os atalhos fecha este ditado, que fica guardado nos rascunhos." :
+            L"O que você mudar aqui vale a partir da próxima fala.", .glyph = Glyph::mic});
+    page == PanelPage::general ? general(list, facts) : review(list, facts);
+    return list;
+}
+
+// ---------- leitor de tela ----------
+
+using Kind = PanelWindow::Kind;
+class PanelRoot : public IRawElementProviderSimple, public IRawElementProviderFragment, public IRawElementProviderFragmentRoot {
+public:
+    explicit PanelRoot(PanelWindow* owner) : owner_(owner), window_(owner->window_) {}
+    PanelWindow* owner() const { return owner_; }
+    void detach() { owner_ = nullptr; }
+    HRESULT give(int id, IRawElementProviderFragment** value);
+    HRESULT beside(int id, int parent, int by, IRawElementProviderFragment** value);
+    HRESULT simple(int id, IRawElementProviderSimple** value) {
+        ComPtr<IRawElementProviderFragment> made;
+        *value = nullptr;
+        const auto result = give(id, &made);
+        return made ? made->QueryInterface(IID_PPV_ARGS(value)) : result;
+    }
+    void raise(int id, EVENTID event) {
+        ComPtr<IRawElementProviderSimple> element;
+        if (UiaClientsAreListening() && SUCCEEDED(simple(id, &element)) && element) UiaRaiseAutomationEvent(element.Get(), event);
+    }
+    void changed(int id, PROPERTYID property, int before, int after) {
+        VARIANT from{}, to{};
+        from.vt = to.vt = VT_I4;
+        from.lVal = before;
+        to.lVal = after;
+        ComPtr<IRawElementProviderSimple> element;
+        if (UiaClientsAreListening() && SUCCEEDED(simple(id, &element)) && element) UiaRaiseAutomationPropertyChangedEvent(element.Get(), property, from, to);
+    }
+    void tell(const std::wstring& text) {
+        if (!UiaClientsAreListening()) return;
+        const auto said = SysAllocString(text.c_str()), activity = SysAllocString(L"Enuncy.Paineis");
+        UiaRaiseNotificationEvent(this, NotificationKind_Other, NotificationProcessing_MostRecent, said, activity);
+        SysFreeString(said);
+        SysFreeString(activity);
+    }
+    // A página é outra, ou ganhou e perdeu controles.
+    void renewed() {
+        int id[]{UiaAppendRuntimeId, 1};
+        if (UiaClientsAreListening()) UiaRaiseStructureChangedEvent(this, StructureChangeType_ChildrenInvalidated, id, 2);
+    }
+
+    ULONG STDMETHODCALLTYPE AddRef() override { return InterlockedIncrement(&count_); }
+    ULONG STDMETHODCALLTYPE Release() override {
+        const auto left = InterlockedDecrement(&count_);
+        if (!left) delete this;
+        return left;
+    }
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID id, void** out) override {
+        *out = nullptr;
+        if (id == __uuidof(IUnknown) || id == __uuidof(IRawElementProviderSimple)) *out = static_cast<IRawElementProviderSimple*>(this);
+        else if (id == __uuidof(IRawElementProviderFragment)) *out = static_cast<IRawElementProviderFragment*>(this);
+        else if (id == __uuidof(IRawElementProviderFragmentRoot)) *out = static_cast<IRawElementProviderFragmentRoot*>(this);
+        else return E_NOINTERFACE;
+        AddRef();
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE get_ProviderOptions(ProviderOptions* value) override {
+        *value = static_cast<ProviderOptions>(ProviderOptions_ServerSideProvider | ProviderOptions_UseComThreading);
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE GetPatternProvider(PATTERNID, IUnknown** value) override { *value = nullptr; return S_OK; }
+    HRESULT STDMETHODCALLTYPE GetPropertyValue(PROPERTYID id, VARIANT* value) override {
+        VariantInit(value);
+        if (id == UIA_NamePropertyId) { value->vt = VT_BSTR; value->bstrVal = SysAllocString(L"Painéis do Enuncy"); }
+        if (id == UIA_ControlTypePropertyId) { value->vt = VT_I4; value->lVal = UIA_WindowControlTypeId; }
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE get_HostRawElementProvider(IRawElementProviderSimple** value) override { return UiaHostProviderFromHwnd(window_, value); }
+    HRESULT STDMETHODCALLTYPE Navigate(NavigateDirection direction, IRawElementProviderFragment** value) override {
+        *value = nullptr;
+        if (!owner_) return UIA_E_ELEMENTNOTAVAILABLE;
+        const auto ids = owner_->children(PanelWindow::nothing);
+        if (ids.empty()) return S_OK;
+        if (direction == NavigateDirection_FirstChild) return give(ids.front(), value);
+        if (direction == NavigateDirection_LastChild) return give(ids.back(), value);
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE GetRuntimeId(SAFEARRAY** value) override { *value = nullptr; return S_OK; }
+    HRESULT STDMETHODCALLTYPE get_BoundingRectangle(UiaRect* value) override { *value = {}; return S_OK; }
+    HRESULT STDMETHODCALLTYPE GetEmbeddedFragmentRoots(SAFEARRAY** value) override { *value = nullptr; return S_OK; }
+    HRESULT STDMETHODCALLTYPE SetFocus() override { return S_OK; }
+    HRESULT STDMETHODCALLTYPE get_FragmentRoot(IRawElementProviderFragmentRoot** value) override { *value = this; AddRef(); return S_OK; }
+    HRESULT STDMETHODCALLTYPE ElementProviderFromPoint(double x, double y, IRawElementProviderFragment** value) override {
+        *value = nullptr;
+        if (!owner_) return UIA_E_ELEMENTNOTAVAILABLE;
+        POINT p{static_cast<LONG>(x), static_cast<LONG>(y)};
+        ScreenToClient(window_, &p);
+        if (const int id = owner_->hit(p.x / owner_->unit(), p.y / owner_->unit())) return give(id, value);
+        *value = this;
+        AddRef();
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE GetFocus(IRawElementProviderFragment** value) override {
+        *value = nullptr;
+        if (!owner_ || ::GetFocus() != window_) return S_OK;
+        return give(owner_->focused(), value);
+    }
+
+private:
+    virtual ~PanelRoot() = default;
+    LONG count_ = 1;
+    PanelWindow* owner_;
+    HWND window_;
+};
+
+class PanelElement : public IRawElementProviderSimple, public IRawElementProviderFragment, public IInvokeProvider, public IToggleProvider, public IValueProvider,
+                     public IExpandCollapseProvider, public ISelectionProvider, public ISelectionItemProvider, public IScrollItemProvider, public IRangeValueProvider {
+public:
+    PanelElement(PanelRoot* root, int id, Kind kind, int parent) : root_(root), id_(id), kind_(kind), parent_(parent) { root_->AddRef(); }
+    ULONG STDMETHODCALLTYPE AddRef() override { return InterlockedIncrement(&count_); }
+    ULONG STDMETHODCALLTYPE Release() override {
+        const auto left = InterlockedDecrement(&count_);
+        if (!left) delete this;
+        return left;
+    }
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID id, void** out) override {
+        *out = nullptr;
+        if (id == __uuidof(IUnknown) || id == __uuidof(IRawElementProviderSimple)) *out = static_cast<IRawElementProviderSimple*>(this);
+        else if (id == __uuidof(IRawElementProviderFragment)) *out = static_cast<IRawElementProviderFragment*>(this);
+        else if (id == __uuidof(IInvokeProvider)) *out = static_cast<IInvokeProvider*>(this);
+        else if (id == __uuidof(IToggleProvider)) *out = static_cast<IToggleProvider*>(this);
+        else if (id == __uuidof(IValueProvider)) *out = static_cast<IValueProvider*>(this);
+        else if (id == __uuidof(IRangeValueProvider)) *out = static_cast<IRangeValueProvider*>(this);
+        else if (id == __uuidof(IExpandCollapseProvider)) *out = static_cast<IExpandCollapseProvider*>(this);
+        else if (id == __uuidof(ISelectionProvider)) *out = static_cast<ISelectionProvider*>(this);
+        else if (id == __uuidof(ISelectionItemProvider)) *out = static_cast<ISelectionItemProvider*>(this);
+        else if (id == __uuidof(IScrollItemProvider)) *out = static_cast<IScrollItemProvider*>(this);
+        else return E_NOINTERFACE;
+        AddRef();
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE get_ProviderOptions(ProviderOptions* value) override {
+        *value = static_cast<ProviderOptions>(ProviderOptions_ServerSideProvider | ProviderOptions_UseComThreading);
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE GetPatternProvider(PATTERNID pattern, IUnknown** value) override {
+        *value = nullptr;
+        const auto is = [&](std::initializer_list<Kind> kinds) { return std::find(kinds.begin(), kinds.end(), kind_) != kinds.end(); };
+        if (pattern == UIA_InvokePatternId && is({Kind::button})) *value = static_cast<IInvokeProvider*>(this);
+        if (pattern == UIA_TogglePatternId && is({Kind::toggle})) *value = static_cast<IToggleProvider*>(this);
+        if (pattern == UIA_ValuePatternId && is({Kind::pages})) *value = static_cast<IValueProvider*>(this);
+        if (pattern == UIA_RangeValuePatternId && is({Kind::progress})) *value = static_cast<IRangeValueProvider*>(this);
+        if (pattern == UIA_ExpandCollapsePatternId && is({Kind::pages})) *value = static_cast<IExpandCollapseProvider*>(this);
+        if (pattern == UIA_SelectionPatternId && is({Kind::tabs, Kind::pages, Kind::group})) *value = static_cast<ISelectionProvider*>(this);
+        if (pattern == UIA_SelectionItemPatternId && is({Kind::tab, Kind::choice, Kind::radio})) *value = static_cast<ISelectionItemProvider*>(this);
+        if (pattern == UIA_ScrollItemPatternId && !is({Kind::tabs, Kind::tab, Kind::pages, Kind::choice})) *value = static_cast<IScrollItemProvider*>(this);
+        if (*value) AddRef();
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE GetPropertyValue(PROPERTYID id, VARIANT* value) override;
+    HRESULT STDMETHODCALLTYPE get_HostRawElementProvider(IRawElementProviderSimple** value) override { *value = nullptr; return S_OK; }
+    HRESULT STDMETHODCALLTYPE Navigate(NavigateDirection direction, IRawElementProviderFragment** value) override {
+        *value = nullptr;
+        if (!alive()) return UIA_E_ELEMENTNOTAVAILABLE;
+        if (direction == NavigateDirection_Parent) {
+            if (parent_) return root_->give(parent_, value);
+            *value = root_;
+            root_->AddRef();
+            return S_OK;
+        }
+        if (direction == NavigateDirection_FirstChild || direction == NavigateDirection_LastChild) {
+            const auto ids = root_->owner()->children(id_);
+            return ids.empty() ? S_OK : root_->give(direction == NavigateDirection_LastChild ? ids.back() : ids.front(), value);
+        }
+        return root_->beside(id_, parent_, direction == NavigateDirection_NextSibling ? 1 : -1, value);
+    }
+    HRESULT STDMETHODCALLTYPE GetRuntimeId(SAFEARRAY** value) override {
+        const int parts[]{UiaAppendRuntimeId, id_};
+        *value = SafeArrayCreateVector(VT_I4, 0, 2);
+        for (LONG i = 0; *value && i < 2; ++i) SafeArrayPutElement(*value, &i, const_cast<int*>(&parts[i]));
+        return *value ? S_OK : E_OUTOFMEMORY;
+    }
+    HRESULT STDMETHODCALLTYPE get_BoundingRectangle(UiaRect* value) override {
+        *value = {};
+        if (!alive()) return UIA_E_ELEMENTNOTAVAILABLE;
+        const auto* owner = root_->owner();
+        const auto box = owner->view(id_);
+        const float s = owner->unit();
+        POINT corner{};
+        ClientToScreen(owner->window(), &corner);
+        *value = {corner.x + box.x * s, corner.y + box.y * s, box.w * s, box.h * s};
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE GetEmbeddedFragmentRoots(SAFEARRAY** value) override { *value = nullptr; return S_OK; }
+    HRESULT STDMETHODCALLTYPE SetFocus() override {
+        if (!alive()) return UIA_E_ELEMENTNOTAVAILABLE;
+        auto* owner = root_->owner();
+        if (kind_ == Kind::choice) owner->point(id_ - PanelWindow::choice0);
+        else owner->focus(kind_ == Kind::tab ? static_cast<int>(PanelWindow::tabs) : id_);
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE get_FragmentRoot(IRawElementProviderFragmentRoot** value) override { *value = root_; root_->AddRef(); return S_OK; }
+
+    // O leitor de tela não espera o resultado.
+    HRESULT STDMETHODCALLTYPE Invoke() override { return post(); }
+    HRESULT STDMETHODCALLTYPE Toggle() override { return post(); }
+    HRESULT STDMETHODCALLTYPE get_ToggleState(ToggleState* value) override { *value = on() ? ToggleState_On : ToggleState_Off; return S_OK; }
+    HRESULT STDMETHODCALLTYPE SetValue(LPCWSTR value) override {
+        auto* owner = root_->owner();
+        if (!owner) return UIA_E_ELEMENTNOTAVAILABLE;
+        for (int i = 0; value && i < panel_pages; ++i) if (std::wstring_view(value) == page_name(static_cast<PanelPage>(i))) { owner->go(i); return S_OK; }
+        return E_INVALIDARG;
+    }
+    HRESULT STDMETHODCALLTYPE get_Value(BSTR* value) override {
+        const auto* owner = root_->owner();
+        *value = owner ? SysAllocString(page_name(owner->page())) : nullptr;
+        return owner ? S_OK : UIA_E_ELEMENTNOTAVAILABLE;
+    }
+    // Vale para as páginas, que aceitam um nome, e para a barra, que só mostra.
+    HRESULT STDMETHODCALLTYPE get_IsReadOnly(BOOL* value) override { *value = kind_ == Kind::progress; return S_OK; }
+    HRESULT STDMETHODCALLTYPE SetValue(double) override { return UIA_E_INVALIDOPERATION; }
+    HRESULT STDMETHODCALLTYPE get_Value(double* value) override {
+        const auto* found = root_->owner() ? root_->owner()->node(id_) : nullptr;
+        *value = found ? found->percent : 0;
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE get_Maximum(double* value) override { *value = 100; return S_OK; }
+    HRESULT STDMETHODCALLTYPE get_Minimum(double* value) override { *value = 0; return S_OK; }
+    HRESULT STDMETHODCALLTYPE get_LargeChange(double* value) override { *value = 0; return S_OK; }
+    HRESULT STDMETHODCALLTYPE get_SmallChange(double* value) override { *value = 0; return S_OK; }
+    HRESULT STDMETHODCALLTYPE Expand() override { return unfold(true); }
+    HRESULT STDMETHODCALLTYPE Collapse() override { return unfold(false); }
+    HRESULT STDMETHODCALLTYPE get_ExpandCollapseState(ExpandCollapseState* value) override {
+        *value = root_->owner() && root_->owner()->open_ ? ExpandCollapseState_Expanded : ExpandCollapseState_Collapsed;
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE GetSelection(SAFEARRAY** value) override {
+        *value = nullptr;
+        auto* owner = root_->owner();
+        if (!owner) return UIA_E_ELEMENTNOTAVAILABLE;
+        int id = PanelWindow::nothing;
+        if (kind_ == Kind::tabs) id = PanelWindow::tab0 + owner->page_;
+        else if (kind_ == Kind::pages) id = owner->open_ ? PanelWindow::choice0 + owner->page_ : 0;
+        else for (const auto& n : owner->nodes_) if (n.parent == id_ && n.on) id = n.id;
+        ComPtr<IRawElementProviderSimple> chosen;
+        if (id) root_->simple(id, &chosen);
+        *value = SafeArrayCreateVector(VT_UNKNOWN, 0, chosen ? 1 : 0);
+        LONG first = 0;
+        if (*value && chosen) SafeArrayPutElement(*value, &first, chosen.Get());
+        return *value ? S_OK : E_OUTOFMEMORY;
+    }
+    HRESULT STDMETHODCALLTYPE get_CanSelectMultiple(BOOL* value) override { *value = FALSE; return S_OK; }
+    HRESULT STDMETHODCALLTYPE get_IsSelectionRequired(BOOL* value) override { *value = TRUE; return S_OK; }
+    HRESULT STDMETHODCALLTYPE Select() override { return post(); }
+    HRESULT STDMETHODCALLTYPE AddToSelection() override { return UIA_E_INVALIDOPERATION; }
+    HRESULT STDMETHODCALLTYPE RemoveFromSelection() override { return UIA_E_INVALIDOPERATION; }
+    HRESULT STDMETHODCALLTYPE get_IsSelected(BOOL* value) override { *value = on(); return S_OK; }
+    HRESULT STDMETHODCALLTYPE get_SelectionContainer(IRawElementProviderSimple** value) override { return root_->simple(parent_, value); }
+    HRESULT STDMETHODCALLTYPE ScrollIntoView() override {
+        if (!alive()) return UIA_E_ELEMENTNOTAVAILABLE;
+        auto* owner = root_->owner();
+        if (owner->node(id_)->flow) owner->reveal(owner->view(id_));
+        return S_OK;
+    }
+
+private:
+    virtual ~PanelElement() { root_->Release(); }
+    bool alive() const {
+        const auto* owner = root_->owner();
+        if (!owner) return false;
+        if (kind_ == Kind::choice) return owner->open_ != PanelWindow::nothing;
+        if (kind_ == Kind::tab) return !owner->narrow_;
+        const auto* found = owner->node(id_);
+        return found && found->kind == kind_;
+    }
+    bool on() const {
+        const auto* owner = root_->owner();
+        if (!owner) return false;
+        if (kind_ == Kind::tab) return id_ - PanelWindow::tab0 == owner->page_;
+        if (kind_ == Kind::choice) return id_ - PanelWindow::choice0 == owner->page_;
+        const auto* found = owner->node(id_);
+        return found && found->on;
+    }
+    HRESULT post() {
+        if (!alive()) return UIA_E_ELEMENTNOTAVAILABLE;
+        if (const auto* found = root_->owner()->node(id_); found && !found->enabled) return UIA_E_ELEMENTNOTENABLED;
+        PostMessageW(root_->owner()->window(), invoked, id_, 0);
+        return S_OK;
+    }
+    HRESULT unfold(bool open) {
+        if (!alive()) return UIA_E_ELEMENTNOTAVAILABLE;
+        return (root_->owner()->open_ != PanelWindow::nothing) == open ? S_OK : post();
+    }
+    LONG count_ = 1;
+    PanelRoot* root_;
+    int id_;
+    Kind kind_;
+    int parent_;
+};
+
+HRESULT PanelRoot::give(int id, IRawElementProviderFragment** value) {
+    *value = nullptr;
+    if (!owner_) return UIA_E_ELEMENTNOTAVAILABLE;
+    if (!id) return S_OK;
+    Kind kind = Kind::none;
+    int parent = PanelWindow::nothing;
+    if (id >= PanelWindow::choice0 && id < PanelWindow::choice0 + panel_pages) { kind = Kind::choice; parent = PanelWindow::pages; }
+    else if (id >= PanelWindow::tab0 && id < PanelWindow::tab0 + panel_pages) { kind = Kind::tab; parent = PanelWindow::tabs; }
+    else if (const auto* found = owner_->node(id)) { kind = found->kind; parent = found->parent; }
+    if (kind == Kind::none) return UIA_E_ELEMENTNOTAVAILABLE;
+    *value = new PanelElement(this, id, kind, parent);
+    return S_OK;
+}
+HRESULT PanelRoot::beside(int id, int parent, int by, IRawElementProviderFragment** value) {
+    *value = nullptr;
+    if (!owner_) return UIA_E_ELEMENTNOTAVAILABLE;
+    const auto ids = owner_->children(parent);
+    const auto at = std::find(ids.begin(), ids.end(), id) - ids.begin() + by;
+    return at >= 0 && at < static_cast<std::ptrdiff_t>(ids.size()) ? give(ids[at], value) : S_OK;
+}
+HRESULT PanelElement::GetPropertyValue(PROPERTYID id, VARIANT* value) {
+    VariantInit(value);
+    if (!alive()) return UIA_E_ELEMENTNOTAVAILABLE;
+    const auto* owner = root_->owner();
+    const auto* found = owner->node(id_);
+    const auto flag = [&](bool on) { value->vt = VT_BOOL; value->boolVal = on ? VARIANT_TRUE : VARIANT_FALSE; };
+    const auto number = [&](int n) { value->vt = VT_I4; value->lVal = n; };
+    const auto text = [&](const std::wstring& t) { value->vt = VT_BSTR; value->bstrVal = SysAllocString(t.c_str()); };
+    switch (id) {
+    case UIA_NamePropertyId: text(owner->name(id_)); break;
+    case UIA_ControlTypePropertyId:
+        number(kind_ == Kind::tabs ? UIA_TabControlTypeId : kind_ == Kind::tab ? UIA_TabItemControlTypeId : kind_ == Kind::pages ? UIA_ComboBoxControlTypeId :
+            kind_ == Kind::choice ? UIA_ListItemControlTypeId : kind_ == Kind::radio ? UIA_RadioButtonControlTypeId : kind_ == Kind::group ? UIA_GroupControlTypeId :
+            kind_ == Kind::progress ? UIA_ProgressBarControlTypeId : kind_ == Kind::heading || kind_ == Kind::text ? UIA_TextControlTypeId : UIA_ButtonControlTypeId);
+        break;
+    // Como o Windows chama a chave de ligar e desligar.
+    case UIA_LocalizedControlTypePropertyId: if (kind_ == Kind::toggle) text(L"chave"); break;
+    case UIA_HelpTextPropertyId: if (found && !found->help.empty()) text(found->help); break;
+    case UIA_HeadingLevelPropertyId: if (kind_ == Kind::heading) number(id_ == PanelWindow::title ? HeadingLevel1 : HeadingLevel2); break;
+    case UIA_IsEnabledPropertyId: flag(!found || found->enabled); break;
+    case UIA_IsKeyboardFocusablePropertyId:
+        flag(kind_ == Kind::tab || kind_ == Kind::choice || kind_ == Kind::pages || ((kind_ == Kind::radio || kind_ == Kind::toggle || kind_ == Kind::button) && found && found->enabled));
+        break;
+    case UIA_HasKeyboardFocusPropertyId: flag(owner->focused() == id_ && ::GetFocus() == owner->window()); break;
+    case UIA_IsOffscreenPropertyId: {
+        if (kind_ == Kind::choice || kind_ == Kind::tabs) break;
+        const auto box = owner->view(id_), seen = owner->viewport();
+        if (kind_ == Kind::tab) flag(box.y + box.h <= bar || box.y >= owner->height_);
+        else if (found->flow) flag(box.y + box.h <= seen.y || box.y >= seen.y + seen.h);
+        break;
+    }
+    case UIA_PositionInSetPropertyId: case UIA_SizeOfSetPropertyId:
+        if (kind_ == Kind::tab || kind_ == Kind::choice || kind_ == Kind::radio) {
+            const auto ids = owner->children(parent_);
+            number(id == UIA_SizeOfSetPropertyId ? static_cast<int>(ids.size()) : static_cast<int>(std::find(ids.begin(), ids.end(), id_) - ids.begin()) + 1);
+        }
+        break;
+    default: break;
+    }
+    return S_OK;
+}
+
+// ---------- janela ----------
+
+bool PanelWindow::open(PanelPage page, const PanelFacts& facts, Theme theme, const Options& options) {
+    if (window_) {
+        show(facts);
+        this->theme(theme);
+        go(page);
+        if (IsIconic(window_)) ShowWindow(window_, SW_RESTORE);
+        options_.raise(window_);
+        return true;
+    }
+    options_ = options;
+    theme_ = theme;
+    facts_ = facts;
+    page_ = static_cast<int>(page);
+    at_ = tabs;
+    motion_ = options_.motion();
+    WNDCLASSW type{};
+    type.lpfnWndProc = route;
+    type.hInstance = GetModuleHandleW(nullptr);
+    type.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+    type.lpszClassName = window_class;
+    RegisterClassW(&type);
+    MONITORINFO info{sizeof(info), {}, {}, 0};
+    POINT mouse{};
+    GetCursorPos(&mouse);
+    const auto monitor = MonitorFromPoint(mouse, MONITOR_DEFAULTTOPRIMARY);
+    GetMonitorInfoW(monitor, &info);
+    UINT across = 96;
+    dpi_ = options.dpi;
+    if (!dpi_) { GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &dpi_, &across); if (!dpi_) dpi_ = 96; }
+    const auto& work = info.rcWork;
+    // Só nas imagens a janela pode passar da tela. Assim as medidas não dependem do computador.
+    const int most_w = options.screen ? work.right - work.left : 8000, most_h = options.screen ? work.bottom - work.top : 8000;
+    const int w = std::min<int>(MulDiv(options.size.cx, dpi_, 96), most_w), h = std::min<int>(MulDiv(options.size.cy, dpi_, 96), most_h);
+    // Com barra de título de verdade, o Narrador fala nas setas. A parte dela é desenhada aqui.
+    constexpr DWORD style = WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX;
+    if (!CreateWindowExW(options.screen ? WS_EX_NOREDIRECTIONBITMAP : 0, window_class, L"Painéis do Enuncy", style, work.left + std::max(0, int(work.right - work.left - w) / 2),
+            work.top + std::max(0, int(work.bottom - work.top - h) / 2), w, h, nullptr, nullptr, type.hInstance, this)) return false;
+    const MARGINS frame{0, 0, 1, 0};
+    DwmExtendFrameIntoClientArea(window_, &frame);
+    // A primeira medida do Windows ainda conta com a barra de título dele.
+    // Ele também corta o tamanho pela tela antes de a janela poder dizer o máximo dela, então o tamanho vai de novo.
+    SetWindowPos(window_, nullptr, 0, 0, w, h, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+    root_ = new PanelRoot(this);
+    blocks_ = compose_page(page, facts_);
+    recolor();
+    arrange();
+    if (options.screen && !surface_.create(window_)) { close(); return false; }
+    if (options.screen) {
+        ShowWindow(window_, SW_SHOWNORMAL);
+        options_.raise(window_);
+        SetFocus(window_);
+        UpdateWindow(window_);
+    }
+    return true;
+}
+
+void PanelWindow::close() {
+    if (!window_) return;
+    if (GetCapture() == window_) ReleaseCapture();
+    if (moving_) KillTimer(window_, frame_timer);
+    moving_ = false;
+    if (root_) {
+        root_->detach();
+        UiaReturnRawElementProvider(window_, 0, 0, nullptr);
+        UiaDisconnectProvider(root_);
+    }
+    DestroyWindow(window_);
+    surface_.drop();
+    if (root_) std::exchange(root_, nullptr)->Release();
+    std::vector<Node>().swap(nodes_);
+    std::vector<Mark>().swap(marks_);
+    std::vector<PanelBlock>().swap(blocks_);
+    offset_ = drift_ = mark_from_ = 0;
+    open_ = over_ = pressed_ = switched_id_ = nothing;
+    caption_ = 0;
+    keyed_ = false;
+    grab_.reset();
+    saved_ = switched_ = paged_ = unfolded_ = -1e9;
+    if (closed) closed();
+}
+
+void PanelWindow::spare(Kit& kit) {
+    // Nesta ordem, medida em F2.
+    if (auto* screen = kit.screen()) screen->ClearResources(0);
+    ComPtr<IDXGIDevice3> device;
+    if (kit.dxgi() && SUCCEEDED(kit.dxgi()->QueryInterface(IID_PPV_ARGS(&device)))) device->Trim();
+    HEAP_OPTIMIZE_RESOURCES_INFORMATION all{HEAP_OPTIMIZE_RESOURCES_CURRENT_VERSION, 0};
+    HeapSetInformation(nullptr, HeapOptimizeResources, &all, sizeof(all));
+}
+
+double PanelWindow::now() const { return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
+float PanelWindow::progress(double start, double length) const { return motion_ ? static_cast<float>(std::clamp((now() - start) / length, 0., 1.)) : 1; }
+void PanelWindow::animate() {
+    if (!window_) return;
+    const double time = now();
+    // "Guardado" some sozinho mesmo sem animações.
+    const bool wanted = options_.screen && (time - saved_ < 1.65 || (motion_ && (time - switched_ < .35 || time - paged_ < .5 || time - unfolded_ < .27)));
+    if (wanted && !moving_) SetTimer(window_, frame_timer, 15, nullptr);
+    if (!wanted && moving_) KillTimer(window_, frame_timer);
+    moving_ = wanted;
+    InvalidateRect(window_, nullptr, FALSE);
+}
+
+void PanelWindow::theme(Theme value) {
+    if (theme_ == value) return;
+    theme_ = value;
+    if (window_) recolor();
+}
+void PanelWindow::recolor() {
+    palette_ = options_.colors ? *options_.colors : choose_palette(theme_);
+    const bool dark = GetRValue(palette_.back) < 128;
+    edge_ = palette_.contrast ? palette_.ink : dark ? RGB(0x76, 0x7c, 0x85) : RGB(0x86, 0x8d, 0x97);
+    side_ = palette_.contrast ? palette_.back : dark ? RGB(0x1a, 0x1c, 0x1f) : RGB(0xf5, 0xf6, 0xf8);
+    const BOOL on = dark;
+    DwmSetWindowAttribute(window_, DWMWA_USE_IMMERSIVE_DARK_MODE, &on, sizeof(on));
+    InvalidateRect(window_, nullptr, FALSE);
+}
+
+const PanelWindow::Node* PanelWindow::node(int id) const {
+    const auto found = std::ranges::find(nodes_, id, &Node::id);
+    return found == nodes_.end() ? nullptr : &*found;
+}
+std::wstring PanelWindow::name(int id) const {
+    if (id >= choice0 && id < choice0 + panel_pages) return page_name(static_cast<PanelPage>(id - choice0));
+    if (id >= tab0 && id < tab0 + panel_pages) return page_name(static_cast<PanelPage>(id - tab0));
+    const auto* found = node(id);
+    return found ? found->name : L"";
+}
+std::vector<int> PanelWindow::children(int parent) const {
+    std::vector<int> ids;
+    if (parent == tabs || parent == pages) {
+        if (parent == pages && !open_) return ids;
+        for (int i = 0; i < panel_pages; ++i) ids.push_back((parent == tabs ? tab0 : choice0) + i);
+    } else for (const auto& n : nodes_) if (n.parent == parent) ids.push_back(n.id);
+    return ids;
+}
+
+void PanelWindow::show(const PanelFacts& facts) {
+    if (facts == facts_) return;
+    const auto before = std::exchange(facts_, facts);
+    if (!window_) return;
+    auto next = compose_page(page(), facts_);
+    if (next == blocks_) return;
+    blocks_ = std::move(next);
+    const auto old = std::move(nodes_);
+    arrange();
+    bool same = old.size() == nodes_.size();
+    for (std::size_t i = 0; same && i < old.size(); ++i) same = old[i].id == nodes_[i].id;
+    for (const auto& n : nodes_) {
+        const auto was = std::ranges::find(old, n.id, &Node::id);
+        if (was == old.end() || was->on == n.on) continue;
+        if (n.kind == Kind::toggle) {
+            switched_id_ = n.id;
+            switched_ = now();
+            root_->changed(n.id, UIA_ToggleToggleStatePropertyId, was->on, n.on);
+        } else if (n.kind == Kind::radio && n.on) root_->raise(n.id, UIA_SelectionItem_ElementSelectedEventId);
+    }
+    if (!same) root_->renewed();
+    refocus();
+    // O andamento é da barra. O leitor de tela ouve só quando a situação muda.
+    const bool engine = page() == PanelPage::general;
+    if ((engine ? before.engine : before.reviewer).stand != (engine ? facts_.engine : facts_.reviewer).stand)
+        for (const auto& block : blocks_)
+            if (block.kind == Block::Kind::column) tell(block.percent ? std::wstring(L"Conferindo os arquivos") : block.note);
+    if (facts_.failed && !before.failed) tell(L"Não deu para guardar. A mudança vale até o Enuncy fechar.");
+    animate();
+}
+void PanelWindow::saved() {
+    if (!window_) return;
+    saved_ = now();
+    tell(L"Guardado");
+    animate();
+}
+void PanelWindow::tell(const std::wstring& text) { if (root_ && !text.empty()) root_->tell(text); }
+
+// ---------- medidas ----------
+
+float PanelWindow::lay_text(const std::wstring& text, Box box, Type type, COLORREF Palette::* color, Range strong, bool inside) {
+    box.h = kit_.height(text, type, box.w);
+    marks_.push_back({Mark::What::text, box, text, type, color, Glyph::none, strong, true, inside});
+    return box.h;
+}
+float PanelWindow::lay_buttons(const std::vector<PanelButton>& buttons, float left, float top, float wide, bool inside) {
+    float x = left, y = top;
+    for (const auto& b : buttons) {
+        const float w = std::min(wide, kit_.width(b.text, button_type) + (b.look == Button::Look::link ? 16 : 28) + (b.glyph == Glyph::none ? 0 : 25));
+        if (x > left && x + w > left + wide + .5f) { x = left; y += item + 8; }
+        nodes_.push_back({.id = static_cast<int>(b.act), .kind = Kind::button, .box = {x, y, w, item}, .flow = true, .name = b.text, .enabled = b.enabled && (inside || !facts_.locked),
+            .look = b.look, .glyph = b.glyph, .inside = inside});
+        x += w + 8;
+    }
+    return buttons.empty() ? 0 : y + item - top;
+}
+void PanelWindow::lay(const PanelBlock& block, float left, float wide, float& y, float& pending, bool first, bool ruled) {
+    using K = Block::Kind;
+    const auto space = [&](float margin) { y += std::max(pending, margin); pending = 0; };
+    const auto said = [&](Kind kind, const std::wstring& name, const Box& box, bool inside = false) {
+        if (!name.empty()) nodes_.push_back({.id = text0 + static_cast<int>(nodes_.size()), .kind = kind, .box = box, .flow = true, .name = name, .inside = inside});
+    };
+    const float digits = kit_.width(L"0", help_type), most = 58 * digits;
+    if (block.kind == K::heading) {
+        space(first ? 14.f : 26.f);
+        const float h = lay_text(block.title, {left, y, wide, 0}, heading_type, &Palette::ink);
+        said(Kind::heading, block.title, {left, y, wide, h});
+        y += h;
+        pending = 4;
+        return;
+    }
+    if (block.kind == K::paragraph) {
+        space(4);
+        const float w = std::min(wide, 66 * kit_.width(L"0", body_type));
+        const float h = lay_text(block.detail, {left, y, w, 0}, body_type, &Palette::dim);
+        said(Kind::text, block.detail, {left, y, w, h});
+        y += h;
+        pending = 10;
+        return;
+    }
+    if (block.kind == K::banner) {
+        space(14);
+        const float top = y, inner = wide - 28 - 32;
+        float buttons = 0;
+        for (const auto& b : block.buttons) buttons += kit_.width(b.text, button_type) + 28 + 12;
+        const bool beside = buttons > 0 && inner - buttons >= 260;
+        const float w = beside ? inner - buttons : inner;
+        const auto place = marks_.size();
+        marks_.push_back({.what = Mark::What::sheet, .inside = true});
+        const float text_h = kit_.height(block.title, heading_type, w) + kit_.height(block.detail, body_type, w);
+        const float tall = beside ? std::max(text_h, item) : text_h;
+        const float from = top + 12 + (tall - text_h) / 2;
+        marks_.push_back({.what = Mark::What::glyph, .box = {left + 14, top + 12 + tall / 2 - 10, 20, 20}, .color = block.alarm ? &Palette::attention : &Palette::live, .glyph = block.glyph, .inside = true});
+        const float title_h = lay_text(block.title, {left + 46, from, w, 0}, heading_type, &Palette::ink, {}, true);
+        lay_text(block.detail, {left + 46, from + title_h, w, 0}, body_type, &Palette::dim, {}, true);
+        said(Kind::text, block.title + L". " + block.detail, {left + 46, from, w, text_h}, true);
+        y = top + 12 + tall;
+        if (beside) {
+            // Cada botão tem 12 de distância.
+            float x = left + 14 + 32 + w + 12;
+            for (const auto& b : block.buttons) {
+                lay_buttons({b}, x, top + 12 + (tall - item) / 2, wide, true);
+                x += nodes_.back().box.w + 12;
+            }
+        } else if (buttons > 0) y += 12 + lay_buttons(block.buttons, left + 14, y + 12, wide - 28, true);
+        y += 12;
+        marks_[place].box = {left, top, wide, y - top};
+        y += 4;
+        return;
+    }
+    if (block.kind == K::option) {
+        space(0);
+        const float w = wide - 32, text = left + 32, top = y + 11;
+        const float h = kit_.height(block.title, heading_type, w);
+        const float title_w = kit_.width(block.title + L"\u00a0", heading_type);
+        const auto id = static_cast<int>(block.act);
+        const auto at = nodes_.size();
+        nodes_.push_back({.id = id, .kind = Kind::radio, .flow = true, .name = block.title + (block.tag.empty() ? L"" : L", " + block.tag), .help = block.detail, .on = block.on,
+            .enabled = !facts_.locked, .parent = group});
+        lay_text(block.title, {text, top, w, 0}, heading_type, &Palette::ink);
+        if (!block.tag.empty())
+            marks_.push_back({.what = Mark::What::tag, .box = {text + title_w + 8, top + 1.25f, kit_.width(block.tag, tag_type) + 14, 20}, .text = block.tag, .type = tag_type, .color = &Palette::attention});
+        const float more = lay_text(block.detail, {text, top + h, w, 0}, help_type, &Palette::dim);
+        nodes_[at].box = {left - 12, y, wide + 24, 22 + h + more};
+        y += 22 + h + more;
+        return;
+    }
+    // As linhas com controle.
+    space(0);
+    if (ruled) marks_.push_back({.what = Mark::What::rule, .box = {left, y, wide, 1}});
+    const float top = y + 14;
+    const bool stacked = block.kind == K::column;
+    float control = 0;
+    if (block.kind == K::toggle) control = 44;
+    else if (!stacked) for (const auto& b : block.buttons) control += kit_.width(b.text, button_type) + (b.look == Button::Look::link ? 16 : 28);
+    const float room = control > 0 ? wide - control - 24 : wide, help_w = std::min(room, most);
+    const auto first_mark = marks_.size();
+    float text = 0;
+    if (block.swapped) {
+        text += 1;
+        text += lay_text(block.detail, {left, top + text, help_w, 0}, help_type, &Palette::dim);
+        text += lay_text(block.title, {left, top + text, room, 0}, label_type, &Palette::ink);
+    } else if (!block.title.empty()) text += lay_text(block.title, {left, top, room, 0}, label_type, &Palette::ink);
+    std::wstring detail = block.swapped ? L"" : block.detail;
+    if (block.percent) {
+        // Uma pasta pode vir antes da barra.
+        if (const auto cut = detail.find(L'\n'); cut != detail.npos) {
+            text += 1 + lay_text(detail.substr(0, cut), {left, top + text + 1, help_w, 0}, help_type, &Palette::dim);
+            detail.erase(0, cut + 1);
+        }
+        text += 12;
+        nodes_.push_back({.id = block.buttons.empty() || block.buttons[0].act == PanelAct::engine_stop ? engine_progress : reviewer_progress, .kind = Kind::progress,
+            .box = {left, top + text, wide, 3}, .flow = true, .name = L"Conferindo a pasta", .percent = *block.percent});
+        text += 9;
+    }
+    const float above = block.percent ? 0.f : 1.f;
+    if (!detail.empty()) text += above + lay_text(detail, {left, top + text + above, help_w, 0}, help_type, &Palette::dim, block.strong);
+    if (!block.note.empty()) {
+        const auto color = block.alarm ? &Palette::attention : &Palette::dim;
+        text += 6;
+        marks_.push_back({.what = Mark::What::glyph, .box = {left, top + text + 1, 16, 16}, .color = color, .glyph = block.alarm ? Glyph::warn : Glyph::info});
+        text += lay_text(block.note, {left + 24, top + text, room - 24, 0}, help_type, color);
+    }
+    float inner = text;
+    if (stacked) {
+        std::wstring all = block.title;
+        for (const std::wstring* part : {static_cast<const std::wstring*>(&detail), &block.note}) if (!part->empty()) all += (all.empty() ? L"" : L". ") + *part;
+        said(Kind::text, all, {left, top, room, text});
+        if (!block.buttons.empty()) inner += (text > 0 ? 8 : 0) + lay_buttons(block.buttons, left, top + text + (text > 0 ? 8 : 0), wide, false);
+    } else {
+        const float control_h = block.kind == K::toggle ? 24.f : block.buttons.empty() ? 0.f : item;
+        inner = std::max(text, control_h);
+        for (auto i = first_mark; i < marks_.size(); ++i) marks_[i].box.y += (inner - text) / 2;
+        const auto place = [&](Node node) {
+            node.box = {left + wide - control, top + (inner - control_h) / 2, control, control_h};
+            nodes_.push_back(std::move(node));
+        };
+        if (block.kind == K::toggle)
+            place({.id = static_cast<int>(block.act), .kind = Kind::toggle, .flow = true, .name = block.title, .help = block.detail, .on = block.on, .enabled = !facts_.locked});
+        else {
+            said(Kind::text, block.swapped ? block.detail + L" " + block.title : block.title + L". " + block.detail, {left, top, room, inner});
+            for (const auto& b : block.buttons)
+                place({.id = static_cast<int>(b.act), .kind = Kind::button, .flow = true, .name = b.text, .enabled = b.enabled && !facts_.locked, .look = b.look, .glyph = b.glyph});
+        }
+    }
+    y = top + inner + 13;
+}
+
+// Tudo em pixels a 100%. O que rola guarda a posição dentro da página.
+void PanelWindow::arrange() {
+    if (!root_) return;
+    RECT client{};
+    GetClientRect(window_, &client);
+    const float s = unit();
+    width_ = client.right / s;
+    height_ = client.bottom / s;
+    narrow_ = width_ < 720;
+    nodes_.clear();
+    marks_.clear();
+    const float left = narrow_ ? 20.f : side + 32, wide = std::max(1.f, width_ - left - (narrow_ ? 20 : 32));
+    const auto* now_page = page_name(page());
+    if (narrow_) {
+        nodes_.push_back({.id = pages, .kind = Kind::pages, .box = {left, 58, std::min(wide, kit_.width(now_page, control_type) + 44), item}, .name = L"Página"});
+        if (at_ == tabs) at_ = pages;
+    } else {
+        nodes_.push_back({.id = tabs, .kind = Kind::tabs, .box = {0, bar, side, height_ - bar}, .name = L"Páginas"});
+        nodes_.push_back({.id = title, .kind = Kind::heading, .box = {left, 62, wide - 90, 32}, .name = now_page});
+        if (at_ == pages) at_ = tabs;
+    }
+    float y = 6, pending = 0;
+    std::optional<std::size_t> radios;
+    for (std::size_t i = 0; i < blocks_.size(); ++i) {
+        const auto& block = blocks_[i];
+        if (block.kind == Block::Kind::option && !radios) {
+            y += std::exchange(pending, 0.f);
+            radios = nodes_.size();
+            nodes_.push_back({.id = group, .kind = Kind::group, .box = {left - 12, y, wide + 24, 0}, .flow = true, .name = L"Modo de revisão"});
+        }
+        // A primeira linha depois de um título não leva traço.
+        const bool after_title = i && (blocks_[i - 1].kind == Block::Kind::heading ||
+            (blocks_[i - 1].kind == Block::Kind::paragraph && i > 1 && blocks_[i - 2].kind == Block::Kind::heading));
+        lay(block, left, wide, y, pending, i == 0 || blocks_[i - 1].kind == Block::Kind::banner, !after_title && !block.bare);
+        if (block.kind == Block::Kind::option) nodes_[*radios].box.h = y - nodes_[*radios].box.y;
+    }
+    length_ = y + pending + (narrow_ ? 24 : 28);
+    offset_ = std::clamp(offset_, 0.f, std::max(0.f, length_ - viewport().h));
+    if (!narrow_) drift(drift_);
+    InvalidateRect(window_, nullptr, FALSE);
+}
+Box PanelWindow::viewport() const { const float left = narrow_ ? 0 : side; return {left, body_top, width_ - left, std::max(0.f, height_ - body_top)}; }
+Box PanelWindow::view(int id) const {
+    if (id >= choice0 && id < choice0 + panel_pages) return choice_box(id - choice0);
+    if (id >= tab0 && id < tab0 + panel_pages) return {8, tab_top(id - tab0) - drift_, 220, 38};
+    const auto* n = node(id);
+    if (!n) return {};
+    auto box = n->box;
+    if (n->flow) box.y += body_top - offset_;
+    return box;
+}
+Box PanelWindow::choice_box(int index) const {
+    const auto from = view(pages);
+    float w = from.w;
+    for (int i = 0; i < panel_pages; ++i) w = std::max(w, kit_.width(page_name(static_cast<PanelPage>(i)), control_type) + 56);
+    const Box all{from.x, from.y + from.h + 4, std::min(w, width_ - from.x - 8), item * panel_pages + 10};
+    if (index < 0) return all;
+    return {all.x + 5, all.y + 5 + item * index, all.w - 10, item};
+}
+int PanelWindow::hit(float x, float y) const {
+    if (open_ && choice_box(-1).contains(x, y)) {
+        for (int i = 0; i < panel_pages; ++i) if (choice_box(i).contains(x, y)) return choice0 + i;
+        return nothing;
+    }
+    if (!narrow_ && x < side) {
+        for (int i = 0; i < panel_pages; ++i) if (y > bar && view(tab0 + i).contains(x, y)) return tab0 + i;
+        return y > bar ? tabs : nothing;
+    }
+    const auto seen = viewport();
+    int around = nothing;
+    for (const auto& n : nodes_) {
+        if (n.id == tabs || (n.flow && !seen.contains(x, y)) || !view(n.id).contains(x, y)) continue;
+        if (n.id != group) return n.id;
+        around = group;
+    }
+    return around;
+}
+std::vector<int> PanelWindow::stops() const {
+    std::vector<int> ids;
+    for (const auto& n : nodes_) {
+        if (!n.enabled) continue;
+        if (n.kind == Kind::tabs || n.kind == Kind::pages || n.kind == Kind::toggle || n.kind == Kind::button) ids.push_back(n.id);
+        // Um grupo de opções é uma parada só, na opção em uso.
+        if (n.kind == Kind::radio && n.on) ids.push_back(n.id);
+    }
+    return ids;
+}
+int PanelWindow::focused() const { return open_ ? choice0 + pick_ : at_ == tabs ? tab0 + page_ : at_; }
+
+// ---------- ações ----------
+
+void PanelWindow::moved(int id) { if (root_) root_->raise(id, UIA_AutomationFocusChangedEventId); }
+void PanelWindow::focus(int id, bool keyed) {
+    const auto* n = node(id);
+    if (!n || !n->enabled) return;
+    if (open_ && id != open_) open_ = nothing;
+    at_ = id;
+    keyed_ = keyed;
+    if (GetFocus() != window_ && IsWindowVisible(window_)) SetFocus(window_);
+    if (n->flow) reveal(view(id));
+    moved(focused());
+    InvalidateRect(window_, nullptr, FALSE);
+}
+// O controle com o foco saiu da página. O foco vai para o que ficou no lugar dele.
+void PanelWindow::refocus() {
+    if (const auto* n = node(at_); n && n->enabled) return;
+    const auto act = static_cast<PanelAct>(at_);
+    const auto within = [&](std::initializer_list<PanelAct> list) { return std::find(list.begin(), list.end(), act) != list.end(); };
+    std::vector<PanelAct> next;
+    if (within({PanelAct::engine_stop, PanelAct::engine_check, PanelAct::engine_choose})) next = {PanelAct::engine_stop, PanelAct::engine_check, PanelAct::engine_choose};
+    if (within({PanelAct::reviewer_stop, PanelAct::reviewer_check, PanelAct::reviewer_choose})) next = {PanelAct::reviewer_stop, PanelAct::reviewer_check, PanelAct::reviewer_choose};
+    if (within({PanelAct::see_star, PanelAct::resume_review})) next = {PanelAct::see_star, PanelAct::resume_review};
+    at_ = narrow_ ? pages : tabs;
+    for (const auto a : next) if (const auto* n = node(static_cast<int>(a)); n && n->enabled) { at_ = static_cast<int>(a); break; }
+    if (GetFocus() == window_) moved(focused());
+}
+void PanelWindow::step(bool back) {
+    const auto ids = stops();
+    if (ids.empty()) return;
+    const int size = static_cast<int>(ids.size()), found = static_cast<int>(std::ranges::find(ids, at_) - ids.begin());
+    focus(ids[found == size ? 0 : (found + (back ? size - 1 : 1)) % size]);
+}
+void PanelWindow::reveal(const Box& box) {
+    const auto seen = viewport();
+    if (box.y - 12 < seen.y) scroll(offset_ + box.y - 12 - seen.y);
+    else if (box.y + box.h + 12 > seen.y + seen.h) scroll(offset_ + std::min(box.y - 12 - seen.y, box.y + box.h + 12 - seen.y - seen.h));
+}
+void PanelWindow::scroll(float y) {
+    const float next = std::clamp(y, 0.f, std::max(0.f, length_ - viewport().h));
+    if (next == offset_) return;
+    offset_ = next;
+    InvalidateRect(window_, nullptr, FALSE);
+}
+void PanelWindow::go(int page) {
+    if (page == page_ || page < 0 || page >= panel_pages) return;
+    mark_from_ = tab_top(page_) + 19;
+    page_ = page;
+    offset_ = 0;
+    paged_ = now();
+    blocks_ = compose_page(this->page(), facts_);
+    arrange();
+    root_->renewed();
+    root_->raise(tab0 + page_, UIA_SelectionItem_ElementSelectedEventId);
+    if (!node(at_)) at_ = narrow_ ? pages : tabs;
+    if (GetFocus() == window_) moved(focused());
+    animate();
+}
+// Em janela baixa, a lista de páginas rola e a página atual fica à vista.
+void PanelWindow::drift(float y) {
+    const float room = height_ - bar, top = tab_top(page_) - bar - 8, whole = tab_top(panel_pages - 1) + 50 - bar;
+    if (y > top) y = top;
+    if (y < top + 54 - room) y = top + 54 - room;
+    drift_ = std::clamp(y, 0.f, std::max(0.f, whole - room));
+}
+void PanelWindow::unfold() {
+    open_ = pages;
+    unfolded_ = now();
+    root_->changed(pages, UIA_ExpandCollapseExpandCollapseStatePropertyId, ExpandCollapseState_Collapsed, ExpandCollapseState_Expanded);
+    point(page_);
+    animate();
+}
+void PanelWindow::fold() {
+    if (!std::exchange(open_, static_cast<int>(nothing))) return;
+    root_->changed(pages, UIA_ExpandCollapseExpandCollapseStatePropertyId, ExpandCollapseState_Expanded, ExpandCollapseState_Collapsed);
+    moved(focused());
+    InvalidateRect(window_, nullptr, FALSE);
+}
+void PanelWindow::point(int index) {
+    pick_ = std::clamp(index, 0, panel_pages - 1);
+    moved(focused());
+    InvalidateRect(window_, nullptr, FALSE);
+}
+void PanelWindow::act(int id) {
+    if (id >= choice0 && id < choice0 + panel_pages) { fold(); go(id - choice0); return; }
+    if (id >= tab0 && id < tab0 + panel_pages) { go(id - tab0); return; }
+    const auto* n = node(id);
+    if (!n || !n->enabled) return;
+    if (n->kind == Kind::pages) { if (open_) fold(); else { focus(id, keyed_); unfold(); } return; }
+    if (n->kind != Kind::radio && n->kind != Kind::toggle && n->kind != Kind::button) return;
+    // Escolher de novo o modo em uso só religa o que a estrela suspendeu.
+    if (n->kind == Kind::radio && n->on && !facts_.resting) return;
+    if (ask) ask(static_cast<PanelAct>(id));
+}
+
+// Verdadeiro se a tecla era da janela.
+bool PanelWindow::command(WPARAM key) {
+    const bool shift = down(VK_SHIFT), ctrl = down(VK_CONTROL), alt = down(VK_MENU);
+    const bool forward = key == VK_DOWN || key == VK_RIGHT, back = key == VK_UP || key == VK_LEFT;
+    if (key != VK_SHIFT && key != VK_CONTROL && key != VK_MENU) keyed_ = true;
+    if (open_) {
+        if (key == VK_TAB) { fold(); step(shift); }
+        else if (key == VK_ESCAPE || (alt && key == VK_UP)) fold();
+        else if (key == VK_RETURN || key == VK_SPACE) act(choice0 + pick_);
+        else if (key == VK_HOME || key == VK_END) point(key == VK_HOME ? 0 : panel_pages);
+        else if (forward || back) point(pick_ + (forward ? 1 : -1));
+        return true;
+    }
+    if (key == VK_TAB && !ctrl && !alt) { step(shift); return true; }
+    if (key == VK_ESCAPE) { PostMessageW(window_, WM_CLOSE, 0, 0); return true; }
+    if (ctrl || alt) {
+        if (at_ == pages && alt && (forward || back)) { unfold(); return true; }
+        return false;
+    }
+    const auto* n = node(at_);
+    const auto kind = n ? n->kind : Kind::none;
+    const bool press = key == VK_RETURN || key == VK_SPACE;
+    if (kind == Kind::tabs && (forward || back)) { go((page_ + (forward ? 1 : panel_pages - 1)) % panel_pages); return true; }
+    if (kind == Kind::tabs && (key == VK_HOME || key == VK_END)) { go(key == VK_HOME ? 0 : panel_pages - 1); return true; }
+    if (kind == Kind::pages && (press || forward || back || key == VK_F4)) { unfold(); return true; }
+    if (kind == Kind::radio && (forward || back)) {
+        const auto ids = children(group);
+        const int size = static_cast<int>(ids.size()), at = static_cast<int>(std::ranges::find(ids, at_) - ids.begin());
+        const int next = ids[(at + (forward ? 1 : size - 1)) % size];
+        focus(next);
+        act(next);
+        return true;
+    }
+    if (press && n) { act(at_); return true; }
+    if (key == VK_NEXT || key == VK_PRIOR) { scroll(offset_ + (key == VK_NEXT ? 1 : -1) * viewport().h * .9f); return true; }
+    if (key == VK_HOME || key == VK_END) { scroll(key == VK_HOME ? 0 : length_); return true; }
+    if (key == VK_DOWN || key == VK_UP) { scroll(offset_ + (key == VK_DOWN ? 48 : -48)); return true; }
+    return false;
+}
+void PanelWindow::drag(float y) {
+    if (!grab_) return;
+    const float seen = viewport().h, thumb = std::max(32.f, seen * seen / length_);
+    scroll((y - *grab_ - body_top) / std::max(1.f, seen - thumb) * (length_ - seen));
+}
+
+LRESULT CALLBACK PanelWindow::route(HWND window, UINT message, WPARAM w, LPARAM l) {
+    if (message == WM_NCCREATE) SetWindowLongPtrW(window, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(reinterpret_cast<CREATESTRUCTW*>(l)->lpCreateParams));
+    auto* self = reinterpret_cast<PanelWindow*>(GetWindowLongPtrW(window, GWLP_USERDATA));
+    if (!self) return DefWindowProcW(window, message, w, l);
+    if (message == WM_NCDESTROY) {
+        SetWindowLongPtrW(window, GWLP_USERDATA, 0);
+        self->window_ = nullptr;
+        return DefWindowProcW(window, message, w, l);
+    }
+    self->window_ = window;
+    return self->handle(message, w, l);
+}
+LRESULT PanelWindow::handle(UINT message, WPARAM w, LPARAM l) {
+    const auto standard = [&] { return DefWindowProcW(window_, message, w, l); };
+    if (message == WM_NCCALCSIZE) {
+        if (!w) return standard();
+        if (IsZoomed(window_)) {
+            MONITORINFO info{sizeof(info), {}, {}, 0};
+            GetMonitorInfoW(MonitorFromWindow(window_, MONITOR_DEFAULTTONEAREST), &info);
+            reinterpret_cast<NCCALCSIZE_PARAMS*>(l)->rgrc[0] = info.rcWork;
+        }
+        return 0;
+    }
+    if (message == WM_GETMINMAXINFO) {
+        auto* limits = reinterpret_cast<MINMAXINFO*>(l);
+        limits->ptMinTrackSize = {MulDiv(480, dpi_, 96), MulDiv(360, dpi_, 96)};
+        if (!options_.screen) limits->ptMaxTrackSize = {8000, 8000};
+        return 0;
+    }
+    if (!root_) return standard();
+    const float s = unit();
+    const auto place = [&](bool screen) {
+        POINT p{GET_X_LPARAM(l), GET_Y_LPARAM(l)};
+        if (screen) ScreenToClient(window_, &p);
+        return D2D1_POINT_2F{p.x / s, p.y / s};
+    };
+    switch (message) {
+    case WM_NCHITTEST: {
+        const auto [x, y] = place(true);
+        constexpr float grip = 6;
+        if (!IsZoomed(window_)) {
+            const bool a = x < grip, b = x >= width_ - grip, c = y < grip, d = y >= height_ - grip;
+            if (c) return a ? HTTOPLEFT : b ? HTTOPRIGHT : HTTOP;
+            if (d) return a ? HTBOTTOMLEFT : b ? HTBOTTOMRIGHT : HTBOTTOM;
+            if (a || b) return a ? HTLEFT : HTRIGHT;
+        }
+        if (y >= bar) return HTCLIENT;
+        return x >= width_ - 46 ? HTCLOSE : x >= width_ - 92 ? HTMAXBUTTON : x >= width_ - 138 ? HTMINBUTTON : HTCAPTION;
+    }
+    case WM_NCMOUSEMOVE: case WM_NCMOUSELEAVE: {
+        const int next = message == WM_NCMOUSEMOVE && (w == HTCLOSE || w == HTMAXBUTTON || w == HTMINBUTTON) ? static_cast<int>(w) : 0;
+        if (next != caption_) {
+            caption_ = next;
+            TRACKMOUSEEVENT track{sizeof(track), TME_LEAVE | TME_NONCLIENT, window_, 0};
+            TrackMouseEvent(&track);
+            InvalidateRect(window_, nullptr, FALSE);
+        }
+        return standard();
+    }
+    case WM_NCLBUTTONDOWN:
+        // O Windows desenharia os botões antigos.
+        if (w == HTCLOSE || w == HTMAXBUTTON || w == HTMINBUTTON) return 0;
+        return standard();
+    case WM_NCLBUTTONUP:
+        if (w == HTCLOSE) PostMessageW(window_, WM_CLOSE, 0, 0);
+        else if (w == HTMINBUTTON) ShowWindow(window_, SW_MINIMIZE);
+        else if (w == HTMAXBUTTON) ShowWindow(window_, IsZoomed(window_) ? SW_RESTORE : SW_MAXIMIZE);
+        else return standard();
+        return 0;
+    case WM_NCACTIVATE: return DefWindowProcW(window_, message, w, -1);
+    case WM_SIZE:
+        if (w != SIZE_MINIMIZED) { fold(); arrange(); }
+        return 0;
+    case WM_DPICHANGED: {
+        if (options_.dpi) return 0;
+        dpi_ = HIWORD(w);
+        const auto& r = *reinterpret_cast<RECT*>(l);
+        SetWindowPos(window_, nullptr, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOZORDER | SWP_NOACTIVATE);
+        arrange();
+        return 0;
+    }
+    case WM_SYSCOLORCHANGE: case WM_SETTINGCHANGE: case WM_THEMECHANGED:
+        motion_ = options_.motion();
+        recolor();
+        return standard();
+    case WM_GETOBJECT:
+        if (static_cast<long>(l) == UiaRootObjectId) return UiaReturnRawElementProvider(window_, w, l, root_);
+        return standard();
+    case WM_SETFOCUS: case WM_KILLFOCUS:
+        if (message == WM_KILLFOCUS) fold();
+        else moved(focused());
+        InvalidateRect(window_, nullptr, FALSE);
+        return 0;
+    case WM_ERASEBKGND: return 1;
+    case WM_PAINT: {
+        PAINTSTRUCT area{};
+        BeginPaint(window_, &area);
+        EndPaint(window_, &area);
+        if (options_.screen && !present()) ++failures;
+        return 0;
+    }
+    case WM_CLOSE: close(); return 0;
+    case invoked: act(static_cast<int>(w)); return 0;
+    case WM_TIMER: if (w == frame_timer) { animate(); return 0; } return standard();
+    case WM_MOUSEWHEEL: {
+        const float by = GET_WHEEL_DELTA_WPARAM(w) / 120.f * 100;
+        if (open_) return 0;
+        if (!narrow_ && place(true).x < side) {
+            drift_ = std::clamp(drift_ - by, 0.f, std::max(0.f, tab_top(panel_pages - 1) + 50 - height_));
+            InvalidateRect(window_, nullptr, FALSE);
+        } else scroll(offset_ - by);
+        return 0;
+    }
+    case WM_LBUTTONDOWN: case WM_LBUTTONDBLCLK: {
+        const auto [x, y] = place(false);
+        const int id = hit(x, y);
+        keyed_ = false;
+        if (GetFocus() != window_) SetFocus(window_);
+        if (open_ && !(id >= choice0 && id < choice0 + panel_pages)) { fold(); if (id == pages) return 0; }
+        const auto seen = viewport();
+        SetCapture(window_);
+        if (length_ > seen.h && x >= width_ - 12 && seen.contains(x, y)) {
+            const float thumb = std::max(32.f, seen.h * seen.h / length_), top = body_top + offset_ / (length_ - seen.h) * (seen.h - thumb);
+            grab_ = y >= top && y < top + thumb ? y - top : thumb / 2;
+            drag(y);
+            return 0;
+        }
+        pressed_ = id;
+        if (id >= tab0 && id < tab0 + panel_pages) focus(tabs, false);
+        else if (const auto* n = node(id); n && (n->kind == Kind::pages || n->kind == Kind::radio || n->kind == Kind::toggle || n->kind == Kind::button)) focus(id, false);
+        InvalidateRect(window_, nullptr, FALSE);
+        return 0;
+    }
+    case WM_MOUSEMOVE: {
+        const auto [x, y] = place(false);
+        if (grab_) { drag(y); return 0; }
+        const int id = hit(x, y);
+        if (id != over_) {
+            over_ = id;
+            if (open_ && id >= choice0 && id < choice0 + panel_pages) point(id - choice0);
+            TRACKMOUSEEVENT track{sizeof(track), TME_LEAVE, window_, 0};
+            TrackMouseEvent(&track);
+            InvalidateRect(window_, nullptr, FALSE);
+        }
+        return 0;
+    }
+    case WM_LBUTTONUP: {
+        const auto [x, y] = place(false);
+        const int id = hit(x, y), was = std::exchange(pressed_, static_cast<int>(nothing));
+        grab_.reset();
+        ReleaseCapture();
+        InvalidateRect(window_, nullptr, FALSE);
+        if (id && id == was) act(id);
+        return 0;
+    }
+    case WM_CAPTURECHANGED: pressed_ = nothing; grab_.reset(); return 0;
+    case WM_MOUSELEAVE: over_ = nothing; InvalidateRect(window_, nullptr, FALSE); return 0;
+    case WM_KEYDOWN: return command(w) ? 0 : standard();
+    case WM_SYSKEYDOWN: return at_ == pages && (w == VK_DOWN || w == VK_UP) && command(w) ? 0 : standard();
+    default: return standard();
+    }
+}
+
+// ---------- desenho ----------
+
+bool PanelWindow::present() {
+    RECT client{};
+    GetClientRect(window_, &client);
+    if (!client.right || !client.bottom) return true;
+    const auto draw = [&] { return surface_.present(client.right, client.bottom, [&](ID2D1DeviceContext* target) { paint(target); }); };
+    if (!draw() && !(surface_.create(window_) && draw())) return false;
+    ++frames;
+    return true;
+}
+bool PanelWindow::still(Image& image, std::vector<Said>* said) {
+    RECT client{};
+    GetClientRect(window_, &client);
+    said_ = said;
+    const bool made = surface_.picture(client.right, client.bottom, image, [&](ID2D1DeviceContext* target) { paint(target); });
+    said_ = nullptr;
+    return made;
+}
+void PanelWindow::write(Pen& pen, const std::wstring& text, const Box& box, Type type, COLORREF color, unsigned style, float opacity, Range strong) {
+    const auto made = kit_.layout(text, type, std::max(1.f, box.w), (style & wrapped) != 0);
+    if (!made) return;
+    // Títulos grandes levam as letras um pouco mais juntas.
+    const float closer = type.size > 20 ? type.size * .01f : 0;
+    ComPtr<IDWriteTextLayout1> spaced;
+    if (closer && SUCCEEDED(made.As(&spaced))) spaced->SetCharacterSpacing(0, -closer, 0, {0, static_cast<UINT32>(text.size())});
+    const auto bold = strong.end > strong.begin ? text.substr(strong.begin, strong.end - strong.begin) : std::wstring{};
+    const float wider = said_ && !bold.empty() ? kit_.width(bold, {Face::strong, type.size}) - kit_.width(bold, type) : 0;
+    if (said_) said_->push_back({text, box, kit_.width(text, type) + wider - closer * text.size(), (style & wrapped) ? kit_.height(text, type, box.w) : type.size * 1.2f, (style & wrapped) != 0, (style & flowing) != 0});
+    made->SetMaxHeight(std::max(1.f, box.h));
+    if (!(style & wrapped)) made->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+    if (style & (right | centered)) made->SetTextAlignment(style & right ? DWRITE_TEXT_ALIGNMENT_TRAILING : DWRITE_TEXT_ALIGNMENT_CENTER);
+    if (strong.end > strong.begin) {
+        const DWRITE_TEXT_RANGE range{static_cast<UINT32>(strong.begin), static_cast<UINT32>(strong.end - strong.begin)};
+        made->SetFontWeight(DWRITE_FONT_WEIGHT_SEMI_BOLD, range);
+        made->SetDrawingEffect(pen.brush(tint(palette_.ink, opacity)).Get(), range);
+    }
+    pen.target()->DrawTextLayout({box.x, box.y}, made.Get(), pen.brush(tint(color, opacity)).Get(), D2D1_DRAW_TEXT_OPTIONS_NONE);
+}
+void PanelWindow::ring(Pen& pen, const Box& box, float radius, float gap) {
+    pen.target()->DrawRoundedRectangle({inset(box, -gap).rect(), radius + gap, radius + gap}, pen.brush(tint(palette_.blue)).Get(), 2);
+}
+void PanelWindow::paint(ID2D1DeviceContext* target) {
+    const float s = unit();
+    target->SetDpi(96, 96);
+    target->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
+    target->SetTransform(D2D1::Matrix3x2F::Scale(s, s));
+    target->Clear(tint(palette_.back));
+    Pen pen(kit_, target);
+    pen.fill({0, 0, width_, bar}, tint(side_));
+    write(pen, L"Enuncy", {16, 0, 200, bar}, {Face::strong, 13}, palette_.ink);
+    for (const int code : {HTMINBUTTON, HTMAXBUTTON, HTCLOSE}) {
+        const float x = width_ - (code == HTCLOSE ? 46.f : code == HTMAXBUTTON ? 92.f : 138.f), cx = x + 23, cy = 20;
+        const bool hot = caption_ == code;
+        if (hot) pen.fill({x, 0, 46, bar}, tint(code == HTCLOSE ? RGB(0xc4, 0x2b, 0x1c) : palette_.contrast ? palette_.selection : palette_.button));
+        const auto color = hot && code == HTCLOSE ? tint(RGB(255, 255, 255)) : hot && palette_.contrast ? tint(palette_.selected) : tint(palette_.ink);
+        if (code == HTMINBUTTON) pen.line(cx - 5, cy + .5f, cx + 5, cy + .5f, color);
+        else if (code == HTMAXBUTTON) target->DrawRoundedRectangle({{cx - 4.5f, cy - 4.5f, cx + 4.5f, cy + 4.5f}, 1.5f, 1.5f}, pen.brush(color).Get(), 1);
+        else { pen.line(cx - 4.5f, cy - 4.5f, cx + 4.5f, cy + 4.5f, color); pen.line(cx - 4.5f, cy + 4.5f, cx + 4.5f, cy - 4.5f, color); }
+    }
+    const float left = narrow_ ? 20.f : side + 32, wide = width_ - left - (narrow_ ? 20 : 32);
+    if (!narrow_) {
+        pen.fill({0, bar, side, height_ - bar}, tint(side_));
+        if (palette_.contrast) pen.line(side, bar, side, height_, tint(edge_));
+        target->PushAxisAlignedClip({0, bar, side, height_}, D2D1_ANTIALIAS_MODE_ALIASED);
+        for (int i = 0; i < panel_pages; ++i) {
+            const auto box = view(tab0 + i);
+            const bool chosen = i == page_, over = over_ == tab0 + i;
+            if (over) pen.fill(box, tint(palette_.contrast ? palette_.selection : palette_.button), 8);
+            const auto ink = over && palette_.contrast ? palette_.selected : chosen || over ? palette_.ink : palette_.dim;
+            if (!chosen) pen.fill({box.x + 14, box.y + 17.5f, 12, 3}, tint(over && palette_.contrast ? ink : edge_), 1.5f);
+            write(pen, name(tab0 + i), {box.x + 42, box.y, box.w - 52, box.h}, chosen ? nav_strong : nav_type, ink, flowing);
+            if (chosen && at_ == tabs && keyed_ && ours()) ring(pen, box, 8, -2);
+        }
+        const float goal = tab_top(page_) + 19, part = static_cast<float>(curve(progress(paged_, .45)));
+        pen.fill({18, mark_from_ + (goal - mark_from_) * (mark_from_ ? part : 1) - 1.5f - drift_, 22, 3}, tint(palette_.live), 1.5f);
+        target->PopAxisAlignedClip();
+        write(pen, page_name(page()), view(title), title_type, palette_.ink);
+    } else paint_pages(pen);
+    pen.fill({left, 110, wide, 2}, tint(palette_.line), 1);
+    if (const double age = now() - saved_; age < 1.6) {
+        const float p = static_cast<float>(std::clamp(age / .9, 0., 1.));
+        // O vermelho entra pela esquerda e sai pela direita.
+        const float from = p < .45f ? 0 : (p - .45f) / .55f, to = p < .45f ? p / .45f : 1;
+        if (motion_ && to > from) pen.fill({left + wide * from, 110, wide * (to - from), 2}, tint(palette_.live), 1);
+        write(pen, L"Guardado", {left + wide - 80, 62, 80, 32}, count_type, palette_.dim, right, motion_ ? static_cast<float>(std::clamp((1.6 - age) / .25, 0., 1.)) : 1);
+    }
+    const auto seen = viewport();
+    if (seen.h > 0) {
+        target->PushAxisAlignedClip(seen.rect(), D2D1_ANTIALIAS_MODE_ALIASED);
+        const float come = static_cast<float>(curve(progress(paged_, .32)));
+        if (come < 1) {
+            target->PushLayer(D2D1::LayerParameters(seen.rect(), nullptr, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE, D2D1::IdentityMatrix(), come), nullptr);
+            target->SetTransform(D2D1::Matrix3x2F::Translation(0, 10 * (1 - come)) * D2D1::Matrix3x2F::Scale(s, s));
+        }
+        // Bloqueada, a página esmaece inteira, menos o aviso que diz por quê.
+        const bool faded = facts_.locked && !palette_.contrast;
+        if (faded) pen.fade(seen, .55f);
+        paint_page(pen, false);
+        if (faded) pen.solid();
+        paint_page(pen, true);
+        if (come < 1) target->PopLayer();
+        target->SetTransform(D2D1::Matrix3x2F::Scale(s, s));
+        if (length_ > seen.h) {
+            const float thumb = std::max(32.f, seen.h * seen.h / length_), top = seen.y + offset_ / (length_ - seen.h) * (seen.h - thumb);
+            pen.fill({width_ - 8, top + 2, 4, thumb - 4}, tint(edge_), 2);
+        }
+        target->PopAxisAlignedClip();
+    }
+    if (open_) paint_menu(pen);
+}
+void PanelWindow::paint_page(Pen& pen, bool inside) {
+    const float by = body_top - offset_;
+    const auto seen = viewport();
+    const auto visible = [&](const Box& box) { return box.y + box.h + 8 > seen.y && box.y - 8 < seen.y + seen.h; };
+    // O destaque de uma opção fica atrás do texto dela.
+    for (const auto& n : nodes_) if (n.kind == Kind::radio && n.inside == inside && visible(view(n.id))) paint_node(pen, n);
+    for (const auto& mark : marks_) {
+        if (mark.inside != inside) continue;
+        auto box = mark.box;
+        box.y += by;
+        if (!visible(box)) continue;
+        const auto color = palette_.*mark.color;
+        switch (mark.what) {
+        case Mark::What::text: write(pen, mark.text, box, mark.type, color, wrapped | flowing, 1, mark.strong); break;
+        case Mark::What::glyph: pen.icon(mark.glyph, box.x, box.y, box.w, tint(color)); break;
+        case Mark::What::rule: pen.fill(box, tint(palette_.line)); break;
+        case Mark::What::sheet:
+            pen.fill(box, tint(palette_.button), 12);
+            if (palette_.contrast) outline(pen, box, 12, tint(edge_));
+            break;
+        case Mark::What::tag:
+            outline(pen, box, 5, tint(color));
+            write(pen, mark.text, {box.x + 7, box.y, box.w - 13, box.h}, mark.type, color, flowing);
+            break;
+        }
+    }
+    for (const auto& n : nodes_) if (n.kind != Kind::radio && n.inside == inside && n.flow && visible(view(n.id))) paint_node(pen, n);
+    if (const auto* n = node(at_); n && n->flow && n->inside == inside && keyed_ && ours() && !open_)
+        ring(pen, view(at_), n->kind == Kind::toggle ? 12.f : n->kind == Kind::radio ? 10.f : 9.f, n->kind == Kind::radio ? 0.f : 2.f);
+}
+void PanelWindow::paint_node(Pen& pen, const Node& n) {
+    const auto box = view(n.id);
+    const bool over = over_ == n.id && n.enabled;
+    if (n.kind == Kind::radio) {
+        if (over) pen.fill(box, tint(palette_.button), 10);
+        if (over && palette_.contrast) outline(pen, box, 10, tint(edge_));
+        const Box dot{box.x + 12, box.y + 13, 18, 18};
+        const auto active = palette_.contrast ? palette_.selection : palette_.blue;
+        outline(pen, dot, n.on ? 6.25f : 8.25f, tint(n.on ? active : edge_), n.on ? 5.5f : 1.5f);
+    }
+    if (n.kind == Kind::toggle) {
+        const float part = switched_id_ == n.id ? static_cast<float>(curve(progress(switched_, .3))) : 1, on = n.on ? part : 1 - part;
+        const auto active = palette_.contrast ? palette_.selection : palette_.blue;
+        if (on > 0) pen.fill(box, tint(active, on), 12);
+        if (on < 1 || palette_.contrast) outline(pen, box, 11.25f, tint(edge_, palette_.contrast ? 1 : 1 - on), 1.5f);
+        const auto dot = palette_.contrast ? blend(edge_, palette_.selected, on) : blend(edge_, palette_.back, on);
+        const float size = over ? 14 * 1.12f : 14;
+        pen.fill({box.x + 12 + 20 * on - size / 2, box.y + 12 - size / 2, size, size}, dot, size / 2);
+    }
+    if (n.kind == Kind::button) {
+        using Look = Button::Look;
+        const bool faded = !n.enabled && !facts_.locked;
+        if (faded) pen.fade({box.x - 1, box.y - 1, box.w + 2, box.h + 2}, .45f);
+        const auto back = n.look == Look::primary ? palette_.inverse : n.look == Look::link ? palette_.back : n.inside ? palette_.back : palette_.button;
+        if (n.look != Look::link) pen.fill(box, tint(back), 9);
+        else if (over) pen.fill(box, tint(palette_.button), 9);
+        if (palette_.contrast ? n.look != Look::link || over : over && n.look != Look::link) outline(pen, box, 8.5f, tint(edge_));
+        const auto ink = n.look == Look::primary ? palette_.inverted : n.look == Look::link ? palette_.blue : palette_.ink;
+        const float pad = n.look == Look::link ? 8.f : 14.f, from = n.glyph == Glyph::none ? pad : pad + 25;
+        if (n.glyph != Glyph::none) pen.icon(n.glyph, box.x + pad, box.y + (box.h - 17) / 2, 17, tint(ink));
+        write(pen, n.name, {box.x + from, box.y, box.w - from - pad + 1, box.h}, button_type, ink, flowing);
+        if (faded) pen.solid();
+    }
+    if (n.kind == Kind::progress) {
+        pen.fill(box, tint(palette_.line), 1.5f);
+        if (n.percent) pen.fill({box.x, box.y, box.w * std::min(n.percent, 100u) / 100, box.h}, tint(palette_.live), 1.5f);
+        if (palette_.contrast) outline(pen, inset(box, -2), 2, tint(edge_));
+    }
+}
+// Em janela estreita, a página é escolhida em uma lista, no lugar do título.
+void PanelWindow::paint_pages(Pen& pen) {
+    const auto box = view(pages);
+    if (over_ == pages) pen.fill(box, tint(palette_.button), 9);
+    outline(pen, box, 8.5f, tint(edge_));
+    write(pen, page_name(page()), {box.x + 12, box.y, box.w - 43, box.h}, control_type, palette_.ink);
+    const float turn = open_ ? 180 * static_cast<float>(curve(progress(unfolded_, .22))) : 0, x = box.x + box.w - 24, y = box.y + box.h / 2 - 8;
+    D2D1_MATRIX_3X2_F before{};
+    pen.target()->GetTransform(&before);
+    pen.target()->SetTransform(D2D1::Matrix3x2F::Rotation(turn, {x + 8, y + 8}) * *D2D1::Matrix3x2F::ReinterpretBaseType(&before));
+    pen.icon(Glyph::down, x, y, 16, tint(palette_.dim));
+    pen.target()->SetTransform(before);
+    if (at_ == pages && !open_ && keyed_ && ours()) ring(pen, box, 9);
+}
+void PanelWindow::paint_menu(Pen& pen) {
+    const auto all = choice_box(-1);
+    const float come = static_cast<float>(curve(progress(unfolded_, .22)));
+    auto* target = pen.target();
+    D2D1_MATRIX_3X2_F before{};
+    target->GetTransform(&before);
+    if (come < 1) {
+        target->PushLayer(D2D1::LayerParameters(D2D1::InfiniteRect(), nullptr, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE, D2D1::IdentityMatrix(), come), nullptr);
+        target->SetTransform(D2D1::Matrix3x2F::Translation(0, -6 * (1 - come)) * *D2D1::Matrix3x2F::ReinterpretBaseType(&before));
+    }
+    if (!palette_.contrast) pen.shadow(all, 12, 0, 12, 32, tint(RGB(10, 20, 40), .34f));
+    pen.fill(all, tint(palette_.solid), 12);
+    outline(pen, all, 11.5f, tint(palette_.contrast ? edge_ : palette_.line));
+    for (int i = 0; i < panel_pages; ++i) {
+        const auto box = choice_box(i);
+        const bool on = i == pick_;
+        if (on) pen.fill(box, tint(palette_.contrast ? palette_.selection : palette_.button), 8);
+        const auto ink = on && palette_.contrast ? palette_.selected : palette_.ink;
+        if (i == page_) pen.icon(Glyph::check, box.x + 8, box.y + 10, 16, tint(on && palette_.contrast ? ink : palette_.blue));
+        write(pen, name(choice0 + i), {box.x + 34, box.y, box.w - 40, box.h}, control_type, ink);
+        if (on && keyed_) ring(pen, box, 8, -2);
+    }
+    if (come < 1) target->PopLayer();
+    target->SetTransform(before);
+}
+} // namespace enuncy

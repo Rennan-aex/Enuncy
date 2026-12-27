@@ -448,8 +448,8 @@ HRESULT EditorButton::get_BoundingRectangle(UiaRect* value) {
     if (const auto* found = hit()) {
         const auto s = root_->owner()->unit();
         POINT p{};
-        if (found->part == EditorWindow::Part::restore) {
-            const auto& bubble = root_->owner()->consult_;
+        if (found->part == EditorWindow::Part::restore || found->part == EditorWindow::Part::guide) {
+            const auto& bubble = found->part == EditorWindow::Part::guide ? root_->owner()->heard_ : root_->owner()->consult_;
             if (!bubble) return S_OK;
             const auto& r = bubble->press;
             ClientToScreen(bubble->window, &p);
@@ -667,6 +667,7 @@ void EditorWindow::measure() {
     }
     // Continua ao alcance do leitor de tela mesmo quando só restam trechos restaurados.
     if (scene_.consult && asked_) hits.push_back({{}, Part::restore, scene_.editable, 0});
+    if (remark_ && !remark_->button.empty()) hits.push_back({{}, Part::guide, true, 0});
     if (card) {
         made.card = {40, at + 2, card_width, card_height};
         if (button) {
@@ -1082,7 +1083,9 @@ void EditorWindow::tick() {
     }
     if (remark_) {
         const double age = time - noted_;
-        if (age > remark_stay + toast_move) remark_.reset();
+        // Com o teclado no botão, a nota espera.
+        if (at_ && chosen() && chosen()->part == Part::guide) noted_ = std::max(noted_, time - remark_stay);
+        if (age > remark_stay + toast_move && time - noted_ > remark_stay + toast_move) unremark();
         if (!remark_ || age < toast_move + .05 || age > remark_stay) bubbles(true);
     }
     present();
@@ -1141,7 +1144,7 @@ void EditorWindow::paint(ID2D1DeviceContext* target, double time) {
         paint_drafts(pen, time);
     }
     // O botão de restaurar fica no balão, que desenha o próprio contorno.
-    if (const auto* found = GetFocus() == window_ ? chosen() : nullptr; found && found->part != Part::restore && found->part != Part::choice) {
+    if (const auto* found = GetFocus() == window_ ? chosen() : nullptr; found && found->part != Part::restore && found->part != Part::choice && found->part != Part::guide) {
         // Contorno de 2, afastado 2 do botão.
         const auto& b = found->box;
         const float round = found->part == Part::main || found->part == Part::confirm ? 15.f : found->part == Part::card ? 12.f : found->part == Part::aim ? 10.f : 11.f;
@@ -1183,7 +1186,12 @@ void EditorWindow::paint_top(Pen& pen) {
         if (over) pen.fill(box, tint(p.button), 8);
         const auto color = tint((i == 0 && scene_.review) || (i == 6 && scene_.voice) ? p.blue : over ? p.ink : p.dim, opacity);
         const bool done = i == 3 && copied_ && said_ == copied_text && now() - *copied_ < tick_stay;
-        pen.icon(done ? Glyph::check : glyphs[i], box.x + box.w / 2 - 10, box.y + 7, 20, color);
+        const float left = box.x + box.w / 2 - 10, up = box.y + 7;
+        if (i == 0 && scene_.mode == Reviewing::model) {
+            // A segunda estrela diz que o modelo também revisa, e a primeira cede o canto.
+            pen.icon(Glyph::spark, left - .4f, up + 3.433f, 16.8f, color);
+            pen.icon(Glyph::gleam, left, up, 20, color);
+        } else pen.icon(done ? Glyph::check : glyphs[i], left, up, 20, color);
         if ((i == 0 && !scene_.review) || (i == 6 && !scene_.voice)) {
             const float cx = box.x + box.w / 2, cy = box.y + 17, half = 12 * .7071f;
             pen.line(cx - half, cy - half, cx + half, cy + half, color, 1.8f);
@@ -1693,6 +1701,10 @@ void EditorWindow::bubbles(bool visible) {
                 };
                 bubble->near_by = [this](bool near_by) { linger(!near_by); };
             }
+            if (&bubble == &heard_ && !remark_->button.empty()) bubble->button = [this](bool down, bool over) {
+                if (down) { held_ = over; return; }
+                if (std::exchange(held_, false) && over) press({{}, Part::guide, true, 0});
+            };
             if (&bubble == &menu_) bubble->pointer = [this](UINT message, POINT p) { point_menu(message, p); };
             if (!bubble->create(window_, options_.screen)) { bubble.reset(); return; }
         }
@@ -1725,14 +1737,28 @@ void EditorWindow::bubbles(bool visible) {
     });
     const bool heard = remark_ && !compact() && !told && !scene_.note;
     const float heard_width = heard ? span(*remark_) : 0;
+    // Só a nota com botão recebe o mouse. A outra deixa passar.
+    if (heard && heard_ && (heard_->button != nullptr) == remark_->button.empty()) heard_.reset();
     prepare(heard_, heard, heard_width, 66, 14, to_.left, to_.bottom, to_.top, 12, [this, note = remark_, heard_width](Pen& pen) {
         const double age = now() - noted_;
         const auto in = static_cast<float>(!motion_ || frozen_ ? 1 : spring(age / toast_move) * (1 - spring((age - remark_stay) / toast_move)));
         const Box box{0, -14 * (1 - in), heard_width, 66};
         pen.fade(box, in);
         paint_note(pen, *note, heard_width, 1);
+        if (const auto* found = GetFocus() == window_ ? chosen() : nullptr; found && found->part == Part::guide) {
+            const float wide = kit_.width(note->button, button_type) + 12;
+            pen.target()->DrawRoundedRectangle({{heard_width - 12 - wide, 14, heard_width - 12, 52}, 8, 8}, pen.brush(tint(palette_.inverted)).Get(), 2);
+        }
         pen.solid();
     });
+    if (heard && heard_ && heard_->button) {
+        const float wide = kit_.width(remark_->button, button_type) + 20;
+        const auto spot = [&](float left, float up, float w, float h) {
+            return RECT{std::lround((14 + left) * s), std::lround((14 + up) * s), std::lround((14 + left + w) * s), std::lround((14 + up + h) * s)};
+        };
+        heard_->solid = spot(0, 0, heard_width, 66);
+        heard_->press = spot(heard_width - 8 - wide, 11, wide, 44);
+    }
 
     const auto said = said_;
     const float room = told ? kit_.width(said, status_type) + 32 : 0;
@@ -1973,7 +1999,7 @@ const EditorWindow::Hit* EditorWindow::hit(POINT point) const {
     const bool covered = layout_.panel && layout_.panel.contains(x, y);
     for (const auto& h : layout_.hits) {
         const bool draft = h.part == Part::open || h.part == Part::drop;
-        if ((draft || !covered) && h.part != Part::restore && h.part != Part::choice && h.box.contains(x, y)) return &h;
+        if ((draft || !covered) && h.part != Part::restore && h.part != Part::choice && h.part != Part::guide && h.box.contains(x, y)) return &h;
     }
     return nullptr;
 }
@@ -2218,6 +2244,14 @@ void EditorWindow::press(const Hit found) {
     case Part::choice: choose_row(found.index); break;
     case Part::next: next(false); break;
     case Part::restore: restore(); break;
+    case Part::guide:
+        if (remark_) {
+            const auto command = remark_->command;
+            // O balão pode estar chamando esta função, então só some depois.
+            noted_ = now() - remark_stay;
+            send(command);
+        }
+        break;
     case Part::tool:
         if (found.index == 0) send(Command::rules);
         else if (found.index == 6) send(Command::voice);
@@ -2326,7 +2360,7 @@ bool EditorWindow::copy(Range part) {
 }
 void EditorWindow::tell(const std::wstring& text) {
     said_ = text;
-    remark_.reset();
+    unremark();
     if (!IsWindowVisible(window_)) return;
     copied_ = now();
     root_->tell(text.c_str());
@@ -2343,10 +2377,24 @@ void EditorWindow::notice(const Note& note) {
     said_.clear();
     remark_ = note;
     noted_ = now();
+    measure();
+    announce();
     bubbles(true);
     animate();
 }
-HWND EditorWindow::remarked() const { return heard_ && IsWindowVisible(heard_->window) ? heard_->window : nullptr; }
+void EditorWindow::unremark() {
+    const bool pressed = remark_ && !remark_->button.empty();
+    remark_.reset();
+    if (!pressed) return;
+    if (at_ && chosen() && chosen()->part == Part::guide) at_.reset();
+    measure();
+    announce();
+}
+HWND EditorWindow::remarked(POINT* button) const {
+    if (!heard_ || !IsWindowVisible(heard_->window)) return nullptr;
+    if (button) *button = {(heard_->press.left + heard_->press.right) / 2, (heard_->press.top + heard_->press.bottom) / 2};
+    return heard_->window;
+}
 
 double EditorWindow::eaten(double time) const {
     // Desfazer devolve o rascunho, então a fala continua na linha.
@@ -2493,8 +2541,10 @@ std::wstring EditorWindow::name(const Hit& hit) const {
         return std::wstring(choices[hit.index].title) + L". " + (hit.enabled ? choices[hit.index].detail : unsendable(scene_.aim) + std::wstring(off_text));
     case Part::tool:
         if (hit.index == 6 && hit.enabled) return tools[6] + std::wstring(scene_.voice ? L", ligados" : L", desligados");
-        return tools[hit.index] + std::wstring(hit.index || !hit.enabled ? L"" : scene_.review ? L", ligada" : L", desligada");
+        if (hit.index || !hit.enabled) return tools[hit.index];
+        return std::wstring(L"Revisão: ") + mode_name(scene_.mode) + (scene_.mode == Reviewing::direct ? L"" : scene_.review ? L", ligada" : L", suspensa");
     case Part::next: return corrections(corrected(scene_.marks)) + L". Ir para a próxima";
+    case Part::guide: return remark_ ? remark_->button : L"";
     case Part::restore: return scene_.consult && scene_.consult->restored ? accept_text : restore_text;
     default: return L"";
     }

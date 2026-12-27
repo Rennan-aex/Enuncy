@@ -11,14 +11,18 @@
 namespace enuncy {
 // O que a janela do editor mostra. Sem ligação com o Windows, para o teste montar cada estado.
 enum class Mood { idle, opening, recording, transcribing, reviewing, paused, error, done, delivering };
-enum class Glyph { none, mic, pause, check, cross, copy, undo, redo, plus, layers, mini, spark, warn, down, flag, star, book, calendar, voice, eye, plane };
+enum class Glyph { none, mic, pause, check, cross, copy, undo, redo, plus, layers, mini, spark, warn, down, flag, star, book, calendar, voice, eye, plane,
+    // Só na bandeja e nos painéis. gleam é a segunda estrela, cheia, de quando o modelo também revisa.
+    folder, info, lock, play, chip, trash, sliders, power, gleam, count };
 // O que a pessoa pede pelos botões que já funcionam. O host decide se vale.
 enum class Command : unsigned { none, main, confirm, retry, recover, undo, redo, rules, voice,
     // Copia o texto e tira o aviso da recusa. A janela copia antes de pedir.
     copy,
     // Os de baixo levam também qual rascunho, qual ditado encerrado ou qual destaque.
     // withdraw desfaz a última inserção, e move leva o rascunho para o campo em uso.
-    add, open, drop, reopen, restore, withdraw, move };
+    add, open, drop, reopen, restore, withdraw, move,
+    // Abre os painéis na página da revisão.
+    panels };
 
 struct Card {
     std::wstring title, body, button;
@@ -101,6 +105,7 @@ bool repeated(const Draft& draft);
 // O site, quando foi identificado, ou o programa.
 const std::wstring& place_of(const Aim& aim);
 const wchar_t* key_name(SendKey key);
+const wchar_t* mode_name(Reviewing mode);
 // Limite medido em E2, pelo arquivo do programa.
 std::size_t longest_paste(std::wstring_view program);
 
@@ -147,8 +152,9 @@ struct Scene {
     // Milissegundos até a janela sair sozinha. Zero mantém.
     unsigned fleeting = 0;
 
-    // Regras locais ligadas.
+    // Revisão ligada, e o modo que a estrela suspende e religa.
     bool review = false;
+    Reviewing mode = Reviewing::rules;
     // Comandos de voz ligados.
     bool voice = false;
     // Revisão, desfazer, refazer, copiar, novo rascunho, rascunhos e comandos de voz. Desligados até funcionarem.
@@ -197,6 +203,8 @@ public:
     std::function<bool()> strayed;
     // Por que uma pasta guardada ainda não serve. Título e explicação, ou vazio sem nada a dizer além do de sempre.
     std::function<std::optional<Card>()> engine;
+    // O modo escolhido nos painéis. Sem isto, só existem as regras locais.
+    std::function<Reviewing()> mode;
     // Por que o revisor não veio. Vazio usa a frase de sempre.
     std::function<std::wstring()> reviewer;
 

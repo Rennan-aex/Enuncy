@@ -68,7 +68,8 @@ public:
     bool dismiss();
     // Aviso curto embaixo da janela.
     void tell(const std::wstring& text);
-    // Nota embaixo da janela, sem botão, que sai sozinha. O fio continua. O modo pequeno só fala com o leitor de tela.
+    // Nota embaixo da janela, que sai sozinha. O fio continua. O modo pequeno só fala com o leitor de tela.
+    // Com um botão, ele também fica ao alcance do Tab e pede note.command.
     void notice(const Note& note);
 
     // Só para testes e bancada.
@@ -98,7 +99,9 @@ public:
     const std::wstring& told() const { return said_; }
     // A última nota sem botão, até ela sair. O balão dela é nulo quando não está à vista.
     const std::optional<Note>& remark() const { return remark_; }
-    HWND remarked() const;
+    HWND remarked(POINT* button = nullptr) const;
+    // As fábricas e o dispositivo de vídeo, para as outras janelas do programa não criarem os delas.
+    Kit& kit() { return kit_; }
     // Aviso com Reabrir. Nulo quando não está à vista.
     HWND farewell() const;
     const std::vector<float>& history() const { return history_; }
@@ -114,7 +117,7 @@ private:
     using Clock = std::chrono::steady_clock;
     friend class EditorRoot;
     friend class EditorButton;
-    enum class Part { none, main, confirm, mini, card, alert, tool, open, drop, next, restore, move, aim, choice };
+    enum class Part { none, main, confirm, mini, card, alert, tool, open, drop, next, restore, move, aim, choice, guide };
     struct Hit { Box box; Part part; bool enabled; int index; int key() const { return static_cast<int>(part) * 16 + index; } };
     // Na ordem da tela, os botões do topo e os rascunhos vêm antes do texto.
     static bool above(Part part) { return part == Part::tool || part == Part::mini || part == Part::open || part == Part::drop; }
@@ -316,6 +319,8 @@ private:
     std::optional<double> copied_;
     std::optional<Note> remark_;
     double noted_ = 0;
+    // A nota acabou, por tempo ou porque o botão dela foi usado.
+    void unremark();
     // Último aviso de comandos já mostrado.
     Id echo_ = 0;
     std::vector<std::pair<int, std::wstring>> told_;

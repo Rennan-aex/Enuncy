@@ -392,16 +392,16 @@ bool option() {
     Rig d(false);
     CHECK(d.ready && d.say() && d.kept() == direct && d.shown() == direct && d.marks().empty());
     CHECK(d.input.draft().original == " " + narrow(direct) && !d.editor.look().review);
-    desk::read(d.editor.window(), L"Revisão automática, desligada");
+    desk::read(d.editor.window(), L"Revisão: Regras locais, suspensa");
     CHECK(d.asked.size() == 1 && d.asked[0] == Command::rules && *d.input.rules() && d.editor.look().review);
     // Ligar não mexe no que já estava escrito.
     CHECK(d.kept() == direct && d.marks().empty());
     CHECK(d.say(Action::pause) && d.kept() == direct + L" " + ruled && d.marks().size() == 2);
-    desk::read(d.editor.window(), L"Revisão automática, ligada");
+    desk::read(d.editor.window(), L"Revisão: Regras locais, ligada");
     CHECK(!*d.input.rules() && d.marks().size() == 2);
     CHECK(d.say(Action::pause) && d.kept() == direct + L" " + ruled + L" " + direct);
     // Vale também para o ditado seguinte.
-    desk::read(d.editor.window(), L"Revisão automática, desligada");
+    desk::read(d.editor.window(), L"Revisão: Regras locais, suspensa");
     d.press(Action::confirm);
     CHECK(d.input.confirmations() == 1 && d.say() && d.kept() == ruled);
     // E quando cada ditado começa uma sessão nova, sem rascunhos guardados.

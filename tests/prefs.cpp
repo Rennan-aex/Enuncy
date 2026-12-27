@@ -1,359 +1,7 @@
-// Preferências do programa inteiro, com a janela real, processos reais, as DLLs falsas e a fonte falsa.
-// Cada execução usa uma pasta e uma chave do registro próprias, nunca as da pessoa.
-#include "fake_source.hpp"
-#include "launch.hpp"
-#include "local.hpp"
-#include "scene.hpp"
-
-#include <bcrypt.h>
-#include <winioctl.h>
-#include <algorithm>
-#include <chrono>
-#include <cstdio>
-#include <fstream>
-#include <iterator>
-#include <map>
-#include <set>
-
-using namespace enuncy;
-using namespace std::literals;
-#define CHECK(expr) do { if (!(expr)) { std::fprintf(stderr, "falha na linha %d: %s\n[%ls]\n", \
-    __LINE__, #expr, seen().c_str()); return false; } } while (false)
-
-namespace enuncy {
-std::wstring fixture;
-std::mutex watch;
-std::vector<HANDLE> children;
-std::vector<std::wstring> images;
-void observe(HANDLE process) {
-    HANDLE copy{};
-    DuplicateHandle(GetCurrentProcess(), process, GetCurrentProcess(), &copy, 0, FALSE, DUPLICATE_SAME_ACCESS);
-    wchar_t path[32768]{};
-    DWORD size = 32768;
-    QueryFullProcessImageNameW(process, 0, path, &size);
-    std::lock_guard lock(watch);
-    children.push_back(copy);
-    images.push_back(std::filesystem::path(path).filename().wstring());
-}
-void before_payload() {}
-}
+// Preferências do programa inteiro, pela montagem de opened.hpp.
+#include "opened.hpp"
 
 namespace {
-namespace fs = std::filesystem;
-using Kind = Request::Kind;
-constexpr UINT toggle = 1, startup = 3, pausing = 4, glimpse = 8;
-constexpr auto speech_exe = L"speech_whisper.exe", review_exe = L"review_llama.exe";
-
-std::mutex text_mutex;
-std::wstring last;
-std::wstring seen() {
-    std::lock_guard lock(text_mutex);
-    return last;
-}
-bool shows(std::wstring_view part) { return seen().find(part) != std::wstring::npos; }
-template<class Check>
-bool until(Check check, Id limit_ms = 10000) {
-    const auto end = GetTickCount64() + limit_ms;
-    while (!check()) {
-        if (GetTickCount64() > end) return false;
-        Sleep(2);
-    }
-    return true;
-}
-bool exited() {
-    std::lock_guard lock(watch);
-    return std::ranges::all_of(children, [](HANDLE child) { return WaitForSingleObject(child, 0) == WAIT_OBJECT_0; });
-}
-std::size_t created(const wchar_t* image = nullptr) {
-    std::lock_guard lock(watch);
-    return image ? std::ranges::count(images, std::wstring(image)) : images.size();
-}
-
-std::string read_bytes(const fs::path& file) {
-    std::ifstream stream(file, std::ios::binary);
-    return {std::istreambuf_iterator<char>(stream), {}};
-}
-void write_bytes(const fs::path& file, std::string_view text) { std::ofstream(file, std::ios::binary) << text; }
-std::string hash_of(const std::string& bytes) {
-    UCHAR digest[32]{};
-    BCryptHash(BCRYPT_SHA256_ALG_HANDLE, nullptr, 0, reinterpret_cast<PUCHAR>(const_cast<char*>(bytes.data())), static_cast<ULONG>(bytes.size()), digest, 32);
-    std::string text;
-    char pair[3]{};
-    for (const auto byte : digest) { sprintf_s(pair, "%02x", byte); text += pair; }
-    return text;
-}
-
-struct Folder {
-    fs::path root = fs::temp_directory_path() / (L"Enuncy F3 ação " + std::to_wstring(GetCurrentProcessId()));
-    Profile profile{root / L"perfil", L"Software\\Enuncy F3 " + std::to_wstring(GetCurrentProcessId())};
-    HKEY key{};
-    Folder() {
-        fs::create_directories(profile.directory);
-        DWORD fresh{};
-        if (RegCreateKeyExW(HKEY_CURRENT_USER, profile.run_key.c_str(), 0, nullptr, REG_OPTION_VOLATILE, KEY_ALL_ACCESS, nullptr, &key, &fresh) != ERROR_SUCCESS) std::abort();
-        speech(L"motor");
-        reviewer(L"revisor");
-    }
-    ~Folder() {
-        until(exited);
-        std::error_code ignored;
-        fs::remove_all(root, ignored);
-        RegCloseKey(key);
-        RegDeleteKeyW(HKEY_CURRENT_USER, profile.run_key.c_str());
-    }
-    static fs::path beside(const wchar_t* name) {
-        wchar_t self[32768];
-        GetModuleFileNameW(nullptr, self, 32768);
-        return fs::path(self).parent_path() / name;
-    }
-    void set(const fs::path& to, const wchar_t* dll, std::initializer_list<const wchar_t*> names, const wchar_t* prefix) const {
-        const auto from = beside(dll);
-        fs::create_directories(to / L"cuda");
-        for (const auto name : names) fs::copy_file(from, to / L"cuda" / name, fs::copy_options::overwrite_existing);
-        const auto hash = hash_of(read_bytes(from));
-        SetEnvironmentVariableW((prefix + L"BYTES"s).c_str(), std::to_wstring(fs::file_size(from)).c_str());
-        SetEnvironmentVariableW((prefix + L"HASH"s).c_str(), std::wstring(hash.begin(), hash.end()).c_str());
-    }
-    fs::path speech(const wchar_t* name) const {
-        set(root / name, L"fake_whisper.dll", {L"ggml-base.dll", L"ggml.dll", L"whisper.dll", L"ggml-cpu-haswell.dll", L"ggml-cuda.dll"}, L"ENUNCY_FAKE_");
-        write_bytes(root / name / L"modelo.bin", std::string(32, 'x'));
-        write_bytes(root / name / L"vad.bin", std::string(16, 'x'));
-        return root / name;
-    }
-    fs::path reviewer(const wchar_t* name) const {
-        set(root / name, L"fake_llama.dll", {L"ggml-base.dll", L"llama.dll", L"ggml-cpu-haswell.dll", L"ggml-cuda.dll"}, L"ENUNCY_LLAMA_");
-        write_bytes(root / name / L"revisor.gguf", std::string(64, 'x'));
-        return root / name;
-    }
-    fs::path file(Store id) const { return local_file(profile, id); }
-    std::set<std::wstring> names() const {
-        std::set<std::wstring> all;
-        for (const auto& entry : fs::directory_iterator(profile.directory)) all.insert(entry.path().filename().wstring());
-        return all;
-    }
-    // O que está registrado para abrir com o Windows, nesta chave de teste. "" sem nada.
-    std::wstring registered() const {
-        wchar_t value[MAX_PATH]{};
-        DWORD bytes = sizeof(value);
-        return RegGetValueW(key, nullptr, L"Enuncy", RRF_RT_REG_SZ, nullptr, value, &bytes) == ERROR_SUCCESS ? value : L"";
-    }
-};
-Folder* folder = nullptr;
-
-// Muda a data do arquivo, como uma troca feita depois.
-void touch(const fs::path& file) { fs::last_write_time(file, fs::last_write_time(file) + 5s); }
-
-// O que a pessoa escreveria à mão. Os valores trocados substituem os padrões.
-std::string third(const std::map<std::string, std::string>& changed = {}) {
-    std::vector<std::pair<std::string, std::string>> fields{{"version", "3"}, {"start", "\"Ctrl+Mouse4\""}, {"pause", "\"Mouse4\""}, {"confirm", "\"Mouse5\""}, {"cancel", "\"Esc\""},
-        {"suspended", "false"}, {"requirePause", "false"}, {"idleSeconds", "300"}, {"startup", "false"}, {"microphone", "\"\""}, {"review", "\"direct\""}, {"preview", "true"},
-        {"power", "\"balanced\""}, {"engine", "\"\""}, {"engineSeal", "\"\""}, {"reviewer", "\"\""}, {"reviewerSeal", "\"\""}};
-    std::string text;
-    for (auto& [name, value] : fields) text += (text.empty() ? "{\"" : ",\"") + name + "\":" + (changed.contains(name) ? changed.at(name) : value);
-    return text + "}\n";
-}
-// Com barras normais, como o README sugere para quem escreve à mão.
-std::string json(const fs::path& path) {
-    const auto text = path.generic_u8string();
-    return "\"" + std::string(text.begin(), text.end()) + "\"";
-}
-
-// Uma abertura do programa, do começo ao fim.
-struct Tip { std::wstring tip, title, body; };
-FakeDevice device;
-std::atomic<HWND> tray = nullptr, editor = nullptr;
-Scene staged;
-std::vector<Tip> balloons;
-std::wstring tooltip;
-std::map<int, UINT> bound;
-std::vector<std::string> microphones;
-Scene scene() {
-    std::lock_guard lock(text_mutex);
-    return staged;
-}
-Tip balloon() {
-    std::lock_guard lock(text_mutex);
-    return balloons.empty() ? Tip{} : balloons.back();
-}
-std::size_t announced() {
-    std::lock_guard lock(text_mutex);
-    return balloons.size();
-}
-bool holds(int id, UINT key) {
-    std::lock_guard lock(text_mutex);
-    return bound.contains(id) && bound[id] == key;
-}
-HWND WINAPI front() { return reinterpret_cast<HWND>(42); }
-UINT WINAPI register_message(LPCWSTR) { return WM_APP + 50; }
-BOOL WINAPI notify(DWORD action, PNOTIFYICONDATAW icon) {
-    std::lock_guard lock(text_mutex);
-    if (action == NIM_ADD || action == NIM_MODIFY) {
-        tooltip = icon->szTip;
-        if (icon->uFlags & NIF_INFO) balloons.push_back({icon->szTip, icon->szInfoTitle, icon->szInfo});
-    }
-    if (action == NIM_SETVERSION) tray = icon->hWnd;
-    return TRUE;
-}
-BOOL WINAPI indicate(HWND window, LPCWSTR text) {
-    if (window) editor = window;
-    {
-        std::lock_guard lock(text_mutex);
-        last = text;
-    }
-    return SetWindowTextW(window, text);
-}
-BOOL WINAPI bind_key(HWND, int id, UINT, UINT key) {
-    std::lock_guard lock(text_mutex);
-    bound[id] = key;
-    return TRUE;
-}
-BOOL WINAPI release_key(HWND, int id) {
-    std::lock_guard lock(text_mutex);
-    bound.erase(id);
-    return TRUE;
-}
-Memory plenty() { return {8192, 8192}; }
-std::wstring copied;
-bool copy_aside(HWND, std::wstring_view text) { copied = text; return true; }
-std::optional<std::wstring> paste_aside(HWND) { return copied; }
-UINT WINAPI type_aside(UINT, LPINPUT, int) { return 0; }
-SHORT WINAPI key_aside(int) { return 0; }
-BOOL WINAPI raise_aside(HWND) { return FALSE; }
-
-const Machine machine{[](const std::string& microphone) {
-    microphones.push_back(microphone);
-    return device.factory();
-}, {}, speech_exe, review_exe};
-
-class Opened {
-public:
-    explicit Opened(const Request& request = {Kind::local}) : preferences_(folder->profile) {
-        tray = nullptr;
-        shell_ = make_shell(request, folder->profile, preferences_.current(), machine);
-        shell_.instance = name_.c_str();
-        shell_.register_message = register_message;
-        shell_.notify = notify;
-        shell_.foreground = front;
-        shell_.indicate = indicate;
-        shell_.bind = bind_key;
-        shell_.release = release_key;
-        shell_.mouse = false;
-        shell_.memory = plenty;
-        shell_.aiming = {5000, 300, 20000, 0, 100};
-        shell_.hands = {nullptr, raise_aside, key_aside, type_aside, copy_aside, paste_aside};
-        shell_.staged = [](Scene& now) {
-            std::lock_guard lock(text_mutex);
-            staged = now;
-        };
-        {
-            std::lock_guard lock(text_mutex);
-            balloons.clear();
-            last.clear();
-            staged = {};
-        }
-        // Os modos de teste não recebem preferências, como em main.
-        thread_ = std::thread([this, kept = request.kind == Kind::local ? &preferences_ : nullptr] { result_ = run_host(shell_, kept); ended_ = true; });
-        until([this] { return ended_ || (tray && !seen().empty()); });
-    }
-    ~Opened() { close(); }
-    // Verdadeiro se saiu bem, sem microfone aberto.
-    bool close() {
-        if (!thread_.joinable()) return true;
-        if (!ended_) PostMessageW(tray, WM_CLOSE, 0, 0);
-        thread_.join();
-        return !result_ && device.closed() && !device.violations;
-    }
-    const Shell& shell() const { return shell_; }
-
-private:
-    const std::wstring name_ = L"Local\\Enuncy.Prefs." + std::to_wstring(GetCurrentProcessId());
-    Preferences preferences_;
-    Shell shell_;
-    std::thread thread_;
-    std::atomic<bool> ended_ = false;
-    int result_ = 1;
-};
-
-HWND menu() {
-    PostMessageW(tray, WM_APP + 1, 0, MAKELPARAM(NIN_SELECT, 1));
-    HWND menu = nullptr;
-    const auto find = [](HWND w, LPARAM found) -> BOOL {
-        wchar_t name[32]{};
-        DWORD owner = 0;
-        GetWindowThreadProcessId(w, &owner);
-        GetClassNameW(w, name, 32);
-        if (owner == GetCurrentProcessId() && !std::wcscmp(name, L"#32768") && IsWindowVisible(w)) *reinterpret_cast<HWND*>(found) = w;
-        return TRUE;
-    };
-    until([&] { EnumWindows(find, reinterpret_cast<LPARAM>(&menu)); return menu != nullptr; });
-    return menu;
-}
-bool leave(HWND popup, WPARAM key) {
-    PostMessageW(popup, WM_CHAR, key, 0);
-    return until([&] { return !IsWindow(popup) || !IsWindowVisible(popup); });
-}
-// Escolhe um item pela letra sublinhada.
-bool choose(WPARAM key) {
-    const auto popup = menu();
-    return popup && leave(popup, key);
-}
-// O que o menu mostra: linhas e estados. Fecha sem escolher.
-struct Shown {
-    std::vector<std::wstring> lines;
-    std::map<UINT, UINT> states;
-    bool has(std::wstring_view part) const { return std::ranges::any_of(lines, [&](const auto& line) { return line.find(part) != line.npos; }); }
-    bool ticked(UINT id) const { return states.contains(id) && states.at(id) & MF_CHECKED; }
-    bool grayed(UINT id) const { return !states.contains(id) || states.at(id) & MF_GRAYED; }
-};
-Shown look_at_menu() {
-    Shown shown;
-    const auto popup = menu();
-    if (!popup) return shown;
-    const auto handle = reinterpret_cast<HMENU>(SendMessageW(popup, 0x01E1 /* MN_GETHMENU */, 0, 0));
-    for (int i = 0; i < GetMenuItemCount(handle); ++i) {
-        wchar_t text[256]{};
-        GetMenuStringW(handle, i, text, 256, MF_BYPOSITION);
-        shown.lines.emplace_back(text);
-        if (const auto id = GetMenuItemID(handle, i); id && id != UINT(-1)) shown.states[id] = GetMenuState(handle, i, MF_BYPOSITION);
-    }
-    PostMessageW(popup, WM_KEYDOWN, VK_ESCAPE, 0);
-    until([&] { return !IsWindow(popup) || !IsWindowVisible(popup); });
-    return shown;
-}
-
-enum { start, pause, confirm, cancel };
-void press(unsigned action) {
-    for (WPARAM generation = 0; generation < 64; ++generation) PostMessageW(tray, WM_APP + 2, generation << 8 | action, 42);
-}
-bool resting() { return until([] { return shows(L"| Repouso |"); }); }
-bool dictate(unsigned action = start) {
-    device.feed(40, {0.f});
-    device.feed(20, {0.5f});
-    device.feed(40, {0.f});
-    const int opens = device.opens;
-    press(action);
-    return until([&] { return device.opens == opens + 1; }) && until([] { return device.drained() && shows(L"| Gravando | 00:00,9 |"); }) &&
-        until([] { return scene().mood == Mood::recording; });
-}
-bool paused(const wchar_t* status = L"| Pausa |") { return until([&] { return device.closed() && shows(status); }); }
-// Ditado curto do começo ao fim, só para provar que o motor certo respondeu.
-bool speaks() {
-    if (!dictate()) return false;
-    press(pause);
-    if (!paused() || !shows(L"\n\nação 16000 ")) return false;
-    press(cancel);
-    return resting();
-}
-bool silent() {
-    const int attempts = device.attempts;
-    const auto processes = created();
-    Sleep(150);
-    return attempts == device.attempts && device.closed() && processes == created();
-}
-// O pedido da janela, só para a cena à vista.
-void ask(Command command) { PostMessageW(tray, WM_APP + 3, static_cast<WPARAM>(command), scene().generation); }
-bool stored(const Settings& expected) { return until([&] { return Preferences(folder->profile).current() == expected; }); }
-
 const std::string first_version = R"({"suspended":true, "version":1})";
 const std::string second_version = R"({"version":2,"start":"F9","pause":"F10","confirm":"F11","cancel":"F12","suspended":true,"requirePause":true,"idleSeconds":60,"startup":false})" "\n";
 
@@ -397,14 +45,14 @@ bool upgrade() {
     CHECK(!Preferences(folder->profile).save(one) && read_bytes(copy) == "outra coisa" && read_bytes(file) == second_version);
     fs::remove(copy);
     // Tudo o que a versão 3 guarda volta igual, com acento e barra.
-    auto full = two;
-    full.microphone = "{0.0.1.00000000}.{01234567-89ab-cdef-0123-456789abcdef}";
-    full.review = Reviewing::model;
-    full.preview = false;
-    full.power = Power::economy;
-    full.engine = {LR"(D:\Motores de fala\ação)", std::string(64, 'a')};
-    full.reviewer = {L"E:/revisor", {}};
-    CHECK(Preferences(folder->profile).save(full) && Preferences(folder->profile).current() == full);
+    auto whole = two;
+    whole.microphone = "{0.0.1.00000000}.{01234567-89ab-cdef-0123-456789abcdef}";
+    whole.review = Reviewing::model;
+    whole.preview = false;
+    whole.power = Power::economy;
+    whole.engine = {LR"(D:\Motores de fala\ação)", std::string(64, 'a')};
+    whole.reviewer = {L"E:/revisor", {}};
+    CHECK(Preferences(folder->profile).save(whole) && Preferences(folder->profile).current() == whole);
     CHECK(read_bytes(file).find(R"("engine":"D:\\Motores de fala\\)") != std::string::npos && read_bytes(copy) == second_version);
     return true;
 }
@@ -437,16 +85,17 @@ bool foreign() {
     Opened app;
     CHECK(resting() && until([] { return announced() == 1; }) && balloon().title == L"Preferências não entendidas" && balloon().body.find(L"settings.json") != std::wstring::npos);
     auto shown = look_at_menu();
-    CHECK(shown.has(L"Configuração não entendida") && shown.grayed(startup) && !shown.grayed(toggle) && !shown.grayed(pausing) && !shown.ticked(pausing) && shown.ticked(glimpse));
-    CHECK(choose(L'p') && choose(L'm') && choose(L's') && until([] { return shows(L"Atalhos suspensos"); }));
-    shown = look_at_menu();
-    CHECK(shown.ticked(pausing) && !shown.ticked(glimpse) && !shown.has(L"Falha ao salvar"));
+    CHECK(shown.has(L"settings.json não foi entendido") && !shown.grayed(toggle));
+    CHECK(choose(L's') && until([] { return shows(L"Atalhos suspensos"); }));
+    // Os painéis mostram os padrões, bloqueados, e dizem por quê.
+    CHECK(panel(speaking) && panes::says(L"O Enuncy não entendeu settings.json") && !panes::on(pausing) && !panes::enabled(pausing) && panes::on(glimpse) && !panes::enabled(glimpse) && !panes::enabled(L"Direto"));
+    CHECK(!look_at_menu().has(unsaved));
     CHECK(!device.attempts && !created() && app.close() && read_bytes(file) == future && folder->names().size() == 1);
     // Mudado por outro programa com o Enuncy aberto, também não é substituído.
     write_bytes(file, good);
     Opened again;
     write_bytes(file, future);
-    CHECK(choose(L'p') && until([] { return look_at_menu().has(L"Falha ao salvar"); }) && read_bytes(file) == future);
+    CHECK(choose(L's') && until([] { return look_at_menu().has(unsaved); }) && read_bytes(file) == future);
     again.close();
     CHECK(read_bytes(file) == future);
     return true;
@@ -475,8 +124,9 @@ bool local() {
         // O tempo ocioso guardado vale. O de sempre seria de cinco minutos.
         CHECK(resting() && until(exited, 8000));
         // Mudanças seguidas, com uma gravação ainda em curso, e o programa fechado logo depois.
+        CHECK(panel(speaking));
         slow = 200;
-        CHECK(choose(L'p') && choose(L'm') && choose(L's') && app.close());
+        CHECK(flip(pausing) && flip(glimpse) && choose(L's') && app.close());
         slow = 0;
     }
     expected.require_pause = expected.suspended = true;
@@ -488,7 +138,7 @@ bool local() {
         Opened app;
         CHECK(until([] { return shows(L"Atalhos suspensos"); }));
         auto shown = look_at_menu();
-        CHECK(shown.ticked(pausing) && !shown.ticked(glimpse) && shown.has(L"Retomar atalhos") && !holds(1, VK_F9));
+        CHECK(shown.has(L"Retomar atalhos") && !holds(1, VK_F9) && panel(speaking) && panes::on(pausing) && !panes::on(glimpse));
         press(start);
         CHECK(silent());
         CHECK(choose(L'r') && resting() && holds(1, VK_F9));
@@ -499,13 +149,13 @@ bool local() {
         CHECK(shows(L"| Gravando") && !shows(L"Prévia: ") && scene().provisional.empty());
         press(cancel);
         CHECK(resting());
-        CHECK(choose(L'p') && choose(L'm') && app.close());
+        CHECK(panel(speaking) && flip(pausing) && flip(glimpse) && app.close());
     }
     expected.require_pause = expected.suspended = false;
     expected.preview = true;
     CHECK(Preferences(folder->profile).current() == expected);
     Opened app;
-    CHECK(resting() && look_at_menu().ticked(glimpse) && !look_at_menu().ticked(pausing) && app.close());
+    CHECK(resting() && panel(speaking) && panes::on(glimpse) && !panes::on(pausing) && app.close());
     return true;
 }
 
@@ -602,8 +252,8 @@ bool open() {
         Opened app(read_request({}));
         CHECK(app.shell().mode == Mode::local && app.shell().speech.model == L"Turbo" && app.shell().speech.helper.executable == speech_exe);
         CHECK(resting() && shows(L"Enuncy LOCAL | sem motor de fala | nada é enviado"));
-        CHECK(until([] { return announced() == 1; }) && balloon().title == L"Motor de fala não escolhido" && balloon().body.find(L"O microfone não abre") != std::wstring::npos && balloon().tip == L"Enuncy | sem motor de fala");
-        CHECK(look_at_menu().has(L"sem motor de fala") && silent() && !device.attempts);
+        CHECK(until([] { return announced() == 1; }) && balloon().title == L"Motor de fala não escolhido" && balloon().body.find(L"O microfone não abre") != std::wstring::npos && balloon().tip == L"Enuncy. Falta o motor de fala");
+        CHECK(look_at_menu().has(L"Falta o motor de fala") && silent() && !device.attempts);
         // Pedir o ditado explica e não abre nada, nem ao tentar de novo.
         for (const auto action : {start, pause}) {
             press(action);
@@ -749,22 +399,24 @@ bool review() {
         CHECK(ready() && dictate());
         press(pause);
         CHECK(paused() && text(said) && scene().marks.empty() && !scene().review && !created(review_exe));
-        // A estrela, sem escolha, liga as regras locais.
+        // Em Direto, a estrela não tem o que ligar. O modo é escolhido nos painéis.
         ask(Command::rules);
+        CHECK(silent() && !scene().review && Preferences(folder->profile).current().review == Reviewing::direct && !fs::exists(star));
+        CHECK(panel(speaking) && panes::press(L"Regras locais"));
         CHECK(until([] { return scene().review; }) && until([&] { return Preferences(folder->profile).current().review == Reviewing::rules && LookFile(star).current().review; }));
         press(cancel);
         CHECK(resting() && dictate());
         press(pause);
         CHECK(paused() && text(ruled) && scene().marks.size() == 2 && !created(review_exe) && app.close());
     }
-    // Quem já usava a estrela continua com as regras, nunca com o modelo. Abrir não grava nada além da conferência.
+    // Quem já usava a estrela, sem um modo escrito, continua com as regras, nunca com o modelo. O modo passa a ficar escrito.
     write_bytes(file, with("\"direct\""));
     {
         Opened app;
         CHECK(ready() && dictate());
         press(pause);
         CHECK(paused() && text(ruled) && scene().review && !created(review_exe) && app.close());
-        CHECK(Preferences(folder->profile).current().review == Reviewing::direct);
+        CHECK(Preferences(folder->profile).current().review == Reviewing::rules);
     }
     // Com o modelo escolhido, a estrela suspende e religa.
     write_bytes(file, with("\"model\""));
@@ -857,7 +509,7 @@ bool arguments() {
         CHECK(paused() && until([] { return created(review_exe) == 1; }) && !scene().review);
         press(cancel);
         // Uma preferência mudada nesta execução é gravada sem levar as pastas do argumento.
-        CHECK(resting() && choose(L'm') && until([] { return !Preferences(folder->profile).current().preview; }) && app.close());
+        CHECK(resting() && panel(speaking) && flip(glimpse) && until([] { return !Preferences(folder->profile).current().preview; }) && app.close());
     }
     auto expected = before;
     expected.preview = false;
@@ -886,24 +538,24 @@ bool starting() {
     for (const auto& request : {Request{Kind::local}, Request{Kind::local, folder->root / L"motor"}}) {
         {
             Opened app(request);
-            CHECK(resting() && !look_at_menu().grayed(startup) && !look_at_menu().ticked(startup) && folder->registered().empty());
-            CHECK(choose(L'i') && until([&] { return folder->registered() == command; }) && until([] { return look_at_menu().ticked(startup); }) && app.close());
+            CHECK(resting() && panel(L"Geral") && panes::enabled(starting_up) && !panes::on(starting_up) && folder->registered().empty());
+            CHECK(flip(starting_up) && until([&] { return folder->registered() == command; }) && panes::on(starting_up) && app.close());
         }
         CHECK(Preferences(folder->profile).current().startup);
         Opened app(request);
-        CHECK(resting() && look_at_menu().ticked(startup));
-        CHECK(choose(L'i') && until([] { return folder->registered().empty(); }) && app.close());
+        CHECK(resting() && panel(L"Geral") && panes::on(starting_up));
+        CHECK(flip(starting_up) && until([] { return folder->registered().empty(); }) && app.close());
         CHECK(!Preferences(folder->profile).current().startup);
     }
-    // Um registro que não é deste programa não é trocado, e o menu volta a dizer a verdade.
+    // Um registro que não é deste programa não é trocado, e o painel volta a dizer a verdade.
     const auto other = L"\"C:\\Outro\\enuncy.exe\" --x"s;
     RegSetValueExW(folder->key, L"Enuncy", 0, REG_SZ, reinterpret_cast<const BYTE*>(other.c_str()), static_cast<DWORD>((other.size() + 1) * sizeof(wchar_t)));
     {
         Opened app;
-        CHECK(resting() && choose(L'i') && until([] { const auto now = look_at_menu(); return now.has(L"Falha ao salvar") && !now.ticked(startup); }));
-        CHECK(folder->registered() == other);
+        CHECK(resting() && panel(L"Geral") && panes::press(starting_up) && until([] { return panes::says(unsaved) && !panes::on(starting_up); }));
+        CHECK(folder->registered() == other && look_at_menu().has(unsaved));
         // As outras preferências continuam sendo gravadas.
-        CHECK(choose(L'p') && until([] { return Preferences(folder->profile).current().require_pause; }) && !look_at_menu().has(L"Falha ao salvar") && app.close());
+        CHECK(panel(speaking) && flip(pausing) && until([] { return Preferences(folder->profile).current().require_pause; }) && until([] { return !panes::says(unsaved); }) && !look_at_menu().has(unsaved) && app.close());
     }
     CHECK(folder->registered() == other && !Preferences(folder->profile).current().startup);
     // Um modo de teste não registra nada.
