@@ -582,7 +582,8 @@ bool PanelWindow::open(PanelPage page, const PanelFacts& facts, Theme theme, con
     const MARGINS frame{0, 0, 1, 0};
     DwmExtendFrameIntoClientArea(window_, &frame);
     // A primeira medida do Windows ainda conta com a barra de título dele.
-    SetWindowPos(window_, nullptr, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+    // Ele também corta o tamanho pela tela antes de a janela poder dizer o máximo dela, então o tamanho vai de novo.
+    SetWindowPos(window_, nullptr, 0, 0, w, h, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
     root_ = new PanelRoot(this);
     blocks_ = compose_page(page, facts_);
     recolor();

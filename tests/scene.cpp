@@ -61,12 +61,12 @@ struct Rig {
         input.execute(action, 42, now);
         look();
     }
-    template<class Check> bool wait(Check check) {
+    template<class Check> bool wait(Check check, Id limit_ms = 20000) {
         return until([&] {
             for (const auto tick = GetTickCount64(); live && fed + 10 <= tick; fed = fed ? fed + 10 : tick) device.feed(1, {.1f + .0005f * static_cast<float>(fed / 10 % 1490)});
             input.poll(42);
             look(); return check();
-        }) || stuck();
+        }, limit_ms) || stuck();
     }
     // Sem isto, um prazo vencido no CI não diz em que estado o ditado parou.
     bool stuck() {
@@ -78,7 +78,8 @@ struct Rig {
     bool speak(Action action, int packets) {
         for (int i = 0; i < packets; ++i) device.feed(1, {.1f + .0005f * static_cast<float>(i % 1490)});
         press(action);
-        return wait([&] { return device.drained() && input.capture()->view().samples >= std::uint64_t(packets - 4) * 160; });
+        // Nove minutos de áudio de uma vez levam de 9 a 18 s em Debug, conforme o computador. O tempo não é medido aqui.
+        return wait([&] { return device.drained() && input.capture()->view().samples >= std::uint64_t(packets - 4) * 160; }, packets > 10000 ? 50000 : 20000);
     }
     std::wstring shown(std::size_t i = 0) const {
         return i < scene.provisional.size() ? scene.text.substr(scene.provisional[i].begin, scene.provisional[i].end - scene.provisional[i].begin) : L"";

@@ -70,13 +70,30 @@ bool near_to(COLORREF a, COLORREF b) {
     return std::abs(GetRValue(a) - GetRValue(b)) < 4 && std::abs(GetGValue(a) - GetGValue(b)) < 4 && std::abs(GetBValue(a) - GetBValue(b)) < 4;
 }
 
+// Pelo nome, porque a letra que entra no lugar pode ter quase a mesma largura em algumas frases.
+bool has_font(const wchar_t* name) {
+    ComPtr<IDWriteFactory> writing;
+    ComPtr<IDWriteFontCollection> fonts;
+    UINT32 at = 0;
+    BOOL found = FALSE;
+    return SUCCEEDED(DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory), reinterpret_cast<IUnknown**>(writing.GetAddressOf())))
+        && SUCCEEDED(writing->GetSystemFontCollection(&fonts)) && SUCCEEDED(fonts->FindFamilyName(name, &at, &found)) && found;
+}
+
 bool pages(const wchar_t* path) {
     Kit kit;
     CHECK(kit.create());
     const auto scenes = prototype(path);
     CHECK(scenes.size() == 16);
     // Sem a fonte do protótipo, como em um Windows Server, os textos têm outra largura. As frases e a ordem continuam conferidas.
-    const bool same_font = std::abs(kit.width(L"Motor de fala", {Face::strong, 15, 20}) - 92.8f) < .6f;
+    const bool same_font = has_font(L"Segoe UI Variable Text");
+    {
+        // Maior que qualquer tela. A do CI é menor que as páginas, e o Windows cortava a janela ao criar.
+        PanelWindow panel(kit);
+        CHECK(panel.open(PanelPage::general, facts_of("geral-ok"), Theme::light, {false, 96, still_motion, SetForegroundWindow, light_palette(), {5000, 4000}}));
+        Image image;
+        CHECK(panel.still(image, nullptr) && image.width == 5000 && image.height == 4000);
+    }
     bool good = true;
     if (!same_font) std::puts("sem a fonte do protótipo: medidas não comparadas");
     for (const auto& [scene, wanted] : scenes) for (const auto theme : {Theme::light, Theme::dark}) {

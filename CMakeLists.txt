@@ -550,6 +550,8 @@ foreach(scenario IN ITEMS undo kept raced_window raced_field raced_end killed)
     add_test(NAME insertion_${scenario} COMMAND insertion_tests ${scenario})
     set_tests_properties(insertion_${scenario} PROPERTIES LABELS E6 TIMEOUT 60 RESOURCE_LOCK clipboard)
 endforeach()
+# Abre e encerra vinte programas. Leva 17 s no CI e já passou de 60 s com o computador ocupado.
+set_tests_properties(insertion_killed PROPERTIES TIMEOUT 150)
 foreach(scenario IN ITEMS withdraw withdraw_small elsewhere)
     add_test(NAME drafts_${scenario} COMMAND drafts_tests ${scenario})
     set_tests_properties(drafts_${scenario} PROPERTIES LABELS E6 TIMEOUT 60)
