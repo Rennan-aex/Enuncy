@@ -225,7 +225,18 @@ bool write_draft(const fs::path& path, View data) {
     return CloseHandle(file) && ok;
 }
 
-// Troca o arquivo inteiro de uma vez, para uma queda não deixar metade.
+// Um antivírus ou um backup pode estar lendo o arquivo neste instante, e o Windows recusa a troca. A espera é curta.
+bool swap_in(const fs::path& temp, const fs::path& path, DWORD flags, ULONGLONG patience_ms) {
+    const auto end = GetTickCount64() + patience_ms;
+    while (!MoveFileExW(temp.c_str(), path.c_str(), flags | MOVEFILE_WRITE_THROUGH)) {
+        const auto error = GetLastError();
+        if ((error != ERROR_ACCESS_DENIED && error != ERROR_SHARING_VIOLATION) || GetTickCount64() >= end) return false;
+        Sleep(10);
+    }
+    return true;
+}
+
+// Troca o arquivo inteiro de uma vez, para uma queda não deixar metade. Pode rodar na thread da janela.
 bool replace_file(const fs::path& path, View data) {
     std::error_code error;
     fs::create_directories(path.parent_path(), error);
@@ -233,8 +244,7 @@ bool replace_file(const fs::path& path, View data) {
     const auto temp = draft_of(path);
     const bool written = write_draft(temp, data);
     pass("written");
-    if (written &&
-        MoveFileExW(temp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) return true;
+    if (written && swap_in(temp, path, MOVEFILE_REPLACE_EXISTING, 100)) return true;
     DeleteFileW(temp.c_str());
     return false;
 }
@@ -566,9 +576,7 @@ bool Preferences::save(const Settings& next) {
     if (ok && next.startup != settings_.startup)
         ok = set_startup(profile_, next.startup, changed);
     pass("registered");
-    DWORD flags = MOVEFILE_WRITE_THROUGH;
-    if (original_) flags |= MOVEFILE_REPLACE_EXISTING;
-    if (!ok || !MoveFileExW(temp.c_str(), path.c_str(), flags)) {
+    if (!ok || !swap_in(temp, path, original_ ? MOVEFILE_REPLACE_EXISTING : 0, 1000)) {
         if (changed && !set_startup(profile_, settings_.startup, changed)) writable_ = false;
         DeleteFileW(temp.c_str());
         return false;

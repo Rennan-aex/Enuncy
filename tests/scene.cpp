@@ -66,7 +66,14 @@ struct Rig {
             for (const auto tick = GetTickCount64(); live && fed + 10 <= tick; fed = fed ? fed + 10 : tick) device.feed(1, {.1f + .0005f * static_cast<float>(fed / 10 % 1490)});
             input.poll(42);
             look(); return check();
-        });
+        }) || stuck();
+    }
+    // Sem isto, um prazo vencido no CI não diz em que estado o ditado parou.
+    bool stuck() {
+        const auto at = input.situation();
+        std::fprintf(stderr, "parado: humor %d, cartão \"%ls\", falha %d, captura %d, ocupado %d\n", static_cast<int>(scene.mood),
+            scene.card ? scene.card->title.c_str() : L"", static_cast<int>(at.failure), static_cast<int>(at.capture), input.busy());
+        return false;
     }
     bool speak(Action action, int packets) {
         for (int i = 0; i < packets; ++i) device.feed(1, {.1f + .0005f * static_cast<float>(i % 1490)});
