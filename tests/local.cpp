@@ -1,4 +1,5 @@
 // Modo local explícito com a janela real, processos reais, a DLL falsa e a fonte falsa.
+#include "aside.hpp"
 #include "panes.hpp"
 #include "fake_source.hpp"
 #include "host.hpp"
@@ -11,6 +12,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <map>
@@ -1407,8 +1409,11 @@ bool drive() {
 } // namespace
 
 int main(int argc, char** argv) {
-    if (argc != 2) return 1;
-    scenario = argv[1];
+    // Em uma tela dividida com outros testes, o Windows fecha o menu da bandeja quando outro programa pega a frente, e a escolha se perde.
+    // "live" é a prova na tela em uso, só com autorização.
+    if (argc == 2 && argv[1] != std::string_view("live")) return aside(std::wstring(argv[1], argv[1] + std::strlen(argv[1])));
+    if (argc != 2 && (argc != 3 || argv[1] != std::string_view("run"))) return 1;
+    scenario = argv[argc - 1];
     if (scenario == "arguments") return arguments() ? 0 : 1;
     Folder engine;
     folder = &engine;

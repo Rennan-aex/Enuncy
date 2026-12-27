@@ -46,7 +46,7 @@ struct Rig {
     Id now = 100;
     // Depois do áudio de uma vez, a fala segue em tempo real para a fonte não parecer parada.
     bool live = false;
-    Id fed = 0;
+    Id fed = 0, first = 0;
 
     explicit Rig(bool previews, bool keys = true) : input({keys ? bind_key : refuse_key, release_key}, roomy) {
         input.use_source(device.factory());
@@ -61,9 +61,11 @@ struct Rig {
         input.execute(action, 42, now);
         look();
     }
+    // A fala ao vivo começa sempre do volume mínimo. Quando o volume saía da hora do relógio, às vezes ela começava perto do máximo,
+    // e o detector fictício entende o pico desse salto como um pedido para falhar.
     template<class Check> bool wait(Check check, Id limit_ms = 20000) {
         return until([&] {
-            for (const auto tick = GetTickCount64(); live && fed + 10 <= tick; fed = fed ? fed + 10 : tick) device.feed(1, {.1f + .0005f * static_cast<float>(fed / 10 % 1490)});
+            for (const auto tick = GetTickCount64(); live && fed + 10 <= tick; fed = fed ? fed + 10 : (first = tick)) device.feed(1, {.1f + .0005f * static_cast<float>((fed - first) / 10 % 1490)});
             input.poll(42);
             look(); return check();
         }, limit_ms) || stuck();
