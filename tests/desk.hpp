@@ -3,6 +3,7 @@
 // Com voice, a fonte e o motor são falsos e o texto demora a chegar. Sem ele, cada pausa entrega "teste ".
 #include "editor_window.hpp"
 #include "fake_source.hpp"
+#include "patient.hpp"
 
 #include <atomic>
 #include <cstdio>
@@ -207,7 +208,7 @@ inline std::vector<Seen> read(HWND window, const wchar_t* press) {
             ComPtr<IUIAutomation> automation;
             ComPtr<IUIAutomationElement> root;
             ComPtr<IUIAutomationTreeWalker> walker;
-            if (SUCCEEDED(CoCreateInstance(CLSID_CUIAutomation8, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&automation))) &&
+            if (SUCCEEDED(CoCreateInstance(CLSID_CUIAutomation8, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&automation))) && SUCCEEDED(patient(automation.Get())) &&
                 SUCCEEDED(automation->ElementFromHandle(window, &root)) && SUCCEEDED(automation->get_RawViewWalker(&walker))) {
                 ComPtr<IUIAutomationElement> at;
                 walker->GetFirstChildElement(root.Get(), &at);

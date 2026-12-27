@@ -473,7 +473,7 @@ Em PRs destinadas à `main` e pushes na `main`, o [workflow nativo](.github/work
 
 O limite de cada job é de 25 minutos, porque a mesma compilação já levou de três a dez minutos nos computadores do GitHub. Um teste travado cai antes, pelo prazo próprio dele no [CMakeLists.txt](CMakeLists.txt). Os arquivos usados por vários executáveis são compilados uma vez só, e o CTest começa pelos testes demorados e pelos que dividem a área de transferência.
 
-Um teste que só passa em um computador rápido falha no CI de vez em quando. Para achar esses casos antes da PR, execute `python scripts/slow_tests.py` na raiz, no terminal x64. Ele [copia o código](scripts/slow_tests.py) para `out/build/slow`, põe paradas curtas ao abrir e fechar o microfone falso, ao iniciar, contar e encerrar auxiliares e ao mudar o título, e roda os testes uma vez com cada parada. Aceita argumentos do CTest, como `-L "^F5$"`.
+Um teste que só passa em um computador rápido falha no CI de vez em quando. Para achar esses casos antes da PR, execute `python scripts/slow_tests.py` na raiz, no terminal x64. Ele [copia o código](scripts/slow_tests.py) para `out/build/slow`, põe paradas curtas ao abrir e fechar o microfone falso, ao iniciar, contar e encerrar auxiliares, ao mudar o título e ao abrir os painéis, e roda os testes uma vez com cada parada. Aceita argumentos do CTest, como `-L "^F5$"`.
 
 Na [validação de B2](https://github.com/Rennan-aex/Enuncy/actions/runs/50892672100), os dois presets aprovaram os três testes e reprovaram separadamente erro de compilação, teste com falha e suíte vazia. Na entrega, apenas `Docs and skills` era obrigatório na proteção da `main`.
 

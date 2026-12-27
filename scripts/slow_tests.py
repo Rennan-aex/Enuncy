@@ -33,6 +33,9 @@ POINTS = [
     ("SLOW_EXIT", 300, "src/helper.cpp", '    slow("SLOW_START");',
      '    slow("SLOW_START"); struct Exit { ~Exit() { slow("SLOW_EXIT"); } } leaving;'),
     ("SLOW_TITLE", 60, "tests/opened.hpp", "    if (window) editor = window;", '    if (window) editor = window;\n    slow("SLOW_TITLE");'),
+    # A janela dos painéis já está à vista, mas ainda não responde a quem lê a tela.
+    ("SLOW_PAINT", 2500, "src/panel_window.cpp", "        ShowWindow(window_, SW_SHOWNORMAL);",
+     '        ShowWindow(window_, SW_SHOWNORMAL); slow("SLOW_PAINT");'),
 ]
 # Os que não abrem microfone falso, auxiliar nem janela do programa inteiro. Uma parada não muda nada neles.
 UNTOUCHED = "^(changes|document|delivery|insertion|targets|destination|shortcuts|settings|audio_converter|audio_queue|measure|setup|session|core|window)_|_parity$"

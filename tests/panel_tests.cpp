@@ -2,6 +2,7 @@
 // "measure" mede tempos e custo, "pictures <pasta>" grava as imagens, e as partes "live" ficam em panel_live.cpp.
 #include "panel_tests.hpp"
 #include "desk.hpp"
+#include "patient.hpp"
 
 #include <psapi.h>
 #include <tlhelp32.h>
@@ -98,7 +99,7 @@ template<class Work> bool ask(HWND window, Work work) {
         CoInitializeEx(nullptr, COINIT_MULTITHREADED);
         {
             Client c;
-            good = SUCCEEDED(CoCreateInstance(CLSID_CUIAutomation8, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&c.automation))) &&
+            good = SUCCEEDED(CoCreateInstance(CLSID_CUIAutomation8, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&c.automation))) && SUCCEEDED(patient(c.automation.Get())) &&
                 SUCCEEDED(c.automation->ElementFromHandle(window, &c.root)) && SUCCEEDED(c.automation->get_ControlViewWalker(&c.walker)) && work(c);
         }
         CoUninitialize();

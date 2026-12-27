@@ -1,6 +1,7 @@
 // Prova técnica de D2 em uma área de trabalho própria, sem tomar a tela em uso. O roteiro na tela fica em window_live.cpp.
 // Um segundo argumento opcional indica a pasta das imagens, todas com texto fictício.
 #include "window.hpp"
+#include "patient.hpp"
 
 #include <algorithm>
 #include <clocale>
@@ -434,7 +435,7 @@ bool access() {
             yes.vt = VT_BOOL;
             yes.boolVal = VARIANT_TRUE;
             ComPtr<IUIAutomationTextPattern> pattern;
-            if (SUCCEEDED(CoCreateInstance(CLSID_CUIAutomation8, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&automation))) &&
+            if (SUCCEEDED(CoCreateInstance(CLSID_CUIAutomation8, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&automation))) && SUCCEEDED(patient(automation.Get())) &&
                 SUCCEEDED(automation->ElementFromHandle(editor.window(), &root)) &&
                 SUCCEEDED(automation->CreatePropertyCondition(UIA_IsTextPatternAvailablePropertyId, yes, &condition)) &&
                 SUCCEEDED(root->FindFirst(TreeScope_Subtree, condition.Get(), &field)) && field &&

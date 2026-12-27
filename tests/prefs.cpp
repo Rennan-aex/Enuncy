@@ -509,7 +509,11 @@ bool arguments() {
         CHECK(paused() && until([] { return created(review_exe) == 1; }) && !scene().review);
         press(cancel);
         // Uma preferência mudada nesta execução é gravada sem levar as pastas do argumento.
-        CHECK(resting() && panel(speaking) && flip(glimpse) && until([] { return !Preferences(folder->profile).current().preview; }) && app.close());
+        CHECK(resting());
+        CHECK(panel(speaking));
+        CHECK(flip(glimpse));
+        CHECK(until([] { return !Preferences(folder->profile).current().preview; }));
+        CHECK(app.close());
     }
     auto expected = before;
     expected.preview = false;

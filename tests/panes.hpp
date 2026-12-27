@@ -4,6 +4,7 @@
 #include <ole2.h>
 #include <uiautomation.h>
 #include <wrl/client.h>
+#include "patient.hpp"
 
 #include <algorithm>
 #include <mutex>
@@ -32,6 +33,7 @@ inline IUIAutomation* automation() {
     thread_local ComPtr<IUIAutomation> made;
     if (!made && (SUCCEEDED(started) || started == RPC_E_CHANGED_MODE) && SUCCEEDED(CoCreateInstance(CLSID_CUIAutomation8, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&made)))) {
         // Antes de cada ação, a automação tenta pôr o foco na janela. Fora da área em uso isso falha, e só depois de dois segundos.
+        patient(made.Get());
         ComPtr<IUIAutomation2> settings;
         if (SUCCEEDED(made.As(&settings))) settings->put_AutoSetFocus(FALSE);
     }
@@ -49,6 +51,8 @@ struct Seen {
 inline std::vector<Seen> all(HWND at = window()) {
     std::vector<Seen> list;
     auto* uia = automation();
+    // Uma janela já à vista, mas ainda desenhando, pode ser lida como vazia, sem erro. Vale esperar que ela responda.
+    if (DWORD_PTR reply = 0; !at || !SendMessageTimeoutW(at, WM_NULL, 0, 0, SMTO_NORMAL, 20000, &reply)) return list;
     ComPtr<IUIAutomationElement> root;
     ComPtr<IUIAutomationCondition> any;
     ComPtr<IUIAutomationElementArray> found;
