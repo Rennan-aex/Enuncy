@@ -228,12 +228,13 @@ bool verify(std::string_view scenario, const Profile& profile, HKEY key) {
         expected.suspended = true;
         CHECK(migrated.current() == expected && read_bytes(path) == old);
         CHECK(migrated.save(expected));
-        CHECK(read_bytes(path).starts_with(R"({"version":2,)"));
+        CHECK(read_bytes(path).starts_with(R"({"version":3,)"));
         return Preferences(profile).current() == expected;
     }
     CHECK(store.save(next));
     auto good = read_bytes(path);
-    CHECK(good == R"({"version":2,"start":"F9","pause":"Mouse4","confirm":"Mouse5","cancel":"Esc","suspended":true,"requirePause":true,"idleSeconds":-1,"startup":false})" "\n");
+    CHECK(good == R"({"version":3,"start":"F9","pause":"Mouse4","confirm":"Mouse5","cancel":"Esc","suspended":true,"requirePause":true,"idleSeconds":-1,"startup":false,)"
+        R"("microphone":"","review":"direct","preview":true,"power":"balanced","engine":"","engineSeal":"","reviewer":"","reviewerSeal":""})" "\n");
     if (scenario == "restart") {
         Preferences again(profile);
         CHECK(again.current() == next);
@@ -244,8 +245,8 @@ bool verify(std::string_view scenario, const Profile& profile, HKEY key) {
         return true;
     }
     if (scenario == "invalid") {
-        for (auto bad : {""s, good.substr(0, good.size()-2), good+"!", std::string(4097,' '),
-                         std::string(good).replace(11,1,"3"),
+        for (auto bad : {""s, good.substr(0, good.size()-2), good+"!", std::string(16385,' '),
+                         std::string(good).replace(11,1,"4"),
                          std::string(good).replace(good.find("F9"),2,"Mouse4"),
                          std::string(good).replace(good.find("true"),4,"1"),
                          std::string(good).replace(good.find("-1"),2,"-2"),

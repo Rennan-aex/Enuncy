@@ -318,11 +318,12 @@ HRESULT EditorButton::GetPropertyValue(PROPERTYID id, VARIANT* value) {
     if (id == UIA_IsEnabledPropertyId || id == UIA_IsKeyboardFocusablePropertyId) flag(found->enabled);
     if (id == UIA_HasKeyboardFocusPropertyId) flag(owner->at_ == key_ && ::GetFocus() == owner->window_);
     if (id == UIA_AcceleratorKeyPropertyId) {
-        const wchar_t* keys = found->part == EditorWindow::Part::main ? L"Mouse 4, Ctrl+Espaço" : found->part == EditorWindow::Part::confirm ? L"Mouse 5, Ctrl+Enter" :
-            found->part != EditorWindow::Part::tool ? nullptr : found->index == 1 ? L"Ctrl+Z" : found->index == 2 ? L"Ctrl+Y" : nullptr;
+        const auto& named = owner->scene_.keys;
+        std::wstring keys = found->part == EditorWindow::Part::main ? named[0] + L", Ctrl+Espaço" : found->part == EditorWindow::Part::confirm ? named[1] + L", Ctrl+Enter" :
+            found->part != EditorWindow::Part::tool ? L"" : found->index == 1 ? L"Ctrl+Z" : found->index == 2 ? L"Ctrl+Y" : L"";
         if (found->part == EditorWindow::Part::next) keys = L"Alt+Seta para baixo";
         if (found->part == EditorWindow::Part::aim) keys = L"Alt+D";
-        if (keys) { value->vt = VT_BSTR; value->bstrVal = SysAllocString(keys); }
+        if (!keys.empty()) { value->vt = VT_BSTR; value->bstrVal = SysAllocString(keys.c_str()); }
     }
     return S_OK;
 }
@@ -679,7 +680,7 @@ void EditorWindow::measure() {
     made.bottom = {0, at, made.width, bottom_space};
     // Até 600 de largura, os nomes das teclas saem para os botões caberem.
     const float main = 62 + kit_.width(action(scene_.mood), button_type), ok = (sends(scene_) ? 69 : 62) + kit_.width(consent(scene_), button_type);
-    const float key4 = 10 + kit_.width(L"Mouse 4", keys_type), key5 = 10 + kit_.width(L"Mouse 5", keys_type);
+    const float key4 = 10 + kit_.width(scene_.keys[0], keys_type), key5 = 10 + kit_.width(scene_.keys[1], keys_type);
     made.keys = made.width > 600;
     const float wide_ok = ok + (made.keys ? key5 : 0), wide_main = main + (made.keys ? key4 : 0);
     if (made.narrow) {
@@ -1334,7 +1335,7 @@ void EditorWindow::paint_bottom(Pen& pen) {
         pen.text(scene_.hint, {box.x, box.y, box.w - (!layout_.narrow ? 0 : layout_.move ? layout_.move.w + 12 : layout_.aim ? layout_.aim.w + 2 : 0), 17.55f}, scene_.warning ? Type{Face::strong, 13} : hint_type, tint(scene_.warning ? p.attention : p.dim));
         if (!layout_.narrow && !layout_.move && !layout_.aim && !place.empty()) pen.text(place, {box.x, box.y + 17.55f, box.w, 17.55f}, hint_type, tint(p.dim));
     }
-    const auto button = [&](Box box, Glyph glyph, const wchar_t* name, const wchar_t* key, COLORREF back, COLORREF ink, float opacity, bool block = false) {
+    const auto button = [&](Box box, Glyph glyph, const wchar_t* name, const std::wstring& key, COLORREF back, COLORREF ink, float opacity, bool block = false) {
         // Enviar tem um bloco próprio, para não ser confundido com inserir.
         const float text = block ? 53.f : 46.f;
         if (opacity < 1) pen.fade(box, opacity);
@@ -1345,7 +1346,7 @@ void EditorWindow::paint_bottom(Pen& pen) {
         if (block) pen.fill({box.x + 5, box.y + 5, 36, 34}, tint(p.alert), 8);
         pen.icon(glyph, box.x + (block ? 13 : 16), box.y + 12, 20, tint(block ? back : ink));
         const float used = pen.text(name, {box.x + text, box.y, box.w - text, box.h}, button_type, tint(ink));
-        if (layout_.keys) pen.text(key, {box.x + text + 10 + used, box.y, 80, box.h}, keys_type, tint(ink, .78f));
+        if (layout_.keys) pen.text(key, {box.x + text + 10 + used, box.y, 120, box.h}, keys_type, tint(ink, .78f));
         if (opacity < 1) pen.solid();
     };
     const auto squeeze = [&](Part part, const Box& box) {
@@ -1357,7 +1358,7 @@ void EditorWindow::paint_bottom(Pen& pen) {
     };
     const float main_opacity = enabled(Part::main) ? 1 : .4f, ok_opacity = enabled(Part::confirm) ? 1 : .4f;
     auto before = squeeze(Part::main, layout_.main);
-    button(layout_.main, action_glyph(scene_.mood), action(scene_.mood), L"Mouse 4", p.button, p.ink, main_opacity);
+    button(layout_.main, action_glyph(scene_.mood), action(scene_.mood), scene_.keys[0], p.button, p.ink, main_opacity);
     if (const float drawn = frozen_ ? (scene_.mood == Mood::recording ? 1.f : 0.f) : stroke_; drawn > .01f)
         pen.fill({layout_.main.x + 14, layout_.main.y + 35, (layout_.main.w - 28) * drawn, 2}, tint(p.live));
     pen.target()->SetTransform(before);
@@ -1367,7 +1368,7 @@ void EditorWindow::paint_bottom(Pen& pen) {
         ok.y -= 2 * lift_;
         pen.shadow(ok, 12, 0, 6, 16, tint(0, .22f * lift_));
     }
-    button(ok, consent_glyph(scene_), consent(scene_), L"Mouse 5", p.inverse, p.inverted, ok_opacity, sends(scene_));
+    button(ok, consent_glyph(scene_), consent(scene_), scene_.keys[1], p.inverse, p.inverted, ok_opacity, sends(scene_));
     pen.target()->SetTransform(before);
 }
 
@@ -1821,7 +1822,7 @@ void EditorWindow::paint_menu(Pen& pen, float seen) {
     pen.fill({-1, -1, menu_width + 2, tall + 2}, p.contrast ? tint(p.ink) : D2D1_COLOR_F{120 / 255.f, 130 / 255.f, 145 / 255.f, .28f * seen}, 15);
     pen.fill(body, tint(p.solid, seen), 14);
     const auto ink = [&](COLORREF color) { return tint(color, seen); };
-    const float said = std::ceil(pen.text(L"Mouse 5 em ", {18, 14, 200, 19.5f}, hint_type, ink(p.dim)) + 3.5f);
+    const float said = std::ceil(pen.text(scene_.keys[1] + L" em ", {18, 14, 200, 19.5f}, hint_type, ink(p.dim)) + 3.5f);
     pen.text(place_name(), {18 + said, 14, menu_width - 36 - said, 19.5f}, {Face::strong, 13}, ink(p.ink));
     const auto* found = GetFocus() == window_ ? chosen() : nullptr;
     const auto ring = [&](int index, const Box& box, float round) {

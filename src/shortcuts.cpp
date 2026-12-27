@@ -59,6 +59,23 @@ void Shortcuts::halt() {
         }
 }
 
+std::wstring Shortcuts::key(Action action) const {
+    const auto& name = settings_.shortcuts[static_cast<std::size_t>(action)];
+    std::wstring text(name.begin(), name.end());
+    if (const auto at = text.find(L"Mouse"); at != std::wstring::npos) text.insert(at + 5, L" ");
+    return text;
+}
+
+void Shortcuts::use_review(bool enabled) {
+    review_ = enabled;
+    session_.use_review(enabled);
+    if (enabled) return;
+    for (const auto& [id, draft] : session_.drafts())
+        if (const auto task = draft.task; task && task->engine == Engine::review) session_.waive(*task);
+    scheduler_.sync(session_, current_audio());
+    unload();
+}
+
 void Shortcuts::use_drafts(bool enabled) {
     keep_ = enabled;
     renew();

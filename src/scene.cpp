@@ -123,7 +123,7 @@ const wchar_t* obstacle(const Aim& aim) {
 }
 
 // Por que o texto entrou e a tecla não saiu. Quem envia é a pessoa.
-std::wstring unsent(Barrier barrier, SendKey key) {
+std::wstring unsent(Barrier barrier, SendKey key, const std::wstring& confirm) {
     switch (barrier) {
     case Barrier::changed: return L"O campo mudou antes do " + std::wstring(key_name(key)) + L". Envie você";
     case Barrier::cancelled: return L"Você cancelou antes do envio";
@@ -132,13 +132,13 @@ std::wstring unsent(Barrier barrier, SendKey key) {
     case Barrier::edited: return L"O texto no campo mudou. Envie você";
     case Barrier::site: return L"Não deu para confirmar o site. Envie você";
     case Barrier::list: return L"Há uma lista de sugestões aberta. Envie você";
-    case Barrier::unseen: return L"A ação mudou logo antes do Mouse 5. Envie você";
+    case Barrier::unseen: return L"A ação mudou logo antes do " + confirm + L". Envie você";
     case Barrier::unresponsive: return L"O programa não respondeu a tempo. Envie você";
     default: return L"O programa não deixou conferir o campo. Envie você";
     }
 }
 
-Note outcome_note(const Conclusion& done, const Aim& aim) {
+Note outcome_note(const Conclusion& done, const Aim& aim, const std::wstring& confirm) {
     const auto text = widen(done.text);
     const auto at = aim.name.empty() ? std::wstring() : L" no " + aim.name;
     if (done.receipt.act == Act::send) {
@@ -150,7 +150,7 @@ Note outcome_note(const Conclusion& done, const Aim& aim) {
         if (done.receipt.sent == Sent::yes)
             return {Glyph::plane, L"Inserido e " + key + L" enviado", words(text) + (place.empty() ? L"" : L" no " + place) + L". Confira se a mensagem saiu", L"", false, L"Inserido e enviado"};
         if (done.receipt.outcome == Outcome::inserted)
-            return {Glyph::warn, L"Inserido, mas não enviado", unsent(done.receipt.barrier, done.key), L"", true, L"Inserido, não enviado"};
+            return {Glyph::warn, L"Inserido, mas não enviado", unsent(done.receipt.barrier, done.key, confirm), L"", true, L"Inserido, não enviado"};
     }
     switch (done.receipt.outcome) {
     case Outcome::inserted: {
@@ -323,6 +323,11 @@ Scene Composer::compose(Shortcuts& input) {
     const bool dictating = phase == Phase::dictating;
     Scene scene;
     scene.generation = input.generation();
+    scene.keys = {input.key(Action::pause), input.key(Action::confirm), input.key(Action::cancel)};
+    const auto unhelped = [&] {
+        if (now.waived == Failure::missing && reviewer) if (auto why = reviewer(); !why.empty()) return why;
+        return std::wstring(unrevised(now.waived));
+    };
 
     if (!now.active) {
         glimpses_.clear();
@@ -348,7 +353,7 @@ Scene Composer::compose(Shortcuts& input) {
         scene.closed = input.closed();
         if (scene.closed) scene.farewell = input.closed_confirmed() ? L"Confirmado" : L"Ditado cancelado";
         if (const auto& done = input.conclusion(); done && done->closed == scene.closed && scene.rest)
-            scene.note = outcome_note(*done, place ? place(done->serial) : Aim{});
+            scene.note = outcome_note(*done, place ? place(done->serial) : Aim{}, scene.keys[1]);
         list(input, scene);
         return scene;
     }
@@ -450,24 +455,30 @@ Scene Composer::compose(Shortcuts& input) {
         refusal_card(now.refused, now.tried, scene.aim.name);
     if (now.delivering) {
         scene.mood = Mood::delivering;
-        scene.hint = scene.act == Act::copy ? L"O texto já foi copiado" : scene.act == Act::undo ? L"Conferindo o texto no destino" : L"Esc cancela";
+        scene.hint = scene.act == Act::copy ? L"O texto já foi copiado" : scene.act == Act::undo ? L"Conferindo o texto no destino" : scene.keys[2] + L" cancela";
         scene.tools = {};
     } else if (dictating) {
         scene.mood = now.opening ? Mood::opening : now.stopping ? Mood::transcribing : Mood::recording;
         scene.hint = now.opening ? L"Espere \"Gravando\" para falar" : now.stopping ? L"Seu texto já aparece aqui" :
             now.retained || now.silent || now.failure != Failure::none ? L"Confira o trecho anterior ao pausar" :
-            scene.act == Act::send ? L"Mouse 5 insere e envia" : scene.act == Act::copy ? L"Mouse 4 pausa. Mouse 5 copia" : L"Mouse 4 pausa. Mouse 5 insere";
+            scene.act == Act::send ? scene.keys[1] + L" insere e envia" : scene.keys[0] + L" pausa. " + scene.keys[1] + (scene.act == Act::copy ? L" copia" : L" insere");
         if (scene.mood != Mood::recording) scene.level = 0;
     } else if (now.retained || now.capture != CaptureError::none || now.failure != Failure::none || now.silent) {
         scene.mood = Mood::error;
         scene.hint = L"Seu texto está guardado";
         if (now.retained) scene.card = retained_card(now);
-        else if (now.capture != CaptureError::none) scene.card = source_card(now.capture, kept_text);
+        else if (now.capture != CaptureError::none) {
+            scene.card = source_card(now.capture, kept_text);
+            if (now.capture == CaptureError::engine && engine) if (const auto why = engine()) {
+                scene.card->title = why->title;
+                scene.card->body = sentence(why->body, kept_text);
+            }
+        }
         else if (now.failure != Failure::none)
             scene.card = Card{L"Falha no auxiliar de fala", sentence(L"Retome para tentar de novo.", kept_text), L"Retomar", Command::retry};
         else scene.card = Card{L"Nenhuma fala detectada", L"O áudio deste trecho ainda está na memória. Se você falou, transcreva sem o detector.",
                                L"Transcrever assim mesmo", Command::recover};
-        if (!kept_text) scene.hint = L"Retome ou cancele com Esc";
+        if (!kept_text) scene.hint = L"Retome ou cancele com " + scene.keys[2];
     } else if (refusal) {
         scene.mood = Mood::error;
         scene.hint = L"Seu texto está guardado";
@@ -483,10 +494,10 @@ Scene Composer::compose(Shortcuts& input) {
     } else if (kept_text) {
         scene.mood = Mood::paused;
         scene.hint = now.limited ? L"Limite de dez minutos. Confira e retome" :
-            now.waived != Failure::none ? std::wstring(unrevised(now.waived)) : scene.aim.wanted.act == Act::copy ? std::wstring(L"Só copia. Não insere") :
-            scene.act == Act::send ? L"Insere e aperta " + std::wstring(key_name(scene.aim.wanted.key)) : std::wstring(unrevised(now.waived));
+            now.waived != Failure::none ? unhelped() : scene.aim.wanted.act == Act::copy ? std::wstring(L"Só copia. Não insere") :
+            scene.act == Act::send ? L"Insere e aperta " + std::wstring(key_name(scene.aim.wanted.key)) : unhelped();
     } else {
-        scene.hint = L"Mouse 4 para falar";
+        scene.hint = scene.keys[0] + L" para falar";
     }
     // O que se sabe antes de confirmar vale mais do que a dica de sempre.
     if (scene.mood == Mood::recording || ((scene.mood == Mood::transcribing || scene.mood == Mood::reviewing || scene.mood == Mood::paused) && kept_text)) {

@@ -1,9 +1,13 @@
 // O conjunto verdadeiro do modo local, conferido só por nomes e tamanhos. Nenhum motor é aberto.
 #include "local.hpp"
+#include "llama_engine.hpp"
 #include "whisper_engine.hpp"
 
 #include <windows.h>
 #include <cstdio>
+#include <fstream>
+#include <iterator>
+#include <string>
 
 using namespace enuncy;
 #define CHECK(expr) do { if (!(expr)) { \
@@ -30,6 +34,23 @@ int main() {
     const auto bench = whisper_setup();
     CHECK(bench.folder == L"C:\\outra pasta" && !bench.cut);
     CHECK(bench.files.model.name == std::wstring_view(L"ggml-large-v3-q8_0.bin"));
+
+    // Os dois lugares que conferem o conjunto têm os mesmos nomes, tamanhos e hashes.
+    std::ifstream stream(ENUNCY_SCRIPT, std::ios::binary);
+    const std::string script(std::istreambuf_iterator<char>(stream), {});
+    const auto known = [&](const EngineFile& file) {
+        std::string name;
+        for (auto c = file.name; *c; ++c) name += *c == L'\\' ? '/' : static_cast<char>(*c);
+        const auto at = script.find('"' + name + '"');
+        const auto line = at == script.npos ? std::string{} : script.substr(at, 200);
+        return file.sha256.size() == 64 && line.find(std::to_string(file.bytes)) != line.npos && line.find(file.sha256) != line.npos;
+    };
+    const auto reviewer = llama_setup(folder);
+    CHECK(turbo.files.libraries.size() == 8 && reviewer.libraries.size() == 9);
+    for (const auto& file : turbo.files.libraries) CHECK(known(file));
+    // As DLLs com o mesmo nome nos dois conjuntos são conferidas pelo hash de cada um.
+    for (const auto& file : reviewer.libraries) CHECK(file.sha256.size() == 64 && script.find(file.sha256) != script.npos);
+    for (const auto& file : {turbo.files.model, turbo.files.detector, bench.files.model, reviewer.model}) CHECK(known(file));
 
     // Os auxiliares fictícios seguem como padrão.
     const SpeechSetup standard;

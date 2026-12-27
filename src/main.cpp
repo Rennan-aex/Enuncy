@@ -1,62 +1,35 @@
 #include "core.hpp"
-#include "host.hpp"
-#include "local.hpp"
-#include "settings.hpp"
+#include "launch.hpp"
 #include "wasapi.hpp"
 
-#include <string_view>
+#include <vector>
 #include <werapi.h>
 
 int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
+    using namespace enuncy;
     int argc = 0;
     auto argv = CommandLineToArgvW(GetCommandLineW(), &argc);
     if (!argv) return 1;
-    const bool test = argc == 2 && std::wstring_view{argv[1]} == L"--self-test";
-    const bool shortcuts = argc == 2 && std::wstring_view{argv[1]} == L"--shortcut-test";
-    // Só estes dois modos ligam a fonte real. O microfone só abre com o atalho.
-    const bool capture = argc == 2 && std::wstring_view{argv[1]} == L"--capture-test";
-    // Único caminho que une o microfone ao motor real. Exige a pasta do motor a cada execução.
-    // O revisor real é outro pedido explícito, com a pasta dele.
-    const bool review = argc == 5 && std::wstring_view{argv[3]} == L"--review";
-    const bool local = (argc == 3 || review) && std::wstring_view{argv[1]} == L"--local";
-    const std::filesystem::path folder = local ? argv[2] : L"", reviewer = local && review ? argv[4] : L"";
+    const std::vector<std::wstring> arguments(argv + (argc ? 1 : 0), argv + argc);
     LocalFree(argv);
-    if (local) {
-        if (!folder.is_absolute() || (review && !reviewer.is_absolute())) return 2;
-        // Uma falha não pode levar áudio ou texto da memória para um relatório do Windows.
-        SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX);
-        if (FAILED(WerSetFlags(WER_FAULT_REPORTING_FLAG_NOHEAP))) return 1;
-        enuncy::Shell shell;
-        shell.test_profile = true;
-        shell.source = enuncy::wasapi_source;
-        shell.warm = enuncy::wasapi_warm;
-        shell.speech = enuncy::local_setup(folder);
-        if (review) enuncy::add_reviewer(shell.speech, reviewer);
-        shell.look = enuncy::user_profile().directory / L"editor.json";
-        shell.profiles = enuncy::user_profile().directory / L"profiles.json";
-        shell.phrases = enuncy::user_profile().directory / L"commands.json";
-        return enuncy::run_host(shell);
+    const auto request = read_request(arguments);
+    if (request.kind == Request::Kind::refused) return 2;
+    if (request.kind == Request::Kind::self_test) {
+        Core core;
+        core.start();
+        const bool started = core.running();
+        core.stop();
+        return started && !core.running() ? 0 : 1;
     }
-    if (shortcuts || capture) {
-        enuncy::Shell shell;
-        shell.test_profile = true;
-        if (capture) {
-            shell.source = enuncy::wasapi_source;
-            shell.warm = enuncy::wasapi_warm;
-        }
-        return enuncy::run_host(shell);
-    }
-    if (argc == 1) {
-        enuncy::Preferences preferences(enuncy::user_profile());
-        return enuncy::run_host({}, &preferences);
-    }
-    if (!test) {
-        return 2;
-    }
-
-    enuncy::Core core;
-    core.start();
-    const bool started = core.running();
-    core.stop();
-    return started && !core.running() ? 0 : 1;
+    // O microfone só abre com o atalho, o botão ou o menu, em qualquer modo.
+    const Machine machine{[](const std::string& microphone) -> SourceFactory {
+        return [id = std::wstring(microphone.begin(), microphone.end())] { return wasapi_source(id); };
+    }, wasapi_warm};
+    if (request.kind != Request::Kind::local) return run_host(make_shell(request, {}, {}, machine));
+    // Uma falha não pode levar áudio ou texto da memória para um relatório do Windows.
+    SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX);
+    if (FAILED(WerSetFlags(WER_FAULT_REPORTING_FLAG_NOHEAP))) return 1;
+    const auto profile = user_profile();
+    Preferences preferences(profile);
+    return run_host(make_shell(request, profile, preferences.current(), machine), &preferences);
 }

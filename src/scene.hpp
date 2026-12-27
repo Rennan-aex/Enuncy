@@ -142,6 +142,8 @@ struct Scene {
     unsigned generation = 0;
     // De 0 a 1. A janela guarda a linha do tempo.
     float level = 0;
+    // Nomes dos atalhos de pausar, confirmar e cancelar.
+    std::array<std::wstring, 3> keys{L"Mouse 4", L"Mouse 5", L"Esc"};
     // Milissegundos até a janela sair sozinha. Zero mantém.
     unsigned fleeting = 0;
 
@@ -193,6 +195,10 @@ public:
     std::function<Aim(Id serial)> place;
     // A janela em uso não é a do ditado à vista.
     std::function<bool()> strayed;
+    // Por que uma pasta guardada ainda não serve. Título e explicação, ou vazio sem nada a dizer além do de sempre.
+    std::function<std::optional<Card>()> engine;
+    // Por que o revisor não veio. Vazio usa a frase de sempre.
+    std::function<std::wstring()> reviewer;
 
 private:
     void list(Shortcuts& input, Scene& scene) const;

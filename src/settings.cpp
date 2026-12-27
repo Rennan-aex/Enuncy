@@ -16,7 +16,24 @@ using namespace std::literals;
 using View = std::string_view;
 namespace fs = std::filesystem;
 
+constexpr DWORD settings_limit = 16 * 1024;
+constexpr View review_names[]{"\"direct\"", "\"rules\"", "\"model\""};
+constexpr View power_names[]{"\"economy\"", "\"balanced\"", "\"performance\"", "\"custom\""};
+
+std::optional<std::wstring> unpacked(View bytes);
+std::optional<std::string> packed(std::wstring_view text);
+
+// O caminho pode ser relativo ou de rede. Quem recusa é a conferência da pasta, para o resto do arquivo continuar valendo.
+bool valid(const EngineFolder& folder) {
+    if (folder.path.size() > 1024 || (!folder.path.empty() && !packed(folder.path)) ||
+        std::ranges::any_of(folder.path, [](wchar_t c) { return c < L' ' || c == L'"'; })) return false;
+    return folder.seal.empty() || (!folder.path.empty() && folder.seal.size() == 64 &&
+        folder.seal.find_first_not_of("0123456789abcdef") == std::string::npos);
+}
+
 bool valid(const Settings& s) {
+    if (s.microphone.size() > 256 || std::ranges::any_of(s.microphone, [](char c) { return c < ' ' || c > '~' || c == '"' || c == '\\'; })) return false;
+    if (!valid(s.engine) || !valid(s.reviewer)) return false;
     if (s.idle_seconds < -1 || s.idle_seconds > 86400) return false;
     constexpr View keys[]{"Mouse4", "Mouse5", "Esc", "Ctrl+Mouse4", "Ctrl+Mouse5",
                           "F8", "F9", "F10", "F11", "F12"};
@@ -91,14 +108,45 @@ bool integer(View value, int& out) {
     return parsed.ec == std::errc{} && parsed.ptr == value.data()+value.size();
 }
 
-std::optional<Settings> decode(View input) {
+// O texto entre aspas. Nenhum campo aceita aspas dentro.
+std::optional<View> quoted(View value) {
+    if (value.size() < 2 || value.front() != '"') return {};
+    return value.substr(1, value.size() - 2);
+}
+
+// Um caminho, com as barras do JSON.
+bool folder(Fields& fields, View name, View seal, EngineFolder& out) {
+    const auto text = quoted(fields[name]), mark = quoted(fields[seal]);
+    if (!text || !mark) return false;
+    std::string plain;
+    for (std::size_t i = 0; i < text->size(); ++i) {
+        // Uma barra sozinha não é JSON, e não é adivinhada.
+        if ((*text)[i] == '\\' && (++i == text->size() || ((*text)[i] != '\\' && (*text)[i] != '/'))) return false;
+        plain += (*text)[i];
+    }
+    const auto wide = unpacked(plain);
+    if (!wide && !plain.empty()) return false;
+    out = {wide.value_or(L""), std::string(*mark)};
+    return true;
+}
+
+std::string escaped(const std::wstring& path) {
+    std::string text;
+    const auto bytes = packed(path).value_or("");
+    for (const char c : bytes) text += c == '\\' ? "\\\\" : std::string(1, c);
+    return text;
+}
+
+struct Decoded { Settings settings; int version; };
+std::optional<Decoded> decode(View input) {
     auto parsed = parse(input);
     if (!parsed) return {};
     auto& fields = *parsed;
     Settings s;
     if (!boolean(fields, "suspended", s.suspended)) return {};
-    if (fields["version"] == "1" && fields.size() == 2) return s;
-    if (fields["version"] != "2" || fields.size() != 9 ||
+    if (fields["version"] == "1" && fields.size() == 2) return Decoded{s, 1};
+    const bool older = fields["version"] == "2";
+    if ((!older && fields["version"] != "3") || fields.size() != (older ? 9u : 17u) ||
         !boolean(fields, "startup", s.startup) || !boolean(fields, "requirePause", s.require_pause)) return {};
 
     if (!integer(fields["idleSeconds"], s.idle_seconds)) return {};
@@ -109,16 +157,32 @@ std::optional<Settings> decode(View input) {
         if (key.size() < 2 || key.front() != '"') return {};
         s.shortcuts[i] = key.substr(1, key.size()-2);
     }
+    if (older) {
+        // O tempo ocioso escolhido antes continua, e não é o de nenhum perfil.
+        if (s.idle_seconds != Settings{}.idle_seconds) s.power = Power::custom;
+    } else {
+        const auto microphone = quoted(fields["microphone"]);
+        const auto review = std::ranges::find(review_names, fields["review"]);
+        const auto power = std::ranges::find(power_names, fields["power"]);
+        if (!microphone || review == std::end(review_names) || power == std::end(power_names) || !boolean(fields, "preview", s.preview) ||
+            !folder(fields, "engine", "engineSeal", s.engine) || !folder(fields, "reviewer", "reviewerSeal", s.reviewer)) return {};
+        s.microphone = *microphone;
+        s.review = static_cast<Reviewing>(review - review_names);
+        s.power = static_cast<Power>(power - power_names);
+    }
     if (!valid(s)) return {};
-    return s;
+    return Decoded{s, older ? 2 : 3};
 }
 
 std::string encode(const Settings& s) {
     return std::format(
-        R"({{"version":2,"start":"{}","pause":"{}","confirm":"{}","cancel":"{}",)"
-        R"("suspended":{},"requirePause":{},"idleSeconds":{},"startup":{}}})" "\n",
+        R"({{"version":3,"start":"{}","pause":"{}","confirm":"{}","cancel":"{}",)"
+        R"("suspended":{},"requirePause":{},"idleSeconds":{},"startup":{},)"
+        R"("microphone":"{}","review":{},"preview":{},"power":{},"engine":"{}","engineSeal":"{}","reviewer":"{}","reviewerSeal":"{}"}})" "\n",
         s.shortcuts[0], s.shortcuts[1], s.shortcuts[2], s.shortcuts[3],
-        s.suspended, s.require_pause, s.idle_seconds, s.startup);
+        s.suspended, s.require_pause, s.idle_seconds, s.startup,
+        s.microphone, review_names[static_cast<int>(s.review)], s.preview, power_names[static_cast<int>(s.power)],
+        escaped(s.engine.path), s.engine.seal, escaped(s.reviewer.path), s.reviewer.seal);
 }
 
 bool read_file(const fs::path& path, std::optional<std::string>& bytes, DWORD limit = 4096) {
@@ -137,9 +201,24 @@ bool read_file(const fs::path& path, std::optional<std::string>& bytes, DWORD li
     return ok;
 }
 
-bool write_new(const fs::path& path, View data) {
-    HANDLE file = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, 0, nullptr);
+// Nome da cópia que só existe durante uma gravação. Tem o número do processo.
+fs::path draft_of(fs::path path) {
+    path += "." + std::to_string(GetCurrentProcessId()) + ".tmp";
+    return path;
+}
+
+// Ponto em que uma queda precisa deixar tudo inteiro.
+void pass([[maybe_unused]] const char* step) {
+#ifdef SETTINGS_TEST
+    if (passing) passing(step);
+#endif
+}
+
+// Uma sobra com este nome é de um processo que já caiu, e dá lugar.
+bool write_draft(const fs::path& path, View data) {
+    HANDLE file = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);
     if (file == INVALID_HANDLE_VALUE) return false;
+    pass("opened");
     DWORD written{};
     const bool ok = WriteFile(file, data.data(), static_cast<DWORD>(data.size()), &written, nullptr)
                     && written == data.size() && FlushFileBuffers(file);
@@ -151,9 +230,10 @@ bool replace_file(const fs::path& path, View data) {
     std::error_code error;
     fs::create_directories(path.parent_path(), error);
     if (error) return false;
-    auto temp = path;
-    temp += "." + std::to_string(GetCurrentProcessId()) + ".tmp";
-    if (write_new(temp, data) &&
+    const auto temp = draft_of(path);
+    const bool written = write_draft(temp, data);
+    pass("written");
+    if (written &&
         MoveFileExW(temp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) return true;
     DeleteFileW(temp.c_str());
     return false;
@@ -262,7 +342,41 @@ bool set_startup(const Profile& profile, bool enable, bool& changed) {
     RegCloseKey(key);
     return status == ERROR_SUCCESS;
 }
+constexpr LocalFile files[]{
+    {Store::settings, L"settings.json", L"Atalhos, revisão, prévia, desempenho, microfone e pastas dos motores"},
+    {Store::previous, L"settings.v2.json", L"Cópia das preferências antes da mudança de formato"},
+    {Store::look, L"editor.json", L"Tema, posição e tamanho da janela, estrela e comandos de voz"},
+    {Store::profiles, L"profiles.json", L"O que confirmar faz em cada programa e site"},
+    {Store::phrases, L"commands.json", L"Frases dos comandos de voz, escritas por você"},
+};
 } // namespace
+
+#ifdef SETTINGS_TEST
+void (*passing)(const char*) = nullptr;
+#endif
+
+std::span<const LocalFile> local_files() { return files; }
+
+fs::path local_file(const Profile& profile, Store id) {
+    if (profile.directory.empty()) return {};
+    return profile.directory / std::ranges::find(files, id, &LocalFile::id)->name;
+}
+
+std::optional<Store> recognize(std::wstring_view name) {
+    const auto number = [](std::wstring_view text) { return !text.empty() && text.find_first_not_of(L"0123456789") == text.npos; };
+    constexpr auto end = L".tmp"sv;
+    for (const auto& file : files) {
+        const std::wstring_view whole = file.name;
+        if (name == whole) return file.id;
+        if (name.ends_with(end) && name.starts_with(whole) && name.size() > whole.size() + end.size() && name[whole.size()] == L'.' &&
+            number(name.substr(whole.size() + 1, name.size() - whole.size() - 1 - end.size()))) return file.id;
+    }
+    // As versões anteriores escreviam settings.123.tmp.
+    constexpr auto old = L"settings."sv;
+    if (name.starts_with(old) && name.ends_with(end) && name.size() > old.size() + end.size() &&
+        number(name.substr(old.size(), name.size() - old.size() - end.size()))) return Store::settings;
+    return {};
+}
 
 std::optional<Phrases> read_phrases(const fs::path& path, Phrases::Flaw& flaw) {
     flaw = Phrases::Flaw::none;
@@ -417,11 +531,12 @@ bool Profiles::choose(std::wstring_view program, std::wstring_view site, Wish wi
 
 Preferences::Preferences(Profile profile) : profile_(std::move(profile)) {
     if (profile_.directory.empty() ||
-        !read_file(profile_.directory / "settings.json", original_)) return;
+        !read_file(local_file(profile_, Store::settings), original_, settings_limit)) return;
     if (original_) {
         auto decoded = decode(*original_);
         if (!decoded) return;
-        settings_ = *decoded;
+        settings_ = decoded->settings;
+        older_ = decoded->version < 3;
     }
     writable_ = true;
 }
@@ -431,17 +546,26 @@ bool Preferences::save(const Settings& next) {
     std::error_code error;
     fs::create_directories(profile_.directory, error);
     if (error) return false;
-    auto path = profile_.directory / "settings.json";
-    auto temp = profile_.directory / ("settings." + std::to_string(GetCurrentProcessId()) + ".tmp");
-    auto data = encode(next);
-    bool ok = write_new(temp, data);
-    if (!ok && GetLastError() == ERROR_FILE_EXISTS) return false;
-
+    const auto path = local_file(profile_, Store::settings);
+    // Alguém mexeu no arquivo com o programa aberto. Nada é substituído.
     std::optional<std::string> current;
-    ok = ok && read_file(path, current) && current == original_;
+    if (!read_file(path, current, settings_limit) || current != original_) return false;
+    if (older_) {
+        const auto backup = local_file(profile_, Store::previous);
+        std::optional<std::string> kept;
+        // Uma cópia antiga dá lugar à nova. Outra coisa com esse nome não é nossa para apagar.
+        if (!read_file(backup, kept, settings_limit) || (kept && !decode(*kept))) return false;
+        if (kept != original_ && !replace_file(backup, *original_)) return false;
+        pass("kept");
+    }
+    const auto temp = draft_of(path);
+    const auto data = encode(next);
+    bool ok = write_draft(temp, data);
+    pass("written");
     bool changed = false;
     if (ok && next.startup != settings_.startup)
         ok = set_startup(profile_, next.startup, changed);
+    pass("registered");
     DWORD flags = MOVEFILE_WRITE_THROUGH;
     if (original_) flags |= MOVEFILE_REPLACE_EXISTING;
     if (!ok || !MoveFileExW(temp.c_str(), path.c_str(), flags)) {
@@ -449,8 +573,10 @@ bool Preferences::save(const Settings& next) {
         DeleteFileW(temp.c_str());
         return false;
     }
+    pass("replaced");
     settings_ = next;
-    original_ = std::move(data);
+    original_ = data;
+    older_ = false;
     return true;
 }
 } // namespace enuncy

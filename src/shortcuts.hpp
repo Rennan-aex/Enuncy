@@ -111,6 +111,8 @@ public:
         review_ = review;
         preload_ = preload;
     }
+    // Liga ou dispensa o revisor com o programa aberto. Dispensado, a revisão em curso para, o texto direto fica e o auxiliar sai.
+    void use_review(bool enabled);
     // Prévia durante a fala, com o auxiliar preparado. Vale a partir do próximo trecho.
     void use_preview(bool enabled) { previews_ = enabled; }
     // Só para exibição. Vazia fora da gravação e nunca entra no rascunho.
@@ -217,6 +219,8 @@ public:
     std::string take_confirmed() { return std::exchange(confirmed_, {}); }
     unsigned confirmations() const { return confirmations_; }
     unsigned generation() const { return generation_; }
+    // Nome de um atalho para mostrar à pessoa.
+    std::wstring key(Action action) const;
 
 private:
     void renew() {
