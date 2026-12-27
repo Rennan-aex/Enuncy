@@ -330,7 +330,7 @@ bool quiet() {
     CHECK(choose(L'r') && resting() && until([] { return !kept().suspended; }));
     CHECK(!created() && !device.attempts);
     // Gravando: o microfone aberto continua aberto. Depois, em pausa, com texto e com um segundo rascunho guardado.
-    CHECK(dictate() && tour() && !device.closed() && shows(L"| Gravando |"));
+    CHECK(dictate() && until([] { return created(speech_exe) == 1; }) && tour() && !device.closed() && shows(L"| Gravando |"));
     press(pause);
     CHECK(paused() && until([] { return scene().mood == Mood::paused && !scene().text.empty(); }) && until([] { return created(review_exe) == 1; }));
     CHECK(until([] { return shows(L"| Pausa |"); }) && tour());
@@ -472,7 +472,7 @@ bool reviewed() {
     SetEnvironmentVariableW(L"ENUNCY_LLAMA", L"slow_load");
     CHECK(dictate());
     press(pause);
-    CHECK(until([] { return panes::says(L"Em uso. Revisando a última fala."); }) && created(review_exe) == 1 && text(ruled));
+    CHECK(until([] { return panes::says(L"Em uso. Revisando a última fala."); }) && until([] { return created(review_exe) == 1; }) && text(ruled));
     SetEnvironmentVariableW(L"ENUNCY_LLAMA", nullptr);
     // Voltar ao texto direto solta o revisor.
     CHECK(panes::press(direct) && until([] { return panes::on(direct) && !panes::says(L"Pasta do revisor"); }) && until([] { return scene().mood == Mood::paused; }) && over());
