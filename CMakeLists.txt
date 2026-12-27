@@ -631,9 +631,22 @@ endforeach()
 add_test(NAME local_destination COMMAND local_tests destination)
 set_tests_properties(local_destination PROPERTIES LABELS E4 TIMEOUT 60)
 
+# Testes que abrem janelas, iniciam auxiliares ou esperam por tempo real. Dependem da máquina, então no CI rodam à parte e não barram a PR.
+# Um teste novo barra, a não ser que o nome dele entre aqui.
+get_directory_property(every_test TESTS)
+set(paced budget capture destination drafts edit editor engine host insertion keys llama local measure panel prefs preview resources resume scene
+    targets transport tray whisper window worker audio_devices audio_missing audio_test detection_helper detection_fault detection_verdict detection_drafts
+    detection_capture priority_partial priority_ignore priority_timing rules_session rules_mouse rules_keys rules_option rules_access
+    voice_session voice_lone voice_list voice_window voice_notes voice_tools)
+list(JOIN paced "|" paced)
+foreach(test IN LISTS every_test)
+    if(test MATCHES "^(${paced})(_|$)" AND NOT test STREQUAL "local_setup")
+        set_property(TEST ${test} APPEND PROPERTY LABELS janela)
+    endif()
+endforeach()
+
 # Com vários testes ao mesmo tempo, o CTest começa pelos de maior custo. Os da área de transferência vão um por vez,
 # então saem na frente. Os outros números são os segundos no CI. Sem isso, os demorados sobram no fim, com a fila vazia.
-get_directory_property(every_test TESTS)
 foreach(test IN LISTS every_test)
     get_test_property(${test} RESOURCE_LOCK lock)
     if(lock STREQUAL "clipboard")

@@ -1,8 +1,7 @@
+# Barra a PR. Não repete na main, porque a proteção exige a PR atualizada: o que entra é o que foi testado aqui.
 name: Native Windows
 on:
   pull_request:
-    branches: [main]
-  push:
     branches: [main]
 
 permissions:
@@ -48,4 +47,4 @@ jobs:
           PRESET: ${{ matrix.preset }}
         run: |
           call "%VCVARS%" || exit /b 1
-          ctest --preset %PRESET% --parallel 4 || exit /b 1
+          ctest --preset %PRESET% --parallel 4 -LE "^janela$" --no-tests=error || exit /b 1

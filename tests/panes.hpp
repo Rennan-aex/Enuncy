@@ -5,8 +5,10 @@
 #include <uiautomation.h>
 #include <wrl/client.h>
 #include "patient.hpp"
+#include "stuck.hpp"
 
 #include <algorithm>
+#include <cstdio>
 #include <mutex>
 #include <optional>
 #include <string>
@@ -52,7 +54,11 @@ inline std::vector<Seen> all(HWND at = window()) {
     std::vector<Seen> list;
     auto* uia = automation();
     // Uma janela já à vista, mas ainda desenhando, pode ser lida como vazia, sem erro. Vale esperar que ela responda.
-    if (DWORD_PTR reply = 0; !at || !SendMessageTimeoutW(at, WM_NULL, 0, 0, SMTO_NORMAL, 20000, &reply)) return list;
+    if (!at) return list;
+    if (DWORD_PTR reply = 0; !SendMessageTimeoutW(at, WM_NULL, 0, 0, SMTO_NORMAL, 20000, &reply)) {
+        if (IsWindow(at)) tell_stuck(at);
+        return list;
+    }
     ComPtr<IUIAutomationElement> root;
     ComPtr<IUIAutomationCondition> any;
     ComPtr<IUIAutomationElementArray> found;
@@ -63,8 +69,19 @@ inline std::vector<Seen> all(HWND at = window()) {
     for (const auto id : {UIA_NamePropertyId, UIA_HelpTextPropertyId, UIA_ControlTypePropertyId, UIA_IsEnabledPropertyId, UIA_IsKeyboardFocusablePropertyId, UIA_HasKeyboardFocusPropertyId,
              UIA_IsTogglePatternAvailablePropertyId, UIA_ToggleToggleStatePropertyId, UIA_IsSelectionItemPatternAvailablePropertyId, UIA_SelectionItemIsSelectedPropertyId,
              UIA_IsRangeValuePatternAvailablePropertyId, UIA_RangeValueValuePropertyId}) wanted->AddProperty(id);
-    if (FAILED(uia->ElementFromHandle(at, &root)) || !root || FAILED(uia->get_RawViewCondition(&any)) ||
-        FAILED(root->FindAllBuildCache(TreeScope_Descendants, any.Get(), wanted.Get(), &found)) || !found || FAILED(found->get_Length(&size))) return list;
+    // Sem resposta em 20 segundos, por aqui ou pela mensagem de cima, a janela travou.
+    if (const auto asked = uia->ElementFromHandle(at, &root); FAILED(asked)) {
+        std::fprintf(stderr, "\na automação do Windows recusou a janela: %08lx", static_cast<unsigned long>(asked));
+        if (IsWindow(at)) tell_stuck(at);
+        return list;
+    }
+    if (!root || FAILED(uia->get_RawViewCondition(&any))) return list;
+    if (const auto read = root->FindAllBuildCache(TreeScope_Descendants, any.Get(), wanted.Get(), &found); FAILED(read)) {
+        std::fprintf(stderr, "\na automação do Windows não leu a janela: %08lx", static_cast<unsigned long>(read));
+        if (IsWindow(at)) tell_stuck(at);
+        return list;
+    }
+    if (!found || FAILED(found->get_Length(&size))) return list;
     for (int i = 0; i < size; ++i) {
         Seen seen;
         if (FAILED(found->GetElement(i, &seen.element))) continue;

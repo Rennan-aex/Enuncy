@@ -469,9 +469,16 @@ Execute `ctest --preset win-x64-debug -L "^F5$" --no-tests=error --output-on-fai
 
 ### CI nativo no Windows
 
-Em PRs destinadas à `main` e pushes na `main`, o [workflow nativo](.github/workflows/native.yml) executa configuração, compilação e CTest com os mesmos presets em dois jobs independentes. Cada job registra a imagem e as versões das ferramentas instaladas no runner.
+Os testes são divididos em dois grupos, cada um com jobs de Debug e Release. Por decisão de Rennan de 27/12/2026, só o primeiro barra a PR:
+
+- **Compilação e lógica:** o [workflow nativo](.github/workflows/native.yml) compila tudo e roda os testes que não dependem da máquina. Roda na PR. Não repete na `main`, porque a proteção exige a PR atualizada, e o código que entra é o mesmo que foi testado.
+- **Janelas e prazos:** o [outro workflow](.github/workflows/windows.yml) roda os testes que abrem janelas, iniciam auxiliares ou esperam por tempo real. Roda na PR e depois na `main`. Uma falha aparece em vermelho e precisa ser investigada, mas não segura a entrega.
+
+O segundo grupo tem o rótulo `janela`, posto pelo nome do teste no fim do [CMakeLists.txt](CMakeLists.txt). Um teste novo barra a PR, a não ser que entre nessa lista. No computador, a suíte completa continua com os dois grupos. Cada job registra a imagem e as versões das ferramentas do runner.
 
 O limite de cada job é de 25 minutos, porque a mesma compilação já levou de três a dez minutos nos computadores do GitHub. Um teste travado cai antes, pelo prazo próprio dele no [CMakeLists.txt](CMakeLists.txt). Os arquivos usados por vários executáveis são compilados uma vez só, e o CTest começa pelos testes demorados e pelos que dividem a área de transferência.
+
+Quando a janela dos painéis não responde, o teste imprime onde a thread dela está parada.
 
 Um teste que só passa em um computador rápido falha no CI de vez em quando. Para achar esses casos antes da PR, execute `python scripts/slow_tests.py` na raiz, no terminal x64. Ele [copia o código](scripts/slow_tests.py) para `out/build/slow`, põe paradas curtas ao abrir e fechar o microfone falso, ao iniciar, contar e encerrar auxiliares, ao mudar o título e ao abrir os painéis, e roda os testes uma vez com cada parada. Aceita argumentos do CTest, como `-L "^F5$"`.
 
