@@ -223,7 +223,10 @@ inline BOOL WINAPI notify(DWORD action, PNOTIFYICONDATAW icon) {
     if (action == NIM_SETVERSION) tray = icon->hWnd;
     return TRUE;
 }
+// A pessoa troca de janela enquanto o Enuncy redesenha o indicador. Vale uma vez.
+inline std::atomic<HWND> turning = nullptr;
 inline BOOL WINAPI indicate(HWND window, LPCWSTR text) {
+    if (const auto next = turning.exchange(nullptr)) facing = next;
     if (window) editor = window;
     {
         std::lock_guard lock(text_mutex);
@@ -405,9 +408,12 @@ enum { start, pause, confirm, cancel };
 inline void press(unsigned action) {
     // Em volta da situação à vista, que passa de 64 depois de muitos ditados na mesma abertura.
     const WPARAM now = scene().generation, first = now > 32 ? now - 32 : 0;
-    for (WPARAM generation = first; generation < first + 64; ++generation) PostMessageW(tray, WM_APP + 2, generation << 8 | action, reinterpret_cast<LPARAM>(facing.load()));
+    // Do maior para o menor: a ação aceita avança a situação, e na ordem contrária o pedido seguinte também valeria.
+    for (WPARAM generation = first + 64; generation-- > first;) PostMessageW(tray, WM_APP + 2, generation << 8 | action, reinterpret_cast<LPARAM>(facing.load()));
 }
-inline bool resting() { return until([] { return shows(L"| Repouso |"); }); }
+// O título muda antes da cena, na mesma volta da thread da janela. A resposta a uma mensagem vazia prova que a volta acabou.
+inline bool caught_up() { DWORD_PTR result = 0; return SendMessageTimeoutW(tray, WM_NULL, 0, 0, SMTO_NORMAL, 10000, &result) != 0; }
+inline bool resting() { return until([] { return shows(L"| Repouso |"); }) && caught_up(); }
 inline bool dictate(unsigned action = start) {
     device.feed(40, {0.f});
     device.feed(20, {0.5f});
@@ -417,7 +423,7 @@ inline bool dictate(unsigned action = start) {
     return until([&] { return device.opens == opens + 1; }) && until([] { return device.drained() && shows(L"| Gravando | 00:00,9 |"); }) &&
         until([] { return scene().mood == Mood::recording; });
 }
-inline bool paused(const wchar_t* status = L"| Pausa |") { return until([&] { return device.closed() && shows(status); }); }
+inline bool paused(const wchar_t* status = L"| Pausa |") { return until([&] { return device.closed() && shows(status); }) && caught_up(); }
 // Ditado curto do começo ao fim, só para provar que o motor certo respondeu.
 inline bool speaks() {
     if (!dictate()) return false;

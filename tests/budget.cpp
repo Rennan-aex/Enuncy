@@ -389,7 +389,7 @@ int cycles() {
 
         // Suspensão com o revisor residente e um trecho em gravação.
         CHECK(dictate(Action::pause) && launches() == made + 7 && alive(made + 6));
-        CHECK(rig.speak(Action::pause));
+        CHECK(rig.speak(Action::pause) && until([&] { return launches() == made + 8; }));
         input.suspend();
         CHECK(until([&] { input.poll(42); tick(0); return !input.busy() && exited(); }));
         // A tarefa que encerra o revisor pode terminar logo depois do processo.

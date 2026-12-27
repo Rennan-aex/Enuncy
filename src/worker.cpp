@@ -12,6 +12,7 @@ void observe(HANDLE process);
 void before_payload();
 // Mutável só nos testes. Quem não mede este prazo dá folga a um computador lento.
 Id release_ms = 3000;
+Id goodbye_ms = 200;
 #endif
 namespace {
 using namespace ipc;
@@ -19,6 +20,8 @@ using namespace ipc;
 #ifndef WORKER_TEST
 // Prazo do recibo e da saída, contado depois de o host guardar o resultado.
 constexpr Id release_ms = 3000;
+// Quanto o host espera um auxiliar cancelado ou dispensado sair sozinho, antes de encerrá-lo.
+constexpr Id goodbye_ms = 200;
 #endif
 // Envio de uma janela e espera pela interrupção na pausa. Depois disso, outro processo assume.
 constexpr Id preview_grace_ms = 1000;
@@ -334,9 +337,9 @@ bool Reviewer::release() {
     auto child = std::move(state_);
     if (!child) return true;
     DWORD code{};
-    Link link{*child, child->last, GetTickCount64() + 200, {}};
+    Link link{*child, child->last, GetTickCount64() + goodbye_ms, {}};
     return link.control(Kind::release, Kind::shutdown) == Failure::none &&
-        WaitForSingleObject(child->process.value, 200) == WAIT_OBJECT_0 &&
+        WaitForSingleObject(child->process.value, static_cast<DWORD>(goodbye_ms)) == WAIT_OBJECT_0 &&
         GetExitCodeProcess(child->process.value, &code) && !code;
 }
 
@@ -360,9 +363,9 @@ static Response execute(Child& child, Task task, const std::string& input, std::
     if (failure != Failure::none) {
         // No meio de uma mensagem, só o fechamento do job encerra o filho.
         if (failure == Failure::cancelled && link.whole) {
-            Link last{child, task, GetTickCount64() + 200, {}};
+            Link last{child, task, GetTickCount64() + goodbye_ms, {}};
             last.send(Kind::cancel);
-            WaitForSingleObject(child.process.value, 200);
+            WaitForSingleObject(child.process.value, static_cast<DWORD>(goodbye_ms));
         }
         return {failure};
     }

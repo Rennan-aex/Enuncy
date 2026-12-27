@@ -38,7 +38,7 @@ std::size_t launches() {
 }
 bool alive(std::size_t index) {
     std::lock_guard lock(watch);
-    return WaitForSingleObject(children.at(index), 0) == WAIT_TIMEOUT;
+    return index < children.size() && WaitForSingleObject(children[index], 0) == WAIT_TIMEOUT;
 }
 bool exited() {
     std::lock_guard lock(watch);
@@ -56,6 +56,8 @@ bool until(Check check, Id limit_ms = 8000) {
     }
     return true;
 }
+// O auxiliar pode avisar o teste antes de o host contar o processo dele.
+bool launched(std::size_t count) { return until([&] { return launches() >= count; }) && launches() == count; }
 
 // Eventos compartilhados com o motor falso.
 struct Signals {
@@ -128,7 +130,7 @@ int parallel() {
     Rig rig;
     CHECK(!launches());
     CHECK(rig.speak(Action::start) && set(signals.loading, 5000));
-    CHECK(rig.status(L"Gravando") && launches() == 1 && !set(signals.loaded));
+    CHECK(rig.status(L"Gravando") && launched(1) && !set(signals.loaded));
     SetEvent(signals.gate);
     CHECK(set(signals.loaded, 5000) && rig.status(L"Gravando") && !set(signals.running));
     rig.press(Action::pause);
@@ -137,7 +139,7 @@ int parallel() {
     // Cada retomada prepara outro processo.
     signals.reset();
     use(L"");
-    CHECK(rig.speak(Action::pause) && set(signals.loaded, 5000) && launches() == 2);
+    CHECK(rig.speak(Action::pause) && set(signals.loaded, 5000) && launched(2));
     rig.press(Action::confirm);
     CHECK(rig.settle(L"Repouso") && rig.input.confirmations() == 1 && launches() == 2 && exited());
     CHECK(rig.device.closed() && !rig.device.violations);
@@ -282,8 +284,8 @@ int discard() {
         signals.reset();
         return rig.speak(action) && set(signals.loading, 5000);
     };
-    const auto gone = [&](std::size_t count) { return until(exited) && launches() == count; };
-    CHECK(prepared(Action::start) && alive(0));
+    const auto gone = [&](std::size_t count) { return launched(count) && until(exited); };
+    CHECK(prepared(Action::start) && launched(1) && alive(0));
     auto before = GetTickCount64();
     rig.press(Action::cancel);
     CHECK(GetTickCount64() - before < 500 && rig.settle(L"Repouso") && gone(1));

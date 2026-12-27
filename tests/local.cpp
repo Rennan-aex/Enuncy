@@ -181,7 +181,8 @@ std::size_t created(const wchar_t* image = nullptr) {
 void press(unsigned action) {
     // A bancada na tela passa das 32 primeiras. Ali o pedido vale só para a cena à vista.
     const WPARAM from = scenario == "live" ? scene().generation : 0, beyond = scenario == "live" ? from + 1 : 32;
-    for (WPARAM generation = from; generation < beyond; ++generation)
+    // Do maior para o menor: a ação aceita avança a situação, e na ordem contrária o pedido seguinte também valeria.
+    for (WPARAM generation = beyond; generation-- > from;)
         PostMessageW(tray, WM_APP + 2, generation << 8 | action, reinterpret_cast<LPARAM>(foreground()));
 }
 
@@ -369,7 +370,8 @@ bool text() {
 }
 
 bool indicator() {
-    CHECK(dictate());
+    // O auxiliar começa com a gravação, em outra thread.
+    CHECK(dictate() && until([] { return created() == 1; }));
     hidden = true;
     CHECK(until([] { return device.closed(); }) && quiet());
     press(pause);

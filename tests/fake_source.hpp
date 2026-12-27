@@ -6,7 +6,7 @@
 
 #ifdef WORKER_TEST
 // Com a fonte falsa, ninguém mede a saída do auxiliar. Em um computador lento, passar de 3 s seguraria a confirmação.
-namespace enuncy { extern Id release_ms; }
+namespace enuncy { extern Id release_ms, goodbye_ms; }
 inline const bool unhurried = (enuncy::release_ms = 15000, true);
 #endif
 

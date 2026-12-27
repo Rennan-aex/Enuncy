@@ -12,7 +12,8 @@ jobs:
   native:
     name: Windows x64 / ${{ matrix.preset }}
     runs-on: windows-2025
-    timeout-minutes: 15
+    # A mesma compilação já levou de 3 a 10 minutos no GitHub. Cada teste tem o próprio prazo no CMakeLists.txt.
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -27,7 +28,7 @@ jobs:
           $vs = & $finder -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
           if (!$vs) { throw 'MSVC x64 unavailable' }
           "VCVARS=$vs\VC\Auxiliary\Build\vcvars64.bat" >> $env:GITHUB_ENV
-      - name: Configure, build and test
+      - name: Configure and build
         shell: cmd
         env:
           PRESET: ${{ matrix.preset }}
@@ -41,4 +42,10 @@ jobs:
           ninja --version || exit /b 1
           cmake --preset %PRESET% || exit /b 1
           cmake --build --preset %PRESET% || exit /b 1
+      - name: Test
+        shell: cmd
+        env:
+          PRESET: ${{ matrix.preset }}
+        run: |
+          call "%VCVARS%" || exit /b 1
           ctest --preset %PRESET% --parallel 4 || exit /b 1

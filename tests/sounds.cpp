@@ -17,6 +17,8 @@ std::string with(std::map<std::string, std::string> changed = {}) {
 }
 Settings kept() { return Preferences(folder->profile).current(); }
 // O motor conferido na primeira abertura guarda a própria conferência, e depois disso o arquivo fica parado.
+// O microfone abre antes de o título mudar. Sem esperar pelos dois, o teste leria o Repouso de antes.
+bool listening(int opens) { return until([&] { return device.opens == opens; }) && until([] { return !shows(L"| Repouso |"); }); }
 bool ready() { return until([] { return shows(L"| Turbo |"); }) && resting() && until([] { return !kept().engine.seal.empty(); }); }
 bool gone() { return until([] { return !panes::window(); }); }
 void plug(std::vector<InputDevice> list, std::wstring usual_one, std::wstring chosen = {}) {
@@ -330,7 +332,7 @@ bool keys_capture() {
     Opened again;
     CHECK(ready() && registered().at(1) == (Combo{0, VK_F8}));
     strike(0);
-    CHECK(until([] { return device.opens == 2; }));
+    CHECK(listening(2));
     press(cancel);
     CHECK(resting() && again.close());
     return true;
@@ -363,7 +365,7 @@ bool keys_conflict() {
         CHECK(settled(2, "Ctrl+Shift+N") && registered() == before);
         // A de antes continua funcionando.
         strike(0);
-        CHECK(until([] { return device.opens == 1; }));
+        CHECK(listening(1));
         press(cancel);
         CHECK(resting() && app.close());
     }
@@ -375,7 +377,7 @@ bool keys_conflict() {
     combo(0, VK_F7);
     CHECK(settled(0, "F7") && resting() && !panes::says(L"Outro programa já usa") && until([] { return registered().size() == 1; }));
     strike(0);
-    CHECK(until([] { return device.opens == 2; }));
+    CHECK(listening(2));
     press(cancel);
     CHECK(resting() && app.close());
     occupy({});
@@ -583,7 +585,7 @@ bool keys_double() {
         CHECK(device.attempts == attempts);
         strike(0);
         strike(0);
-        CHECK(until([&] { return device.opens == opens + 1; }));
+        CHECK(listening(opens + 1));
         press(cancel);
         CHECK(resting() && device.closed());
     }
@@ -621,7 +623,7 @@ bool keys_scope(const fs::path& source) {
         strike(0);
         if (!holding) strike(0);
         // Segurar de novo retoma, então a de iniciar fica.
-        CHECK(until([&] { return device.opens > opens || !device.closed(); }) && is(holding ? std::set{1, 2, 3, 4} : std::set{2, 3, 4}));
+        CHECK(until([&] { return device.opens > opens || !device.closed(); }) && until([] { return !shows(L"| Repouso |"); }) && is(holding ? std::set{1, 2, 3, 4} : std::set{2, 3, 4}));
         down_key = 0;
         press(cancel);
         CHECK(resting() && is({1}) && registered().size() == 1);

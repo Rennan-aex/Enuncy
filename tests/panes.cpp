@@ -600,11 +600,22 @@ bool items() {
         Sleep(80);
         CHECK(device.attempts == 1 && device.closed());
     }
+    // Nem quando a pessoa volta à janela do ditado logo depois da tecla. Vale onde ela estava.
+    for (int i = 0; i < 12; ++i) {
+        facing = other.window;
+        turning = place.window;
+        press(pause);
+        CHECK(until([] { return !turning; }) && caught_up());
+        CHECK(device.attempts == 1 && device.closed());
+    }
     facing = place.window;
     device.feed(40, {0.5f});
+    // Sem quadros novos a gravação para sozinha, e um computador lento não a veria acontecer.
+    device.flowing = true;
     press(pause);
     CHECK(until([] { return device.opens == 2; }) && until([] { return scene().mood == Mood::recording && device.drained(); }));
     press(pause);
+    device.flowing = false;
     CHECK(paused() && until([] { return scene().mood == Mood::paused; }));
     shown = at_bar();
     CHECK(offers(shown, {id::load}) && shown.has(L"Ditado aberto"));
