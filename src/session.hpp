@@ -141,6 +141,8 @@ public:
     explicit Session(bool require_pause, bool review = false, bool keep = false)
         : require_pause_(require_pause), review_(review), keep_(keep) {}
     void require_pause(bool value) { require_pause_ = value; }
+    // Revisor em cada fala que chegar daqui em diante. Uma revisão já pedida continua até waive.
+    void use_review(bool value) { review_ = value; }
     // Regras locais sobre cada fala que chegar daqui em diante. O texto direto continua em original e no desfazer.
     void use_rules(bool value) { rules_ = value; }
     // Comandos de voz em cada fala que chegar daqui em diante. Vazio deixa o texto como veio.

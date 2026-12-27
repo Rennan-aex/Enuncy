@@ -186,7 +186,7 @@ int main(int argc, char** argv) {
     std::thread driver;
     if (capture) {
         device.flowing = true;
-        shell.test_profile = true;
+        shell.mode = enuncy::Mode::test;
         shell.source = device.factory();
         shell.foreground = foreground;
         shell.indicate = indicate;

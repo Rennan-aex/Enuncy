@@ -1369,7 +1369,7 @@ int main(int argc, char** argv) {
     folder = &engine;
     const auto name = L"Local\\Enuncy.Local." + std::to_wstring(GetCurrentProcessId());
     Shell shell{name.c_str(), register_message, notify};
-    shell.test_profile = true;
+    shell.mode = scenario == "isolation" ? Mode::test : Mode::local;
     shell.source = device.factory();
     shell.foreground = foreground;
     shell.indicate = indicate;
@@ -1381,6 +1381,7 @@ int main(int argc, char** argv) {
     if (scenario == "review") {
         engine.reviewer();
         add_reviewer(shell.speech, engine.root / L"revisor", L"review_llama.exe");
+        shell.insist = true;
     }
     shell.look = engine.root / L"editor.json";
     shell.profiles = engine.root / L"profiles.json";

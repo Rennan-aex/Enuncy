@@ -9,10 +9,12 @@
 #include <vector>
 
 namespace enuncy {
-// Arquivo relativo à pasta do motor. Os hashes são conferidos antes da sessão, por scripts/check_engine.py.
+// Arquivo relativo à pasta do motor. O hash é conferido por FolderCheck, em uma pasta guardada nas preferências,
+// ou antes da sessão por scripts/check_engine.py, em uma pasta pedida por argumento.
 struct EngineFile {
     const wchar_t* name;
     std::uintmax_t bytes;
+    std::string sha256{};
 };
 // Pasta absoluta com cada arquivo no tamanho esperado. Não abre nenhum deles.
 bool intact(const std::filesystem::path& folder, const std::vector<EngineFile>& files);

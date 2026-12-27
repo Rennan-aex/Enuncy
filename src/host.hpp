@@ -11,18 +11,22 @@
 
 #include <filesystem>
 #include <functional>
+#include <memory>
 
 namespace enuncy {
 struct Scene;
+class FolderCheck;
+// tray só guarda preferências e atalhos. test liga os auxiliares fictícios. local é o de uso, com a janela do editor.
+enum class Mode { tray, test, local };
 struct Shell {
     const wchar_t* instance = L"Local\\Enuncy.Host";
     decltype(&RegisterWindowMessageW) register_message = RegisterWindowMessageW;
     decltype(&Shell_NotifyIconW) notify = Shell_NotifyIconW;
-    bool test_profile = false;
-    // Presente só no modo local explícito com microfone.
+    Mode mode = Mode::tray;
+    // Presente só no modo local e no teste com microfone.
     SourceFactory source = {};
     SourceWarmth warm = {};
-    // Prévia durante a fala. Falso deixa só a transcrição integral.
+    // Prévia durante a fala, quando não há preferências. Falso deixa só a transcrição integral.
     bool preview = true;
     decltype(&GetForegroundWindow) foreground = GetForegroundWindow;
     decltype(&SetWindowTextW) indicate = SetWindowTextW;
@@ -30,8 +34,12 @@ struct Shell {
     decltype(&UnregisterHotKey) release = UnregisterHotKey;
     bool mouse = true;
     Memory (*memory)() = available_memory;
-    // Auxiliar de fala e estimativa de memória. Com um motor real, é o modo local explícito.
+    // Auxiliar de fala e estimativa de memória. Com um motor real, é o modo local.
     SpeechSetup speech{};
+    // Conferência das pastas guardadas. Vazia para uma pasta pedida por argumento, que não é guardada.
+    std::shared_ptr<FolderCheck> engine{}, reviewer{};
+    // O revisor foi pedido por argumento. Vence o modo de revisão guardado.
+    bool insist = false;
     // Prazos da consulta ao destino. Os testes dão folga, para um computador ocupado não parecer um programa travado.
     DestinationLimits aiming = {};
     // Janela da frente, teclas e prazos de quem escreve no destino. A janela da frente é a de foreground.

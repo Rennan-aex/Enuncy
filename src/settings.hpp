@@ -5,16 +5,34 @@
 #include <filesystem>
 #include <map>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 
 namespace enuncy {
+// O que revisa cada fala. rules são as regras locais. model soma o modelo, e só existe por escolha da pessoa.
+enum class Reviewing { direct, rules, model };
+// Perfil de desempenho. Por enquanto só é guardado. custom diz que a pessoa mudou um valor à parte.
+enum class Power { economy, balanced, performance, custom };
+// Pasta de um motor, como a pessoa escreveu, e o que a última conferência aceita deixou. Ver FolderCheck.
+struct EngineFolder {
+    std::wstring path{};
+    std::string seal{};
+    bool operator==(const EngineFolder&) const = default;
+};
 struct Settings {
     std::array<std::string, 4> shortcuts{"Ctrl+Mouse4", "Mouse4", "Mouse5", "Esc"};
     bool suspended = false;
     bool require_pause = false;
     int idle_seconds = 300;
     bool startup = false;
+    // Identificador do Windows. Vazio segue o microfone padrão.
+    std::string microphone{};
+    Reviewing review = Reviewing::direct;
+    // Prévia durante a fala.
+    bool preview = true;
+    Power power = Power::balanced;
+    EngineFolder engine{}, reviewer{};
     bool operator==(const Settings&) const = default;
 };
 
@@ -85,6 +103,27 @@ struct Profile {
 };
 Profile user_profile();
 
+// Tudo que o Enuncy guarda no computador, em uma lista só. Um arquivo novo entra aqui antes de existir.
+enum class Store { settings, previous, look, profiles, phrases };
+struct LocalFile {
+    Store id;
+    const wchar_t* name;
+    // Para a pessoa, em uma frase.
+    const wchar_t* purpose;
+};
+std::span<const LocalFile> local_files();
+// Vazio sem uma pasta. Aí tudo fica só em memória.
+std::filesystem::path local_file(const Profile& profile, Store id);
+// De qual arquivo é este nome, contando a cópia temporária que uma queda pode deixar. Vazio se não é do Enuncy.
+std::optional<Store> recognize(std::wstring_view name);
+
+#ifdef SETTINGS_TEST
+// Chamado entre os passos de uma gravação, para o teste interromper o processo ali.
+extern void (*passing)(const char* step);
+#endif
+
+// Lê as versões 1 a 3 e grava a 3. A primeira gravação guarda antes a versão anterior em settings.v2.json.
+// Um arquivo que não se entende não é substituído, e valem os padrões.
 class Preferences {
 public:
     explicit Preferences(Profile profile);
@@ -96,6 +135,8 @@ private:
     Profile profile_;
     Settings settings_;
     std::optional<std::string> original_;
+    // O arquivo lido é de uma versão anterior.
+    bool older_ = false;
     bool writable_ = false;
 };
 } // namespace enuncy

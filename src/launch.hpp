@@ -1,0 +1,27 @@
+#pragma once
+#include "host.hpp"
+#include "settings.hpp"
+
+#include <span>
+#include <string>
+
+namespace enuncy {
+// O que a linha de comando pede. Sem argumento, é o modo local com as pastas guardadas.
+struct Request {
+    enum class Kind { refused, self_test, shortcuts, capture, local } kind = Kind::refused;
+    // Pedidas por argumento. Vencem as guardadas só nesta execução e nunca vão para o arquivo.
+    std::filesystem::path engine{}, reviewer{};
+};
+Request read_request(std::span<const std::wstring> arguments);
+
+// As peças de verdade. Os testes trocam todas.
+struct Machine {
+    // Recebe o identificador guardado do microfone. Vazio segue o padrão do Windows.
+    std::function<SourceFactory(const std::string& microphone)> source;
+    SourceWarmth warm;
+    const wchar_t* speech = L"enuncy_whisper.exe";
+    const wchar_t* review = L"enuncy_llama.exe";
+};
+// Só para shortcuts, capture e local. Nada aqui abre o microfone ou um motor.
+Shell make_shell(const Request& request, const Profile& profile, const Settings& settings, const Machine& machine);
+} // namespace enuncy

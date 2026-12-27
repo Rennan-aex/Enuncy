@@ -57,7 +57,7 @@ O [plano de F0](docs/plans/f0.md) define catorze etapas, seis autorizações e d
 
 - [x] F1 — [Protótipos dos painéis](docs/plans/f0.md#resultado-de-f1), do menu e do ícone da bandeja e de três sons, aprovados pelo titular. Só protótipo
 - [x] F2 — [Prova técnica da janela](docs/plans/f0.md#resultado-de-f2), fora do produto. Leitor de tela, teclado, tempo, escalas, custo e convivência com um ditado passaram, e os painéis terão desenho próprio
-- [ ] F3 — Preferências do programa inteiro, inclusive no modo local
+- [x] F3 — [Preferências do programa inteiro](docs/plans/f0.md#resultado-de-f3), inclusive no modo local, que agora abre sem argumento. A pasta do motor ainda é indicada à mão
 - [ ] F4 — Janela dos painéis, com Geral, Transcrição e revisão e a bandeja. Aqui entra o lugar para ligar e desligar o revisor
 - [ ] F5 — Áudio e atalhos
 - [ ] F6 — Aparência, os três sons aprovados e desempenho

@@ -1,6 +1,7 @@
 #include "host.hpp"
 #include "core.hpp"
 #include "editor_window.hpp"
+#include "engine_check.hpp"
 #include "settings.hpp"
 #include "shortcuts.hpp"
 #include <algorithm>
@@ -19,6 +20,10 @@ constexpr UINT shortcut = WM_APP + 2;
 constexpr UINT request = WM_APP + 3;
 // O destino respondeu.
 constexpr UINT delivered = WM_APP + 4;
+// Uma gravação das preferências terminou. wParam diz qual.
+constexpr UINT stored = WM_APP + 5;
+// A conferência de uma pasta terminou.
+constexpr UINT checked = WM_APP + 6;
 constexpr UINT toggle = 1, quit = 2, startup = 3, pause = 4, unload = 5, discard = 6, recover = 7, preview = 8;
 constexpr UINT themes = 9;
 // Tempo para a pessoa ver que vai enviar antes de a confirmação valer como envio.
@@ -44,6 +49,27 @@ const wchar_t* explain(Refusal refusal) {
     }
 }
 
+// Título e explicação de uma pasta do motor que não serve agora.
+Card explain(const FolderCheck& folder) {
+    switch (folder.state()) {
+    case FolderState::none: return {L"Motor de fala não escolhido", L"Falta indicar a pasta do motor em settings.json."};
+    case FolderState::foreign: return {L"Pasta do motor recusada", L"Use o caminho completo de uma pasta deste computador, fora da rede."};
+    case FolderState::waiting: case FolderState::checking:
+        return {L"Conferindo o motor: " + std::to_wstring(folder.percent()) + L"%", L"Isso só se repete se os arquivos mudarem. Espere e tente de novo."};
+    case FolderState::ready: return {L"Motor de fala conferido", L"Já pode falar."};
+    case FolderState::cancelled: return {L"Conferência interrompida", L"Tente de novo para recomeçar."};
+    default: return {L"Motor de fala recusado", L"Falta um arquivo, ou ele não é o esperado. Confira a pasta e tente de novo."};
+    }
+}
+std::wstring explain_reviewer(FolderState state) {
+    switch (state) {
+    case FolderState::none: return L"Revisor sem pasta escolhida";
+    case FolderState::foreign: case FolderState::refused: return L"Pasta do revisor recusada";
+    case FolderState::waiting: case FolderState::checking: return L"Conferindo o revisor";
+    default: return {};
+    }
+}
+
 // O fim do texto, que é a parte mais recente. breaks conserva as quebras de linha.
 std::wstring tail(std::string_view text, std::size_t longest, bool breaks) {
     std::wstring wide(text.size(), L'\0');
@@ -64,7 +90,12 @@ struct Host {
     NOTIFYICONDATAW icon{};
     Preferences* preferences = nullptr;
     Settings settings{};
+    // Uma gravação por vez, fora da thread da janela. O que mudar durante ela vai na próxima.
     std::future<bool> pending{};
+    unsigned saves = 0;
+    bool queued = false;
+    // O arquivo não foi entendido ao abrir. Fica como está, e o que mudar vale até fechar.
+    bool unread = false;
     bool failed = false;
     bool sleeping = false;
     bool closing = false;
@@ -91,8 +122,98 @@ struct Host {
     // Quem escreve no destino. Usa destinations e editor, então sai antes deles.
     std::unique_ptr<Insertion> insertion{};
 
-    bool local() const { return !shell.speech.model.empty(); }
-    std::wstring title() const { return L"Enuncy LOCAL | " + shell.speech.model + L" | nada é enviado"; }
+    // O modelo em uso, ou por que ele não serve agora.
+    bool local() const { return shell.mode == Mode::local; }
+    std::wstring engine_name() const {
+        if (!shell.engine || shell.engine->state() == FolderState::ready) return shell.speech.model;
+        switch (shell.engine->state()) {
+        case FolderState::waiting: case FolderState::checking: return L"conferindo o motor " + std::to_wstring(shell.engine->percent()) + L"%";
+        case FolderState::cancelled: return L"conferência interrompida";
+        case FolderState::none: return L"sem motor de fala";
+        default: return L"motor de fala recusado";
+        }
+    }
+    std::wstring title() const { return L"Enuncy LOCAL | " + engine_name() + L" | nada é enviado"; }
+
+    // Guarda settings sem parar a janela. Um arquivo que não foi entendido não é tocado.
+    void persist() {
+        if (!preferences || unread) return;
+        if (pending.valid()) {
+            queued = true;
+            return;
+        }
+        queued = false;
+        try {
+            pending = std::async(std::launch::async, [store = preferences, next = settings, window = icon.hWnd, number = ++saves] {
+                const bool kept = store->save(next);
+                PostMessageW(window, stored, number, 0);
+                return kept;
+            });
+            failed = false;
+        } catch (const std::system_error&) {
+            failed = true;
+        }
+    }
+    void saved() {
+        failed = !pending.get();
+        if (queued) return persist();
+        // Recusado o registro do início com Windows, vale o que está lá.
+        settings.startup = preferences->current().startup;
+    }
+
+    // A estrela suspende e religa o modo escolhido. Sem escolha, ela liga as regras locais, nunca o modelo.
+    Reviewing reviewing() const {
+        if (!editor || !editor->look().review) return Reviewing::direct;
+        return settings.review == Reviewing::direct ? Reviewing::rules : settings.review;
+    }
+    // Vale para a próxima fala. Sem o modelo, a revisão em curso para e o auxiliar sai.
+    void apply_review() {
+        const auto mode = reviewing();
+        input.use_rules(mode != Reviewing::direct);
+        const bool wanted = shell.speech.review.present && (shell.insist || mode == Reviewing::model);
+        if (shell.reviewer) wanted ? static_cast<void>(shell.reviewer->ready()) : shell.reviewer->cancel();
+        if (wanted != std::exchange(modeling, wanted)) input.use_review(wanted);
+    }
+    bool modeling = false;
+
+    // Uma conferência aceita fica guardada, para a próxima abertura olhar só tamanhos e datas.
+    void adopt() {
+        bool fresh = false;
+        for (const auto& [folder, kept] : {std::pair{shell.engine.get(), &settings.engine}, std::pair{shell.reviewer.get(), &settings.reviewer}}) {
+            if (!folder || folder->state() != FolderState::ready || folder->seal() == kept->seal) continue;
+            kept->seal = folder->seal();
+            fresh = true;
+        }
+        if (fresh) persist();
+        // Religado antes de a conferência anterior parar.
+        if (modeling && shell.reviewer && shell.reviewer->state() == FolderState::cancelled) shell.reviewer->ready();
+        announce();
+        update_worker();
+    }
+    // O ícone diz como está o motor. Sem ele, um aviso do Windows aparece uma vez, porque não há janela aberta.
+    void announce() {
+        if (!local() || !shell.engine) return;
+        const auto state = shell.engine->state();
+        wcsncpy_s(icon.szTip, state == FolderState::ready ? L"Enuncy" : (L"Enuncy | " + engine_name()).c_str(), _TRUNCATE);
+        const bool lacking = state == FolderState::none || state == FolderState::foreign || state == FolderState::refused;
+        // Com um ditado aberto, o motivo já está na janela.
+        if (lacking && warned != state && !input.situation().active) {
+            const auto why = lack();
+            icon.uFlags |= NIF_INFO;
+            icon.dwInfoFlags = NIIF_WARNING | NIIF_RESPECT_QUIET_TIME;
+            wcsncpy_s(icon.szInfoTitle, why.title.c_str(), _TRUNCATE);
+            wcsncpy_s(icon.szInfo, (why.body + L" O microfone não abre.").c_str(), _TRUNCATE);
+        }
+        warned = state;
+        shell.notify(NIM_MODIFY, &icon);
+        icon.uFlags &= ~NIF_INFO;
+    }
+    std::optional<FolderState> warned{};
+    Card lack() const {
+        if (unread && shell.engine->state() == FolderState::none)
+            return {L"Preferências não entendidas", L"O arquivo settings.json ficou como estava. Corrija e abra o Enuncy de novo."};
+        return explain(*shell.engine);
+    }
     Aim aim(Id serial) const {
         const auto* at = destinations ? destinations->find(serial) : nullptr;
         if (!at) return {};
@@ -136,7 +257,9 @@ struct Host {
     // Antes de abrir a fonte. Em repouso a janela está escondida e aparece aqui.
     bool reveal() {
         if (!editor || input.situation().active) return display();
-        return describe() && editor->show(opening_scene());
+        auto scene = opening_scene();
+        scene.keys = {input.key(Action::pause), input.key(Action::confirm), input.key(Action::cancel)};
+        return describe() && editor->show(scene);
     }
     // O editor na frente não é um destino. Vale o que o ditado memorizou.
     Id focus() const {
@@ -197,6 +320,7 @@ struct Host {
     void update_worker() {
         const bool monitor = input.maintain(GetTickCount64());
         follow();
+        if (shell.engine && warned && warned != shell.engine->state()) announce();
         const bool soon = input.busy() || (destinations && destinations->busy()) || (insertion && insertion->lending());
         // Com um ditado aberto, o destino continua sendo conferido.
         const bool later = monitor || (destinations && input.situation().active);
@@ -281,13 +405,19 @@ struct Host {
         }
         if (command == Command::rules) {
             if (!editor || !input.rules()) return;
-            const bool on = !input.rules().value_or(false);
-            input.use_rules(on);
+            const bool on = !editor->look().review;
             editor->review(on);
             failed = false;
             remember(editor->look());
+            if (on && settings.review == Reviewing::direct) {
+                settings.review = Reviewing::rules;
+                persist();
+            }
+            apply_review();
             update_worker();
-            editor->tell(on ? L"Revisão ligada para a próxima fala" : L"Revisão desligada. Vale o texto direto");
+            // Dito já ao ligar, para a pessoa não esperar por um revisor que não vem.
+            const auto lacking = on && modeling && shell.reviewer ? explain_reviewer(shell.reviewer->state()) : std::wstring{};
+            editor->tell(!on ? L"Revisão desligada. Vale o texto direto" : lacking.empty() ? L"Revisão ligada para a próxima fala" : lacking + L". Valem as regras locais");
             return;
         }
         if (command == Command::voice) {
@@ -340,14 +470,10 @@ struct Host {
 
     void menu(POINT point) {
         if (menu_open) return;
-        if (pending.valid() && pending.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
-            failed = !pending.get();
-            settings.startup = preferences->current().startup;
-            if (!preferences->writable()) input.disable();
-        }
+        if (pending.valid() && pending.wait_for(std::chrono::seconds(0)) == std::future_status::ready) saved();
         const bool busy = pending.valid();
-        const bool blocked = !busy && preferences && !preferences->writable();
-        const UINT flags = busy || blocked ? MF_GRAYED : MF_STRING;
+        // O modo local continua com os padrões, e o que mudar vale até fechar.
+        const UINT flags = unread && !local() ? MF_GRAYED : MF_STRING;
         const bool suspended = settings.suspended;
         // Com um ditado aberto, os rascunhos já estão na janela.
         const auto kept = input.situation().active ? 0 : input.drafts().size();
@@ -368,16 +494,16 @@ struct Host {
             !AppendMenuW(popup, MF_GRAYED, 0, input.status()) ||
             !AppendMenuW(popup, MF_SEPARATOR, 0, nullptr) ||
             (busy && !AppendMenuW(popup, MF_GRAYED, 0, L"Salvando preferências…")) ||
-            (blocked && !AppendMenuW(popup, MF_GRAYED, 0, L"Configuração indisponível ou incompatível")) ||
+            (unread && !AppendMenuW(popup, MF_GRAYED, 0, local() ? L"Configuração não entendida. Mudanças valem até fechar" : L"Configuração indisponível ou incompatível")) ||
             (failed && !AppendMenuW(popup, MF_GRAYED, 0, L"Falha ao salvar preferências")) ||
             !AppendMenuW(popup, flags, toggle, suspended ?
                 L"&Retomar atalhos" : L"&Suspender atalhos") ||
             !AppendMenuW(popup, flags | (settings.require_pause ? MF_CHECKED : 0),
                          pause, L"Exigir &pausa para confirmar") ||
-            (shell.source && !AppendMenuW(popup, MF_STRING | (shell.preview ? MF_CHECKED : 0),
+            (shell.source && !AppendMenuW(popup, MF_STRING | (settings.preview ? MF_CHECKED : 0),
                                           preview, L"&Mostrar prévia durante a fala")) ||
             (theme && !AppendMenuW(popup, MF_POPUP, reinterpret_cast<UINT_PTR>(theme), L"&Tema")) ||
-            !AppendMenuW(popup, flags | (shell.test_profile ? MF_GRAYED : 0) | (settings.startup ? MF_CHECKED : 0),
+            !AppendMenuW(popup, (preferences && !unread ? MF_STRING : MF_GRAYED) | (settings.startup ? MF_CHECKED : 0),
                          startup, L"&Iniciar com Windows") ||
             (input.recoverable() && !AppendMenuW(popup, MF_STRING, recover, L"Transcrever trecho sem &detector de fala")) ||
             ((input.retained() || input.omitted()) && !AppendMenuW(popup, MF_STRING, discard, L"&Descartar trecho sem texto")) ||
@@ -432,8 +558,11 @@ struct Host {
             update_worker();
         }
         if (choice == preview) {
-            shell.preview = !shell.preview;
-            input.use_preview(shell.preview);
+            settings.preview = !settings.preview;
+            // O perfil econômico é o único sem prévia.
+            if (settings.preview == (settings.power == Power::economy)) settings.power = Power::custom;
+            input.use_preview(settings.preview);
+            persist();
         }
         if (editor && choice >= static_cast<BOOL>(themes) && choice <= static_cast<BOOL>(themes + 2)) {
             editor->theme(static_cast<Theme>(choice - themes));
@@ -444,20 +573,16 @@ struct Host {
             close(0);
             return;
         }
-        if (!busy && !blocked && (preferences || shell.test_profile) &&
+        if ((shell.mode != Mode::tray || (preferences && !unread)) &&
             (choice == toggle || choice == startup || choice == pause)) {
             auto next = settings;
             if (choice == toggle) next.suspended = !suspended;
             if (choice == startup) next.startup = !settings.startup;
             if (choice == pause) next.require_pause = !settings.require_pause;
             if (choice != startup) configure(next);
+            else settings.startup = next.startup;
+            persist();
             if (!preferences) return;
-            try {
-                pending = std::async(std::launch::async, &Preferences::save, preferences, next);
-                failed = false;
-            } catch (const std::system_error&) {
-                failed = true;
-            }
         }
         shell.notify(NIM_SETFOCUS, &icon);
     }
@@ -525,6 +650,15 @@ LRESULT CALLBACK dispatch(HWND window, UINT message, WPARAM w, LPARAM l) {
             host->update_worker();
             return 0;
         }
+        if (message == stored) {
+            // O menu pode ter recolhido o resultado antes.
+            if (host->pending.valid() && w == host->saves) host->saved();
+            return 0;
+        }
+        if (message == checked) {
+            host->adopt();
+            return 0;
+        }
         if (message == WM_TIMER && w == 1) {
             // Sem indicador, uma retomada que espera a drenagem não abre a fonte.
             if (host->input.resuming() && !host->display()) host->input.stay();
@@ -586,7 +720,7 @@ int serve(Host& host, HINSTANCE module) {
     wcscpy_s(icon.szTip, L"Enuncy");
     HHOOK hook{};
     if (icon.hIcon && host.install()) {
-        if (host.shell.test_profile && host.local()) {
+        if (host.local()) {
             host.look = LookFile(host.shell.look);
             host.profiles = Profiles(host.shell.profiles);
             host.editor = std::make_unique<EditorWindow>();
@@ -596,6 +730,11 @@ int serve(Host& host, HINSTANCE module) {
             };
             host.destinations = std::make_unique<Destinations>(host.shell.foreground, host.shell.aiming);
             host.composer.place = [&host](Id serial) { return host.aim(serial); };
+            if (host.shell.engine) host.composer.engine = [&host] { return std::optional(host.lack()); };
+            if (host.shell.reviewer) host.composer.reviewer = [&host] {
+                const auto why = explain_reviewer(host.shell.reviewer->state());
+                return why.empty() ? why : why + L". Vale o texto direto";
+            };
             host.composer.strayed = [&host] {
                 const auto front = host.shell.foreground();
                 return front && front != host.editor->window() && front != host.icon.hWnd && reinterpret_cast<Id>(front) != host.input.draft().destination;
@@ -620,28 +759,35 @@ int serve(Host& host, HINSTANCE module) {
             host.editor->keep = [&host](const Look& look) { host.remember(look); };
             if (host.editor->create(host.look.current())) host.indicator = host.editor->window();
             else host.close(1);
-        } else if (host.shell.test_profile) {
+        } else if (host.shell.mode == Mode::test) {
             host.indicator = CreateWindowExW(WS_EX_TOPMOST | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW,
                 L"STATIC", L"", WS_POPUP | WS_VISIBLE | WS_BORDER | SS_CENTER |
                     (host.shell.source ? SS_NOPREFIX : SS_CENTERIMAGE),
                 20, 20, host.shell.source ? 900 : 500, host.shell.source ? 84 : 44, nullptr, nullptr, module, nullptr);
             if (!host.indicator) host.close(1);
         }
-        if (!host.closing && (host.shell.test_profile || (host.preferences && host.preferences->writable()))) {
-            // No modo local, só revisa com o modelo pedido por argumento. O fictício mudaria o texto de verdade.
-            host.input.use_workers(host.shell.test_profile && (!host.local() || host.shell.speech.review.present), host.shell.source != nullptr);
+        if (!host.closing && (host.shell.mode != Mode::tray || (host.preferences && !host.unread))) {
+            // No modo local, o revisor fictício nunca entra, porque mudaria o texto de verdade. apply_review decide o real.
+            host.input.use_workers(host.shell.mode == Mode::test, host.shell.source != nullptr);
             // Sem a janela do editor não há como reabrir, então nada é guardado.
             host.input.use_drafts(host.editor != nullptr);
             if (host.insertion) host.input.use_target(*host.insertion);
-            if (host.editor) host.input.use_rules(host.editor->look().review);
+            if (host.editor) host.apply_review();
             if (host.editor) host.input.use_commands({});
             if (host.editor && host.editor->look().voice) host.muted = host.listen();
             if (host.shell.source) host.input.use_source(host.shell.source, {}, host.shell.warm);
-            host.input.use_preview(host.shell.preview);
+            host.input.use_preview(host.settings.preview);
             receiver = &host;
             if (host.shell.mouse) hook = SetWindowsHookExW(WH_MOUSE_LL, mouse_event_proc, module, 0);
             if (host.shell.mouse && !hook) host.close(1);
             else host.configure(host.settings);
+        }
+        if (!host.closing && host.local()) {
+            for (const auto& folder : {host.shell.engine, host.shell.reviewer})
+                if (folder) folder->watch([window] { PostMessageW(window, checked, 0, 0); });
+            // Só olha tamanhos e datas. Se for preciso ler tudo, outra thread lê, e o aviso chega depois.
+            if (host.shell.engine) host.shell.engine->ready();
+            host.adopt();
         }
         MSG msg{};
         while (!host.closing) {
@@ -659,6 +805,11 @@ int serve(Host& host, HINSTANCE module) {
     }
     host.closing = true;
     receiver = nullptr;
+    // A leitura de alguns GB não segura a saída.
+    for (const auto& folder : {host.shell.engine, host.shell.reviewer}) if (folder) {
+        folder->watch({});
+        folder->cancel();
+    }
     if (hook) UnhookWindowsHookEx(hook);
     host.input.disable();
     host.insertion.reset();
@@ -677,10 +828,14 @@ int run_host(Shell shell, Preferences* preferences) {
     int result = 0;
     if (GetLastError() != ERROR_ALREADY_EXISTS) {
         // A janela do editor segue a escala de cada monitor. Vale para as janelas criadas daqui em diante.
-        const auto before = shell.speech.model.empty() ? nullptr : SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+        const auto before = shell.mode != Mode::local ? nullptr : SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
         Host host{shell, shell.register_message(L"TaskbarCreated")};
         host.preferences = preferences;
-        if (preferences) host.settings = preferences->current();
+        host.settings.preview = shell.preview;
+        if (preferences) {
+            host.settings = preferences->current();
+            host.unread = !preferences->writable();
+        }
         WNDCLASSW wc{};
         wc.lpfnWndProc = dispatch;
         wc.hInstance = GetModuleHandleW(nullptr);
@@ -691,6 +846,8 @@ int run_host(Shell shell, Preferences* preferences) {
             core.start();
             result = serve(host, wc.hInstance);
             if (host.pending.valid() && !host.pending.get()) result = 1;
+            // O que mudou durante a última gravação ainda não está no arquivo.
+            if (host.queued && !preferences->save(host.settings)) result = 1;
             core.stop();
             UnregisterClassW(window_class, wc.hInstance);
         }

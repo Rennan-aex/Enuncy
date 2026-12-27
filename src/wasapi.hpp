@@ -5,6 +5,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <mmreg.h>
+#include <string>
 
 namespace enuncy {
 struct StreamPlan {
@@ -16,9 +17,9 @@ struct StreamPlan {
 StreamPlan plan_stream(const WAVEFORMATEX& mix);
 CaptureError capture_error(HRESULT result);
 
-// Dispositivo padrão de entrada no momento da abertura, em modo compartilhado.
-// Criar a fonte não acessa o microfone.
-std::unique_ptr<CaptureSource> wasapi_source();
+// Dispositivo padrão de entrada no momento da abertura, em modo compartilhado. Com o identificador do Windows, só aquele
+// microfone: se ele sumir, a abertura falha e nenhum outro é usado. Criar a fonte não acessa o microfone.
+std::unique_ptr<CaptureSource> wasapi_source(const std::wstring& microphone = {});
 // Carrega agora o que a primeira abertura carregaria. Só consulta a saída de som, sem fluxo e sem microfone.
 void wasapi_warm();
 } // namespace enuncy

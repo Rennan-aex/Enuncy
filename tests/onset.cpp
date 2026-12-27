@@ -379,7 +379,7 @@ int wmain(int argc, wchar_t** argv) {
             PostMessageW(own(L"Enuncy.Host"), WM_CLOSE, 0, 0);
         });
         Shell shell;
-        shell.test_profile = true;
+        shell.mode = Mode::local;
         shell.source = [] { return std::make_unique<Tee>(); };
         shell.speech = local_setup(engine);
         shell.foreground = target;

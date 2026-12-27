@@ -7,6 +7,7 @@
 #include <wrl/client.h>
 
 #include <cstring>
+#include <utility>
 
 namespace enuncy {
 namespace {
@@ -28,6 +29,7 @@ std::optional<SampleEncoding> encoding(const WAVEFORMATEX& format) {
 
 class WasapiSource final : public CaptureSource {
 public:
+    explicit WasapiSource(std::wstring microphone) : microphone_(std::move(microphone)) {}
     ~WasapiSource() override { release(); }
 
     CaptureError open(SourceFormat& format) override {
@@ -91,7 +93,7 @@ private:
         ComPtr<IMMDevice> device;
         result = CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, IID_PPV_ARGS(&devices));
         // Um dispositivo escolhido assim não acompanha mudanças do padrão.
-        if (SUCCEEDED(result)) result = devices->GetDefaultAudioEndpoint(eCapture, eConsole, &device);
+        if (SUCCEEDED(result)) result = microphone_.empty() ? devices->GetDefaultAudioEndpoint(eCapture, eConsole, &device) : devices->GetDevice(microphone_.c_str(), &device);
         if (SUCCEEDED(result)) result = device->Activate(__uuidof(IAudioClient), CLSCTX_ALL, nullptr,
                                                          reinterpret_cast<void**>(client_.GetAddressOf()));
         WAVEFORMATEX* mix = nullptr;
@@ -129,6 +131,7 @@ private:
         com_ = false;
     }
 
+    const std::wstring microphone_;
     ComPtr<IAudioClient> client_;
     ComPtr<IAudioCaptureClient> capture_;
     HANDLE ready_{};
@@ -181,7 +184,7 @@ CaptureError capture_error(HRESULT result) {
     }
 }
 
-std::unique_ptr<CaptureSource> wasapi_source() { return std::make_unique<WasapiSource>(); }
+std::unique_ptr<CaptureSource> wasapi_source(const std::wstring& microphone) { return std::make_unique<WasapiSource>(microphone); }
 
 void wasapi_warm() {
     if (FAILED(CoInitializeEx(nullptr, COINIT_MULTITHREADED))) return;
