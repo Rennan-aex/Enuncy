@@ -111,16 +111,50 @@ Resources::Claim Resources::admit(const Estimate& need) {
         // Espera uma revisão válida terminar. A obsoleta já foi interrompida pela fila.
         std::lock_guard lock(reviewer_mutex_);
         reviewer_.release();
+        resident_ = false;
     }
     return claim(need);
 }
 
 void Resources::prepare(bool previews) {
-    discard();
+    const auto helper = located(setup_.helper, setup_.folder);
     std::lock_guard lock(mutex_);
+    // O que a pessoa mandou carregar já serve, se for do mesmo tipo e da mesma pasta.
+    const bool serves = kept_ && prepared_.valid() && *state_ != Held::failed && (feed_ != nullptr) == previews &&
+        (!setup_.folder || (helper && helper->arguments[1] == prepared_folder_));
+    kept_ = false;
+    if (serves) return;
+    drop();
+    start(previews);
+}
+
+void Resources::load(bool previews) {
+    std::lock_guard lock(mutex_);
+    failed_ = false;
+    drop();
+    start(previews);
+    kept_ = prepared_.valid();
+    failed_ = !kept_;
+}
+
+Resources::Held Resources::held() {
+    std::lock_guard lock(mutex_);
+    if (!kept_) return Held::none;
+    const Held now = *state_;
+    if (now != Held::failed) return now;
+    drop();
+    kept_ = false;
+    failed_ = true;
+    return Held::none;
+}
+
+void Resources::start(bool previews) {
+    state_ = std::make_shared<std::atomic<Held>>(Held::starting);
+    const auto chosen = located(setup_.helper, setup_.folder);
+    prepared_folder_ = chosen && setup_.folder ? chosen->arguments[1] : std::wstring{};
     try {
         if (previews) feed_ = std::make_shared<PreviewFeed>();
-        prepared_ = std::async(std::launch::async, [this, feed = feed_, before = closing_] {
+        prepared_ = std::async(std::launch::async, [this, feed = feed_, before = closing_, state = state_, chosen] {
             // O anterior libera a memória antes da consulta.
             if (before.valid()) before.wait();
             Prepared ready;
@@ -129,7 +163,8 @@ void Resources::prepare(bool previews) {
             // Sem folga para a prévia, a fala segue no modo direto.
             if (!previewing) ready.claim = feed ? claim(profile_.speech) : admit(profile_.speech);
             // Sem margem ou sem processo, a pausa tenta de novo e informa o motivo.
-            if (ready.claim) ready.speech.launch(setup_.helper);
+            if (ready.claim && chosen) ready.speech.launch(*chosen);
+            *state = ready.speech ? Held::ready : Held::failed;
             if (!feed) return ready;
             if (!previewing) {
                 feed->refuse();
@@ -137,7 +172,8 @@ void Resources::prepare(bool previews) {
                 // A falha da prévia não chega à transcrição. Outro processo assume, sem novas prévias.
                 ready.speech = {};
                 ready.claim.reset();
-                if (!feed->dropped() && (ready.claim = claim(profile_.speech))) ready.speech.launch(setup_.helper);
+                if (!feed->dropped() && (ready.claim = claim(profile_.speech))) ready.speech.launch(*chosen);
+                if (!ready.speech) *state = Held::failed;
             }
             return ready;
         });
@@ -168,6 +204,10 @@ void Resources::settle() {
 
 void Resources::discard() {
     std::lock_guard lock(mutex_);
+    if (!kept_) drop();
+}
+
+void Resources::drop() {
     // Vale também para o auxiliar que a fila de fala já retirou.
     if (feed_) feed_->drop();
     feed_.reset();
@@ -191,17 +231,26 @@ Response Resources::run(Task task, const std::string& text, std::stop_token stop
     if (task.engine == Engine::review) {
         std::lock_guard lock(reviewer_mutex_);
         Claim loading;
+        const auto helper = located(setup_.review.helper, setup_.review.folder);
+        // Sem pasta aceita, nem o residente continua valendo.
+        if (!helper) return {Failure::missing};
+        // O residente é de outra pasta.
+        if (setup_.review.folder && reviewer_.pid() && reviewer_folder_ != helper->arguments[1]) reviewer_.release();
         // Um arquivo ausente dispensa a revisão sem abrir processo.
         if (!reviewer_.pid() && setup_.review.present && !setup_.review.present()) return {Failure::missing};
         // Depois da primeira tarefa, o residente já aparece na consulta.
         if (!reviewer_.pid() && !(loading = claim(profile_.review))) return {Failure::resources};
-        return reviewer_.run(task, text, stop, timeout, setup_.review.helper);
+        if (setup_.review.folder) reviewer_folder_ = helper->arguments[1];
+        auto response = reviewer_.run(task, text, stop, timeout, *helper);
+        resident_ = reviewer_.pid() != 0;
+        return response;
     }
     std::future<Prepared> prepared;
     std::shared_future<void> closing;
     {
         std::lock_guard lock(mutex_);
         prepared = std::move(prepared_);
+        kept_ = false;
         closing = closing_;
         if (feed_) feed_->settle();
     }
@@ -210,10 +259,12 @@ Response Resources::run(Task task, const std::string& text, std::stop_token stop
         if (auto ready = prepared.get(); ready.speech) return ready.speech.run(task, stop, timeout, audio);
     // Um auxiliar descartado ainda pode ocupar a memória.
     if (closing.valid()) closing.wait();
+    const auto helper = located(setup_.helper, setup_.folder);
+    if (!helper) return {Failure::missing};
     const auto held = admit(profile_.speech);
     if (!held) return {Failure::resources};
     Transcriber speech;
-    if (!speech.launch(setup_.helper)) return {Failure::launch};
+    if (!speech.launch(*helper)) return {Failure::launch};
     return speech.run(task, stop, timeout, audio);
 }
 
@@ -225,20 +276,31 @@ bool Resources::maintain(Id now, int seconds, bool busy) {
     std::unique_lock lock(reviewer_mutex_, std::defer_lock);
     // Uma carga de fala ainda pode estar dispensando o revisor.
     if (!busy && !lock.try_lock()) return true;
-    const bool loaded = !busy && reviewer_.pid();
+    const auto held = this->held();
+    if (!busy) resident_ = reviewer_.pid() != 0;
+    const bool loaded = !busy && (resident_ || held != Held::none);
+    // Um pedido da pessoa não some na mesma hora, mesmo com "liberar logo".
+    if (held != Held::none && seconds >= 0) seconds = (std::max)(seconds, 60);
     if (idle_.release(now, seconds, busy, loaded)) {
+        {
+            std::lock_guard guard(mutex_);
+            if (kept_) drop();
+            kept_ = false;
+        }
         try {
             releasing_ = std::async(std::launch::async, [this] {
                 std::lock_guard guard(reviewer_mutex_);
+                resident_ = false;
                 return reviewer_.release();
             });
             return true;
         } catch (const std::system_error&) {
             // Sem thread disponível, a liberação ocorre aqui.
             reviewer_.release();
+            resident_ = false;
             return false;
         }
     }
-    return loaded && seconds > 0;
+    return (loaded && seconds > 0) || held == Held::starting;
 }
 } // namespace enuncy

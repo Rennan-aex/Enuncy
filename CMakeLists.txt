@@ -20,8 +20,8 @@ add_library(enuncy_core STATIC src/preview.cpp src/capture.cpp src/audio_convert
 target_link_libraries(enuncy_core PUBLIC dxgi pdh shell32 ole32 oleaut32 advapi32 bcrypt version)
 target_include_directories(enuncy_core PUBLIC src)
 # Janela do editor. Só quem monta o host precisa dela.
-add_library(enuncy_editor STATIC src/editor_window.cpp src/surface.cpp src/text_box.cpp)
-target_link_libraries(enuncy_editor PUBLIC enuncy_core d2d1 d3d11 dcomp dwmapi dwrite dxgi dxguid imm32 ole32 oleaut32 shcore uiautomationcore)
+add_library(enuncy_editor STATIC src/editor_window.cpp src/panel_window.cpp src/tray.cpp src/surface.cpp src/text_box.cpp)
+target_link_libraries(enuncy_editor PUBLIC enuncy_core d2d1 d3d11 dcomp dwmapi dwrite dxgi dxguid imm32 ole32 oleaut32 shcore shell32 uiautomationcore)
 add_executable(enuncy WIN32 src/main.cpp src/launch.cpp src/host.cpp src/wasapi.cpp src/local.cpp src/whisper_files.cpp src/llama_files.cpp src/engine_files.cpp)
 target_link_libraries(enuncy PRIVATE enuncy_editor shell32)
 add_executable(host_tests tests/host.cpp src/host.cpp)
@@ -198,6 +198,18 @@ target_compile_definitions(prefs_tests PRIVATE WORKER_TEST SETTINGS_TEST)
 target_link_libraries(prefs_tests PRIVATE enuncy_editor)
 add_dependencies(prefs_tests speech_whisper fake_whisper review_llama fake_llama enuncy enuncy_speech enuncy_review)
 
+# A janela dos painéis, o menu e o ícone da bandeja, com a mesma montagem. panes.txt tem as medidas do protótipo aprovado.
+add_executable(panes_tests tests/panes.cpp src/launch.cpp src/host.cpp src/local.cpp src/settings.cpp src/engine_files.cpp tests/fake_files.cpp tests/fake_review_files.cpp src/worker.cpp)
+target_compile_definitions(panes_tests PRIVATE WORKER_TEST SETTINGS_TEST)
+target_link_libraries(panes_tests PRIVATE enuncy_editor)
+add_dependencies(panes_tests speech_whisper fake_whisper review_llama fake_llama enuncy_speech enuncy_review)
+
+# O mesmo com o Turbo e o revisor reais, só em bancada autorizada.
+add_executable(panes_real tests/panes_real.cpp src/launch.cpp src/host.cpp src/local.cpp src/settings.cpp src/engine_files.cpp src/whisper_files.cpp src/llama_files.cpp src/worker.cpp)
+target_compile_definitions(panes_real PRIVATE WORKER_TEST SETTINGS_TEST REAL_ENGINES)
+target_link_libraries(panes_real PRIVATE enuncy_editor)
+add_dependencies(panes_real enuncy_whisper enuncy_llama fake_whisper fake_llama)
+
 # Bancada com o motor real, fora do CTest.
 add_executable(real_tests tests/real.cpp tests/metrics.cpp src/worker.cpp)
 target_compile_definitions(real_tests PRIVATE WORKER_TEST)
@@ -233,7 +245,7 @@ add_dependencies(onset_tests enuncy_whisper)
 
 # Prova técnica da janela do editor em D2, fora do produto. O CTest usa uma área de trabalho própria.
 add_executable(window_tests tests/window.cpp tests/window_live.cpp tests/editor.cpp)
-target_link_libraries(window_tests PRIVATE d2d1 d3d11 dcomp dwmapi dwrite dxgi imm32 ole32 oleaut32 shcore uiautomationcore windowscodecs)
+target_link_libraries(window_tests PRIVATE d2d1 d3d11 dcomp dwmapi dwrite dxgi imm32 ole32 oleaut32 shcore shell32 uiautomationcore windowscodecs)
 
 # Prova técnica da janela dos painéis em F2, fora do produto. O CTest usa uma área de trabalho própria.
 add_executable(panel_tests tests/panel_tests.cpp tests/panel_live.cpp tests/panel.cpp src/worker.cpp)
@@ -284,7 +296,7 @@ target_compile_definitions(scene_tests PRIVATE WORKER_TEST)
 target_link_libraries(scene_tests PRIVATE enuncy_core)
 add_dependencies(scene_tests speech_engine enuncy_speech)
 
-foreach(target IN ITEMS prefs_tests together_tests enuncy_llama review_llama fake_llama llama_tests review_tests changes_tests real_review_tests enuncy_editor panel_tests editor_tests edit_tests drafts_tests rules_tests voice_tests scene_tests document_tests delivery_tests destination_tests insertion_tests targets_tests window_tests onset_tests audit_tests contention_tests gpu_occupier overlap_tests local_tests setup_tests whisper_measured resident_tests real_tests enuncy_whisper speech_whisper fake_whisper whisper_tests budget_tests speech_measured measure_tests resume_tests preview_tests speech_engine engine_tests speech_detect detection_tests speech_exact transport_tests capture_tests audio_converter_tests audio_queue_tests resource_tests review_barrier priority_tests enuncy_speech enuncy_review worker_tests enuncy_core enuncy enuncy_tests host_tests settings_tests session_tests shortcut_tests)
+foreach(target IN ITEMS panes_real panes_tests prefs_tests together_tests enuncy_llama review_llama fake_llama llama_tests review_tests changes_tests real_review_tests enuncy_editor panel_tests editor_tests edit_tests drafts_tests rules_tests voice_tests scene_tests document_tests delivery_tests destination_tests insertion_tests targets_tests window_tests onset_tests audit_tests contention_tests gpu_occupier overlap_tests local_tests setup_tests whisper_measured resident_tests real_tests enuncy_whisper speech_whisper fake_whisper whisper_tests budget_tests speech_measured measure_tests resume_tests preview_tests speech_engine engine_tests speech_detect detection_tests speech_exact transport_tests capture_tests audio_converter_tests audio_queue_tests resource_tests review_barrier priority_tests enuncy_speech enuncy_review worker_tests enuncy_core enuncy enuncy_tests host_tests settings_tests session_tests shortcut_tests)
     target_compile_definitions(${target} PRIVATE UNICODE _UNICODE)
     target_compile_options(${target} PRIVATE /W4 /permissive- /utf-8)
 endforeach()
@@ -486,6 +498,15 @@ add_test(NAME changes_random COMMAND changes_tests random "${answers}")
 add_test(NAME changes_restore COMMAND changes_tests restore "${answers}")
 add_test(NAME changes_speed COMMAND changes_tests speed)
 add_test(NAME changes_phrases COMMAND changes_tests phrases "${CMAKE_CURRENT_SOURCE_DIR}/tests/changes.txt")
+# Janela dos painéis, menu e ícone da bandeja, em uma área de trabalho própria. Nada aparece na tela em uso.
+add_test(NAME panel_pages COMMAND panes_tests pages "${CMAKE_CURRENT_SOURCE_DIR}/tests/panes.txt")
+foreach(scenario IN ITEMS quiet apply review star access)
+    add_test(NAME panel_${scenario} COMMAND panes_tests ${scenario})
+endforeach()
+foreach(scenario IN ITEMS menu models icon)
+    add_test(NAME tray_${scenario} COMMAND panes_tests ${scenario})
+endforeach()
+set_tests_properties(panel_pages panel_quiet panel_apply panel_review panel_star panel_access tray_menu tray_models tray_icon PROPERTIES LABELS F4 TIMEOUT 120)
 # Ditados, com erro, acertos e correções pela metade de cada grupo de ajuste.
 function(add_adjust_test scenario group)
     add_test(NAME ${scenario} COMMAND changes_tests adjust "${CMAKE_CURRENT_SOURCE_DIR}/docs/benchmarks/triagem/respostas_${group}.tsv"

@@ -1,6 +1,8 @@
 #include "host.hpp"
 #include "core.hpp"
 #include "editor_window.hpp"
+#include "panel_window.hpp"
+#include "tray.hpp"
 #include "engine_check.hpp"
 #include "settings.hpp"
 #include "shortcuts.hpp"
@@ -9,6 +11,8 @@
 #include <future>
 #include <string>
 #include <vector>
+#include <shellscalingapi.h>
+#include <shobjidl.h>
 #include <windowsx.h>
 
 namespace enuncy {
@@ -24,11 +28,12 @@ constexpr UINT delivered = WM_APP + 4;
 constexpr UINT stored = WM_APP + 5;
 // A conferência de uma pasta terminou.
 constexpr UINT checked = WM_APP + 6;
-constexpr UINT toggle = 1, quit = 2, startup = 3, pause = 4, unload = 5, discard = 6, recover = 7, preview = 8;
-constexpr UINT themes = 9;
+// Um controle dos painéis. wParam é o PanelAct.
+constexpr UINT panel_request = WM_APP + 7;
+// O andamento da conferência nos painéis, e a folga devolvida depois de fechar.
+constexpr UINT_PTR progress_timer = 2, spare_timer = 3;
 // Tempo para a pessoa ver que vai enviar antes de a confirmação valer como envio.
 constexpr Id noticed = 200;
-constexpr UINT reopen = 12, erase = 13, drafts = 14, withdraw = 15;
 
 const wchar_t* explain(Phrases::Flaw flaw) {
     switch (flaw) {
@@ -52,7 +57,7 @@ const wchar_t* explain(Refusal refusal) {
 // Título e explicação de uma pasta do motor que não serve agora.
 Card explain(const FolderCheck& folder) {
     switch (folder.state()) {
-    case FolderState::none: return {L"Motor de fala não escolhido", L"Falta indicar a pasta do motor em settings.json."};
+    case FolderState::none: return {L"Motor de fala não escolhido", L"Escolha a pasta em Painéis, no ícone da bandeja."};
     case FolderState::foreign: return {L"Pasta do motor recusada", L"Use o caminho completo de uma pasta deste computador, fora da rede."};
     case FolderState::waiting: case FolderState::checking:
         return {L"Conferindo o motor: " + std::to_wstring(folder.percent()) + L"%", L"Isso só se repete se os arquivos mudarem. Espere e tente de novo."};
@@ -68,6 +73,79 @@ std::wstring explain_reviewer(FolderState state) {
     case FolderState::waiting: case FolderState::checking: return L"Conferindo o revisor";
     default: return {};
     }
+}
+
+// O mesmo, no espaço do menu da bandeja, que leva aos painéis.
+Card shorten(const FolderCheck& folder) {
+    switch (folder.state()) {
+    case FolderState::none: return {L"Falta o motor de fala", L"Escolha a pasta nos Painéis"};
+    case FolderState::waiting: case FolderState::checking: return {L"Conferindo o motor", std::to_wstring(folder.percent()) + L"%. O microfone abre depois disso"};
+    case FolderState::cancelled: return {L"Motor sem conferência", L"Confira a pasta nos Painéis"};
+    default: return {folder.flaw() == FolderFlaw::absent ? L"Motor não encontrado" : L"Motor de fala recusado", L"Escolha a pasta nos Painéis"};
+    }
+}
+FolderFacts describe_folder(const FolderCheck* folder, const std::filesystem::path& given) {
+    using Stand = FolderFacts::Stand;
+    if (!folder) return {Stand::given, given.wstring()};
+    FolderFacts facts{Stand::none, folder->folder().wstring(), folder->percent()};
+    switch (folder->state()) {
+    case FolderState::none: facts.stand = Stand::none; break;
+    case FolderState::foreign: facts.stand = Stand::foreign; break;
+    case FolderState::waiting: facts.stand = Stand::waiting; break;
+    case FolderState::checking: facts.stand = Stand::checking; break;
+    case FolderState::ready: facts.stand = Stand::ready; break;
+    case FolderState::cancelled: facts.stand = folder->changed() ? Stand::changed : Stand::stopped; break;
+    case FolderState::refused: facts.stand = folder->flaw() == FolderFlaw::absent ? Stand::absent : folder->flaw() == FolderFlaw::lacking ? Stand::lacking : Stand::other; break;
+    }
+    if (facts.stand != Stand::waiting && facts.stand != Stand::checking) facts.percent = 0;
+    if (const auto when = folder->when(); when && facts.stand == Stand::ready) {
+        SYSTEMTIME today{};
+        GetLocalTime(&today);
+        wchar_t text[64]{};
+        if (when->wYear == today.wYear && when->wMonth == today.wMonth && when->wDay == today.wDay) swprintf_s(text, L"hoje às %02u:%02u", when->wHour, when->wMinute);
+        else swprintf_s(text, L"em %02u/%02u às %02u:%02u", when->wDay, when->wMonth, when->wHour, when->wMinute);
+        facts.when = text;
+    }
+    return facts;
+}
+
+// A escolha de pasta do Windows. Vazio se a pessoa desistiu.
+std::optional<std::filesystem::path> pick_folder(HWND owner) {
+    const auto started = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+    std::optional<std::filesystem::path> chosen;
+    {
+        ComPtr<IFileOpenDialog> dialog;
+        ComPtr<IShellItem> item;
+        FILEOPENDIALOGOPTIONS options = 0;
+        PWSTR path = nullptr;
+        if (SUCCEEDED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&dialog))) && SUCCEEDED(dialog->GetOptions(&options)) &&
+            // Não entra nos arquivos recentes do Windows.
+            SUCCEEDED(dialog->SetOptions(options | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST | FOS_DONTADDTORECENT)) &&
+            SUCCEEDED(dialog->SetTitle(L"Escolher a pasta")) && SUCCEEDED(dialog->Show(owner)) && SUCCEEDED(dialog->GetResult(&item)) &&
+            SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH, &path))) {
+            chosen = path;
+            CoTaskMemFree(path);
+        }
+    }
+    if (SUCCEEDED(started)) CoUninitialize();
+    return chosen;
+}
+
+// A barra de tarefas e as partes do Windows que passam pela frente antes do menu. Nenhuma delas recebe texto.
+bool passing(HWND window) {
+    wchar_t name[64]{};
+    GetClassNameW(window, name, 64);
+    for (const auto* known : {L"Shell_TrayWnd", L"Shell_SecondaryTrayWnd", L"NotifyIconOverflowWindow", L"TopLevelWindowForOverflowXamlIsland",
+             L"XamlExplorerHostIslandWindow", L"Windows.UI.Core.CoreWindow", L"#32768"})
+        if (!wcscmp(name, known)) return true;
+    return false;
+}
+
+// "Ctrl+Mouse4" como nos outros textos do programa.
+std::wstring spaced(std::wstring_view key) {
+    std::wstring made;
+    for (const auto c : key) c == L'+' && !made.empty() && made.back() != L' ' ? made += L" + " : made += c;
+    return made;
 }
 
 // O fim do texto, que é a parte mais recente. breaks conserva as quebras de linha.
@@ -106,6 +184,31 @@ struct Host {
     HWND indicator{};
     // Só no modo local. Nos testes sem motor real, o indicador simples continua.
     std::unique_ptr<EditorWindow> editor{};
+    // Nasce e some com cada abertura. Usa o desenho de editor, então sai antes dele.
+    std::unique_ptr<PanelWindow> panel{};
+    // O menu aberto, só no modo local.
+    std::unique_ptr<TrayMenu> popup{};
+    // A última janela de outro programa que esteve em uso. O menu da bandeja e os painéis passam na frente dela.
+    HWND last{};
+    // O ícone que está na bandeja, e a barra em que ele foi desenhado.
+    struct Badge { TrayIcon icon; int size; bool dark; bool operator==(const Badge&) const = default; };
+    std::optional<Badge> badge{};
+    HICON drawn{};
+    int bar_size = 16;
+    bool bar_dark = true;
+    // Escolher uma pasta abre uma janela do Windows, uma de cada vez.
+    bool picking = false;
+    // A próxima gravação veio de um controle dos painéis, que confirma quando ela termina.
+    bool telling = false;
+    // A aparência ou a escolha de um programa não foi guardada. failed é só de settings.json.
+    bool unkept = false, unlisted = false;
+    // O Windows recusou mudar o início junto com ele. Volta em outra tentativa.
+    std::optional<bool> startup_wanted{};
+    // A pessoa parou a conferência do revisor. Ela não recomeça sozinha.
+    bool halted = false;
+    // A última revisão não coube na memória.
+    bool cramped = false;
+    int spares = 0;
     Composer composer{};
     LookFile look{};
     Profiles profiles{};
@@ -158,13 +261,28 @@ struct Host {
         failed = !pending.get();
         if (queued) return persist();
         // Recusado o registro do início com Windows, vale o que está lá.
+        startup_wanted.reset();
+        if (failed && settings.startup != preferences->current().startup) startup_wanted = settings.startup;
         settings.startup = preferences->current().startup;
+        if (std::exchange(telling, false) && !failed && panel) panel->saved();
+        push();
     }
 
-    // A estrela suspende e religa o modo escolhido. Sem escolha, ela liga as regras locais, nunca o modelo.
-    Reviewing reviewing() const {
-        if (!editor || !editor->look().review) return Reviewing::direct;
-        return settings.review == Reviewing::direct ? Reviewing::rules : settings.review;
+    // A estrela suspende e religa o modo escolhido nos painéis. Em Direto, ela não tem o que ligar.
+    Reviewing reviewing() const { return editor && editor->look().review ? settings.review : Reviewing::direct; }
+    // O modo e a estrela mudam juntos, venha de onde vier. Escolher um modo sempre o liga.
+    void choose_mode(Reviewing mode) {
+        const bool on = mode != Reviewing::direct, fresh = settings.review != mode;
+        if (editor->look().review != on) {
+            editor->review(on);
+            remember(editor->look());
+        }
+        settings.review = mode;
+        halted = false;
+        if (fresh) persist();
+        else if (panel && !unkept) panel->saved();
+        apply_review();
+        update_worker();
     }
     // Vale para a próxima fala. Sem o modelo, a revisão em curso para e o auxiliar sai.
     void apply_review() {
@@ -184,9 +302,16 @@ struct Host {
             kept->seal = folder->seal();
             fresh = true;
         }
+        // Lida de novo a pedido, a pasta não era a esperada, mesmo com as datas de antes. O que valia não vale mais.
+        for (const auto& [folder, kept] : {std::pair{shell.engine.get(), &settings.engine}, std::pair{shell.reviewer.get(), &settings.reviewer}}) {
+            if (!folder || folder->state() != FolderState::refused || !folder->seal().empty() || kept->seal.empty()) continue;
+            kept->seal.clear();
+            fresh = true;
+        }
         if (fresh) persist();
-        // Religado antes de a conferência anterior parar.
-        if (modeling && shell.reviewer && shell.reviewer->state() == FolderState::cancelled) shell.reviewer->ready();
+        // Trocada antes de a conferência anterior parar.
+        if (shell.engine && shell.engine->state() == FolderState::waiting) shell.engine->ready();
+        if (modeling && shell.reviewer && (shell.reviewer->state() == FolderState::waiting || (shell.reviewer->state() == FolderState::cancelled && !halted))) shell.reviewer->ready();
         announce();
         update_worker();
     }
@@ -194,24 +319,86 @@ struct Host {
     void announce() {
         if (!local() || !shell.engine) return;
         const auto state = shell.engine->state();
-        wcsncpy_s(icon.szTip, state == FolderState::ready ? L"Enuncy" : (L"Enuncy | " + engine_name()).c_str(), _TRUNCATE);
         const bool lacking = state == FolderState::none || state == FolderState::foreign || state == FolderState::refused;
         // Com um ditado aberto, o motivo já está na janela.
-        if (lacking && warned != state && !input.situation().active) {
+        badging();
+        // Com os painéis abertos, também.
+        if (std::exchange(warned, state) != state && lacking && !input.situation().active && !(panel && panel->window())) {
             const auto why = lack();
-            icon.uFlags |= NIF_INFO;
-            icon.dwInfoFlags = NIIF_WARNING | NIIF_RESPECT_QUIET_TIME;
-            wcsncpy_s(icon.szInfoTitle, why.title.c_str(), _TRUNCATE);
-            wcsncpy_s(icon.szInfo, (why.body + L" O microfone não abre.").c_str(), _TRUNCATE);
+            balloon(why.title, why.body + L" O microfone não abre.");
         }
-        warned = state;
+    }
+    void balloon(const std::wstring& title, const std::wstring& body) {
+        icon.uFlags |= NIF_INFO;
+        icon.dwInfoFlags = NIIF_WARNING | NIIF_RESPECT_QUIET_TIME;
+        wcsncpy_s(icon.szInfoTitle, title.c_str(), _TRUNCATE);
+        wcsncpy_s(icon.szInfo, body.c_str(), _TRUNCATE);
         shell.notify(NIM_MODIFY, &icon);
         icon.uFlags &= ~NIF_INFO;
+    }
+
+    TrayFacts tray_facts() {
+        TrayFacts facts;
+        const auto now = input.situation();
+        const auto* capture = input.capture();
+        facts.active = now.active;
+        facts.recording = input.draft().phase == Phase::dictating && capture && capture->active();
+        if (facts.recording) {
+            const auto seconds = capture->view().samples / sample_rate;
+            wchar_t clock[32]{};
+            swprintf_s(clock, L"%llu:%02llu", seconds / 60, seconds % 60);
+            facts.clock = clock;
+            facts.place = place_of(aim(input.draft().serial));
+        }
+        facts.suspended = settings.suspended;
+        facts.enabled = input.enabled();
+        if (shell.engine && shell.engine->state() != FolderState::ready) {
+            facts.engine = shorten(*shell.engine);
+            facts.checking = shell.engine->state() == FolderState::waiting || shell.engine->state() == FolderState::checking;
+        }
+        facts.recoverable = input.recoverable();
+        facts.stuck = input.retained() || input.omitted();
+        facts.conflicted = now.conflict;
+        facts.drafts = now.active ? 0 : input.drafts().size();
+        facts.closed = input.closed() != 0;
+        facts.undoable = input.undoable();
+        facts.loaded = input.loaded();
+        facts.loadable = input.loadable();
+        facts.review = reviewing();
+        facts.key = spaced(input.key(Action::start));
+        facts.theme = editor ? editor->look().theme : Theme::system;
+        facts.failed = failed || unkept || unlisted;
+        facts.unread = unread;
+        return facts;
+    }
+    // A barra de tarefas mudou de cor, de tamanho ou de monitor.
+    void measure_bar() {
+        bar_dark = dark_taskbar();
+        const auto bar = FindWindowW(L"Shell_TrayWnd", nullptr);
+        const UINT dpi = bar ? GetDpiForWindow(bar) : GetDpiForSystem();
+        bar_size = GetSystemMetricsForDpi(SM_CXSMICON, dpi ? dpi : 96);
+    }
+    // O ícone e o texto dele dizem o estado. Só fala com o Windows quando algo mudou.
+    void badging() {
+        if (!local() || closing || !editor) return;
+        const auto made = compose_tray(tray_facts());
+        const Badge next{made.icon, bar_size, bar_dark};
+        const bool renamed = made.tip != icon.szTip;
+        if (badge == next && !renamed) return;
+        HICON fresh{};
+        if (badge != next) fresh = make_tray_icon(editor->kit(), next.icon, next.size, next.dark);
+        if (fresh) {
+            icon.hIcon = fresh;
+            badge = next;
+        }
+        wcsncpy_s(icon.szTip, made.tip.c_str(), _TRUNCATE);
+        shell.notify(NIM_MODIFY, &icon);
+        if (fresh) if (const auto old = std::exchange(drawn, fresh)) DestroyIcon(old);
     }
     std::optional<FolderState> warned{};
     Card lack() const {
         if (unread && shell.engine->state() == FolderState::none)
-            return {L"Preferências não entendidas", L"O arquivo settings.json ficou como estava. Corrija e abra o Enuncy de novo."};
+            return {L"Preferências não entendidas", L"O arquivo settings.json ficou como estava. Veja em Painéis, no ícone da bandeja."};
         return explain(*shell.engine);
     }
     Aim aim(Id serial) const {
@@ -261,11 +448,26 @@ struct Host {
         scene.keys = {input.key(Action::pause), input.key(Action::confirm), input.key(Action::cancel)};
         return describe() && editor->show(scene);
     }
-    // O editor na frente não é um destino. Vale o que o ditado memorizou.
+    // As janelas do Enuncy, e as que elas abrem.
+    bool mine(HWND window) const {
+        if (!window) return false;
+        if (window == icon.hWnd || (editor && window == editor->window())) return true;
+        return panel && panel->window() && (window == panel->window() || GetAncestor(window, GA_ROOTOWNER) == panel->window());
+    }
+    // Uma janela de outro programa passou para a frente.
+    void noticed_front(HWND window) { if (window && !mine(window) && !passing(window)) last = window; }
+    // A janela em que a pessoa estava antes de o menu ou os painéis passarem na frente.
+    HWND before() const {
+        const auto front = shell.foreground();
+        if (front && !mine(front) && !passing(front)) return front;
+        return last && IsWindow(last) ? last : nullptr;
+    }
+    // O Enuncy na frente não é um destino. Vale o que o ditado memorizou.
     Id focus() const {
         const auto front = shell.foreground();
-        if (!editor || front != editor->window()) return reinterpret_cast<Id>(front);
-        return input.situation().active ? input.draft().destination : reinterpret_cast<Id>(editor->origin());
+        if (!editor || !mine(front)) return reinterpret_cast<Id>(front);
+        if (input.situation().active) return input.draft().destination;
+        return reinterpret_cast<Id>(front == editor->window() ? editor->origin() : before());
     }
     bool describe() const {
         wchar_t text[256]{};
@@ -307,18 +509,24 @@ struct Host {
         plan();
         if (insertion) insertion->tend(GetTickCount64());
     }
-    void execute(Action action) {
+    void execute(Action action) { execute(action, focus()); }
+    void execute(Action action, Id focused) {
         const auto dictating = [&] { return input.draft().phase == Phase::dictating; };
         // Um rascunho ainda vazio vale para o campo em que a pessoa começar a falar.
         const bool blank = !dictating() && (action == Action::start || input.pristine());
         // A confirmação pode criar o pedido na mesma hora.
         if (action == Action::confirm && destinations) plan();
-        input.execute(action, focus(), GetTickCount64());
+        input.execute(action, focused, GetTickCount64());
         if (blank && dictating()) follow(true);
     }
 
     void update_worker() {
+        // Vale para o próximo ditado, não para o que está aberto.
+        if (!input.situation().active) input.require_pause(settings.require_pause);
         const bool monitor = input.maintain(GetTickCount64());
+        if (input.take_load_failure()) balloon(L"Não deu para carregar os modelos", L"Pode faltar memória na placa de vídeo. O próximo ditado tenta de novo.");
+        if (const auto waived = input.situation().waived; waived == Failure::memory || waived == Failure::resources) cramped = true;
+        else if (input.reviewing()) cramped = false;
         follow();
         if (shell.engine && warned && warned != shell.engine->state()) announce();
         const bool soon = input.busy() || (destinations && destinations->busy()) || (insertion && insertion->lending());
@@ -328,6 +536,8 @@ struct Host {
         else if (!SetTimer(icon.hWnd, 1, soon ? 20 : 500, nullptr)) close(1);
         if (!display() && shell.source) input.interrupt(CaptureError::indicator);
         if (muted && editor && input.situation().active && IsWindowVisible(editor->window())) editor->tell(std::exchange(muted, nullptr));
+        badging();
+        push();
     }
 
     bool allowed(Action action) {
@@ -337,7 +547,186 @@ struct Host {
         return !capture || capture->active() || !opens || reveal();
     }
 
-    void remember(const Look& next) { if (!look.save(next)) failed = true; }
+    void remember(const Look& next) { unkept = !look.save(next); }
+
+    // ---------- painéis ----------
+
+    PanelFacts panel_facts() const {
+        PanelFacts facts;
+        facts.startup = settings.startup;
+        facts.suspended = settings.suspended;
+        facts.preview = settings.preview;
+        facts.require_pause = settings.require_pause;
+        facts.review = settings.review;
+        facts.resting = settings.review != Reviewing::direct && !editor->look().review;
+        facts.engine = describe_folder(shell.engine.get(), shell.engine_given);
+        facts.reviewer = describe_folder(shell.reviewer.get(), shell.reviewer_given);
+        facts.reviewing = input.reviewing();
+        facts.cramped = cramped;
+        facts.visible = input.situation().active || input.enabled();
+        facts.locked = unread;
+        facts.failed = failed || unkept;
+        facts.dictating = input.situation().active;
+        return facts;
+    }
+    void push() {
+        const bool open = panel && panel->window();
+        bool reading = false;
+        if (open) {
+            const auto facts = panel_facts();
+            for (const auto* folder : {&facts.engine, &facts.reviewer}) reading |= folder->stand == FolderFacts::Stand::waiting || folder->stand == FolderFacts::Stand::checking;
+            panel->show(facts);
+        }
+        if (reading) SetTimer(icon.hWnd, progress_timer, 100, nullptr);
+        else KillTimer(icon.hWnd, progress_timer);
+    }
+    void open_panels(PanelPage page) {
+        if (!editor || closing) return;
+        if (!panel) {
+            panel = std::make_unique<PanelWindow>(editor->kit());
+            panel->ask = [window = icon.hWnd](PanelAct act) { PostMessageW(window, panel_request, static_cast<WPARAM>(act), 0); };
+            panel->closed = [this] {
+                spares = 2;
+                SetTimer(icon.hWnd, spare_timer, 1000, nullptr);
+            };
+        }
+        KillTimer(icon.hWnd, spare_timer);
+        if (!panel->open(page, panel_facts(), editor->look().theme) && !panel->window()) balloon(L"Os painéis não abriram", L"Feche outros programas e tente de novo.");
+        push();
+    }
+    // Duas vezes, porque parte da memória do desenho só se solta depois. Um ditado aberto vem antes.
+    void spare() {
+        if (panel && panel->window()) spares = 0;
+        else if (input.situation().active || input.busy()) return;
+        else if (spares-- > 0) PanelWindow::spare(editor->kit());
+        if (spares <= 0) KillTimer(icon.hWnd, spare_timer);
+    }
+    // Uma preferência simples mudou nos painéis.
+    template<class T> void change(T Settings::* field, T value) {
+        if (settings.*field == value) return;
+        settings.*field = value;
+        telling = true;
+        persist();
+    }
+    void show_preview(bool on) {
+        // O perfil econômico é o único sem prévia.
+        if (on == (settings.power == Power::economy)) settings.power = Power::custom;
+        input.use_preview(on);
+    }
+    void suspend(bool on) {
+        auto next = settings;
+        next.suspended = on;
+        configure(next);
+    }
+    // A pasta que a pessoa mostrou passa a valer, ainda sem conferir.
+    void choose_folder(FolderCheck& folder, EngineFolder& kept) {
+        if (picking) return;
+        picking = true;
+        const auto owner = panel->window();
+        const auto chosen = shell.pick ? shell.pick(owner) : pick_folder(owner);
+        picking = false;
+        if (closing || !chosen) return;
+        kept = {chosen->wstring(), {}};
+        folder.choose(*chosen);
+        folder.ready();
+        telling = true;
+        persist();
+        // O que está na memória veio da pasta anterior.
+        input.unload();
+    }
+    // Arquivo corrigido, ou não. Só o que mudou é aplicado, para não fechar um ditado sem motivo.
+    void read_again() {
+        if (!preferences || !unread) return;
+        if (!preferences->reload()) {
+            if (panel) panel->tell(L"O arquivo ainda não foi entendido");
+            return;
+        }
+        unread = false;
+        const auto next = preferences->current();
+        const bool rebind = next.shortcuts != settings.shortcuts || next.suspended != settings.suspended;
+        if (shell.engine) shell.engine->choose(next.engine.path, next.engine.seal);
+        if (shell.reviewer) shell.reviewer->choose(next.reviewer.path, next.reviewer.seal);
+        settings = next;
+        if (rebind) configure(next);
+        input.use_preview(settings.preview);
+        migrate();
+        apply_review();
+        if (shell.engine) shell.engine->ready();
+        input.unload();
+        if (panel) panel->tell(L"Preferências lidas");
+        adopt();
+    }
+    // Antes dos painéis, a estrela ligada sem modo escolhido valia as regras locais. Agora o modo fica escrito.
+    void migrate() {
+        if (unread || !editor || !editor->look().review || settings.review != Reviewing::direct) return;
+        settings.review = Reviewing::rules;
+        persist();
+    }
+    void answer(PanelAct act) {
+        if (!panel || !panel->window() || menu_open) return;
+        if (act == PanelAct::read_again) return read_again();
+        if (act == PanelAct::open_folder) {
+            if (shell.browse) shell.browse(shell.directory);
+            else ShellExecuteW(panel->window(), L"open", shell.directory.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+            return;
+        }
+        if (unread) return;
+        switch (act) {
+        case PanelAct::direct: case PanelAct::rules: case PanelAct::model:
+            telling = true;
+            choose_mode(act == PanelAct::direct ? Reviewing::direct : act == PanelAct::rules ? Reviewing::rules : Reviewing::model);
+            return;
+        case PanelAct::resume_review:
+            if (settings.review != Reviewing::direct) choose_mode(settings.review);
+            return;
+        case PanelAct::startup: if (preferences) change(&Settings::startup, !settings.startup); break;
+        case PanelAct::suspend:
+            suspend(!settings.suspended);
+            telling = true;
+            persist();
+            break;
+        case PanelAct::preview:
+            show_preview(!settings.preview);
+            change(&Settings::preview, !settings.preview);
+            break;
+        case PanelAct::require_pause: change(&Settings::require_pause, !settings.require_pause); break;
+        case PanelAct::engine_stop: if (shell.engine) shell.engine->cancel(); break;
+        case PanelAct::engine_check: if (shell.engine) shell.engine->again(); break;
+        case PanelAct::engine_choose: if (shell.engine) choose_folder(*shell.engine, settings.engine); break;
+        case PanelAct::reviewer_stop:
+            halted = true;
+            if (shell.reviewer) shell.reviewer->cancel();
+            break;
+        case PanelAct::reviewer_check:
+            halted = false;
+            if (shell.reviewer) shell.reviewer->again();
+            break;
+        case PanelAct::reviewer_choose:
+            halted = false;
+            if (shell.reviewer) choose_folder(*shell.reviewer, settings.reviewer);
+            break;
+        case PanelAct::see_star: see_editor(); return;
+        case PanelAct::save_again:
+            if (startup_wanted) settings.startup = *startup_wanted;
+            if (unkept) remember(editor->look());
+            telling = true;
+            persist();
+            break;
+        default: return;
+        }
+        update_worker();
+    }
+    // Sem ditado aberto, um rascunho vazio mostra a janela. O microfone continua fechado.
+    void see_editor() {
+        if (!input.situation().active) open_blank(before());
+        if (input.situation().active) editor->enter();
+    }
+    void open_blank(HWND window) {
+        input.open_blank(reinterpret_cast<Id>(window));
+        follow(true);
+        update_worker();
+        explain_refusal();
+    }
 
     // Lê a lista de novo a cada vez, porque a pessoa pode ter mudado o arquivo. Nulo se ligou.
     const wchar_t* listen() {
@@ -354,7 +743,7 @@ struct Host {
         const bool kept = profiles.choose(at.program, at.site.name, wish);
         // O motivo da última recusa era da outra ação.
         if (const auto now = aim(input.draft().serial); !input.delivering() && input.situation().active && now.program == at.program && now.site == at.site) input.excuse();
-        failed = !kept;
+        unlisted = !kept;
         update_worker();
         if (!kept && editor) editor->tell(L"Escolha não guardada. Vale até o Enuncy fechar");
     }
@@ -366,6 +755,7 @@ struct Host {
     // Pedidos sobre rascunhos. O ID é do rascunho, ou o número do ditado encerrado.
     void manage(Command command, Id id, unsigned generation) {
         if (menu_open) return;
+        if (command == Command::panels) return open_panels(PanelPage::review);
         if (command == Command::reopen) {
             if (id != input.closed()) return;
             input.reopen();
@@ -384,8 +774,8 @@ struct Host {
     void move() {
         if (!destinations || !editor) return;
         const auto front = shell.foreground();
-        const bool ours = front == editor->window();
-        if (!input.move(reinterpret_cast<Id>(ours ? editor->origin() : front))) return;
+        const bool ours = mine(front);
+        if (!input.move(reinterpret_cast<Id>(front == editor->window() ? editor->origin() : ours ? before() : front))) return;
         // Com o editor na frente, o campo só pode ser visto depois que a janela dele voltar.
         if (ours) editor->leave();
         destinations->forget(input.draft().serial);
@@ -405,19 +795,19 @@ struct Host {
         }
         if (command == Command::rules) {
             if (!editor || !input.rules()) return;
+            if (settings.review == Reviewing::direct) {
+                editor->notice({Glyph::spark, L"A revisão está em Direto", L"Não há modo para ligar. Escolha um nos painéis", L"Escolher modo", false, {}, Command::panels});
+                return;
+            }
             const bool on = !editor->look().review;
             editor->review(on);
-            failed = false;
             remember(editor->look());
-            if (on && settings.review == Reviewing::direct) {
-                settings.review = Reviewing::rules;
-                persist();
-            }
+            halted = false;
             apply_review();
             update_worker();
             // Dito já ao ligar, para a pessoa não esperar por um revisor que não vem.
             const auto lacking = on && modeling && shell.reviewer ? explain_reviewer(shell.reviewer->state()) : std::wstring{};
-            editor->tell(!on ? L"Revisão desligada. Vale o texto direto" : lacking.empty() ? L"Revisão ligada para a próxima fala" : lacking + L". Valem as regras locais");
+            editor->tell(!on ? L"Revisão suspensa. Vale o texto direto" : lacking.empty() ? mode_name(settings.review) + std::wstring(L", para a próxima fala") : lacking + L". Valem as regras locais");
             return;
         }
         if (command == Command::voice) {
@@ -428,7 +818,6 @@ struct Host {
             else input.use_commands({});
             if (!wrong) {
                 editor->voice(on);
-                failed = false;
                 remember(editor->look());
             }
             update_worker();
@@ -468,123 +857,113 @@ struct Host {
         PostQuitMessage(code);
     }
 
+    // Sem a janela do editor, só nos testes manuais dos atalhos e do microfone.
+    HMENU plain_menu() const {
+        const bool busy = pending.valid();
+        const UINT flags = unread ? MF_GRAYED : MF_STRING;
+        const auto made = CreatePopupMenu();
+        const auto add = [&](bool wanted, UINT state, UINT id, const wchar_t* text) { return !wanted || AppendMenuW(made, state, id, text); };
+        if (made && add(true, MF_GRAYED, 0, shell.source ? L"Enuncy — teste local com microfone, sem envio" : L"Enuncy — teste sem áudio ou envio") &&
+            add(true, MF_GRAYED, 0, input.status()) && add(true, MF_SEPARATOR, 0, nullptr) && add(busy, MF_GRAYED, 0, L"Salvando preferências…") &&
+            add(unread, MF_GRAYED, 0, L"Configuração indisponível ou incompatível") && add(failed, MF_GRAYED, 0, L"Falha ao salvar preferências") &&
+            add(true, flags, tray::toggle, settings.suspended ? L"&Retomar atalhos" : L"&Suspender atalhos") &&
+            add(true, flags | (settings.require_pause ? MF_CHECKED : 0), tray::pause, L"Exigir &pausa para confirmar") &&
+            add(shell.source != nullptr, settings.preview ? MF_CHECKED : MF_STRING, tray::preview, L"&Mostrar prévia durante a fala") &&
+            add(true, (preferences && !unread ? MF_STRING : MF_GRAYED) | (settings.startup ? MF_CHECKED : 0), tray::startup, L"&Iniciar com Windows") &&
+            add(input.recoverable(), MF_STRING, tray::recover, L"Transcrever trecho sem &detector de fala") &&
+            add(input.retained() || input.omitted(), MF_STRING, tray::discard, L"&Descartar trecho sem texto") &&
+            add(true, MF_STRING, tray::unload, L"&Liberar auxiliares") && add(true, MF_STRING, tray::quit, L"S&air")) return made;
+        if (made) DestroyMenu(made);
+        return nullptr;
+    }
     void menu(POINT point) {
         if (menu_open) return;
         if (pending.valid() && pending.wait_for(std::chrono::seconds(0)) == std::future_status::ready) saved();
-        const bool busy = pending.valid();
-        // O modo local continua com os padrões, e o que mudar vale até fechar.
-        const UINT flags = unread && !local() ? MF_GRAYED : MF_STRING;
-        const bool suspended = settings.suspended;
-        // Com um ditado aberto, os rascunhos já estão na janela.
-        const auto kept = input.situation().active ? 0 : input.drafts().size();
-        const UINT lit = input.enabled() ? MF_STRING : MF_GRAYED;
-        const auto popup = CreatePopupMenu();
-        // Pertence ao menu e é destruído com ele.
-        HMENU theme = editor ? CreatePopupMenu() : nullptr;
-        if (theme) {
-            AppendMenuW(theme, MF_STRING, themes, L"Seguir o &Windows");
-            AppendMenuW(theme, MF_STRING, themes + 1, L"&Claro");
-            AppendMenuW(theme, MF_STRING, themes + 2, L"&Escuro");
-            const auto chosen = themes + static_cast<UINT>(editor->look().theme);
-            CheckMenuRadioItem(theme, themes, themes + 2, chosen, MF_BYCOMMAND);
+        // Antes de o menu passar para a frente.
+        const auto origin = before();
+        if (point.x == -1 && point.y == -1) {
+            NOTIFYICONIDENTIFIER id{sizeof(id), icon.hWnd, icon.uID, {}};
+            RECT rect{};
+            if (SUCCEEDED(Shell_NotifyIconGetRect(&id, &rect))) point = {rect.left, rect.top};
+            else GetCursorPos(&point);
         }
-        if (!popup ||
-            !AppendMenuW(popup, MF_GRAYED, 0, local() ? title().c_str() : shell.source ?
-                L"Enuncy — teste local com microfone, sem envio" : L"Enuncy — teste sem áudio ou envio") ||
-            !AppendMenuW(popup, MF_GRAYED, 0, input.status()) ||
-            !AppendMenuW(popup, MF_SEPARATOR, 0, nullptr) ||
-            (busy && !AppendMenuW(popup, MF_GRAYED, 0, L"Salvando preferências…")) ||
-            (unread && !AppendMenuW(popup, MF_GRAYED, 0, local() ? L"Configuração não entendida. Mudanças valem até fechar" : L"Configuração indisponível ou incompatível")) ||
-            (failed && !AppendMenuW(popup, MF_GRAYED, 0, L"Falha ao salvar preferências")) ||
-            !AppendMenuW(popup, flags, toggle, suspended ?
-                L"&Retomar atalhos" : L"&Suspender atalhos") ||
-            !AppendMenuW(popup, flags | (settings.require_pause ? MF_CHECKED : 0),
-                         pause, L"Exigir &pausa para confirmar") ||
-            (shell.source && !AppendMenuW(popup, MF_STRING | (settings.preview ? MF_CHECKED : 0),
-                                          preview, L"&Mostrar prévia durante a fala")) ||
-            (theme && !AppendMenuW(popup, MF_POPUP, reinterpret_cast<UINT_PTR>(theme), L"&Tema")) ||
-            !AppendMenuW(popup, (preferences && !unread ? MF_STRING : MF_GRAYED) | (settings.startup ? MF_CHECKED : 0),
-                         startup, L"&Iniciar com Windows") ||
-            (input.recoverable() && !AppendMenuW(popup, MF_STRING, recover, L"Transcrever trecho sem &detector de fala")) ||
-            ((input.retained() || input.omitted()) && !AppendMenuW(popup, MF_STRING, discard, L"&Descartar trecho sem texto")) ||
-            (kept && !AppendMenuW(popup, lit, drafts, (L"Abrir rasc&unhos (" + std::to_wstring(kept) + L")").c_str())) ||
-            (input.undoable() && !AppendMenuW(popup, lit, withdraw, L"Desfa&zer última inserção")) ||
-            (input.closed() && (!AppendMenuW(popup, lit, reopen, L"Rea&brir último ditado") ||
-                !AppendMenuW(popup, MF_STRING, erase, L"Apagar últim&o ditado da memória"))) ||
-            !AppendMenuW(popup, MF_STRING, unload, L"&Liberar auxiliares") ||
-            !AppendMenuW(popup, MF_STRING, quit, L"S&air")) {
-            if (popup) DestroyMenu(popup);
+        HMENU made{};
+        if (editor) {
+            UINT dpi = 96, across = 96;
+            GetDpiForMonitor(MonitorFromPoint(point, MONITOR_DEFAULTTONEAREST), MDT_EFFECTIVE_DPI, &dpi, &across);
+            popup = std::make_unique<TrayMenu>(editor->kit(), compose_tray(tray_facts()), choose_palette(editor->look().theme), dpi);
+            made = popup->handle();
+        } else made = plain_menu();
+        if (!made) {
+            popup.reset();
             close(1);
             return;
         }
         menu_open = true;
-        if (point.x == -1 && point.y == -1) {
-            NOTIFYICONIDENTIFIER id{sizeof(id), icon.hWnd, icon.uID, {}};
-            RECT rect{};
-            if (SUCCEEDED(Shell_NotifyIconGetRect(&id, &rect))) {
-                point = {rect.left, rect.top};
-            } else {
-                GetCursorPos(&point);
-            }
-        }
         SetForegroundWindow(icon.hWnd);
-        const auto choice = TrackPopupMenu(popup, TPM_RETURNCMD | TPM_RIGHTBUTTON,
-                                           point.x, point.y, 0, icon.hWnd, nullptr);
-        DestroyMenu(popup);
+        // Sem a animação do Windows. Quando ela falha, e isso dura até o computador reiniciar, todo menu animado fica branco.
+        const auto choice = static_cast<UINT>(TrackPopupMenu(made, TPM_NOANIMATION | TPM_RETURNCMD | TPM_RIGHTBUTTON, point.x, point.y, 0, icon.hWnd, nullptr));
+        if (popup) popup.reset();
+        else DestroyMenu(made);
         menu_open = false;
         if (closing) return;
         PostMessageW(icon.hWnd, WM_NULL, 0, 0);
-        if (choice == unload) {
-            input.unload();
-            update_worker();
-        }
-        if (choice == discard) {
-            input.discard();
-            update_worker();
-        }
-        if (choice == recover) {
-            input.recover();
-            update_worker();
-        }
-        if (choice == reopen || choice == drafts || choice == withdraw) {
-            if (choice == reopen) input.reopen();
-            else if (choice == withdraw) input.withdraw(input.closed());
+        if (choice == tray::quit) return close(0);
+        if (!obey_menu(choice, origin)) shell.notify(NIM_SETFOCUS, &icon);
+    }
+    // Verdadeiro quando outra janela fica com o teclado.
+    bool obey_menu(UINT choice, HWND origin) {
+        switch (choice) {
+        case tray::begin: case tray::blank:
+            if (!editor) return false;
+            // O campo em que a pessoa estava volta para a frente antes de qualquer coisa.
+            if (origin) shell.hands.raise(origin);
+            if (choice == tray::blank) open_blank(origin);
+            else if (allowed(Action::start)) {
+                execute(Action::start, reinterpret_cast<Id>(origin));
+                update_worker();
+                explain_refusal();
+            }
+            return origin != nullptr;
+        case tray::panels: open_panels(PanelPage::general); return true;
+        case tray::load: input.load(); break;
+        case tray::unload: input.unload(); break;
+        case tray::discard: input.discard(); break;
+        case tray::recover: input.recover(); break;
+        case tray::erase: input.forget_closed(); break;
+        case tray::reopen: case tray::withdraw: case tray::drafts:
+            if (choice == tray::reopen) input.reopen();
+            else if (choice == tray::withdraw) input.withdraw(input.closed());
             else input.open_drafts();
             update_worker();
             explain_refusal();
-        }
-        if (choice == erase) {
-            input.forget_closed();
-            update_worker();
-        }
-        if (choice == preview) {
+            return false;
+        case tray::preview:
+            show_preview(!settings.preview);
             settings.preview = !settings.preview;
-            // O perfil econômico é o único sem prévia.
-            if (settings.preview == (settings.power == Power::economy)) settings.power = Power::custom;
-            input.use_preview(settings.preview);
             persist();
-        }
-        if (editor && choice >= static_cast<BOOL>(themes) && choice <= static_cast<BOOL>(themes + 2)) {
-            editor->theme(static_cast<Theme>(choice - themes));
-            failed = false;
+            break;
+        case tray::themes: case tray::themes + 1: case tray::themes + 2:
+            if (!editor) return false;
+            editor->theme(static_cast<Theme>(choice - tray::themes));
+            if (panel) panel->theme(editor->look().theme);
             remember(editor->look());
-        }
-        if (choice == quit) {
-            close(0);
-            return;
-        }
-        if ((shell.mode != Mode::tray || (preferences && !unread)) &&
-            (choice == toggle || choice == startup || choice == pause)) {
+            break;
+        case tray::toggle: case tray::startup: case tray::pause: {
+            if (shell.mode == Mode::tray && (!preferences || unread)) return false;
             auto next = settings;
-            if (choice == toggle) next.suspended = !suspended;
-            if (choice == startup) next.startup = !settings.startup;
-            if (choice == pause) next.require_pause = !settings.require_pause;
-            if (choice != startup) configure(next);
+            if (choice == tray::toggle) next.suspended = !settings.suspended;
+            if (choice == tray::startup) next.startup = !settings.startup;
+            if (choice == tray::pause) next.require_pause = !settings.require_pause;
+            if (choice != tray::startup) configure(next);
             else settings.startup = next.startup;
             persist();
-            if (!preferences) return;
+            break;
         }
-        shell.notify(NIM_SETFOCUS, &icon);
+        default: return false;
+        }
+        update_worker();
+        return false;
     }
 };
 
@@ -611,6 +990,10 @@ LRESULT CALLBACK mouse_event_proc(int code, WPARAM w, LPARAM l) {
     return CallNextHookEx(nullptr, code, w, l);
 }
 
+void CALLBACK front_event_proc(HWINEVENTHOOK, DWORD, HWND window, LONG object, LONG, DWORD, DWORD) {
+    if (object == OBJID_WINDOW && receiver) receiver->noticed_front(window);
+}
+
 LRESULT CALLBACK dispatch(HWND window, UINT message, WPARAM w, LPARAM l) {
     if (message == WM_NCCREATE) {
         const auto params = reinterpret_cast<CREATESTRUCTW*>(l);
@@ -618,6 +1001,11 @@ LRESULT CALLBACK dispatch(HWND window, UINT message, WPARAM w, LPARAM l) {
     }
     auto host = reinterpret_cast<Host*>(GetWindowLongPtrW(window, GWLP_USERDATA));
     if (host && !host->closing) {
+        if (host->popup) {
+            if (message == WM_MEASUREITEM && host->popup->measure(*reinterpret_cast<MEASUREITEMSTRUCT*>(l))) return TRUE;
+            if (message == WM_DRAWITEM && host->popup->draw(*reinterpret_cast<const DRAWITEMSTRUCT*>(l))) return TRUE;
+            if (message == WM_MENUCHAR) if (const auto found = host->popup->letter(LOWORD(w), reinterpret_cast<HMENU>(l))) return *found;
+        }
         if (message == shortcut || message == WM_HOTKEY) {
             if (host->menu_open) return 0;
             const auto focus = host->shell.foreground();
@@ -632,6 +1020,11 @@ LRESULT CALLBACK dispatch(HWND window, UINT message, WPARAM w, LPARAM l) {
                 reinterpret_cast<HWND>(l) != focus)) return 0;
             // Esc fecha primeiro a consulta aberta e só depois cancela.
             if (action == Action::cancel && host->editor && host->editor->dismiss()) return 0;
+            // Com os painéis na frente, Esc é deles, e o ditado continua.
+            if (message == WM_HOTKEY && action == Action::cancel && host->panel && host->panel->window() == focus) {
+                PostMessageW(focus, WM_KEYDOWN, VK_ESCAPE, 1);
+                return 0;
+            }
             if (action && host->allowed(*action)) {
                 host->execute(*action);
                 host->update_worker();
@@ -654,6 +1047,23 @@ LRESULT CALLBACK dispatch(HWND window, UINT message, WPARAM w, LPARAM l) {
             // O menu pode ter recolhido o resultado antes.
             if (host->pending.valid() && w == host->saves) host->saved();
             return 0;
+        }
+        if (message == panel_request) {
+            host->answer(static_cast<PanelAct>(w));
+            return 0;
+        }
+        if (message == WM_TIMER && w == progress_timer) {
+            host->push();
+            return 0;
+        }
+        if (message == WM_TIMER && w == spare_timer) {
+            host->spare();
+            return 0;
+        }
+        // A cor ou o tamanho da barra de tarefas pode ter mudado.
+        if (host->local() && (message == WM_SETTINGCHANGE || message == WM_DISPLAYCHANGE || message == WM_DPICHANGED || message == WM_SYSCOLORCHANGE)) {
+            host->measure_bar();
+            host->badging();
         }
         if (message == checked) {
             host->adopt();
@@ -688,7 +1098,9 @@ LRESULT CALLBACK dispatch(HWND window, UINT message, WPARAM w, LPARAM l) {
             return 0;
         }
         if (message == host->taskbar && host->icon.hWnd) {
+            if (host->local()) host->measure_bar();
             if (!host->install() && !host->closing) host->close(1);
+            host->badging();
             return 0;
         }
         if (message == callback && HIWORD(l) == host->icon.uID) {
@@ -718,7 +1130,18 @@ int serve(Host& host, HINSTANCE module) {
     icon.uCallbackMessage = callback;
     icon.hIcon = LoadIconW(nullptr, IDI_APPLICATION);
     wcscpy_s(icon.szTip, L"Enuncy");
+    if (host.local()) {
+        // O ícone próprio já na primeira vez. O desenho das janelas ainda não existe.
+        host.measure_bar();
+        Kit kit;
+        if (kit.create()) host.drawn = make_tray_icon(kit, TrayIcon::idle, host.bar_size, host.bar_dark);
+        if (host.drawn) {
+            icon.hIcon = host.drawn;
+            host.badge = Host::Badge{TrayIcon::idle, host.bar_size, host.bar_dark};
+        }
+    }
     HHOOK hook{};
+    HWINEVENTHOOK front{};
     if (icon.hIcon && host.install()) {
         if (host.local()) {
             host.look = LookFile(host.shell.look);
@@ -729,6 +1152,7 @@ int serve(Host& host, HINSTANCE module) {
                 PostMessageW(window, request, static_cast<WPARAM>(command) | static_cast<WPARAM>(id) << 8, generation);
             };
             host.destinations = std::make_unique<Destinations>(host.shell.foreground, host.shell.aiming);
+            host.composer.mode = [&host] { return host.settings.review; };
             host.composer.place = [&host](Id serial) { return host.aim(serial); };
             if (host.shell.engine) host.composer.engine = [&host] { return std::optional(host.lack()); };
             if (host.shell.reviewer) host.composer.reviewer = [&host] {
@@ -737,13 +1161,17 @@ int serve(Host& host, HINSTANCE module) {
             };
             host.composer.strayed = [&host] {
                 const auto front = host.shell.foreground();
-                return front && front != host.editor->window() && front != host.icon.hWnd && reinterpret_cast<Id>(front) != host.input.draft().destination;
+                return front && !host.mine(front) && reinterpret_cast<Id>(front) != host.input.draft().destination;
             };
             auto hands = host.shell.hands;
             hands.front = host.shell.foreground;
             host.insertion = std::make_unique<Insertion>(hands, host.shell.inserting, [window] { PostMessageW(window, delivered, 0, 0); });
             host.insertion->where = [&host](Id serial) { return host.destinations->find(serial); };
-            host.insertion->editor = [&host] { return host.editor->window(); };
+            // Os painéis também saem da frente para o texto chegar ao destino.
+            host.insertion->editor = [&host] {
+                const auto front = host.shell.foreground();
+                return host.panel && front == host.panel->window() && front ? front : host.editor->window();
+            };
             // O botão passa a oferecer a cópia sem esperar a próxima conferência.
             host.input.declined = [&host](Id serial, Barrier barrier) {
                 if (planned({.checked = true, .barrier = barrier}, L"") == Act::copy) host.destinations->report(serial, barrier);
@@ -772,12 +1200,17 @@ int serve(Host& host, HINSTANCE module) {
             // Sem a janela do editor não há como reabrir, então nada é guardado.
             host.input.use_drafts(host.editor != nullptr);
             if (host.insertion) host.input.use_target(*host.insertion);
+            if (host.editor) host.migrate();
             if (host.editor) host.apply_review();
             if (host.editor) host.input.use_commands({});
             if (host.editor && host.editor->look().voice) host.muted = host.listen();
             if (host.shell.source) host.input.use_source(host.shell.source, {}, host.shell.warm);
             host.input.use_preview(host.settings.preview);
             receiver = &host;
+            if (host.editor) {
+                host.noticed_front(host.shell.foreground());
+                front = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, nullptr, front_event_proc, 0, 0, WINEVENT_OUTOFCONTEXT);
+            }
             if (host.shell.mouse) hook = SetWindowsHookExW(WH_MOUSE_LL, mouse_event_proc, module, 0);
             if (host.shell.mouse && !hook) host.close(1);
             else host.configure(host.settings);
@@ -811,12 +1244,16 @@ int serve(Host& host, HINSTANCE module) {
         folder->cancel();
     }
     if (hook) UnhookWindowsHookEx(hook);
+    if (front) UnhookWinEvent(front);
     host.input.disable();
     host.insertion.reset();
     host.destinations.reset();
+    if (host.panel) host.panel->closed = {};
+    host.panel.reset();
     if (host.editor) host.editor.reset();
     else if (host.indicator) DestroyWindow(host.indicator);
     host.shell.notify(NIM_DELETE, &icon);
+    if (host.drawn) DestroyIcon(host.drawn);
     DestroyWindow(window);
     return host.result;
 }

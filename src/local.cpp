@@ -34,10 +34,13 @@ std::shared_ptr<enuncy::FolderCheck> enuncy::reviewer_check(const std::filesyste
 enuncy::SpeechSetup enuncy::local_setup(const std::shared_ptr<FolderCheck>& checked, const wchar_t* executable) {
     auto setup = local_setup(checked->folder(), executable);
     setup.present = [checked] { return checked->ready(); };
+    // A pasta pode mudar com o programa aberto. Um ditado que já começou termina com a que foi aceita ao abrir o microfone.
+    setup.folder = [checked] { return checked->lasting(); };
     return setup;
 }
 
 void enuncy::add_reviewer(SpeechSetup& setup, const std::shared_ptr<FolderCheck>& checked, const wchar_t* executable) {
     add_reviewer(setup, checked->folder(), executable);
     setup.review.present = [checked] { return checked->ready(); };
+    setup.review.folder = [checked] { return checked->accepted(); };
 }

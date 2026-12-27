@@ -1,0 +1,411 @@
+# Medidas do protótipo aprovado, docs/ux/paineis.html, feitas no navegador a 100%.
+# O espaço antes de Experimental não conta na largura do nome.
+# cena|tipo|esquerda|alto|largura|altura|texto. T é um texto, C um controle e W a janela.
+geral-ok|W|0|0|960|680|
+geral-ok|T|268.0|62.0|56.0|32.0|Geral
+geral-ok|T|268.0|133.0|92.8|20.0|Motor de fala
+geral-ok|T|268.0|172.5|112.0|20.0|C:\Enuncy\motor
+geral-ok|T|292.0|199.5|311.3|17.0|Conferida hoje às 14:20. Os arquivos são os esperados.
+geral-ok|T|282.0|234.2|107.1|19.0|Conferir de novo
+geral-ok|T|425.1|234.2|77.2|19.0|Trocar pasta
+geral-ok|T|268.0|302.3|82.2|20.0|No dia a dia
+geral-ok|T|268.0|341.8|150.2|20.0|Iniciar com o Windows
+geral-ok|T|268.0|363.8|340.6|17.0|Abre só o ícone na bandeja. O microfone continua fechado.
+geral-ok|T|268.0|409.7|121.6|20.0|Suspender atalhos
+geral-ok|T|268.0|431.7|392.7|35.8|Mouse e teclado voltam a funcionar como se o Enuncy não estivesse aberto.
+geral-ok|C|268.0|226.3|135.1|36.0|
+geral-ok|C|411.1|226.3|105.2|36.0|
+geral-ok|C|884.0|350.3|44.0|24.0|
+geral-ok|C|884.0|427.5|44.0|24.0|
+geral-first|W|0|0|960|680|
+geral-first|T|268.0|62.0|56.0|32.0|Geral
+geral-first|T|268.0|133.0|141.4|20.0|Falta o motor de fala
+geral-first|T|268.0|159.5|488.3|61.0|O Enuncy não baixa nada. Mostre a pasta onde o motor e o modelo Turbo já estão. Os arquivos são conferidos antes do primeiro uso, e o microfone só abre depois.
+geral-first|T|307.0|253.4|101.8|19.0|Escolher a pasta
+geral-first|T|268.0|321.5|82.2|20.0|No dia a dia
+geral-first|T|268.0|361.0|150.2|20.0|Iniciar com o Windows
+geral-first|T|268.0|383.0|340.6|17.0|Abre só o ícone na bandeja. O microfone continua fechado.
+geral-first|T|268.0|428.8|121.6|20.0|Suspender atalhos
+geral-first|T|268.0|450.8|392.7|35.8|Mouse e teclado voltam a funcionar como se o Enuncy não estivesse aberto.
+geral-first|C|268.0|245.5|154.8|36.0|
+geral-first|C|884.0|369.4|44.0|24.0|
+geral-first|C|884.0|446.7|44.0|24.0|
+geral-check|W|0|0|960|680|
+geral-check|T|268.0|62.0|56.0|32.0|Geral
+geral-check|T|268.0|133.0|92.8|20.0|Motor de fala
+geral-check|T|268.0|172.5|112.0|20.0|C:\Enuncy\motor
+geral-check|T|268.0|214.5|349.1|17.0|Conferindo os arquivos, 44%. O microfone abre depois disso.
+geral-check|T|282.0|249.2|54.3|19.0|Cancelar
+geral-check|T|268.0|317.3|82.2|20.0|No dia a dia
+geral-check|T|268.0|356.8|150.2|20.0|Iniciar com o Windows
+geral-check|T|268.0|378.8|340.6|17.0|Abre só o ícone na bandeja. O microfone continua fechado.
+geral-check|T|268.0|424.7|121.6|20.0|Suspender atalhos
+geral-check|T|268.0|446.7|392.7|35.8|Mouse e teclado voltam a funcionar como se o Enuncy não estivesse aberto.
+geral-check|C|268.0|205.5|660.0|3.0|
+geral-check|C|268.0|241.3|82.3|36.0|
+geral-check|C|884.0|365.3|44.0|24.0|
+geral-check|C|884.0|442.5|44.0|24.0|
+geral-miss|W|0|0|960|680|
+geral-miss|T|268.0|62.0|56.0|32.0|Geral
+geral-miss|T|268.0|133.0|92.8|20.0|Motor de fala
+geral-miss|T|268.0|172.5|113.2|20.0|D:\Enuncy\motor
+geral-miss|T|292.0|199.5|504.0|17.0|Pasta não encontrada. O disco pode estar desconectado. O microfone não abre sem ela.
+geral-miss|T|282.0|234.2|109.7|19.0|Procurar de novo
+geral-miss|T|427.7|234.2|90.6|19.0|Escolher outra
+geral-miss|T|268.0|302.3|82.2|20.0|No dia a dia
+geral-miss|T|268.0|341.8|150.2|20.0|Iniciar com o Windows
+geral-miss|T|268.0|363.8|340.6|17.0|Abre só o ícone na bandeja. O microfone continua fechado.
+geral-miss|T|268.0|409.7|121.6|20.0|Suspender atalhos
+geral-miss|T|268.0|431.7|392.7|35.8|Mouse e teclado voltam a funcionar como se o Enuncy não estivesse aberto.
+geral-miss|C|268.0|226.3|137.7|36.0|
+geral-miss|C|413.7|226.3|118.6|36.0|
+geral-miss|C|884.0|350.3|44.0|24.0|
+geral-miss|C|884.0|427.5|44.0|24.0|
+geral-chg|W|0|0|960|680|
+geral-chg|T|268.0|62.0|56.0|32.0|Geral
+geral-chg|T|268.0|133.0|92.8|20.0|Motor de fala
+geral-chg|T|268.0|172.5|112.0|20.0|C:\Enuncy\motor
+geral-chg|T|292.0|199.5|547.8|17.0|Um arquivo mudou desde a última conferência. O microfone não abre até a pasta ser conferida.
+geral-chg|T|282.0|234.2|92.0|19.0|Conferir agora
+geral-chg|T|410.0|234.2|77.2|19.0|Trocar pasta
+geral-chg|T|268.0|302.3|82.2|20.0|No dia a dia
+geral-chg|T|268.0|341.8|150.2|20.0|Iniciar com o Windows
+geral-chg|T|268.0|363.8|340.6|17.0|Abre só o ícone na bandeja. O microfone continua fechado.
+geral-chg|T|268.0|409.7|121.6|20.0|Suspender atalhos
+geral-chg|T|268.0|431.7|392.7|35.8|Mouse e teclado voltam a funcionar como se o Enuncy não estivesse aberto.
+geral-chg|C|268.0|226.3|120.0|36.0|
+geral-chg|C|396.0|226.3|105.2|36.0|
+geral-chg|C|884.0|350.3|44.0|24.0|
+geral-chg|C|884.0|427.5|44.0|24.0|
+texto-ok|W|0|0|960|929|
+texto-ok|T|268.0|62.0|219.8|32.0|Transcrição e revisão
+texto-ok|T|268.0|133.0|113.2|20.0|Revisão do texto
+texto-ok|T|268.0|159.5|445.3|40.0|Vale para a próxima fala. O texto direto sempre aparece primeiro, e toda mudança pode ser restaurada.
+texto-ok|T|300.0|222.5|42.6|20.0|Direto
+texto-ok|T|300.0|244.0|252.3|17.0|O texto fica como o motor de fala devolveu.
+texto-ok|T|300.0|285.8|88.0|20.0|Regras locais
+texto-ok|T|300.0|307.3|538.0|17.0|Três ajustes pequenos, feitos sem modelo: troca de dia, “houveram” e espaço antes da vírgula.
+texto-ok|T|300.0|349.2|114.1|20.0|Regras e modelo
+texto-ok|T|433.2|351.2|71.2|16.0|Experimental
+texto-ok|T|300.0|370.7|606.6|35.8|O Qwen3-4B também sugere concordância, vírgulas, repetições e correções faladas. Pode errar. Confira os destaques.
+texto-ok|T|268.0|434.4|380.9|35.8|Exemplo. Você fala: “na terça, não, na quinta, houveram problemas com o vidro”.
+texto-ok|T|268.0|472.1|394.6|20.0|Na terça, não, na quinta. Houveram problemas com o vidro.
+texto-ok|T|268.0|520.1|121.0|20.0|A estrela da janela
+texto-ok|T|268.0|542.1|330.7|17.0|Em Direto, ela fica riscada. Um clique avisa e traz até aqui.
+texto-ok|T|838.6|530.4|81.4|19.0|Ver na janela
+texto-ok|T|268.0|600.9|129.9|20.0|Enquanto você fala
+texto-ok|T|268.0|640.4|96.2|20.0|Mostrar prévia
+texto-ok|T|268.0|662.4|268.9|17.0|O texto provisório aparece durante a gravação.
+texto-ok|T|268.0|708.2|179.9|20.0|Exigir pausa para confirmar
+texto-ok|T|268.0|730.2|255.9|17.0|Mouse 5 só confirma com o ditado pausado.
+texto-ok|T|268.0|789.1|106.4|20.0|Modelo em uso
+texto-ok|T|268.0|828.6|159.9|20.0|Whisper Large V3 Turbo
+texto-ok|T|268.0|850.6|374.0|35.8|Português, na placa de vídeo. É a única combinação aprovada até agora.
+texto-ok|C|256.0|210.5|684.0|63.3|
+texto-ok|C|256.0|273.8|684.0|63.3|
+texto-ok|C|256.0|337.2|684.0|82.2|
+texto-ok|C|830.6|522.5|97.4|36.0|
+texto-ok|C|884.0|648.8|44.0|24.0|
+texto-ok|C|884.0|716.7|44.0|24.0|
+texto-regras|W|0|0|960|929|
+texto-regras|T|268.0|62.0|219.8|32.0|Transcrição e revisão
+texto-regras|T|268.0|133.0|113.2|20.0|Revisão do texto
+texto-regras|T|268.0|159.5|445.3|40.0|Vale para a próxima fala. O texto direto sempre aparece primeiro, e toda mudança pode ser restaurada.
+texto-regras|T|300.0|222.5|42.6|20.0|Direto
+texto-regras|T|300.0|244.0|252.3|17.0|O texto fica como o motor de fala devolveu.
+texto-regras|T|300.0|285.8|88.0|20.0|Regras locais
+texto-regras|T|300.0|307.3|538.0|17.0|Três ajustes pequenos, feitos sem modelo: troca de dia, “houveram” e espaço antes da vírgula.
+texto-regras|T|300.0|349.2|114.1|20.0|Regras e modelo
+texto-regras|T|433.2|351.2|71.2|16.0|Experimental
+texto-regras|T|300.0|370.7|606.6|35.8|O Qwen3-4B também sugere concordância, vírgulas, repetições e correções faladas. Pode errar. Confira os destaques.
+texto-regras|T|268.0|434.4|380.9|35.8|Exemplo. Você fala: “na terça, não, na quinta, houveram problemas com o vidro”.
+texto-regras|T|268.0|472.1|276.2|20.0|Na quinta. Houve problemas com o vidro.
+texto-regras|T|268.0|520.1|121.0|20.0|A estrela da janela
+texto-regras|T|268.0|542.1|304.9|17.0|Suspende e religa Regras locais, sem abrir os painéis.
+texto-regras|T|838.6|530.4|81.4|19.0|Ver na janela
+texto-regras|T|268.0|600.9|129.9|20.0|Enquanto você fala
+texto-regras|T|268.0|640.4|96.2|20.0|Mostrar prévia
+texto-regras|T|268.0|662.4|268.9|17.0|O texto provisório aparece durante a gravação.
+texto-regras|T|268.0|708.2|179.9|20.0|Exigir pausa para confirmar
+texto-regras|T|268.0|730.2|255.9|17.0|Mouse 5 só confirma com o ditado pausado.
+texto-regras|T|268.0|789.1|106.4|20.0|Modelo em uso
+texto-regras|T|268.0|828.6|159.9|20.0|Whisper Large V3 Turbo
+texto-regras|T|268.0|850.6|374.0|35.8|Português, na placa de vídeo. É a única combinação aprovada até agora.
+texto-regras|C|256.0|210.5|684.0|63.3|
+texto-regras|C|256.0|273.8|684.0|63.3|
+texto-regras|C|256.0|337.2|684.0|82.2|
+texto-regras|C|830.6|522.5|97.4|36.0|
+texto-regras|C|884.0|648.8|44.0|24.0|
+texto-regras|C|884.0|716.7|44.0|24.0|
+texto-modelo|W|0|0|960|1066|
+texto-modelo|T|268.0|62.0|219.8|32.0|Transcrição e revisão
+texto-modelo|T|268.0|133.0|113.2|20.0|Revisão do texto
+texto-modelo|T|268.0|159.5|445.3|40.0|Vale para a próxima fala. O texto direto sempre aparece primeiro, e toda mudança pode ser restaurada.
+texto-modelo|T|300.0|222.5|42.6|20.0|Direto
+texto-modelo|T|300.0|244.0|252.3|17.0|O texto fica como o motor de fala devolveu.
+texto-modelo|T|300.0|285.8|88.0|20.0|Regras locais
+texto-modelo|T|300.0|307.3|538.0|17.0|Três ajustes pequenos, feitos sem modelo: troca de dia, “houveram” e espaço antes da vírgula.
+texto-modelo|T|300.0|349.2|114.1|20.0|Regras e modelo
+texto-modelo|T|433.2|351.2|71.2|16.0|Experimental
+texto-modelo|T|300.0|370.7|606.6|35.8|O Qwen3-4B também sugere concordância, vírgulas, repetições e correções faladas. Pode errar. Confira os destaques.
+texto-modelo|T|268.0|433.4|104.7|20.0|Pasta do revisor
+texto-modelo|T|268.0|455.4|100.0|17.0|C:\Enuncy\revisor
+texto-modelo|T|292.0|480.2|352.9|17.0|Conferida hoje às 14:21. Carrega quando houver o que revisar.
+texto-modelo|T|282.0|515.0|107.1|19.0|Conferir de novo
+texto-modelo|T|425.1|515.0|77.2|19.0|Trocar pasta
+texto-modelo|T|268.0|571.1|380.9|35.8|Exemplo. Você fala: “na terça, não, na quinta, houveram problemas com o vidro”.
+texto-modelo|T|268.0|608.8|276.2|20.0|Na quinta. Houve problemas com o vidro.
+texto-modelo|T|268.0|656.8|121.0|20.0|A estrela da janela
+texto-modelo|T|268.0|678.8|327.5|17.0|Suspende e religa Regras e modelo, sem abrir os painéis.
+texto-modelo|T|838.6|667.1|81.4|19.0|Ver na janela
+texto-modelo|T|268.0|737.6|129.9|20.0|Enquanto você fala
+texto-modelo|T|268.0|777.1|96.2|20.0|Mostrar prévia
+texto-modelo|T|268.0|799.1|268.9|17.0|O texto provisório aparece durante a gravação.
+texto-modelo|T|268.0|844.9|179.9|20.0|Exigir pausa para confirmar
+texto-modelo|T|268.0|866.9|255.9|17.0|Mouse 5 só confirma com o ditado pausado.
+texto-modelo|T|268.0|925.8|106.4|20.0|Modelo em uso
+texto-modelo|T|268.0|965.3|159.9|20.0|Whisper Large V3 Turbo
+texto-modelo|T|268.0|987.3|374.0|35.8|Português, na placa de vídeo. É a única combinação aprovada até agora.
+texto-modelo|C|256.0|210.5|684.0|63.3|
+texto-modelo|C|256.0|273.8|684.0|63.3|
+texto-modelo|C|256.0|337.2|684.0|82.2|
+texto-modelo|C|268.0|507.1|135.1|36.0|
+texto-modelo|C|411.1|507.1|105.2|36.0|
+texto-modelo|C|830.6|659.2|97.4|36.0|
+texto-modelo|C|884.0|785.5|44.0|24.0|
+texto-modelo|C|884.0|853.4|44.0|24.0|
+texto-nof|W|0|0|960|1046|
+texto-nof|T|268.0|62.0|219.8|32.0|Transcrição e revisão
+texto-nof|T|268.0|133.0|113.2|20.0|Revisão do texto
+texto-nof|T|268.0|159.5|445.3|40.0|Vale para a próxima fala. O texto direto sempre aparece primeiro, e toda mudança pode ser restaurada.
+texto-nof|T|300.0|222.5|42.6|20.0|Direto
+texto-nof|T|300.0|244.0|252.3|17.0|O texto fica como o motor de fala devolveu.
+texto-nof|T|300.0|285.8|88.0|20.0|Regras locais
+texto-nof|T|300.0|307.3|538.0|17.0|Três ajustes pequenos, feitos sem modelo: troca de dia, “houveram” e espaço antes da vírgula.
+texto-nof|T|300.0|349.2|114.1|20.0|Regras e modelo
+texto-nof|T|433.2|351.2|71.2|16.0|Experimental
+texto-nof|T|300.0|370.7|606.6|35.8|O Qwen3-4B também sugere concordância, vírgulas, repetições e correções faladas. Pode errar. Confira os destaques.
+texto-nof|T|268.0|433.4|104.7|20.0|Pasta do revisor
+texto-nof|T|292.0|460.4|321.1|17.0|Nenhuma pasta escolhida. Até lá, valem as regras locais.
+texto-nof|T|307.0|495.1|101.8|19.0|Escolher a pasta
+texto-nof|T|268.0|551.2|380.9|35.8|Exemplo. Você fala: “na terça, não, na quinta, houveram problemas com o vidro”.
+texto-nof|T|268.0|588.9|276.2|20.0|Na quinta. Houve problemas com o vidro.
+texto-nof|T|268.0|636.9|121.0|20.0|A estrela da janela
+texto-nof|T|268.0|658.9|327.5|17.0|Suspende e religa Regras e modelo, sem abrir os painéis.
+texto-nof|T|838.6|647.2|81.4|19.0|Ver na janela
+texto-nof|T|268.0|717.8|129.9|20.0|Enquanto você fala
+texto-nof|T|268.0|757.2|96.2|20.0|Mostrar prévia
+texto-nof|T|268.0|779.2|268.9|17.0|O texto provisório aparece durante a gravação.
+texto-nof|T|268.0|825.1|179.9|20.0|Exigir pausa para confirmar
+texto-nof|T|268.0|847.1|255.9|17.0|Mouse 5 só confirma com o ditado pausado.
+texto-nof|T|268.0|905.9|106.4|20.0|Modelo em uso
+texto-nof|T|268.0|945.4|159.9|20.0|Whisper Large V3 Turbo
+texto-nof|T|268.0|967.4|374.0|35.8|Português, na placa de vídeo. É a única combinação aprovada até agora.
+texto-nof|C|256.0|210.5|684.0|63.3|
+texto-nof|C|256.0|273.8|684.0|63.3|
+texto-nof|C|256.0|337.2|684.0|82.2|
+texto-nof|C|268.0|487.2|154.8|36.0|
+texto-nof|C|830.6|639.3|97.4|36.0|
+texto-nof|C|884.0|765.7|44.0|24.0|
+texto-nof|C|884.0|833.5|44.0|24.0|
+texto-mem|W|0|0|960|1085|
+texto-mem|T|268.0|62.0|219.8|32.0|Transcrição e revisão
+texto-mem|T|268.0|133.0|113.2|20.0|Revisão do texto
+texto-mem|T|268.0|159.5|445.3|40.0|Vale para a próxima fala. O texto direto sempre aparece primeiro, e toda mudança pode ser restaurada.
+texto-mem|T|300.0|222.5|42.6|20.0|Direto
+texto-mem|T|300.0|244.0|252.3|17.0|O texto fica como o motor de fala devolveu.
+texto-mem|T|300.0|285.8|88.0|20.0|Regras locais
+texto-mem|T|300.0|307.3|538.0|17.0|Três ajustes pequenos, feitos sem modelo: troca de dia, “houveram” e espaço antes da vírgula.
+texto-mem|T|300.0|349.2|114.1|20.0|Regras e modelo
+texto-mem|T|433.2|351.2|71.2|16.0|Experimental
+texto-mem|T|300.0|370.7|606.6|35.8|O Qwen3-4B também sugere concordância, vírgulas, repetições e correções faladas. Pode errar. Confira os destaques.
+texto-mem|T|268.0|433.4|104.7|20.0|Pasta do revisor
+texto-mem|T|268.0|455.4|100.0|17.0|C:\Enuncy\revisor
+texto-mem|T|292.0|480.2|599.2|35.8|Sem memória livre na placa agora. O texto direto continua, e o revisor tenta de novo na próxima fala. Ele precisa de perto de 4,2 GB livres.
+texto-mem|T|282.0|533.8|107.1|19.0|Conferir de novo
+texto-mem|T|425.1|533.8|77.2|19.0|Trocar pasta
+texto-mem|T|268.0|589.9|380.9|35.8|Exemplo. Você fala: “na terça, não, na quinta, houveram problemas com o vidro”.
+texto-mem|T|268.0|627.6|276.2|20.0|Na quinta. Houve problemas com o vidro.
+texto-mem|T|268.0|675.6|121.0|20.0|A estrela da janela
+texto-mem|T|268.0|697.6|327.5|17.0|Suspende e religa Regras e modelo, sem abrir os painéis.
+texto-mem|T|838.6|685.9|81.4|19.0|Ver na janela
+texto-mem|T|268.0|756.4|129.9|20.0|Enquanto você fala
+texto-mem|T|268.0|795.9|96.2|20.0|Mostrar prévia
+texto-mem|T|268.0|817.9|268.9|17.0|O texto provisório aparece durante a gravação.
+texto-mem|T|268.0|863.8|179.9|20.0|Exigir pausa para confirmar
+texto-mem|T|268.0|885.8|255.9|17.0|Mouse 5 só confirma com o ditado pausado.
+texto-mem|T|268.0|944.6|106.4|20.0|Modelo em uso
+texto-mem|T|268.0|984.1|159.9|20.0|Whisper Large V3 Turbo
+texto-mem|T|268.0|1006.1|374.0|35.8|Português, na placa de vídeo. É a única combinação aprovada até agora.
+texto-mem|C|256.0|210.5|684.0|63.3|
+texto-mem|C|256.0|273.8|684.0|63.3|
+texto-mem|C|256.0|337.2|684.0|82.2|
+texto-mem|C|268.0|525.9|135.1|36.0|
+texto-mem|C|411.1|525.9|105.2|36.0|
+texto-mem|C|830.6|678.0|97.4|36.0|
+texto-mem|C|884.0|804.4|44.0|24.0|
+texto-mem|C|884.0|872.2|44.0|24.0|
+texto-uso|W|0|0|960|1066|
+texto-uso|T|268.0|62.0|219.8|32.0|Transcrição e revisão
+texto-uso|T|268.0|133.0|113.2|20.0|Revisão do texto
+texto-uso|T|268.0|159.5|445.3|40.0|Vale para a próxima fala. O texto direto sempre aparece primeiro, e toda mudança pode ser restaurada.
+texto-uso|T|300.0|222.5|42.6|20.0|Direto
+texto-uso|T|300.0|244.0|252.3|17.0|O texto fica como o motor de fala devolveu.
+texto-uso|T|300.0|285.8|88.0|20.0|Regras locais
+texto-uso|T|300.0|307.3|538.0|17.0|Três ajustes pequenos, feitos sem modelo: troca de dia, “houveram” e espaço antes da vírgula.
+texto-uso|T|300.0|349.2|114.1|20.0|Regras e modelo
+texto-uso|T|433.2|351.2|71.2|16.0|Experimental
+texto-uso|T|300.0|370.7|606.6|35.8|O Qwen3-4B também sugere concordância, vírgulas, repetições e correções faladas. Pode errar. Confira os destaques.
+texto-uso|T|268.0|433.4|104.7|20.0|Pasta do revisor
+texto-uso|T|268.0|455.4|100.0|17.0|C:\Enuncy\revisor
+texto-uso|T|292.0|480.2|183.0|17.0|Em uso. Revisando a última fala.
+texto-uso|T|282.0|515.0|107.1|19.0|Conferir de novo
+texto-uso|T|425.1|515.0|77.2|19.0|Trocar pasta
+texto-uso|T|268.0|571.1|380.9|35.8|Exemplo. Você fala: “na terça, não, na quinta, houveram problemas com o vidro”.
+texto-uso|T|268.0|608.8|276.2|20.0|Na quinta. Houve problemas com o vidro.
+texto-uso|T|268.0|656.8|121.0|20.0|A estrela da janela
+texto-uso|T|268.0|678.8|327.5|17.0|Suspende e religa Regras e modelo, sem abrir os painéis.
+texto-uso|T|838.6|667.1|81.4|19.0|Ver na janela
+texto-uso|T|268.0|737.6|129.9|20.0|Enquanto você fala
+texto-uso|T|268.0|777.1|96.2|20.0|Mostrar prévia
+texto-uso|T|268.0|799.1|268.9|17.0|O texto provisório aparece durante a gravação.
+texto-uso|T|268.0|844.9|179.9|20.0|Exigir pausa para confirmar
+texto-uso|T|268.0|866.9|255.9|17.0|Mouse 5 só confirma com o ditado pausado.
+texto-uso|T|268.0|925.8|106.4|20.0|Modelo em uso
+texto-uso|T|268.0|965.3|159.9|20.0|Whisper Large V3 Turbo
+texto-uso|T|268.0|987.3|374.0|35.8|Português, na placa de vídeo. É a única combinação aprovada até agora.
+texto-uso|C|256.0|210.5|684.0|63.3|
+texto-uso|C|256.0|273.8|684.0|63.3|
+texto-uso|C|256.0|337.2|684.0|82.2|
+texto-uso|C|268.0|507.1|135.1|36.0|
+texto-uso|C|411.1|507.1|105.2|36.0|
+texto-uso|C|830.6|659.2|97.4|36.0|
+texto-uso|C|884.0|785.5|44.0|24.0|
+texto-uso|C|884.0|853.4|44.0|24.0|
+geral-lock|W|0|0|960|680|
+geral-lock|T|268.0|62.0|56.0|32.0|Geral
+geral-lock|T|314.0|145.0|251.9|20.0|O Enuncy não entendeu settings.json
+geral-lock|T|314.0|167.5|344.7|40.0|Nada foi alterado nele. Esta página mostra os padrões e fica bloqueada até o arquivo ser corrigido.
+geral-lock|T|703.9|166.2|81.0|19.0|Abrir a pasta
+geral-lock|T|825.0|166.2|75.0|19.0|Ler de novo
+geral-lock|T|268.0|239.5|92.8|20.0|Motor de fala
+geral-lock|T|268.0|279.0|112.0|20.0|C:\Enuncy\motor
+geral-lock|T|292.0|306.0|311.3|17.0|Conferida hoje às 14:20. Os arquivos são os esperados.
+geral-lock|T|282.0|340.8|107.1|19.0|Conferir de novo
+geral-lock|T|425.1|340.8|77.2|19.0|Trocar pasta
+geral-lock|T|268.0|408.8|82.2|20.0|No dia a dia
+geral-lock|T|268.0|448.3|150.2|20.0|Iniciar com o Windows
+geral-lock|T|268.0|470.3|340.6|17.0|Abre só o ícone na bandeja. O microfone continua fechado.
+geral-lock|T|268.0|516.2|121.6|20.0|Suspender atalhos
+geral-lock|T|268.0|538.2|392.7|35.8|Mouse e teclado voltam a funcionar como se o Enuncy não estivesse aberto.
+geral-lock|C|689.9|158.2|109.0|36.0|
+geral-lock|C|811.0|158.2|103.0|36.0|
+geral-lock|C|268.0|332.8|135.1|36.0|
+geral-lock|C|411.1|332.8|105.2|36.0|
+geral-lock|C|884.0|456.8|44.0|24.0|
+geral-lock|C|884.0|534.0|44.0|24.0|
+geral-fail|W|0|0|960|680|
+geral-fail|T|268.0|62.0|56.0|32.0|Geral
+geral-fail|T|314.0|145.0|150.3|20.0|Não deu para guardar
+geral-fail|T|314.0|167.5|402.7|19.0|O disco recusou a gravação. A mudança vale até o Enuncy fechar.
+geral-fail|T|804.9|155.7|95.1|19.0|Tentar de novo
+geral-fail|T|268.0|218.5|92.8|20.0|Motor de fala
+geral-fail|T|268.0|258.0|112.0|20.0|C:\Enuncy\motor
+geral-fail|T|292.0|285.0|311.3|17.0|Conferida hoje às 14:20. Os arquivos são os esperados.
+geral-fail|T|282.0|319.8|107.1|19.0|Conferir de novo
+geral-fail|T|425.1|319.8|77.2|19.0|Trocar pasta
+geral-fail|T|268.0|387.8|82.2|20.0|No dia a dia
+geral-fail|T|268.0|427.3|150.2|20.0|Iniciar com o Windows
+geral-fail|T|268.0|449.3|340.6|17.0|Abre só o ícone na bandeja. O microfone continua fechado.
+geral-fail|T|268.0|495.2|121.6|20.0|Suspender atalhos
+geral-fail|T|268.0|517.2|392.7|35.8|Mouse e teclado voltam a funcionar como se o Enuncy não estivesse aberto.
+geral-fail|C|790.9|147.8|123.1|36.0|
+geral-fail|C|268.0|311.8|135.1|36.0|
+geral-fail|C|411.1|311.8|105.2|36.0|
+geral-fail|C|884.0|435.8|44.0|24.0|
+geral-fail|C|884.0|513.0|44.0|24.0|
+texto-live|W|0|0|960|1016|
+texto-live|T|268.0|62.0|219.8|32.0|Transcrição e revisão
+texto-live|T|314.0|146.0|159.6|20.0|Há um ditado em curso
+texto-live|T|314.0|168.5|323.6|19.0|O que você mudar aqui vale a partir da próxima fala.
+texto-live|T|268.0|219.5|113.2|20.0|Revisão do texto
+texto-live|T|268.0|246.0|445.3|40.0|Vale para a próxima fala. O texto direto sempre aparece primeiro, e toda mudança pode ser restaurada.
+texto-live|T|300.0|309.0|42.6|20.0|Direto
+texto-live|T|300.0|330.5|252.3|17.0|O texto fica como o motor de fala devolveu.
+texto-live|T|300.0|372.3|88.0|20.0|Regras locais
+texto-live|T|300.0|393.8|538.0|17.0|Três ajustes pequenos, feitos sem modelo: troca de dia, “houveram” e espaço antes da vírgula.
+texto-live|T|300.0|435.7|114.1|20.0|Regras e modelo
+texto-live|T|433.2|437.7|71.2|16.0|Experimental
+texto-live|T|300.0|457.2|606.6|35.8|O Qwen3-4B também sugere concordância, vírgulas, repetições e correções faladas. Pode errar. Confira os destaques.
+texto-live|T|268.0|520.9|380.9|35.8|Exemplo. Você fala: “na terça, não, na quinta, houveram problemas com o vidro”.
+texto-live|T|268.0|558.6|394.6|20.0|Na terça, não, na quinta. Houveram problemas com o vidro.
+texto-live|T|268.0|606.6|121.0|20.0|A estrela da janela
+texto-live|T|268.0|628.6|330.7|17.0|Em Direto, ela fica riscada. Um clique avisa e traz até aqui.
+texto-live|T|838.6|616.9|81.4|19.0|Ver na janela
+texto-live|T|268.0|687.4|129.9|20.0|Enquanto você fala
+texto-live|T|268.0|726.9|96.2|20.0|Mostrar prévia
+texto-live|T|268.0|748.9|268.9|17.0|O texto provisório aparece durante a gravação.
+texto-live|T|268.0|794.8|179.9|20.0|Exigir pausa para confirmar
+texto-live|T|268.0|816.8|255.9|17.0|Mouse 5 só confirma com o ditado pausado.
+texto-live|T|268.0|875.6|106.4|20.0|Modelo em uso
+texto-live|T|268.0|915.1|159.9|20.0|Whisper Large V3 Turbo
+texto-live|T|268.0|937.1|374.0|35.8|Português, na placa de vídeo. É a única combinação aprovada até agora.
+texto-live|C|256.0|297.0|684.0|63.3|
+texto-live|C|256.0|360.3|684.0|63.3|
+texto-live|C|256.0|423.7|684.0|82.2|
+texto-live|C|830.6|609.0|97.4|36.0|
+texto-live|C|884.0|735.3|44.0|24.0|
+texto-live|C|884.0|803.2|44.0|24.0|
+geral-ok-n|W|0|0|560|680|
+geral-ok-n|T|32.0|66.5|32.3|19.0|Geral
+geral-ok-n|T|20.0|133.0|92.8|20.0|Motor de fala
+geral-ok-n|T|20.0|172.5|112.0|20.0|C:\Enuncy\motor
+geral-ok-n|T|44.0|199.5|311.3|17.0|Conferida hoje às 14:20. Os arquivos são os esperados.
+geral-ok-n|T|34.0|234.2|107.1|19.0|Conferir de novo
+geral-ok-n|T|177.1|234.2|77.2|19.0|Trocar pasta
+geral-ok-n|T|20.0|302.3|82.2|20.0|No dia a dia
+geral-ok-n|T|20.0|341.8|150.2|20.0|Iniciar com o Windows
+geral-ok-n|T|20.0|363.8|340.6|17.0|Abre só o ícone na bandeja. O microfone continua fechado.
+geral-ok-n|T|20.0|409.7|121.6|20.0|Suspender atalhos
+geral-ok-n|T|20.0|431.7|392.7|35.8|Mouse e teclado voltam a funcionar como se o Enuncy não estivesse aberto.
+geral-ok-n|C|20.0|226.3|135.1|36.0|
+geral-ok-n|C|163.1|226.3|105.2|36.0|
+geral-ok-n|C|496.0|350.3|44.0|24.0|
+geral-ok-n|C|496.0|427.5|44.0|24.0|
+texto-modelo-n|W|0|0|560|1081|
+texto-modelo-n|T|32.0|66.5|127.0|19.0|Transcrição e revisão
+texto-modelo-n|T|20.0|133.0|113.2|20.0|Revisão do texto
+texto-modelo-n|T|20.0|159.5|445.3|40.0|Vale para a próxima fala. O texto direto sempre aparece primeiro, e toda mudança pode ser restaurada.
+texto-modelo-n|T|52.0|222.5|42.6|20.0|Direto
+texto-modelo-n|T|52.0|244.0|252.3|17.0|O texto fica como o motor de fala devolveu.
+texto-modelo-n|T|52.0|285.8|88.0|20.0|Regras locais
+texto-modelo-n|T|52.0|307.3|475.1|35.8|Três ajustes pequenos, feitos sem modelo: troca de dia, “houveram” e espaço antes da vírgula.
+texto-modelo-n|T|52.0|368.0|114.1|20.0|Regras e modelo
+texto-modelo-n|T|185.2|370.0|71.2|16.0|Experimental
+texto-modelo-n|T|52.0|389.5|479.2|35.8|O Qwen3-4B também sugere concordância, vírgulas, repetições e correções faladas. Pode errar. Confira os destaques.
+texto-modelo-n|T|20.0|452.2|104.7|20.0|Pasta do revisor
+texto-modelo-n|T|20.0|474.2|100.0|17.0|C:\Enuncy\revisor
+texto-modelo-n|T|44.0|499.1|352.9|17.0|Conferida hoje às 14:21. Carrega quando houver o que revisar.
+texto-modelo-n|T|34.0|533.8|107.1|19.0|Conferir de novo
+texto-modelo-n|T|177.1|533.8|77.2|19.0|Trocar pasta
+texto-modelo-n|T|20.0|589.9|380.9|35.8|Exemplo. Você fala: “na terça, não, na quinta, houveram problemas com o vidro”.
+texto-modelo-n|T|20.0|627.6|276.2|20.0|Na quinta. Houve problemas com o vidro.
+texto-modelo-n|T|20.0|675.6|121.0|20.0|A estrela da janela
+texto-modelo-n|T|20.0|697.6|327.5|17.0|Suspende e religa Regras e modelo, sem abrir os painéis.
+texto-modelo-n|T|450.6|685.9|81.4|19.0|Ver na janela
+texto-modelo-n|T|20.0|756.4|129.9|20.0|Enquanto você fala
+texto-modelo-n|T|20.0|795.9|96.2|20.0|Mostrar prévia
+texto-modelo-n|T|20.0|817.9|268.9|17.0|O texto provisório aparece durante a gravação.
+texto-modelo-n|T|20.0|863.8|179.9|20.0|Exigir pausa para confirmar
+texto-modelo-n|T|20.0|885.8|255.9|17.0|Mouse 5 só confirma com o ditado pausado.
+texto-modelo-n|T|20.0|944.6|106.4|20.0|Modelo em uso
+texto-modelo-n|T|20.0|984.1|159.9|20.0|Whisper Large V3 Turbo
+texto-modelo-n|T|20.0|1006.1|374.0|35.8|Português, na placa de vídeo. É a única combinação aprovada até agora.
+texto-modelo-n|C|8.0|210.5|544.0|63.3|
+texto-modelo-n|C|8.0|273.8|544.0|82.2|
+texto-modelo-n|C|8.0|356.0|544.0|82.2|
+texto-modelo-n|C|20.0|525.9|135.1|36.0|
+texto-modelo-n|C|163.1|525.9|105.2|36.0|
+texto-modelo-n|C|442.6|678.0|97.4|36.0|
+texto-modelo-n|C|496.0|804.4|44.0|24.0|
+texto-modelo-n|C|496.0|872.2|44.0|24.0|

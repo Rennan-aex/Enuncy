@@ -12,6 +12,7 @@
 #include <filesystem>
 #include <functional>
 #include <memory>
+#include <optional>
 
 namespace enuncy {
 struct Scene;
@@ -51,6 +52,13 @@ struct Shell {
     std::filesystem::path profiles{};
     // Frases dos comandos de voz. Só é lido. Vazio ou ausente usa as do programa.
     std::filesystem::path phrases{};
+    // Pasta de settings.json, para a pessoa abrir quando ele não for entendido.
+    std::filesystem::path directory{};
+    // Pastas pedidas por argumento, só para os painéis dizerem quais são.
+    std::filesystem::path engine_given{}, reviewer_given{};
+    // Escolher uma pasta e mostrar uma pasta. Vazios usam as janelas do Windows.
+    std::function<std::optional<std::filesystem::path>(HWND)> pick{};
+    std::function<void(const std::filesystem::path&)> browse{};
     // Só nos testes, para ver ou completar a cena antes de ela aparecer.
     std::function<void(Scene&)> staged{};
 };

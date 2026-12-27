@@ -1,4 +1,5 @@
 // Modo local explícito com a janela real, processos reais, a DLL falsa e a fonte falsa.
+#include "panes.hpp"
 #include "fake_source.hpp"
 #include "host.hpp"
 #include "local.hpp"
@@ -462,6 +463,27 @@ bool edit() {
     return true;
 }
 
+// Outra janela deste processo, que não é do Enuncy, com a própria thread.
+struct Neighbor {
+    HWND window{};
+    std::thread thread;
+    Neighbor() {
+        std::atomic<bool> made = false;
+        thread = std::thread([&] {
+            window = CreateWindowExW(0, L"STATIC", L"vizinha", WS_POPUP, 0, 0, 10, 10, nullptr, nullptr, nullptr, nullptr);
+            made = true;
+            MSG message{};
+            while (GetMessageW(&message, nullptr, 0, 0) > 0) DispatchMessageW(&message);
+            DestroyWindow(window);
+        });
+        while (!made) Sleep(1);
+    }
+    ~Neighbor() {
+        PostThreadMessageW(GetThreadId(thread.native_handle()), WM_QUIT, 0, 0);
+        thread.join();
+    }
+};
+
 HWND menu() {
     PostMessageW(tray, WM_APP + 1, 0, MAKELPARAM(NIN_SELECT, 1));
     HWND menu = nullptr;
@@ -519,7 +541,8 @@ bool drafts() {
     CHECK(scene().drafts.size() == 1 && scene().tools[4] && scene().tools[5] && scene().aim.name.empty());
 
     // O segundo pertence a outra janela. O nome é o do programa, nunca o título.
-    facing = tray.load();
+    const Neighbor neighbor;
+    facing = neighbor.window;
     manage(Command::add, 0);
     CHECK(until([] { return scene().drafts.size() == 2 && scene().draft == 1; }) && scene().text.empty());
     CHECK(until([] { return scene().drafts[1].place == L"local_tests"; }) && scene().drafts[1].title == L"Rascunho vazio");
@@ -541,7 +564,7 @@ bool drafts() {
     manage(Command::open, scene().drafts[1].id);
     CHECK(until([&] { return scene().text == second; }));
 
-    facing = tray.load();
+    facing = neighbor.window;
     for (int i = 0; i < 10; ++i) press(confirm);
     CHECK(until([] { return shows(L"| Repouso |") && scene().rest; }));
     // A janela do rascunho não é de ninguém, então o texto é copiado, e o aviso diz isso.
@@ -591,12 +614,20 @@ bool rules() {
     CHECK(!scene().review && scene().tools[0]);
     press(pause);
     CHECK(paused() && shown(direct) && scene().marks.empty() && !fs::exists(file));
+    // Em Direto, a estrela não liga nada. O modo é escolhido nos painéis, que ela mesma oferece.
+    PostMessageW(tray, WM_APP + 3, static_cast<WPARAM>(Command::rules), scene().generation);
+    CHECK(quiet() && !scene().review && scene().mode == Reviewing::direct && !fs::exists(file));
+    ask(Command::panels);
+    CHECK(until([] { return panes::on(L"Direto"); }) && panes::press(L"Regras locais"));
+    CHECK(until([] { return scene().review; }) && until([&] { return LookFile(file).current().review; }) && shown(direct));
     // Um pedido por vez. Cada um inverte a opção.
     LPARAM current = scene().generation;
     PostMessageW(tray, WM_APP + 3, static_cast<WPARAM>(Command::rules), current - 1);
-    CHECK(quiet() && !scene().review);
+    CHECK(quiet() && scene().review);
     PostMessageW(tray, WM_APP + 3, static_cast<WPARAM>(Command::rules), current);
-    CHECK(until([] { return scene().review; }) && until([&] { return LookFile(file).current().review; }) && shown(direct));
+    CHECK(until([] { return !scene().review; }) && until([&] { return !LookFile(file).current().review; }));
+    PostMessageW(tray, WM_APP + 3, static_cast<WPARAM>(Command::rules), scene().generation);
+    CHECK(until([] { return scene().review; }) && until([&] { return LookFile(file).current().review; }));
     press(cancel);
     CHECK(until([] { return shows(L"| Repouso |"); }));
 
@@ -696,7 +727,19 @@ struct Outside {
         start.lpDesktop = where.data();
         start.dwFlags = STARTF_USESTDHANDLES;
         start.hStdOutput = write;
-        const bool ok = CreateProcessW(nullptr, line.data(), nullptr, nullptr, TRUE, 0, nullptr, nullptr, &start, &info);
+        const bool ok = CreateProcessW(nullptr, line.data(), nullptr, nullptr, TRUE, CREATE_SUSPENDED, nullptr, nullptr, &start, &info);
+        // Se o teste for encerrado no meio, este programa sai junto. Sozinho, ele seguraria a área de trabalho até o computador reiniciar.
+        static const auto job = [] {
+            const auto made = CreateJobObjectW(nullptr, nullptr);
+            JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
+            limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+            SetInformationJobObject(made, JobObjectExtendedLimitInformation, &limits, sizeof(limits));
+            return made;
+        }();
+        if (ok) {
+            AssignProcessToJobObject(job, info.hProcess);
+            ResumeThread(info.hThread);
+        }
         CloseHandle(write);
         char text[32]{};
         DWORD size = 0;

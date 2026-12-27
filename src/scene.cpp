@@ -215,6 +215,9 @@ std::wstring excerpt(const Scene& scene, Range shown) {
     return text;
 }
 
+const wchar_t* mode_name(Reviewing mode) {
+    return mode == Reviewing::direct ? L"Direto" : mode == Reviewing::rules ? L"Regras locais" : L"Regras e modelo";
+}
 const wchar_t* key_name(SendKey key) { return key == SendKey::ctrl_enter ? L"Ctrl + Enter" : key == SendKey::alt_enter ? L"Alt + Enter" : L"Enter"; }
 const std::wstring& place_of(const Aim& aim) { return !aim.site.name.empty() ? aim.site.name : aim.name.empty() ? aim.program : aim.name; }
 const wchar_t* unsendable(const Aim& aim) {
@@ -419,6 +422,7 @@ Scene Composer::compose(Shortcuts& input) {
     for (const auto& h : draft.document.highlights())
         scene.marks.push_back({to_scene(scene.insets, h.range), h.attention, h.id, h.reason, h.original, h.suggestion, h.restored});
     scene.review = input.rules().value_or(false);
+    if (mode) scene.mode = mode();
     scene.tools[0] = input.rules().has_value();
     scene.voice = input.commands().value_or(false);
     scene.tools[6] = input.commands().has_value();

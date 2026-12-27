@@ -136,7 +136,7 @@ Notas com olho ou triângulo somem em 10 s. As outras, em 7 s. Até E9, as prime
 
 ## Painéis, bandeja e aprendizado (F1)
 
-**Aprovado por Rennan em 26/12/2026**, na primeira rodada, sem ajuste no visual. O [protótipo](paineis.html) mostra as 12 páginas, o menu e o ícone da bandeja, os avisos de aprendizado, a estrela com três modos e três sons. Vale a mesma regra de mudança. Abre com dois cliques e sem internet. Nada é guardado, o nível do microfone é simulado, e os nomes, textos e números são inventados. Nenhum painel existe no programa ainda. A programação começa em [F4](../plans/f0.md#f4--janela-dos-painéis-geral-transcrição-e-bandeja).
+**Aprovado por Rennan em 26/12/2026**, na primeira rodada, sem ajuste no visual. O [protótipo](paineis.html) mostra as 12 páginas, o menu e o ícone da bandeja, os avisos de aprendizado, a estrela com três modos e três sons. Vale a mesma regra de mudança. Abre com dois cliques e sem internet. Nada é guardado, o nível do microfone é simulado, e os nomes, textos e números são inventados. No programa já existem as páginas **Geral** e **Transcrição e revisão**, o menu e o ícone, [entregues em F4](../plans/f0.md#resultado-de-f4). As outras páginas ainda são só protótipo.
 
 **Organização escolhida: 1. Lista**, com as páginas à esquerda e o conteúdo à direita. Foi a recomendação aceita. O arquivo guarda também a segunda, **Início com busca**, só como registro. Ela não será programada.
 

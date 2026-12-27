@@ -1,8 +1,11 @@
 #pragma once
 #include "preview.hpp"
+#include <atomic>
+#include <filesystem>
 #include <functional>
 #include <future>
 #include <mutex>
+#include <utility>
 
 namespace enuncy {
 struct Memory {
@@ -47,11 +50,15 @@ struct SpeechSetup {
     struct Review {
         ReviewHelper helper{};
         std::function<bool()> present{};
+        std::function<std::optional<std::filesystem::path>()> folder{};
     } review{};
     // Nome do modelo real mostrado à pessoa. Vazio nos auxiliares fictícios.
     std::wstring model{};
     // Consultada antes de cada abertura da fonte. Vazia quando não há o que conferir.
     std::function<bool()> present{};
+    // A pasta aceita neste instante, no lugar da que está no comando. Vazio quando ela não muda com o programa aberto.
+    // Sem pasta aceita, nenhum auxiliar é criado.
+    std::function<std::optional<std::filesystem::path>()> folder{};
 };
 
 class Idle {
@@ -94,8 +101,17 @@ public:
     bool preview_failed();
     // Interrompe a prévia antes da drenagem. Não espera.
     void settle();
-    // Encerra o auxiliar preparado que ainda não recebeu um trecho. Não espera.
+    // Encerra o auxiliar preparado que ainda não recebeu um trecho. Não espera. O que a pessoa pediu para carregar fica.
     void discard();
+    // Deixa a fala pronta a pedido da pessoa, sem microfone. O próximo prepare aproveita, e maintain libera como o revisor.
+    void load(bool previews);
+    // O que foi pedido com load e nenhuma fala usou ainda. failed só existe até a próxima consulta.
+    enum class Held { none, starting, ready, failed };
+    Held held();
+    // Verdadeiro uma vez se o pedido não coube na memória ou o auxiliar não abriu.
+    bool take_failed() { held(); return std::exchange(failed_, false); }
+    // Algum modelo espera a próxima fala.
+    bool loaded() { return held() != Held::none || resident_; }
     void request() { idle_.request(); }
     bool maintain(Id now, int seconds, bool busy);
 private:
@@ -110,6 +126,18 @@ private:
     Claim claim(const Estimate& need);
     // Sem margem para a fala, dispensa o revisor residente e consulta de novo.
     Claim admit(const Estimate& need);
+    // O comando com a pasta aceita agora. Vazio se não há uma.
+    template<class Command> static std::optional<Command> located(const Command& helper, const std::function<std::optional<std::filesystem::path>()>& folder) {
+        if (!folder) return helper;
+        const auto now = folder();
+        if (!now || helper.arguments.size() < 2) return {};
+        auto next = helper;
+        next.arguments[1] = now->wstring();
+        return next;
+    }
+    // Com a trava.
+    void start(bool previews);
+    void drop();
 
     Memory (*probe_)();
     const SpeechSetup setup_;
@@ -119,11 +147,17 @@ private:
     // Uma revisão em curso retém a trava até terminar.
     std::mutex reviewer_mutex_;
     Reviewer reviewer_;
+    std::wstring reviewer_folder_;
+    std::atomic<bool> resident_ = false;
     // prepare e discard usam a thread do host. run retira o auxiliar na fila de fala.
     std::mutex mutex_;
     std::future<Prepared> prepared_;
     std::shared_ptr<PreviewFeed> feed_;
     std::shared_future<void> closing_;
+    // O auxiliar preparado é o que a pessoa pediu, e nenhuma fala o usou ainda.
+    bool kept_ = false, failed_ = false;
+    std::shared_ptr<std::atomic<Held>> state_;
+    std::wstring prepared_folder_;
     Idle idle_;
     std::future<bool> releasing_;
 };

@@ -539,16 +539,21 @@ bool Profiles::choose(std::wstring_view program, std::wstring_view site, Wish wi
     return lasting_;
 }
 
-Preferences::Preferences(Profile profile) : profile_(std::move(profile)) {
+Preferences::Preferences(Profile profile) : profile_(std::move(profile)) { reload(); }
+
+bool Preferences::reload() {
+    settings_ = {};
+    original_.reset();
+    older_ = writable_ = false;
     if (profile_.directory.empty() ||
-        !read_file(local_file(profile_, Store::settings), original_, settings_limit)) return;
+        !read_file(local_file(profile_, Store::settings), original_, settings_limit)) return false;
     if (original_) {
         auto decoded = decode(*original_);
-        if (!decoded) return;
+        if (!decoded) return false;
         settings_ = decoded->settings;
         older_ = decoded->version < 3;
     }
-    writable_ = true;
+    return writable_ = true;
 }
 
 bool Preferences::save(const Settings& next) {

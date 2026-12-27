@@ -31,6 +31,12 @@ bool Shortcuts::maintain(Id now) {
         busy() || session_.current().phase == Phase::dictating);
 }
 
+bool Shortcuts::load() {
+    if (!loadable() || !resources_.present()) return false;
+    resources_.load(previews_);
+    return true;
+}
+
 void Shortcuts::suspend() {
     if (sleeping_ || !enabled_) return;
     sleeping_ = true;
@@ -167,6 +173,25 @@ void Shortcuts::drop_draft(Id draft) {
     scheduler_.sync(session_, current_audio());
     if (session_.current().phase == Phase::idle) context(false);
     else ++generation_;
+}
+
+bool Shortcuts::open_blank(Id focus) {
+    if (!keep_ || !enabled_ || delivering()) return false;
+    if (session_.current().phase == Phase::dictating) { refusal_ = Refusal::recording; return false; }
+    if (active_ && session_.pristine()) return true;
+    if (drafts().size() >= draft_limit) {
+        refusal_ = Refusal::crowded;
+        open_drafts();
+        return false;
+    }
+    scheduler_.sync(session_, current_audio());
+    dismiss();
+    confirmed_.clear();
+    if (!session_.create(focus)) return false;
+    prune();
+    if (active_) ++generation_;
+    else context(true);
+    return active_;
 }
 
 bool Shortcuts::open_drafts() {

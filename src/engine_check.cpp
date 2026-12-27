@@ -50,7 +50,7 @@ bool local_folder(const std::filesystem::path& folder) {
 }
 
 FolderCheck::FolderCheck(std::filesystem::path folder, std::vector<EngineFile> files, std::string seal)
-    : folder_(std::move(folder)), files_(std::move(files)), accepted_(std::move(seal)),
+    : files_(std::move(files)), folder_(std::move(folder)), accepted_(std::move(seal)),
       state_(folder_.empty() ? FolderState::none : local_folder(folder_) ? FolderState::waiting : FolderState::foreign) {}
 
 std::string FolderCheck::seal() const {
@@ -63,18 +63,55 @@ void FolderCheck::watch(std::function<void()> ended) {
     ended_ = std::move(ended);
 }
 
+std::filesystem::path FolderCheck::folder() const {
+    std::lock_guard lock(mutex_);
+    return folder_;
+}
+
+std::optional<SYSTEMTIME> FolderCheck::when() const {
+    std::lock_guard lock(mutex_);
+    return when_;
+}
+
 void FolderCheck::cancel() {
     std::lock_guard lock(mutex_);
     thread_.request_stop();
+    // A anterior ainda está parando, e a pasta nova desistiu antes de começar.
+    if (running_ && state_ == FolderState::waiting) state_ = FolderState::cancelled;
 }
 
-std::optional<std::string> FolderCheck::stamp() const {
+void FolderCheck::choose(std::filesystem::path folder, std::string seal) {
+    std::lock_guard lock(mutex_);
+    thread_.request_stop();
+    ++turn_;
+    folder_ = std::move(folder.make_preferred());
+    accepted_ = std::move(seal);
+    rejected_.clear();
+    when_.reset();
+    percent_ = 0;
+    flaw_ = FolderFlaw::none;
+    changed_ = false;
+    state_ = folder_.empty() ? FolderState::none : local_folder(folder_) ? FolderState::waiting : FolderState::foreign;
+}
+
+void FolderCheck::again() {
+    std::lock_guard lock(mutex_);
+    if (running_ || state_ == FolderState::none || state_ == FolderState::foreign) return;
+    if (stamp(folder_)) {
+        accepted_.clear();
+        rejected_.clear();
+        when_.reset();
+    }
+    consult();
+}
+
+std::optional<std::string> FolderCheck::stamp(const std::filesystem::path& folder) const {
     Digest digest;
     const auto add = [&](const auto& text) { digest.add(text.data(), static_cast<ULONG>((text.size()) * sizeof(text[0]))); };
-    add(folder_.native());
+    add(folder.native());
     for (const auto& file : files_) {
         WIN32_FILE_ATTRIBUTE_DATA found{};
-        if (!GetFileAttributesExW((folder_ / file.name).c_str(), GetFileExInfoStandard, &found) || (found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) return {};
+        if (!GetFileAttributesExW((folder / file.name).c_str(), GetFileExInfoStandard, &found) || (found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) return {};
         if ((std::uintmax_t{found.nFileSizeHigh} << 32 | found.nFileSizeLow) != file.bytes) return {};
         // Com o hash esperado, um conjunto novo do Enuncy também pede outra conferência.
         add(std::wstring_view(file.name));
@@ -86,39 +123,68 @@ std::optional<std::string> FolderCheck::stamp() const {
     return text;
 }
 
+void FolderCheck::refuse() {
+    const auto found = GetFileAttributesW(folder_.c_str());
+    flaw_ = found == INVALID_FILE_ATTRIBUTES || !(found & FILE_ATTRIBUTE_DIRECTORY) ? FolderFlaw::absent : FolderFlaw::lacking;
+    state_ = FolderState::refused;
+}
+
 bool FolderCheck::ready() {
     std::lock_guard lock(mutex_);
-    if (state_ == FolderState::none || state_ == FolderState::foreign || state_ == FolderState::checking) return false;
-    auto now = stamp();
+    return consult();
+}
+
+std::optional<std::filesystem::path> FolderCheck::accepted() {
+    std::lock_guard lock(mutex_);
+    return consult() ? std::optional(folder_) : std::nullopt;
+}
+
+std::optional<std::filesystem::path> FolderCheck::lasting() const {
+    std::lock_guard lock(mutex_);
+    return !good_.empty() && stamp(good_) == good_stamp_ ? std::optional(good_) : std::nullopt;
+}
+
+bool FolderCheck::consult() {
+    if (state_ == FolderState::none || state_ == FolderState::foreign || running_) return false;
+    auto now = stamp(folder_);
     if (!now) {
-        state_ = FolderState::refused;
+        refuse();
         return false;
     }
     if (*now == accepted_) {
         state_ = FolderState::ready;
+        flaw_ = FolderFlaw::none;
+        changed_ = false;
+        good_ = folder_;
+        good_stamp_ = *now;
         return true;
     }
     // Reprovada, só vale a pena ler tudo de novo se algo mudou.
     if (*now == rejected_) {
         state_ = FolderState::refused;
+        flaw_ = FolderFlaw::other;
         return false;
     }
     percent_ = 0;
+    flaw_ = FolderFlaw::none;
+    changed_ = !accepted_.empty();
     state_ = FolderState::checking;
+    running_ = true;
     try {
         // A anterior já terminou e não usa mais a trava.
-        thread_ = std::jthread([this, stamp = std::move(*now)](const std::stop_token& stop) { check(stop, stamp); });
+        thread_ = std::jthread([this, folder = folder_, stamp = std::move(*now), turn = turn_](const std::stop_token& stop) { check(stop, folder, stamp, turn); });
     } catch (const std::system_error&) {
+        running_ = false;
         state_ = FolderState::cancelled;
     }
     return false;
 }
 
-FolderCheck::Verdict FolderCheck::compare(const std::stop_token& stop) {
+FolderCheck::Verdict FolderCheck::compare(const std::stop_token& stop, const std::filesystem::path& folder) {
     std::vector<File> held;
     std::uintmax_t total = 0, done = 0;
     for (const auto& file : files_) {
-        held.emplace_back(folder_ / file.name);
+        held.emplace_back(folder / file.name);
         if (held.back().handle == INVALID_HANDLE_VALUE) return Verdict::unread;
         total += file.bytes;
     }
@@ -139,24 +205,37 @@ FolderCheck::Verdict FolderCheck::compare(const std::stop_token& stop) {
     return Verdict::same;
 }
 
-void FolderCheck::check(const std::stop_token& stop, const std::string& stamp) {
+void FolderCheck::check(const std::stop_token& stop, const std::filesystem::path& folder, const std::string& stamp, unsigned turn) {
     SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
     auto verdict = Verdict::unread;
     try {
-        verdict = compare(stop);
+        verdict = compare(stop, folder);
     } catch (const std::exception&) {
         // Sem memória para ler, vale como não lido.
     }
     std::function<void()> ended;
     {
         std::lock_guard lock(mutex_);
-        // Um arquivo trocado antes de ser preso não tem mais o resumo do início, e a próxima consulta percebe.
-        if (verdict == Verdict::same) accepted_ = stamp;
-        // Um arquivo só ocupado por outro programa pode ser tentado de novo.
-        rejected_ = verdict == Verdict::other ? stamp : std::string{};
-        if (verdict == Verdict::same) percent_ = 100;
-        state_ = verdict == Verdict::same ? FolderState::ready : verdict == Verdict::stopped ? FolderState::cancelled : FolderState::refused;
+        running_ = false;
         ended = ended_;
+        // O resultado de uma pasta que não é mais a escolhida não vale para a outra.
+        if (turn == turn_) {
+            // Um arquivo trocado antes de ser preso não tem mais o resumo do início, e a próxima consulta percebe.
+            if (verdict == Verdict::same) {
+                accepted_ = stamp;
+                good_ = folder;
+                good_stamp_ = stamp;
+                when_.emplace();
+                GetLocalTime(&*when_);
+                changed_ = false;
+                percent_ = 100;
+            }
+            // Um arquivo só ocupado por outro programa pode ser tentado de novo.
+            rejected_ = verdict == Verdict::other ? stamp : std::string{};
+            if (verdict == Verdict::other && good_ == folder) good_.clear();
+            flaw_ = verdict == Verdict::other ? FolderFlaw::other : verdict == Verdict::unread ? FolderFlaw::lacking : FolderFlaw::none;
+            state_ = verdict == Verdict::same ? FolderState::ready : verdict == Verdict::stopped ? FolderState::cancelled : FolderState::refused;
+        }
     }
     if (ended) ended();
 }
