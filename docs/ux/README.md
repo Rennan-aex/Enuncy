@@ -189,7 +189,7 @@ Os quatro grupos da lista são Geral a Desempenho, Comandos de voz a Destinos, H
 | Geral | Pasta do motor de fala, **Iniciar com o Windows** e **Suspender atalhos** | Primeira abertura: **Falta o motor de fala**. Conferindo, com porcentagem e **Cancelar**. Ausente: **Pasta não encontrada**. Alterada: **Um arquivo mudou desde a última conferência**. Nos três últimos o microfone não abre |
 | Transcrição e revisão | Três modos, exemplo do que cada um muda, pasta do revisor, estrela, prévia, exigir pausa e modelo em uso | **Regras e modelo** leva **Experimental**. Revisor sem pasta: valem as regras locais. Sem memória: o texto direto continua. Em uso. O modelo aparece sem escolha |
 | Áudio e atalhos | Aparelho, teste de nível, quatro teclas, três formas de iniciar e **Restaurar teclas padrão** | Aparelho ausente: **O Enuncy não troca sozinho**, com **Usar o padrão do Windows**. Teste: **Microfone aberto**, até 10 s. Troca: **Aperte a nova tecla**. Conflito, tecla ocupada e tecla perigosa dizem o motivo, e a anterior continua. Toque duplo fica desligado quando a tecla é do mouse |
-| Aparência e sons | Exemplo ao vivo, tema, opacidade de 80% a 100% (de 50% desde [F6](../plans/f0.md#resultado-de-f6)), largura, posição, animações, avisos de sucesso e sons | Larguras de 380, 660 e 900. Cada som tem o desenho da onda, **Ouvir** e uma chave |
+| Aparência e sons | Exemplo ao vivo, tema, opacidade de 80% a 100% (de 50% desde [F6](../plans/f0.md#resultado-de-f6)), largura, posição, animações, avisos de sucesso e sons | Larguras de 380, 660 e 900. Uma chave geral de sons e uma por grupo, com o desenho da onda e um botão para ouvir cada som, desde [F6B](../plans/f0.md#resultado-de-f6b) |
 | Desempenho | Quatro perfis, dos quais o [Desempenho saiu em F6](../plans/f0.md#resultado-de-f6), o que cada perfil define, memória de RAM e vídeo e **Liberar agora** | Mudar um item passa para **Personalizado**. Sem modelo na memória, o botão vira **Carregar modelos** |
 | Comandos de voz | Chave, frases de oito ações, **Restaurar frases padrão** e a explicação de **literalmente** | **A frase está vazia**. **“nova linha” já é de Nova linha**. **Só letras, números e espaços**. Uma ação sem frase não age |
 | Dicionário | Busca, ordem, termos com variantes e uso, edição, regra por programa, pausa e **Limpar tudo** | Vazio: **Nenhum termo ainda**. Busca sem resultado. No limite: **5.000 de 5.000 termos**. Remover mostra **Desfazer**. Pausado fica riscado |
@@ -232,17 +232,30 @@ Os estados são **Pronto**, com ou sem rascunhos, **Gravando**, **Atalhos suspen
 
 **Estrela.** Azul em contorno, regras locais. Azul com uma segunda estrela pequena, regras e modelo. Riscada, suspensa ou em **Direto**. O clique suspende e religa o modo escolhido no painel. Em **Direto** não há o que religar, e a nota **A revisão está em Direto** oferece **Escolher modo**.
 
-### Três primeiros sons
+### Sons
 
-Todos começam desligados. O timbre é de corda dedilhada, feito por cálculo dentro do próprio arquivo.
+Todos começam desligados. O timbre é de corda dedilhada, feito por cálculo dentro do próprio arquivo. Rennan aprovou os três primeiros em F1 e pediu sons no programa inteiro. Em 27/12/2026, em [F6B](../plans/f0.md#resultado-de-f6b), ele ouviu duas versões de cada som novo, escolheu uma e trocou o **pode falar**, que era uma nota só, de 880 Hz.
 
-| Som | Notas | Duração |
-| --- | --- | --- |
-| Pode falar | Uma aguda, 880 Hz | 0,20 s |
-| Texto entregue | Duas que sobem, 659 e 988 Hz | 0,42 s |
-| Precisa de atenção | Três graves que descem, 370, 311 e 247 Hz | 0,68 s |
+| Grupo | Som | Notas | Duração |
+| --- | --- | --- | --- |
+| Ditado | Pode falar | Três agudas e rápidas: 988, 831 e 1.319 Hz | 0,26 s |
+| Ditado | Pausar | Duas abafadas que descem, 440 e 294 Hz | 0,26 s |
+| Ditado | Revisão terminada | Duas leves que descem, 1.319 e 1.047 Hz | 0,46 s |
+| Ditado | Texto entregue | Duas que sobem, 659 e 988 Hz | 0,42 s |
+| Ditado | Desfazer | As de **texto entregue**, ao contrário | 0,42 s |
+| Janela | Abrir a janela | Duas que sobem, 440 e 587 Hz | 0,32 s |
+| Janela | Fechar a janela | As mesmas, descendo | 0,32 s |
+| Janela | Modo pequeno | Duas curtas que descem, 784 e 523 Hz | 0,20 s |
+| Janela | Modo grande | As mesmas, subindo | 0,20 s |
+| Avisos | Precisa de atenção | Três graves que descem, 370, 311 e 247 Hz | 0,68 s |
+| Painéis | Abrir os painéis | Uma abafada, 523 Hz | 0,12 s |
+| Painéis | Fechar os painéis | Uma abafada, 415 Hz | 0,12 s |
+| Painéis | Ligar uma chave | Um toque, 1.047 Hz | 0,12 s |
+| Painéis | Desligar uma chave | Um toque, 698 Hz | 0,12 s |
+| Espera F10 | Palavra aprendida | Duas bem agudas que sobem, 1.319 e 1.760 Hz | 0,24 s |
+| Espera G | Conquista | Três que sobem e um acorde | 1,20 s |
 
-Rennan gostou da ideia e pediu sons no programa inteiro. Eles têm uma etapa própria, a [F6B](../plans/f0.md#f6b--sons-no-programa-inteiro).
+Todos têm o mesmo volume para o ouvido, que ouve menos os graves e os muito curtos. Os dois últimos estão no protótipo e no programa, sem botão e sem nada que os toque.
 
 ## Conferência
 
@@ -286,6 +299,8 @@ A [D4](../plans/d0.md#resultado-de-d4) comparou a janela real com o protótipo n
 - A [D5](../plans/d0.md#resultado-de-d5) testou o teclado e os nomes para leitores de tela por programa. A [D10](../plans/d0.md#resultado-de-d10) conferiu o Narrador e o uso só por teclado com uma pessoa na janela real.
 
 **Painéis de F1.** Conferidos no Edge sem janela em 26/12/2026, com **7.408 verificações e nenhuma falha**, em 18 s: uso, teclado em todas as páginas, captura e recusa de teclas, confirmações, busca, menu, avisos, estrela, nomes para o leitor de tela, encaixe e contraste. Inclui as duas organizações, os dois temas e os tamanhos 1366 × 768 a 100% e 150%, 1920 × 1080 a 100% e 200% e janelas de 700 e 480 de largura. Nenhum erro, nenhuma requisição de rede e nenhum pedido de microfone. Quatro animações filmadas quadro a quadro também passaram. O volume e a duração dos sons foram calculados, não ouvidos pelo roteiro.
+
+**Sons de F6B.** O mesmo roteiro foi repetido em 27/12/2026, com a seção de sons nova, com **7.498 verificações e nenhuma falha**, em 20 s.
 
 | Menor contraste medido | Claro | Escuro |
 | --- | --- | --- |

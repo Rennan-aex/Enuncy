@@ -61,7 +61,7 @@ O [plano de F0](docs/plans/f0.md) define catorze etapas, seis autorizações e d
 - [x] F4 — [Janela dos painéis](docs/plans/f0.md#resultado-de-f4), com Geral, Transcrição e revisão, o menu e o ícone da bandeja. As pastas dos motores e o revisor já têm um lugar no programa
 - [x] F5 — [Áudio e atalhos](docs/plans/f0.md#resultado-de-f5): escolher o microfone, testar o nível, trocar as teclas, segurar para falar e toque duplo, sem gancho de teclado
 - [x] F6 — [Aparência, sons e desempenho](docs/plans/f0.md#resultado-de-f6): opacidade, posição perto do campo ou do mouse, três sons desligados no começo e dois perfis. O perfil Desempenho saiu, porque não ganhou tempo no uso normal
-- [ ] F6B — [Sons no programa inteiro](docs/plans/f0.md#f6b--sons-no-programa-inteiro), a pedido do titular: abrir, fechar, modo pequeno e grande, pausar, revisão terminada, conquista e o que mais couber. Primeiro ouvir e aprovar, depois programar
+- [x] F6B — [Sons no programa inteiro](docs/plans/f0.md#resultado-de-f6b), a pedido do titular: 14 sons em quatro grupos, com uma chave geral, todos ouvidos e aprovados por ele e desligados no começo. Os de palavra aprendida e de conquista estão aprovados e esperam F10 e G
 - [ ] F7 — Comandos de voz, "literalmente" no meio da frase e destinos
 - [ ] F8 — Privacidade, histórico e rascunhos em disco
 - [ ] F9 — Dicionário

@@ -7,6 +7,7 @@
 #include "clips.hpp"
 #include "editor_window.hpp"
 #include "field.hpp"
+#include "guide.hpp"
 #include "opened.hpp"
 #include "panel_window.hpp"
 #include "resources.hpp"
@@ -180,61 +181,6 @@ bool ring(const BYTE* wave) {
     return rehearsal || windows_sound(wave);
 }
 
-// O que a pessoa precisa fazer agora, por cima de tudo e sem tirar o foco de ninguém.
-class Guide {
-public:
-    Guide() {
-        thread_ = std::thread([this] {
-            WNDCLASSW type{};
-            type.lpfnWndProc = [](HWND w, UINT m, WPARAM a, LPARAM b) -> LRESULT {
-                if (m != WM_PAINT) return DefWindowProcW(w, m, a, b);
-                PAINTSTRUCT paint;
-                const auto dc = BeginPaint(w, &paint);
-                RECT r;
-                GetClientRect(w, &r);
-                FillRect(dc, &r, static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH)));
-                InflateRect(&r, -24, -16);
-                static const auto font = CreateFontW(-MulDiv(21, GetDpiForSystem(), 96), 0, 0, 0, FW_SEMIBOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
-                SelectObject(dc, font);
-                SetBkMode(dc, TRANSPARENT);
-                SetTextColor(dc, RGB(255, 255, 255));
-                wchar_t text[1024]{};
-                GetWindowTextW(w, text, 1024);
-                DrawTextW(dc, text, -1, &r, DT_WORDBREAK | DT_NOPREFIX);
-                EndPaint(w, &paint);
-                return 0;
-            };
-            type.hInstance = GetModuleHandleW(nullptr);
-            type.lpszClassName = L"Enuncy.Roteiro.F6";
-            RegisterClassW(&type);
-            // Embaixo, à esquerda, longe de onde a janela do ditado abre.
-            const int dpi = GetDpiForSystem();
-            RECT area{};
-            SystemParametersInfoW(SPI_GETWORKAREA, 0, &area, 0);
-            window_ = CreateWindowExW(WS_EX_TOPMOST | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW, type.lpszClassName, L"", WS_POPUP, area.left + 24, area.bottom - 24 - MulDiv(250, dpi, 96), MulDiv(760, dpi, 96), MulDiv(250, dpi, 96), nullptr, nullptr, type.hInstance, nullptr);
-            ShowWindow(window_, SW_SHOWNOACTIVATE);
-            made_ = true;
-            MSG message{};
-            while (GetMessageW(&message, nullptr, 0, 0) > 0) DispatchMessageW(&message);
-            DestroyWindow(window_);
-        });
-        while (!made_) Sleep(1);
-    }
-    ~Guide() { PostThreadMessageW(GetThreadId(thread_.native_handle()), WM_QUIT, 0, 0); thread_.join(); }
-    void say(const std::wstring& text) {
-        { std::lock_guard lock(guard); order = text; ++orders; }
-        SetWindowTextW(window_, text.c_str());
-        InvalidateRect(window_, nullptr, TRUE);
-        SetWindowPos(window_, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
-        auto line = narrow(text);
-        std::ranges::replace(line, '\n', ' ');
-        std::printf("# %s\n", line.c_str());
-    }
-private:
-    std::thread thread_;
-    HWND window_{};
-    std::atomic<bool> made_ = false;
-};
 constexpr Id patience = 600000;
 template<class Check> bool wait(Check check, Id limit = patience) { return until([&] { return stopped() || check(); }, limit) && !stopped(); }
 // Verdadeiro em F8, falso em F9, nada se a pessoa parou. A tecla precisa subir antes de valer de novo.
@@ -302,28 +248,7 @@ void robot(std::stop_token stop) {
 // ---- partes ----
 
 RECT frame(HWND window) { RECT r{}; GetWindowRect(window, &r); return r; }
-struct Picture { int width = 0, height = 0; std::vector<BYTE> bits; };
-Picture shot(const RECT& r) {
-    Picture made{r.right - r.left, r.bottom - r.top, {}};
-    made.bits.resize(static_cast<std::size_t>(made.width) * made.height * 4);
-    const auto screen = GetDC(nullptr), dc = CreateCompatibleDC(screen);
-    const auto bitmap = CreateCompatibleBitmap(screen, made.width, made.height);
-    const auto old = SelectObject(dc, bitmap);
-    BitBlt(dc, 0, 0, made.width, made.height, screen, r.left, r.top, SRCCOPY | CAPTUREBLT);
-    SelectObject(dc, old);
-    BITMAPINFO layout{};
-    layout.bmiHeader = {sizeof(layout.bmiHeader), made.width, -made.height, 1, 32, BI_RGB, 0, 0, 0, 0, 0};
-    GetDIBits(dc, bitmap, 0, made.height, made.bits.data(), &layout, DIB_RGB_COLORS);
-    DeleteObject(bitmap);
-    DeleteDC(dc);
-    ReleaseDC(nullptr, screen);
-    return made;
-}
 fs::path out;
-void store(const Picture& p, const std::string& name) {
-    std::ofstream file(out / (name + ".bgra"), std::ios::binary);
-    file.write(reinterpret_cast<const char*>(&p.width), 4).write(reinterpret_cast<const char*>(&p.height), 4).write(reinterpret_cast<const char*>(p.bits.data()), static_cast<std::streamsize>(p.bits.size()));
-}
 double light(COLORREF c) {
     const auto one = [](double v) { v /= 255; return v <= .04045 ? v / 12.92 : std::pow((v + .055) / 1.055, 2.4); };
     return .2126 * one(GetRValue(c)) + .7152 * one(GetGValue(c)) + .0722 * one(GetBValue(c));
@@ -360,7 +285,7 @@ bool backdrop(Guide& guide) {
             paint();
             turn(900);
             const auto picture = shot(frame(window.window()));
-            store(picture, "fundo-" + std::to_string(back) + (theme == Theme::light ? "-c-" : "-e-") + std::to_string(percent));
+            store(out, picture, "fundo-" + std::to_string(back) + (theme == Theme::light ? "-c-" : "-e-") + std::to_string(percent));
             // A cor que mais aparece é a do fundo.
             std::map<COLORREF, int> colors;
             for (std::size_t i = 0; i + 3 < picture.bits.size(); i += 4) ++colors[RGB(picture.bits[i + 2], picture.bits[i + 1], picture.bits[i])];
@@ -394,10 +319,10 @@ bool pages(Guide& guide) {
         choose_act(act_now);
         Sleep(700);
         CHECK(page(visuals));
-        store(shot(frame(panes::window())), std::string("pagina-aparencia-") + name);
+        store(out, shot(frame(panes::window())), std::string("pagina-aparencia-") + name);
         CHECK(page(powers));
         Sleep(2500);
-        store(shot(frame(panes::window())), std::string("pagina-desempenho-") + name);
+        store(out, shot(frame(panes::window())), std::string("pagina-desempenho-") + name);
     }
     choose_act(PanelAct::theme_system);
     CHECK(page(visuals));
@@ -562,7 +487,7 @@ bool opens_well(const Stage& stage, IUIAutomation* api, HWND target, POINT mouse
     const RECT f = spot.value_or(RECT{});
     std::printf("sozinho\t%s\t%s\tjanela %ld,%ld,%ld,%ld\tcampo %ld,%ld,%ld,%ld\tmouse %ld,%ld\tdistancia %ld\t%s\t%s\t%s\t%s\t%s\n", name.c_str(), by_mouse ? "mouse" : "campo", at.left, at.top, at.right, at.bottom, f.left, f.top, f.right, f.bottom,
         mouse.x, mouse.y, far_from, inside ? "na tela" : "FORA", right ? "monitor certo" : "OUTRO MONITOR", covers ? "COBRE" : "livre", alone() ? "" : "MEXERAM NO MOUSE", good ? "certo" : "ERRADO");
-    if (!rehearsal) for (std::size_t i = 0; i < stage.sides.size(); ++i) store(shot(stage.sides[i].work), "s-" + name + "-m" + std::to_string(i + 1));
+    if (!rehearsal) for (std::size_t i = 0; i < stage.sides.size(); ++i) store(out, shot(stage.sides[i].work), "s-" + name + "-m" + std::to_string(i + 1));
     CHECK(over() && alone());
     return rehearsal || good;
 }
@@ -672,8 +597,8 @@ bool solo() {
                 CHECK(until([&] { return std::abs(looked().opacity - percent) <= 1; }, 3000) && !stopped());
                 Sleep(500);
                 const auto name = std::string("opaco-") + (theme == Theme::light ? "claro-" : "escuro-") + std::to_string(percent);
-                store(shot(frame(editor)), name);
-                if (percent == 50) store(shot(work), name + "-tela");
+                store(out, shot(frame(editor)), name);
+                if (percent == 50) store(out, shot(work), name + "-tela");
                 std::printf("opacidade\t%s\tguardada %d\n", name.c_str(), looked().opacity);
             }
             CHECK(over() && tuck());
@@ -720,8 +645,8 @@ bool phrases(Guide& guide, const std::vector<std::wstring>& texts, const std::ve
     for (std::size_t i = 0; i < texts.size();) {
         // Metade com o aviso. Quem teve na caixa não tem no fone, e cada frase é lida dos dois jeitos.
         const bool on = (i % 2 == 0) != headset;
-        if (looked().sounds[0] != on) choose_act(PanelAct::sound_ready);
-        CHECK(until([&] { return looked().sounds[0] == on; }));
+        if (looked().sounds != on) choose_act(PanelAct::sounds);
+        CHECK(until([&] { return looked().sounds == on; }));
         if (rehearsal) voice = voices[i];
         guide.say(std::wstring(where) + L", frase " + std::to_wstring(i + 1) + L" de " + std::to_wstring(texts.size()) + L". Aperte Ctrl + Mouse 4, espere aparecer Gravando" + (on ? L" e tocar o som" : L"") +
             L", leia em voz alta e aperte Mouse 4.\n\n" + texts[i] + L"\n\n" + (i ? L"F9: errei ao ler a anterior, repetir.   " : L"") + L"F12: parar tudo.");
@@ -763,7 +688,7 @@ bool phrases(Guide& guide, const std::vector<std::wstring>& texts, const std::ve
 }
 bool run(const std::set<std::wstring>& parts, const std::vector<std::wstring>& texts, const std::vector<std::vector<float>>& voices) {
     const auto wants = [&](const wchar_t* part) { return parts.empty() || parts.contains(part); };
-    Guide guide;
+    Guide guide([](const std::wstring& text) { std::lock_guard lock(guard); order = text; ++orders; });
     const auto finish = [&](bool ok) {
         guide.say(ok ? L"Pronto. O microfone está fechado e os sons terminaram. Obrigado!" : L"O roteiro parou. O microfone está fechado. Vou olhar o que houve e te aviso.");
         Sleep(rehearsal ? 200 : 5000);

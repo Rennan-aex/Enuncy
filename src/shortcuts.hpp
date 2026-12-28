@@ -181,6 +181,9 @@ public:
     bool confirming() const { return confirm_ || delivering() || session_.current().phase == Phase::pending; }
     // Vale até o próximo ditado.
     const std::optional<Conclusion>& conclusion() const { return conclusion_; }
+    // Quantas inserções saíram do destino a pedido, e quantas revisões chegaram ao rascunho à vista.
+    Id undone() const { return undone_; }
+    Id reviewed() const { return reviewed_; }
     // O destino recusou o texto deste ditado.
     std::function<void(Id serial, Barrier)> declined;
     // Tira o aviso da última recusa.
@@ -378,6 +381,7 @@ private:
     std::optional<Order> ordered_;
     bool chosen_ = false, ordered_chosen_ = false;
     std::optional<Conclusion> conclusion_;
+    Id undone_ = 0, reviewed_ = 0;
     std::array<Chord, 4> registered_{};
     // fresh diz que o ditado nasceu desta vez que a tecla foi presa. toggled, que foi a de pausar, e um toque nela só retoma.
     struct Hold { Chord chord; Id since; bool fresh; bool toggled = false; };

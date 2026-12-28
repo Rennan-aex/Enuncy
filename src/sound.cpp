@@ -14,24 +14,41 @@
 
 namespace enuncy {
 namespace {
-struct Tone { double pitch, at, length; };
-struct Tune { double length; std::vector<Tone> tones; };
-// Os sons aprovados em docs/ux/paineis.html.
+// mute abafa a corda, como a mão sobre ela.
+struct Tone { double pitch, at, length, volume = 1, mute = 1; };
+// gain iguala o volume que se ouve. Sem ele, os graves e os muito curtos somem ao lado dos outros.
+struct Tune { CueGroup group; int weight; double length, gain; std::vector<Tone> tones; };
+// Os sons aprovados em docs/ux/paineis.html, na ordem de Cue.
 const Tune& tune(Cue cue) {
     static const std::array<Tune, cue_count> tunes{{
-        {.2, {{880, 0, .16}}},
-        {.42, {{659.3, 0, .2}, {987.8, .12, .28}}},
-        {.68, {{370, 0, .18}, {311.1, .15, .18}, {246.9, .3, .34}}},
+        {CueGroup::dictation, 8, .26, .91, {{987.8, 0, .08, .8}, {830.6, .055, .08, .8}, {1318.5, .11, .15, .95}}},
+        {CueGroup::dictation, 2, .26, 1.78, {{440, 0, .12, 1, 2.2}, {293.7, .07, .13, 1, 3}}},
+        {CueGroup::dictation, 3, .46, 1.51, {{1318.5, 0, .16, .5}, {1046.5, .14, .3, .5}}},
+        {CueGroup::dictation, 6, .42, .79, {{659.3, 0, .2}, {987.8, .12, .28}}},
+        {CueGroup::dictation, 6, .42, .86, {{987.8, 0, .2}, {659.3, .12, .28}}},
+        {CueGroup::window, 1, .32, 1.4, {{440, 0, .12, .6}, {587.3, .05, .26, .75}}},
+        {CueGroup::window, 1, .32, 1.57, {{587.3, 0, .12, .6}, {440, .05, .26, .75}}},
+        {CueGroup::window, 1, .2, 1.84, {{784, 0, .08, .8, 2.4}, {523.3, .075, .1, .9, 2.4}}},
+        {CueGroup::window, 1, .2, 1.78, {{523.3, 0, .08, .9, 2.4}, {784, .075, .1, .8, 2.4}}},
+        {CueGroup::warnings, 7, .68, 1.23, {{370, 0, .18}, {311.1, .15, .18}, {246.9, .3, .34}}},
+        {CueGroup::panels, 0, .12, 3.89, {{523.3, 0, .09, .6, 3}}},
+        {CueGroup::panels, 0, .12, 4.62, {{415.3, 0, .09, .6, 3}}},
+        {CueGroup::panels, 0, .12, 3.31, {{1046.5, 0, .08, .5, 2.4}}},
+        {CueGroup::panels, 0, .12, 3.55, {{698.5, 0, .08, .55, 2.4}}},
+        {CueGroup::warnings, 4, .24, 1.91, {{1318.5, 0, .07, .4}, {1760, .055, .16, .45}}},
+        {CueGroup::warnings, 5, 1.2, 1, {{659.3, 0, .24, .7}, {987.8, .12, .26, .7}, {1318.5, .24, .34, .6}, {659.3, .5, .7, .42}, {830.6, .53, .67, .4}, {987.8, .56, .64, .4}, {1318.5, .59, .61, .36}}},
     }};
     return tunes[static_cast<std::size_t>(cue)];
 }
 constexpr int silence = -1, leaving = -2;
 }
 
+CueGroup group_of(Cue cue) { return tune(cue).group; }
+int weight_of(Cue cue) { return tune(cue).weight; }
 double cue_length(Cue cue) { return tune(cue).length; }
 
 std::vector<float> synthesize(Cue cue, int rate) {
-    const auto& [length, tones] = tune(cue);
+    const auto& [group, weight, length, gain, tones] = tune(cue);
     std::vector<float> made(static_cast<std::size_t>(std::lround(length * rate)));
     for (const auto& tone : tones) {
         const bool low = tone.pitch < 400;
@@ -40,8 +57,8 @@ std::vector<float> synthesize(Cue cue, int rate) {
             const double t = static_cast<double>(j - start) / rate, body = std::min(1., t / .004) * std::exp(-t * 5.5 / tone.length);
             if (body < 1e-4 && t > .01) break;
             double value = 0;
-            for (int k = 1; k < 7; ++k) value += std::sin(2 * 3.14159265358979 * tone.pitch * k * t) * std::exp(-t * k * (low ? 9 : 14)) / std::pow(k, low ? 1.1 : 1.7);
-            made[j] += static_cast<float>(value * body * .1);
+            for (int k = 1; k < 7; ++k) value += std::sin(2 * 3.14159265358979 * tone.pitch * k * t) * std::exp(-t * k * (low ? 9 : 14) * tone.mute) / std::pow(k, low ? 1.1 : 1.7);
+            made[j] += static_cast<float>(value * body * .1 * tone.volume * gain);
         }
     }
     // O fim sai sem estalo.
@@ -79,20 +96,38 @@ bool windows_sound(const BYTE* wave) {
     return PlaySoundW(reinterpret_cast<LPCWSTR>(wave), nullptr, wave ? SND_MEMORY | SND_ASYNC | SND_NODEFAULT : 0) != FALSE;
 }
 
-std::optional<Cue> CueWatch::next(const CueMoment& now) {
-    if (now.run != last_.run) {
+std::optional<Cue> CueWatch::next(const CueMoment& now, const CueFilter& wanted) {
+    // O que já era assim na primeira vez não é um acontecimento.
+    if (!last_) last_ = CueMoment{.compact = now.compact};
+    const auto was = std::exchange(*last_, now);
+    const bool spoke = now.run != was.run;
+    if (spoke) {
         // Um aviso da fala anterior já não diz nada.
         awaited_ = true;
+        speaking_ = false;
         after_.reset();
     }
+    const auto offer = [&](bool happened, Cue cue) {
+        if (happened && wanted(cue) && (!after_ || weight_of(cue) > weight_of(*after_))) after_ = cue;
+    };
     // Abrir um rascunho que já estava com problema não é um acontecimento.
-    const bool here = now.draft == last_.draft || now.run != last_.run;
-    if (here && now.trouble && now.trouble != last_.trouble) after_ = Cue::attention;
-    if (now.ended && now.ended != last_.ended) after_ = now.fine ? Cue::delivered : Cue::attention;
-    last_ = now;
+    const bool here = now.draft == was.draft || spoke;
+    offer(here && now.trouble && now.trouble != was.trouble, Cue::attention);
+    if (now.ended && now.ended != was.ended) offer(true, now.fine ? Cue::delivered : Cue::attention);
+    offer(now.undone != was.undone, Cue::undone);
+    offer(was.active && !now.active, Cue::closed);
+    // Os outros só contam com o microfone fechado. Durante a fala, não esperam a vez.
+    if (!now.open) {
+        offer(speaking_ && now.active && !now.leaving, Cue::paused);
+        offer(now.reviewed != was.reviewed, Cue::reviewed);
+        offer(!was.active && now.active && !now.leaving, Cue::opened);
+        offer(now.compact != was.compact, now.compact ? Cue::smaller : Cue::larger);
+        speaking_ = false;
+    }
     if (awaited_ && now.heard) {
         awaited_ = false;
-        return Cue::ready;
+        speaking_ = now.open;
+        return wanted(Cue::ready) ? std::optional(Cue::ready) : std::nullopt;
     }
     // O som de um resultado nunca entra em uma gravação.
     return now.open ? std::nullopt : std::exchange(after_, std::nullopt);
@@ -105,8 +140,8 @@ struct CuePlayer::Desk {
 };
 
 void CuePlayer::work(std::shared_ptr<Desk> desk, SoundOutput output) {
-    // O Windows lê daqui enquanto toca, então nada muda até o programa sair.
-    const std::array<std::vector<BYTE>, cue_count> waves{cue_wave(Cue::ready), cue_wave(Cue::delivered), cue_wave(Cue::attention)};
+    // Cada um é feito na primeira vez. O Windows lê daqui enquanto toca, então depois disso ele não muda até o programa sair.
+    std::array<std::vector<BYTE>, cue_count> waves;
     for (;;) {
         int next = silence;
         {
@@ -116,7 +151,11 @@ void CuePlayer::work(std::shared_ptr<Desk> desk, SoundOutput output) {
         }
         try {
             // Uma falha não vira aviso. O que importa também está escrito na janela.
-            output(next >= 0 ? waves[static_cast<std::size_t>(next)].data() : nullptr);
+            if (next >= 0) {
+                auto& wave = waves[static_cast<std::size_t>(next)];
+                if (wave.empty()) wave = cue_wave(static_cast<Cue>(next));
+                output(wave.data());
+            } else output(nullptr);
         } catch (...) {}
         if (next == leaving) return;
     }
@@ -130,8 +169,10 @@ void CuePlayer::send(int request) {
     desk_->ready.notify_all();
 }
 
-void CuePlayer::play(Cue cue) {
+void CuePlayer::play(Cue cue, bool asked) {
     if (!output_) return;
+    const auto now = GetTickCount64();
+    if (!asked && now < end_ && weight_of(cue) < weight_of(current_)) return;
     if (!desk_) {
         auto desk = std::make_shared<Desk>();
         try { std::thread(work, desk, output_).detach(); }
@@ -139,11 +180,14 @@ void CuePlayer::play(Cue cue) {
         desk_ = std::move(desk);
     }
     // Meio segundo de folga para o aparelho acordar.
-    until_ = GetTickCount64() + static_cast<ULONGLONG>(cue_length(cue) * 1000) + 500;
+    current_ = cue;
+    end_ = now + static_cast<ULONGLONG>(cue_length(cue) * 1000);
+    until_ = end_ + 500;
     send(static_cast<int>(cue));
 }
 void CuePlayer::hush() {
     if (desk_ && GetTickCount64() < std::exchange(until_, 0)) send(silence);
+    end_ = 0;
 }
 CuePlayer::~CuePlayer() { if (desk_) send(leaving); }
 } // namespace enuncy

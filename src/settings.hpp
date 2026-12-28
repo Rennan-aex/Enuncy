@@ -68,8 +68,9 @@ struct Look {
     bool still = false;
     // Avisos de sucesso. Os de problema aparecem sempre.
     bool notes = true;
-    // Na ordem de Cue.
-    std::array<bool, 3> sounds{};
+    // A chave geral dos sons, e a de cada grupo, na ordem de CueGroup.
+    bool sounds = false;
+    std::array<bool, 4> groups{};
     bool operator==(const Look&) const = default;
 };
 bool valid(const Look& look);

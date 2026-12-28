@@ -864,6 +864,36 @@ bool destination() {
     return true;
 }
 
+// Inserir toca o som da entrega. Desfazer toca o contrário dele, uma vez, e só quando o texto saiu mesmo do destino.
+std::mutex rung_lock;
+std::vector<std::vector<BYTE>> rung;
+bool sound_undo() {
+    const auto rings = [](std::initializer_list<Cue> wanted) {
+        const bool enough = until([&] { std::lock_guard lock(rung_lock); return rung.size() >= wanted.size(); });
+        Sleep(200);
+        std::lock_guard lock(rung_lock);
+        return enough && std::ranges::equal(rung, wanted, [](const auto& wave, Cue cue) { return wave == cue_wave(cue); });
+    };
+    Outside outside;
+    CHECK(outside.window && outside.focus(101));
+    facing = outside.window;
+    CHECK(dictate() && rings({Cue::ready}));
+    press(pause);
+    CHECK(paused() && until([] { return scene().editable && scene().mood == Mood::paused && scene().aim.checked; }) && rings({Cue::ready, Cue::paused}));
+    const auto base = outside.text(101);
+    const auto undo = [] { PostMessageW(tray, WM_APP + 3, static_cast<WPARAM>(Command::withdraw) | static_cast<WPARAM>(scene().closed) << 8, 0); };
+    const auto put = [&](int count) { press(confirm); return until([&] { return confirmations == count; }) && until([] { return scene().note && scene().note->button == L"Desfazer"; }) && outside.text(101) != base; };
+    CHECK(put(1) && rings({Cue::ready, Cue::paused, Cue::delivered}));
+    for (int i = 0; i < 5; ++i) undo();
+    CHECK(until([] { return visible() && scene().editable; }) && outside.text(101) == base && rings({Cue::ready, Cue::paused, Cue::delivered, Cue::undone}));
+    // O texto mudou lá. Nada é desfeito, e nenhum som diz que foi. A atenção está desligada aqui.
+    CHECK(put(2) && rings({Cue::ready, Cue::paused, Cue::delivered, Cue::undone, Cue::delivered}));
+    SendMessageW(GetDlgItem(outside.window, 101), WM_SETTEXT, 0, reinterpret_cast<LPARAM>(L"outra coisa"));
+    undo();
+    CHECK(until([] { return scene().refused; }) && rings({Cue::ready, Cue::paused, Cue::delivered, Cue::undone, Cue::delivered}));
+    return true;
+}
+
 // O balão da escolha, quando aberto.
 HWND selection() {
     struct Search { HWND found = nullptr; } search;
@@ -1404,6 +1434,7 @@ bool drive() {
     if (scenario == "review") return review();
     if (scenario == "isolation") return isolation();
     if (scenario == "destination") return destination();
+    if (scenario == "sound_undo") return sound_undo();
     if (scenario == "profiles") return profiles();
     if (scenario == "profiles_pending") return profiles_pending();
     if (scenario == "profiles_broken") return profiles_broken();
@@ -1442,6 +1473,17 @@ int main(int argc, char** argv) {
     shell.profiles = engine.root / L"profiles.json";
     shell.phrases = engine.root / L"commands.json";
     if (scenario == "profiles_broken") std::ofstream(shell.profiles, std::ios::binary) << R"({"version":1,"programs":{"destination_tests":"send"}})";
+    if (scenario == "sound_undo") {
+        // Só os sons do ditado.
+        std::ofstream(shell.look, std::ios::binary) << R"({"version":1,"theme":"system","compact":false,"width":660,"height":0,"sounds":true,"soundDictation":true})";
+        shell.sound = [](const BYTE* wave) {
+            DWORD size = 0;
+            if (wave) std::memcpy(&size, wave + 4, 4);
+            std::lock_guard lock(rung_lock);
+            if (wave) rung.emplace_back(wave, wave + size + 8);
+            return true;
+        };
+    }
     shell.staged = stage;
     // Na tela, só o teclado e a área de transferência da inserção são de verdade. Copiar a pedido continua de lado.
     if (scenario == "live") shell.hands.copy = copy_aside, shell.hands.paste = paste_aside;

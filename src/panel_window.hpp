@@ -32,8 +32,8 @@ enum class PanelAct : unsigned { none, direct, rules, model, startup, suspend, p
     tap, hold, twice, default_keys, undo_keys,
     // Aparência e sons.
     theme_system, theme_light, theme_dark, narrow_width, usual_width, wide_width, place_fixed, place_field, place_pointer, follow_motion, no_motion, notes,
-    // Ligar cada som e ouvir um exemplo dele, na ordem de Cue.
-    sound_ready, sound_delivered, sound_attention, hear_ready, hear_delivered, hear_attention,
+    // A chave geral dos sons, a de cada grupo, na ordem de CueGroup, e um exemplo de cada som, na ordem de Cue.
+    sounds, sound_dictation, sound_window, sound_warnings, sound_panels, hear, hear_last = hear + offered_cues - 1,
     // Desempenho, com os perfis na ordem de Power.
     power_economy, power_balanced, power_custom, preload, keep_reviewer, load, release };
 
@@ -146,7 +146,7 @@ struct PanelBlock {
     int group = 0;
     // De 50 a 100.
     std::optional<int> percentage{};
-    // O desenho do som, um botão para ouvir e a chave dele, que é act.
+    // O desenho de um som e a chave do grupo, que é act. Os botões ficam embaixo, um para cada som.
     std::optional<Cue> cue{};
     // O que example e memory mostram.
     Look look{};
