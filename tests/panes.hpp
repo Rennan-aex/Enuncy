@@ -35,10 +35,10 @@ inline IUIAutomation* automation() {
     thread_local ComPtr<IUIAutomation> made;
     if (!made && (SUCCEEDED(started) || started == RPC_E_CHANGED_MODE) && SUCCEEDED(CoCreateInstance(CLSID_CUIAutomation8, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&made)))) {
         // Antes de cada ação, a automação tenta pôr o foco na janela. Fora da área em uso isso falha, e só depois de dois segundos.
-        patient(made.Get());
         ComPtr<IUIAutomation2> settings;
         if (SUCCEEDED(made.As(&settings))) settings->put_AutoSetFocus(FALSE);
     }
+    if (made) patient(made.Get());
     return made.Get();
 }
 struct Seen {
@@ -115,7 +115,7 @@ inline bool enabled(std::wstring_view name) { const auto seen = find(name); retu
 // Aciona pelo padrão do controle. Falso se ele não existe ou está desligado.
 inline bool press(std::wstring_view name, HWND at = window()) {
     const auto seen = find(name, at);
-    if (!seen) return false;
+    if (!seen || !automation()) return false;
     ComPtr<IUIAutomationTogglePattern> toggle;
     ComPtr<IUIAutomationSelectionItemPattern> choice;
     ComPtr<IUIAutomationInvokePattern> button;
