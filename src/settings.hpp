@@ -4,11 +4,13 @@
 
 #include <array>
 #include <filesystem>
+#include <functional>
 #include <map>
 #include <optional>
 #include <span>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace enuncy {
 // O que revisa cada fala. rules são as regras locais. model soma o modelo, e só existe por escolha da pessoa.
@@ -100,8 +102,20 @@ public:
     Wish action(std::wstring_view program, std::wstring_view site = {}) const;
     // Com um site, a escolha é só dele. Falso se ela não ficou no arquivo. Mesmo assim ela vale até o programa fechar.
     bool choose(std::wstring_view program, std::wstring_view site, Wish wish);
+    // Volta a inserir. Falso se não ficou no arquivo.
+    bool remove(std::wstring_view program, std::wstring_view site);
     // Falso se o arquivo não pôde ser lido ou gravado na última vez.
     bool lasting() const { return lasting_; }
+    // Falso se o que está no arquivo não se entende.
+    bool readable() const { return readable_; }
+    // Lê o arquivo de novo, depois que a pessoa mexeu nele. O que ainda não foi gravado continua valendo.
+    bool reload();
+    // Tenta gravar outra vez o que o disco recusou.
+    bool save();
+    // Um lugar com ação escolhida.
+    struct Place { std::wstring name; bool site = false; Wish wish; bool operator==(const Place&) const = default; };
+    // Primeiro os programas, depois os sites, em ordem de nome.
+    std::vector<Place> places() const;
 
 private:
     // O Windows não diferencia maiúsculas em nomes de arquivo.
@@ -112,15 +126,42 @@ private:
     };
     static std::optional<List> decode(std::string_view bytes);
     static std::string encode(const List& list);
+    // Muda a lista e o arquivo, que é lido de novo antes. O que a pessoa escreveu nele com o programa aberto continua lá.
+    struct Change { std::wstring name; bool site; std::optional<Wish> wish; };
+    static void put(List& list, const Change& change);
+    bool apply(const Change* change);
 
     std::filesystem::path path_;
     List list_;
-    bool lasting_ = true;
+    // O que o disco recusou, na ordem.
+    std::vector<Change> owed_;
+    bool lasting_ = true, readable_ = true;
 };
 
 // As frases dos comandos de voz. Sem arquivo, valem as do programa. Com ele, só as dele.
 // Vazio se o arquivo não se entende, tem frase vazia ou tem frase repetida. flaw diz o motivo, e nada é adivinhado.
 std::optional<Phrases> read_phrases(const std::filesystem::path& path, Phrases::Flaw& flaw);
+// As mesmas frases, com as mudanças que a pessoa faz nos painéis. Só elas gravam o arquivo, e um que não se entende fica como está.
+class PhraseFile {
+public:
+    explicit PhraseFile(std::filesystem::path path = {});
+    // Vazio se o arquivo não se entende.
+    const std::optional<Phrases>& current() const { return list_; }
+    Phrases::Flaw flaw() const { return flaw_; }
+    // Falso se a última mudança não ficou no arquivo. Ela vale até o programa fechar.
+    bool lasting() const { return lasting_; }
+    bool reload();
+    // edit recebe as frases como estão no arquivo agora, e devolve falso para não mudar nada. Falso se nada mudou.
+    bool change(const std::function<bool(Phrases&)>& edit);
+    // Tenta gravar outra vez o que o disco recusou.
+    bool save() { return change([](Phrases&) { return true; }); }
+
+private:
+    std::filesystem::path path_;
+    std::optional<Phrases> list_;
+    Phrases::Flaw flaw_ = Phrases::Flaw::none;
+    bool lasting_ = true;
+};
 
 struct Profile {
     std::filesystem::path directory;

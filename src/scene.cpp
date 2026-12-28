@@ -221,7 +221,11 @@ std::wstring excerpt(const Scene& scene, Range shown) {
 const wchar_t* mode_name(Reviewing mode) {
     return mode == Reviewing::direct ? L"Direto" : mode == Reviewing::rules ? L"Regras locais" : L"Regras e modelo";
 }
-const wchar_t* key_name(SendKey key) { return key == SendKey::ctrl_enter ? L"Ctrl + Enter" : key == SendKey::alt_enter ? L"Alt + Enter" : L"Enter"; }
+const wchar_t* key_name(SendKey key) {
+    constexpr const wchar_t* names[]{L"Enter", L"Ctrl + Enter", L"Alt + Enter", L"Ctrl + Alt + Enter", L"Shift + Enter", L"Ctrl + Shift + Enter", L"Alt + Shift + Enter", L"Ctrl + Alt + Shift + Enter"};
+    static_assert(std::size(names) == send_key_count);
+    return names[static_cast<unsigned>(key) % send_key_count];
+}
 const std::wstring& place_of(const Aim& aim) { return !aim.site.name.empty() ? aim.site.name : aim.name.empty() ? aim.program : aim.name; }
 const wchar_t* unsendable(const Aim& aim) {
     if (aim.terminal) return L"Este programa não deixa conferir o texto";

@@ -6,29 +6,39 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace enuncy {
 // Os três últimos só valem sozinhos na fala.
 enum class Say { line, paragraph, open, close, item, erase, undo, all };
+constexpr int say_count = 8;
 const wchar_t* say_name(Say say);
 
 // As frases que valem como comando, sem diferença de maiúscula, acento ou espaço repetido.
 class Phrases {
 public:
-    enum class Flaw { none, unreadable, empty, repeated };
+    // reserved é a que começa com a palavra que pede o texto literal.
+    enum class Flaw { none, unreadable, empty, repeated, reserved };
+    // Como a pessoa escreveu.
+    struct Written { std::wstring text; Say say; bool operator==(const Written&) const = default; };
     // Sem nenhuma frase. As do programa vêm de standard.
     Phrases() = default;
     static Phrases standard();
-    // Uma frase tem só letras, números e espaços, e não começa com a palavra que pede o texto literal.
-    Flaw add(std::wstring_view phrase, Say say);
+    // Uma frase tem só letras, números e espaços, e não começa com a palavra que pede o texto literal. at é o lugar dela na lista.
+    Flaw add(std::wstring_view phrase, Say say, std::size_t at = static_cast<std::size_t>(-1));
+    // O lugar em que ela estava. Vazio se não havia.
+    std::optional<std::size_t> remove(std::wstring_view phrase);
+    // De qual comando a frase já é.
+    std::optional<Say> owner(std::wstring_view phrase) const;
     const std::map<std::wstring, Say>& all() const { return list_; }
+    const std::vector<Written>& written() const { return written_; }
     // Uma delas como foi escrita, para ensinar. A de parágrafo, se houver.
-    const std::wstring& example() const { return example_; }
+    std::wstring example() const;
+    bool operator==(const Phrases&) const = default;
 
 private:
     std::map<std::wstring, Say> list_;
-    std::wstring example_;
-    bool taught_ = false;
+    std::vector<Written> written_;
 };
 
 struct Heard {

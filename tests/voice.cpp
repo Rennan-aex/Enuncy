@@ -330,7 +330,7 @@ bool list() {
     auto p = Phrases::standard();
     CHECK(p.all().size() == 8 && p.example() == L"novo parágrafo");
     CHECK(p.add(L"", Say::line) == Flaw::empty && p.add(L" \t ", Say::line) == Flaw::empty && p.add(L"NOVA  Linha", Say::undo) == Flaw::repeated && p.add(L"novo paragrafo", Say::paragraph) == Flaw::repeated);
-    CHECK(p.add(L"linha.", Say::line) == Flaw::unreadable && p.add(L"literalmente", Say::line) == Flaw::unreadable && p.add(L"Literalmente já", Say::line) == Flaw::unreadable && p.all().size() == 8);
+    CHECK(p.add(L"linha.", Say::line) == Flaw::unreadable && p.add(L"literalmente", Say::line) == Flaw::reserved && p.add(L"Literalmente já", Say::line) == Flaw::reserved && p.all().size() == 8);
     // Entre duas que começam igual, vale a mais longa.
     CHECK(p.add(L"nova linha dupla", Say::paragraph) == Flaw::none);
     Talk t;

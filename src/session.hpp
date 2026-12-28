@@ -44,7 +44,10 @@ struct Echo {
 // O que fazer com o texto confirmado. undo tira do destino o que acabou de entrar.
 enum class Act { copy, insert, send, undo };
 // A tecla que envia. Só importa quando a ação é enviar.
-enum class SendKey { enter, ctrl_enter, alt_enter };
+// Enter com Ctrl (1), Alt (2) e Shift (4), em qualquer junção.
+enum class SendKey : unsigned { enter, ctrl_enter, alt_enter, ctrl_alt_enter, shift_enter, ctrl_shift_enter, alt_shift_enter, ctrl_alt_shift_enter };
+constexpr unsigned send_key_count = 8;
+constexpr bool presses(SendKey key, SendKey with) { return (static_cast<unsigned>(key) & static_cast<unsigned>(with)) != 0; }
 struct Wish {
     Act act = Act::insert;
     SendKey key = SendKey::enter;

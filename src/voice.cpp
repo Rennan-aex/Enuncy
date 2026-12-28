@@ -35,6 +35,12 @@ std::vector<Word> split(View text, Range part) {
     }
     return words;
 }
+// Uma frase como ela é comparada.
+std::wstring key_of(View phrase) {
+    std::wstring key;
+    for (const auto& word : split(phrase, {0, phrase.size()})) key += (key.empty() ? L"" : L" ") + word.key;
+    return key;
+}
 // Só espaços entre as duas posições.
 bool joined(View text, std::size_t from, std::size_t to) {
     return from < to && std::all_of(text.begin() + from, text.begin() + to, blank);
@@ -143,16 +149,29 @@ Phrases Phrases::standard() {
     return phrases;
 }
 
-Phrases::Flaw Phrases::add(View phrase, Say say) {
-    std::wstring key;
+Phrases::Flaw Phrases::add(View phrase, Say say, std::size_t at) {
     if (std::ranges::any_of(phrase, [](wchar_t c) { return !blank(c) && !is_word(c); })) return Flaw::unreadable;
-    for (const auto& word : split(phrase, {0, phrase.size()})) key += (key.empty() ? L"" : L" ") + word.key;
+    auto key = key_of(phrase);
     if (key.empty()) return Flaw::empty;
-    if (key == literal || key.starts_with(std::wstring(literal) + L' ')) return Flaw::unreadable;
+    if (key == literal || key.starts_with(std::wstring(literal) + L' ')) return Flaw::reserved;
     if (!list_.emplace(std::move(key), say).second) return Flaw::repeated;
-    if (example_.empty() || (say == Say::paragraph && !taught_)) example_ = phrase;
-    taught_ |= say == Say::paragraph;
+    written_.insert(written_.begin() + static_cast<std::ptrdiff_t>(std::min(at, written_.size())), {std::wstring(phrase), say});
     return Flaw::none;
+}
+std::optional<std::size_t> Phrases::remove(View phrase) {
+    const auto key = key_of(phrase);
+    if (!list_.erase(key)) return {};
+    const auto at = std::ranges::find_if(written_, [&](const Written& one) { return key_of(one.text) == key; }) - written_.begin();
+    written_.erase(written_.begin() + at);
+    return static_cast<std::size_t>(at);
+}
+std::optional<Say> Phrases::owner(View phrase) const {
+    const auto it = list_.find(key_of(phrase));
+    return it == list_.end() ? std::nullopt : std::optional(it->second);
+}
+std::wstring Phrases::example() const {
+    const auto it = std::ranges::find(written_, Say::paragraph, &Written::say);
+    return it != written_.end() ? it->text : written_.empty() ? L"" : written_.front().text;
 }
 
 std::optional<Heard> next_command(View text, Range part, const Phrases& phrases, bool tight) {

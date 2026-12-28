@@ -340,7 +340,10 @@ struct Insertion::Work {
         if (const auto barrier = fit(job); barrier != Barrier::none) return barrier;
         const auto& at = job.at;
         const auto with = job.order.pledge.key;
-        const WORD first = with == SendKey::ctrl_enter ? VK_CONTROL : with == SendKey::alt_enter ? VK_MENU : 0;
+        std::vector<WORD> codes;
+        for (const auto& [part, code] : {std::pair{SendKey::ctrl_enter, VK_CONTROL}, {SendKey::alt_enter, VK_MENU}, {SendKey::shift_enter, VK_SHIFT}})
+            if (presses(with, part)) codes.push_back(static_cast<WORD>(code));
+        codes.push_back(VK_RETURN);
         std::vector<INPUT> keys;
         const auto add = [&](WORD code, DWORD flags) {
             INPUT key{};
@@ -348,10 +351,8 @@ struct Insertion::Work {
             key.ki = {code, static_cast<WORD>(MapVirtualKeyW(code, MAPVK_VK_TO_VSC)), flags, 0, 0};
             keys.push_back(key);
         };
-        if (first) add(first, 0);
-        add(VK_RETURN, 0);
-        add(VK_RETURN, KEYEVENTF_KEYUP);
-        if (first) add(first, KEYEVENTF_KEYUP);
+        for (const auto code : codes) add(code, 0);
+        for (auto code = codes.rbegin(); code != codes.rend(); ++code) add(*code, KEYEVENTF_KEYUP);
         if (pressed() || touched) return Barrier::held;
         if (label && title(at.window) != *label) return Barrier::changed;
         if (hands.front() != at.window || focus_of(at.thread) != focus) return Barrier::changed;
@@ -360,8 +361,11 @@ struct Insertion::Work {
         const auto sent = hands.send(count, keys.data(), sizeof(INPUT));
         if (!sent) return Barrier::unresponsive;
         intact = false;
-        // Uma tecla auxiliar não pode ficar presa.
-        if (sent != count && first) hands.send(1, &keys.back(), sizeof(INPUT));
+        // Nenhuma tecla que desceu pode ficar presa. A que não chegou a descer não precisa subir.
+        if (sent != count) {
+            const auto down = std::min<std::size_t>(sent, codes.size()), up = std::max<std::size_t>(sent, 2 * codes.size() - down);
+            hands.send(static_cast<UINT>(keys.size() - up), keys.data() + up, sizeof(INPUT));
+        }
         // A janela pode ter mudado entre a última conferência e a tecla.
         if (sent != count || hands.front() != at.window) return Barrier::changed;
         return responds(at.window, limits.write) ? Barrier::none : Barrier::unresponsive;
