@@ -597,6 +597,9 @@ foreach(scenario IN ITEMS privacy_sealed privacy_erase_files privacy_expire priv
     add_test(NAME ${scenario} COMMAND privacy_tests ${scenario})
     set_tests_properties(${scenario} PROPERTIES LABELS F8 TIMEOUT 120)
 endforeach()
+set_property(TEST panel_pages APPEND PROPERTY LABELS F8)
+# Mede o tempo de cada resposta, então não divide o computador com outro teste.
+set_tests_properties(history_use PROPERTIES RUN_SERIAL TRUE)
 # Ditados, com erro, acertos e correções pela metade de cada grupo de ajuste.
 function(add_adjust_test scenario group)
     add_test(NAME ${scenario} COMMAND changes_tests adjust "${CMAKE_CURRENT_SOURCE_DIR}/docs/benchmarks/triagem/respostas_${group}.tsv"
@@ -686,7 +689,8 @@ get_directory_property(every_test TESTS)
 set(paced budget capture destination drafts edit editor engine host insertion keys llama local measure panel prefs preview resources resume scene
     targets transport tray whisper window worker look_opacity look_place look_motion sound power_profiles audio_devices audio_missing audio_test detection_helper detection_fault detection_verdict detection_drafts
     detection_capture priority_partial priority_ignore priority_timing rules_session rules_mouse rules_keys rules_option rules_access
-    voice_session voice_lone voice_list voice_window voice_notes voice_tools voice_editor voice_file places)
+    voice_session voice_lone voice_list voice_window voice_notes voice_tools voice_editor voice_file places
+    privacy_default privacy_each privacy_secret privacy_crash privacy_switches privacy_erase privacy_list privacy_foreign privacy_locked history)
 list(JOIN paced "|" paced)
 foreach(test IN LISTS every_test)
     if(test MATCHES "^(${paced})(_|$)" AND NOT test STREQUAL "local_setup")
