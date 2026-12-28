@@ -187,6 +187,10 @@ bool review(const fs::path& recorded) {
     // Sem o dicionário, a mesma revisão entra inteira.
     Talk free({}, true);
     CHECK(free.hear(L"O Kauê saiu.") && !free.s.complete(*free.s.current().task, "x", {{{2, 6}, L"Cauã", L"Nome"}}) && free.text() == L"O Cauã saiu.");
+    // As regras locais também não mexem em um termo.
+    Talk rule(made({{L"Houveram", {L"ouveram"}}}), false, true), plain({}, false, true);
+    CHECK(rule.hear(L"Houveram erros.") && rule.text() == L"Houveram erros." && rule.marks().empty() && plain.hear(L"Houveram erros.") && plain.text() == L"Houve erros.");
+    CHECK(rule.hear(L"Ouveram problemas.") && rule.text() == L"Houveram erros. Houveram problemas." && rule.marks().size() == 1);
     // Com as frases gravadas do filtro, um dicionário vazio não muda um byte, e um cheio só descarta.
     std::ifstream file(recorded, std::ios::binary);
     CHECK(file);
@@ -331,6 +335,11 @@ bool file() {
     CHECK(w.put({}, {std::wstring(64, L'a')}) == Flaw::none && w.put({}, {std::wstring(65, L'b')}) == Flaw::longer && w.put({}, {L"Lia", {std::wstring(65, L'b')}}) == Flaw::longer);
     CHECK(w.put({}, {L""}) == Flaw::empty && w.put({}, {L" , "}) == Flaw::empty && w.put({}, {L"Lia", {L"."}}) == Flaw::empty && w.put({}, {L"L\"ia"}) == Flaw::marks && w.put({}, {L"L\nia"}) == Flaw::marks);
     CHECK(w.put({}, {L"BIA"}) == Flaw::known && w.put({}, {L"Lia", {L"lia"}}) == Flaw::repeated && w.put({}, {L"Lia", {L"Lya", L"LYA"}}) == Flaw::repeated && w.list().size() == 2);
+    // Um arquivo com um termo a mais não é lido pela metade.
+    std::string beyond = R"({"version":1,"terms":[)";
+    for (std::size_t i = 0; i <= term_limit; ++i) beyond += (i ? ",{\"term\":\"T " : "{\"term\":\"T ") + std::to_string(i) + "\"}";
+    beyond += "]}";
+    CHECK(!decode_words(beyond));
     // Um arquivo no limite é lido e gravado inteiro.
     many.pop_back();
     for (std::size_t i = 0; i < many.size(); ++i) for (int j = 0; j < 10; ++j) many[i].heard.push_back(std::wstring(50, L'ã') + std::to_wstring(i * 10 + j));
