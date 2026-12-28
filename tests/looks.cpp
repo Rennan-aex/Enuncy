@@ -23,7 +23,7 @@ std::string with(std::map<std::string, std::string> changed = {}) {
     changed.try_emplace("engine", json(folder->root / L"motor"));
     return third(changed);
 }
-Settings kept() { return Preferences(folder->profile).current(); }
+Settings kept() { return on_disk(); }
 Look looked() { return LookFile(folder->file(Store::look)).current(); }
 bool ready() { return until([] { return shows(L"| Turbo |"); }) && resting() && until([] { return !kept().engine.seal.empty(); }); }
 

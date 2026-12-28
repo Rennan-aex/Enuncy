@@ -442,4 +442,12 @@ inline bool silent() {
 }
 // O pedido da janela, só para a cena à vista.
 inline void ask(Command command) { PostMessageW(tray, WM_APP + 3, static_cast<WPARAM>(command), scene().generation); }
-inline bool stored(const Settings& expected) { return until([&] { return Preferences(folder->profile).current() == expected; }); }
+// O que está em settings.json. No meio de uma gravação a leitura pode falhar, e aí viria o padrão, que nunca esteve lá.
+inline Settings on_disk() {
+    for (int tries = 0;; ++tries) {
+        const Preferences now(folder->profile);
+        if (now.writable() || tries == 50) return now.current();
+        Sleep(5);
+    }
+}
+inline bool stored(const Settings& expected) { return until([&] { return on_disk() == expected; }); }

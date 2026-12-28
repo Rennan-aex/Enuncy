@@ -32,11 +32,11 @@ bool upgrade() {
         auto next = expected;
         next.require_pause = !next.require_pause;
         CHECK(store.save(next) && read_bytes(copy) == old && read_bytes(file).starts_with(R"({"version":3,)"));
-        CHECK(Preferences(folder->profile).current() == next);
+        CHECK(on_disk() == next);
         // Da segunda em diante, a cópia fica como está.
         next.idle_seconds = -1;
         next.power = Power::custom;
-        CHECK(store.save(next) && read_bytes(copy) == old && Preferences(folder->profile).current() == next && folder->names().size() == 2);
+        CHECK(store.save(next) && read_bytes(copy) == old && on_disk() == next && folder->names().size() == 2);
     }
     // A cópia de uma mudança anterior dá lugar à nova.
     write_bytes(file, first_version);
@@ -55,7 +55,7 @@ bool upgrade() {
     whole.keep_reviewer = false;
     whole.engine = {LR"(D:\Motores de fala\ação)", std::string(64, 'a')};
     whole.reviewer = {L"E:/revisor", {}};
-    CHECK(Preferences(folder->profile).save(whole) && Preferences(folder->profile).current() == whole);
+    CHECK(Preferences(folder->profile).save(whole) && on_disk() == whole);
     CHECK(read_bytes(file).find(R"("engine":"D:\\Motores de fala\\)") != std::string::npos && read_bytes(copy) == second_version);
     return true;
 }
@@ -65,7 +65,7 @@ bool foreign() {
     const auto file = folder->file(Store::settings);
     const auto good = third();
     write_bytes(file, good);
-    CHECK(Preferences(folder->profile).writable() && Preferences(folder->profile).current() == Settings{});
+    CHECK(Preferences(folder->profile).writable() && on_disk() == Settings{});
     const auto with = [](const char* name, const char* value) { return third({{name, value}}); };
     const std::vector<std::string> bad{"", "{}", good.substr(0, good.size() / 2), good.substr(0, good.size() - 2), good + "!", with("version", "4"), with("version", "2"), with("version", "\"3\""),
         std::string(good).insert(1, R"("extra":0,)"), std::string(good).insert(1, R"("version":3,)"), with("start", "\"Mouse4\""), with("start", "\"A\""), with("idleSeconds", "-2"), with("suspended", "0"),
@@ -112,13 +112,13 @@ bool local() {
     write_bytes(file, third({{"start", "\"F9\""}, {"pause", "\"F10\""}, {"confirm", "\"F11\""}, {"cancel", "\"F12\""}, {"idleSeconds", "1"}, {"microphone", "\"microfone {1}\""}, {"power", "\"custom\""},
         {"review", "\"model\""}, {"engine", json(folder->root / L"motor")}, {"reviewer", json(folder->root / L"revisor")}}));
     write_bytes(folder->file(Store::look), R"({"version":1,"theme":"dark","compact":false,"width":660,"height":0,"review":true})");
-    auto expected = Preferences(folder->profile).current();
+    auto expected = on_disk();
     CHECK(expected.idle_seconds == 1 && expected.shortcuts[0] == "F9");
     passing = crawl;
     {
         Opened app;
         CHECK(resting() && holds(1, VK_F9) && microphones == std::vector<std::string>{"microfone {1}"});
-        CHECK(until([] { return shows(L"| Turbo |"); }) && until([] { return !Preferences(folder->profile).current().reviewer.seal.empty(); }));
+        CHECK(until([] { return shows(L"| Turbo |"); }) && until([] { return !on_disk().reviewer.seal.empty(); }));
         // A janela diz os atalhos em uso.
         CHECK(dictate() && holds(2, VK_F10) && holds(3, VK_F11) && holds(4, VK_F12) && (scene().keys == std::array{L"F10"s, L"F11"s, L"F12"s}));
         press(pause);
@@ -134,9 +134,9 @@ bool local() {
     }
     expected.require_pause = expected.suspended = true;
     expected.preview = false;
-    expected.engine.seal = Preferences(folder->profile).current().engine.seal;
-    expected.reviewer.seal = Preferences(folder->profile).current().reviewer.seal;
-    CHECK(Preferences(folder->profile).current() == expected && expected.engine.seal.size() == 64 && folder->names().size() == 2);
+    expected.engine.seal = on_disk().engine.seal;
+    expected.reviewer.seal = on_disk().reviewer.seal;
+    CHECK(on_disk() == expected && expected.engine.seal.size() == 64 && folder->names().size() == 2);
     {
         Opened app;
         CHECK(until([] { return shows(L"Atalhos suspensos"); }));
@@ -156,7 +156,7 @@ bool local() {
     }
     expected.require_pause = expected.suspended = false;
     expected.preview = true;
-    CHECK(Preferences(folder->profile).current() == expected);
+    CHECK(on_disk() == expected);
     Opened app;
     CHECK(resting() && panel(speaking) && panes::on(glimpse) && !panes::on(pausing) && app.close());
     return true;
@@ -213,7 +213,7 @@ bool crash() {
             next.idle_seconds = 7;
             next.power = Power::custom;
             next.startup = true;
-            CHECK(after.save(next) && Preferences(folder->profile).current() == next && folder->registered().starts_with(L"\""));
+            CHECK(after.save(next) && on_disk() == next && folder->registered().starts_with(L"\""));
         }
         std::printf("%d passos\n", step);
         // Os dois lados da troca foram vistos.
@@ -221,7 +221,7 @@ bool crash() {
     }
     // A sobra de um processo que caiu com o mesmo número dá lugar à gravação nova.
     write_bytes(folder->profile.directory / (L"settings.json." + std::to_wstring(GetCurrentProcessId()) + L".tmp"), "metade");
-    CHECK(Preferences(folder->profile).save({}) && Preferences(folder->profile).current() == Settings{});
+    CHECK(Preferences(folder->profile).save({}) && on_disk() == Settings{});
     // Outro programa lendo o arquivo na hora da troca só atrasa a gravação. Se não solta, vale o arquivo antigo.
     for (const DWORD busy_ms : {200, 3000}) {
         static DWORD wait_ms;
@@ -240,7 +240,7 @@ bool crash() {
         const bool kept = store.save(next);
         passing = nullptr;
         reader.join();
-        CHECK(kept == (busy_ms == 200) && (kept ? Preferences(folder->profile).current() == next : read_bytes(file) == before) && folder->names().size() == 1);
+        CHECK(kept == (busy_ms == 200) && (kept ? on_disk() == next : read_bytes(file) == before) && folder->names().size() == 1);
     }
     for (const auto* name : {L"settings.json", L"settings.v2.json", L"editor.json", L"profiles.json", L"commands.json", L"editor.json.12.tmp", L"settings.12.tmp"}) CHECK(recognize(name));
     for (const auto* name : {L"", L"settings", L"settings.json.bak", L"settings.json..tmp", L"settings.json.x.tmp", L"settings..tmp", L"meusettings.json", L"notas.txt"}) CHECK(!recognize(name));
@@ -279,7 +279,7 @@ bool open() {
         CHECK(app.close());
     }
     // A conferência aceita fica guardada, e a próxima abertura já começa pronta.
-    CHECK(Preferences(folder->profile).current().engine.seal.size() == 64);
+    CHECK(on_disk().engine.seal.size() == 64);
     const auto kept = read_bytes(file);
     {
         Opened app;
@@ -409,9 +409,9 @@ bool review() {
         // O próximo auxiliar de fala abre logo depois da frase. Ele precisa estar contado antes da conferência de que nada abre.
         CHECK(until([] { return created(speech_exe) == 2; }));
         ask(Command::rules);
-        CHECK(silent() && !scene().review && Preferences(folder->profile).current().review == Reviewing::direct && !fs::exists(star));
+        CHECK(silent() && !scene().review && on_disk().review == Reviewing::direct && !fs::exists(star));
         CHECK(panel(speaking) && panes::press(L"Regras locais"));
-        CHECK(until([] { return scene().review; }) && until([&] { return Preferences(folder->profile).current().review == Reviewing::rules && LookFile(star).current().review; }));
+        CHECK(until([] { return scene().review; }) && until([&] { return on_disk().review == Reviewing::rules && LookFile(star).current().review; }));
         press(cancel);
         CHECK(resting() && dictate());
         press(pause);
@@ -424,7 +424,7 @@ bool review() {
         CHECK(ready() && dictate());
         press(pause);
         CHECK(paused() && text(ruled) && scene().review && !created(review_exe) && app.close());
-        CHECK(Preferences(folder->profile).current().review == Reviewing::rules);
+        CHECK(on_disk().review == Reviewing::rules);
     }
     // Com o modelo escolhido, a estrela suspende e religa.
     write_bytes(file, with("\"model\""));
@@ -435,12 +435,12 @@ bool review() {
     press(pause);
     CHECK(paused() && text(said) && !created(review_exe));
     ask(Command::rules);
-    CHECK(until([] { return scene().review; }) && until([] { return Preferences(folder->profile).current().reviewer.seal.size() == 64; }));
+    CHECK(until([] { return scene().review; }) && until([] { return on_disk().reviewer.seal.size() == 64; }));
     press(cancel);
     CHECK(resting() && dictate());
     press(pause);
     CHECK(paused() && until([] { return created(review_exe) == 1; }) && text(ruled) && until([] { return scene().mood == Mood::paused; }) && !exited());
-    CHECK(Preferences(folder->profile).current().review == Reviewing::model);
+    CHECK(on_disk().review == Reviewing::model);
     press(cancel);
     CHECK(resting());
     // Desligar: o auxiliar parado sai logo, mesmo com o tempo ocioso em nunca. A escolha continua guardada.
@@ -450,7 +450,7 @@ bool review() {
     press(pause);
     CHECK(paused() && text(said) && scene().marks.empty() && until(exited) && created(review_exe) == 1);
     press(cancel);
-    CHECK(resting() && Preferences(folder->profile).current().review == Reviewing::model);
+    CHECK(resting() && on_disk().review == Reviewing::model);
     // Desligar no meio de uma revisão: ela para, o texto direto fica, e nada chega depois.
     SetEnvironmentVariableW(L"ENUNCY_LLAMA", L"slow_load");
     CHECK(dictate());
@@ -507,7 +507,7 @@ bool arguments() {
     // As pastas guardadas não servem, e as pedidas servem. O revisor pedido trabalha mesmo com a estrela desligada.
     const auto file = folder->file(Store::settings);
     write_bytes(file, third({{"engine", "\"C:/guardada\""}, {"reviewer", "\"C:/guardado\""}}));
-    const auto before = Preferences(folder->profile).current();
+    const auto before = on_disk();
     SetEnvironmentVariableW(L"ENUNCY_FAKE", L"rules");
     {
         Opened app({Kind::local, folder->root / L"motor", folder->root / L"revisor"});
@@ -520,13 +520,13 @@ bool arguments() {
         CHECK(resting());
         CHECK(panel(speaking));
         CHECK(flip(glimpse));
-        CHECK(until([] { return !Preferences(folder->profile).current().preview; }));
+        CHECK(until([] { return !on_disk().preview; }));
         CHECK(app.close());
     }
     auto expected = before;
     expected.preview = false;
     expected.power = Power::custom;
-    CHECK(Preferences(folder->profile).current() == expected);
+    CHECK(on_disk() == expected);
     // Só o motor pedido: o revisor segue o modo guardado.
     {
         Opened app({Kind::local, folder->root / L"motor"});
@@ -534,7 +534,7 @@ bool arguments() {
         press(pause);
         CHECK(paused() && created(review_exe) == 1 && app.close());
     }
-    CHECK(Preferences(folder->profile).current() == expected);
+    CHECK(on_disk() == expected);
     // Sem o argumento, volta a valer a pasta guardada.
     Opened app;
     CHECK(until([] { return announced() == 1; }) && balloon().title == L"Motor de fala recusado" && app.close());
@@ -553,11 +553,11 @@ bool starting() {
             CHECK(resting() && panel(L"Geral") && panes::enabled(starting_up) && !panes::on(starting_up) && folder->registered().empty());
             CHECK(flip(starting_up) && until([&] { return folder->registered() == command; }) && panes::on(starting_up) && app.close());
         }
-        CHECK(Preferences(folder->profile).current().startup);
+        CHECK(on_disk().startup);
         Opened app(request);
         CHECK(resting() && panel(L"Geral") && panes::on(starting_up));
         CHECK(flip(starting_up) && until([] { return folder->registered().empty(); }) && app.close());
-        CHECK(!Preferences(folder->profile).current().startup);
+        CHECK(!on_disk().startup);
     }
     // Um registro que não é deste programa não é trocado, e o painel volta a dizer a verdade.
     const auto other = L"\"C:\\Outro\\enuncy.exe\" --x"s;
@@ -567,9 +567,9 @@ bool starting() {
         CHECK(resting() && panel(L"Geral") && panes::press(starting_up) && until([] { return panes::says(unsaved) && !panes::on(starting_up); }));
         CHECK(folder->registered() == other && look_at_menu().has(unsaved));
         // As outras preferências continuam sendo gravadas.
-        CHECK(panel(speaking) && flip(pausing) && until([] { return Preferences(folder->profile).current().require_pause; }) && until([] { return !panes::says(unsaved); }) && !look_at_menu().has(unsaved) && app.close());
+        CHECK(panel(speaking) && flip(pausing) && until([] { return on_disk().require_pause; }) && until([] { return !panes::says(unsaved); }) && !look_at_menu().has(unsaved) && app.close());
     }
-    CHECK(folder->registered() == other && !Preferences(folder->profile).current().startup);
+    CHECK(folder->registered() == other && !on_disk().startup);
     // Um modo de teste não registra nada.
     Opened app({Kind::shortcuts});
     CHECK(look_at_menu().grayed(startup) && app.close());
