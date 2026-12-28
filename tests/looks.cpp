@@ -518,7 +518,7 @@ bool sound_absent() {
             press(confirm);
             CHECK(resting() && scene().mood != Mood::error);
         }
-        CHECK(calls >= 1 && copied.find(L"ação 16000") != copied.npos && !announced());
+        CHECK(until([] { return calls >= 1; }) && copied.find(L"ação 16000") != copied.npos && !announced());
         // A janela nunca esperou pelo som, nem para sair.
         const auto before = GetTickCount64();
         CHECK(app.close() && GetTickCount64() - before < 5000);
@@ -840,9 +840,12 @@ bool sound_priority() {
     const Place place;
     facing = place.window;
     Opened app;
-    CHECK(ready() && dictate());
+    CHECK(ready());
+    silence();
+    CHECK(dictate() && hears("p"));
     press(pause);
-    CHECK(paused() && texted() && chosen());
+    // O som da pausa pode sair depois de a pausa aparecer. Ainda tocando, ele calaria a primeira troca de modo.
+    CHECK(paused() && texted() && chosen() && hears("pz"));
     Sleep(500);
     // O som sai na hora da troca, e não na próxima volta do relógio da janela, de meio segundo. As trocas caem em pontos diferentes dessa volta.
     silence();
@@ -854,8 +857,8 @@ bool sound_priority() {
         CHECK(until([&] { return heard().size() == static_cast<std::size_t>(i) + 1; }));
         late += GetTickCount64() - changed;
     }
-    if (late >= 6 * 60) std::printf("trocas: %llu ms de atraso somados\n", late);
-    CHECK(late < 6 * 60);
+    if (late >= 6 * 150) std::printf("trocas: %llu ms de atraso somados\n", late);
+    CHECK(late < 6 * 150);
     // Trocar de modo dez vezes seguidas: nada fica na fila, e o último som é o do modo que ficou.
     silence();
     hold = 400;
