@@ -37,10 +37,14 @@ constexpr UINT released = WM_APP + 8;
 constexpr UINT chorded = WM_APP + 9;
 // Chegou a lista de microfones.
 constexpr UINT listed = WM_APP + 10;
+// Chegou a memória do computador.
+constexpr UINT weighed = WM_APP + 11;
 // O andamento da conferência nos painéis, e a folga devolvida depois de fechar.
 constexpr UINT_PTR progress_timer = 2, spare_timer = 3;
 // O desenho do teste de nível, e a conferência dos microfones com a página aberta.
 constexpr UINT_PTR level_timer = 4, list_timer = 5;
+// A memória do computador, só com Desempenho à vista.
+constexpr UINT_PTR burden_timer = 6;
 // Só para perguntar ao Windows se outro programa já usa uma combinação.
 constexpr int probe_id = 9;
 // Tempo para a pessoa ver que vai enviar antes de a confirmação valer como envio.
@@ -194,6 +198,13 @@ struct Lister {
     Microphones found;
 };
 
+// A mesma ideia para a memória do computador.
+struct Scale {
+    std::mutex mutex;
+    bool busy = false;
+    Burden found;
+};
+
 struct Host {
     Shell shell;
     UINT taskbar;
@@ -244,6 +255,12 @@ struct Host {
     std::shared_ptr<Lister> lister = std::make_shared<Lister>();
     std::optional<Microphones> heard{};
     LevelTest meter{shell.testing};
+    std::shared_ptr<Scale> scale = std::make_shared<Scale>();
+    Burden burden{};
+    CuePlayer speaker{shell.sound};
+    CueWatch watch{};
+    // Falta carregar a fala que o perfil pede ao abrir o programa.
+    bool warming = false;
     CaptureError trouble = CaptureError::none;
     bool testing = false;
     // Qual tecla a pessoa está trocando, e por que a última não serviu.
@@ -412,7 +429,6 @@ struct Host {
         facts.loadable = input.loadable();
         facts.review = reviewing();
         facts.key = spaced(input.key(Action::start));
-        facts.theme = editor ? editor->look().theme : Theme::system;
         facts.failed = failed || unkept || unlisted;
         facts.unread = unread;
         return facts;
@@ -559,7 +575,10 @@ struct Host {
     void execute(Action action, Id focused, bool key = false) {
         const auto dictating = [&] { return input.draft().phase == Phase::dictating; };
         // Só uma fonte aberta por vez. O teste de nível dá lugar ao ditado.
-        if (action == Action::start || action == Action::pause) hush();
+        if (action == Action::start || action == Action::pause) {
+            hush();
+            speaker.hush();
+        }
         // Um rascunho ainda vazio vale para o campo em que a pessoa começar a falar.
         const bool blank = !dictating() && (action == Action::start || input.pristine());
         // A confirmação pode criar o pedido na mesma hora.
@@ -582,6 +601,7 @@ struct Host {
         const auto facts = audio_facts();
         if (testing || facts.missing() || input.situation().active || input.busy() || !shell.source) return;
         trouble = CaptureError::none;
+        speaker.hush();
         testing = true;
         meter.start(line->get());
         SetTimer(icon.hWnd, level_timer, 30, nullptr);
@@ -688,6 +708,29 @@ struct Host {
         if (up || !shell.reachable()) input.let_go(GetTickCount64());
     }
 
+    // Um microfone está ou pode estar aberto. Nenhum som toca, para não entrar na gravação.
+    bool open_microphone() const { return testing || (input.capture() && input.capture()->engaged()); }
+    void sound(Cue cue) { if (shell.sound) speaker.play(cue); }
+    // Os três sons saem do que a janela mostra, um por acontecimento, e só se a pessoa ligou.
+    void cues() {
+        const auto* capture = input.capture();
+        if (!editor || !capture) return;
+        const auto now = input.situation();
+        const auto& view = capture->view();
+        CueMoment moment{.run = capture->runs(), .heard = view.state == CaptureState::recording && view.latency.has_value(), .open = open_microphone(), .draft = input.draft().serial};
+        if (const auto& done = input.conclusion()) {
+            moment.ended = done->closed;
+            moment.fine = outcome_note(*done, aim(done->serial), {}).fine;
+        }
+        if (now.active) moment.trouble = static_cast<std::uint64_t>(now.capture) | static_cast<std::uint64_t>(now.failure) << 8 | static_cast<std::uint64_t>(now.refused) << 16 |
+            static_cast<std::uint64_t>(now.unsure) << 24 | static_cast<std::uint64_t>(now.silent) << 25;
+        if (const auto cue = watch.next(moment); cue && editor->look().sounds[static_cast<std::size_t>(*cue)]) sound(*cue);
+    }
+    // O modelo da primeira fala, se o perfil pede. Sem memória ou sem motor conferido, a fala carrega como sempre.
+    void warm() {
+        if (warming && local() && !sleeping && (!shell.engine || shell.engine->state() == FolderState::ready) && input.warm()) warming = false;
+    }
+
     void update_worker() {
         if (rebinding && !input.situation().active && !input.delivering()) {
             rebinding = false;
@@ -696,6 +739,7 @@ struct Host {
         }
         // Vale para o próximo ditado, não para o que está aberto.
         if (!input.situation().active) input.require_pause(settings.require_pause);
+        warm();
         const bool monitor = input.maintain(GetTickCount64());
         if (input.take_load_failure()) balloon(L"Não deu para carregar os modelos", L"Pode faltar memória na placa de vídeo. O próximo ditado tenta de novo.");
         if (const auto waived = input.situation().waived; waived == Failure::memory || waived == Failure::resources) cramped = true;
@@ -709,6 +753,7 @@ struct Host {
         else if (!SetTimer(icon.hWnd, 1, soon ? 20 : 500, nullptr)) close(1);
         if (!display() && shell.source) input.interrupt(CaptureError::indicator);
         if (muted && editor && input.situation().active && IsWindowVisible(editor->window())) editor->tell(std::exchange(muted, nullptr));
+        cues();
         badging();
         push();
     }
@@ -724,7 +769,7 @@ struct Host {
 
     // ---------- painéis ----------
 
-    PanelFacts panel_facts() const {
+    PanelFacts panel_facts() {
         PanelFacts facts;
         facts.startup = settings.startup;
         facts.suspended = settings.suspended;
@@ -741,6 +786,8 @@ struct Host {
         facts.failed = failed || unkept;
         facts.dictating = input.situation().active;
         facts.audio = audio_facts();
+        facts.look = {!look.writable(), editor->look(), open_microphone()};
+        facts.power = {settings.power, settings.preload, settings.keep_reviewer, settings.idle_seconds, input.loaded(), input.loadable() && (!shell.engine || shell.engine->state() == FolderState::ready), burden};
         return facts;
     }
     AudioFacts audio_facts() const {
@@ -758,6 +805,26 @@ struct Host {
         facts.trouble = trouble;
         return facts;
     }
+    // Só enquanto a página está à vista. Perguntar à placa de vídeo pode demorar, e a janela não espera.
+    bool weighing() const { return panel && panel->window() && panel->page() == PanelPage::power && !IsIconic(panel->window()); }
+    void weigh() {
+        if (!shell.burden) return;
+        std::lock_guard lock(scale->mutex);
+        if (std::exchange(scale->busy, true)) return;
+        try {
+            std::thread([state = scale, ask = shell.burden, window = icon.hWnd] {
+                Burden found;
+                try { found = ask(); }
+                catch (...) {}
+                {
+                    std::lock_guard inner(state->mutex);
+                    state->found = found;
+                    state->busy = false;
+                }
+                PostMessageW(window, weighed, 0, 0);
+            }).detach();
+        } catch (const std::system_error&) { scale->busy = false; }
+    }
     void push() {
         const bool open = panel && panel->window();
         bool reading = false;
@@ -773,14 +840,26 @@ struct Host {
             list_microphones();
             SetTimer(icon.hWnd, list_timer, 2000, nullptr);
         } else if (!looking && std::exchange(looked, looking)) KillTimer(icon.hWnd, list_timer);
+        const bool heavy = panel && panel->window() && panel->page() == PanelPage::power;
+        if (heavy && !std::exchange(weighted, heavy)) {
+            weigh();
+            SetTimer(icon.hWnd, burden_timer, 2000, nullptr);
+        } else if (!heavy && std::exchange(weighted, heavy)) KillTimer(icon.hWnd, burden_timer);
     }
-    bool looked = false;
+    bool looked = false, weighted = false;
     void open_panels(PanelPage page) {
         if (!editor || closing) return;
         if (!panel) {
             panel = std::make_unique<PanelWindow>(editor->kit());
             panel->ask = [window = icon.hWnd](PanelAct act) { PostMessageW(window, panel_request, static_cast<WPARAM>(act), 0); };
             panel->pick = [this](const std::string& chosen) { use_microphone(chosen); };
+            panel->set = [this](int id, int value, bool settled) {
+                if (id == PanelWindow::opacity) restyle(&Look::opacity, value, settled);
+                else if (id == PanelWindow::idle && !unread) {
+                    tune([&] { settings.idle_seconds = value; });
+                    update_worker();
+                }
+            };
             // Depois de a janela terminar a mensagem dela.
             panel->pressed = [window = icon.hWnd](const Chord& chord) { PostMessageW(window, chorded, chord.key, chord.mods); };
             panel->turned = [this, window = icon.hWnd] {
@@ -796,7 +875,9 @@ struct Host {
                 refused.clear();
                 trouble = CaptureError::none;
                 looked = false;
+                weighted = false;
                 KillTimer(icon.hWnd, list_timer);
+                KillTimer(icon.hWnd, burden_timer);
                 spares = 2;
                 SetTimer(icon.hWnd, spare_timer, 1000, nullptr);
             };
@@ -819,10 +900,55 @@ struct Host {
         telling = true;
         persist();
     }
-    void show_preview(bool on) {
-        // O perfil econômico é o único sem prévia.
-        if (on == (settings.power == Power::economy)) settings.power = Power::custom;
-        input.use_preview(on);
+    // Um dos quatro valores que o perfil define. O nome dele acompanha.
+    template<class Change> void tune(Change&& change) {
+        const auto was = settings;
+        change();
+        if (settings == was) return;
+        settings.power = power_of(settings);
+        follow_power();
+        telling = true;
+        persist();
+    }
+    void follow_power() {
+        input.use_preview(settings.preview);
+        input.use_idle(settings.idle_seconds, settings.keep_reviewer);
+    }
+    void choose_power(Power power) {
+        const auto was = settings;
+        use_power(settings, power);
+        if (settings == was) return;
+        follow_power();
+        telling = true;
+        persist();
+    }
+    // Uma escolha de aparência. Vale na hora, e só o valor em que a pessoa parou vai para o arquivo.
+    template<class T> void restyle(T Look::* field, T value, bool settled = true) {
+        if (!look.writable()) return;
+        auto next = editor->look();
+        next.*field = value;
+        if (!valid(next)) return;
+        editor->restyle(next);
+        if (panel) panel->theme(next.theme);
+        if (settled && !(next == look.current())) {
+            remember(next);
+            if (!unkept && panel) panel->saved();
+        }
+        push();
+    }
+    // O arquivo de aparência, corrigido ou não.
+    void read_look() {
+        if (look.writable()) return;
+        if (!look.reload()) return panel->tell(L"O arquivo ainda não foi entendido");
+        const auto was = editor->look();
+        editor->restyle(look.current());
+        panel->theme(look.current().theme);
+        unkept = false;
+        if (const wchar_t* wrong = look.current().voice == was.voice ? nullptr : look.current().voice ? listen() : (input.use_commands({}), nullptr)) muted = wrong;
+        migrate();
+        apply_review();
+        panel->tell(L"Preferências lidas");
+        update_worker();
     }
     void suspend(bool on) {
         auto next = settings;
@@ -860,7 +986,7 @@ struct Host {
         if (shell.sources && next.microphone != settings.microphone) line->set(shell.sources(next.microphone));
         settings = next;
         if (rebind) configure(next);
-        input.use_preview(settings.preview);
+        follow_power();
         migrate();
         apply_review();
         if (shell.engine) shell.engine->ready();
@@ -874,16 +1000,64 @@ struct Host {
         settings.review = Reviewing::rules;
         persist();
     }
+    // Falso se o pedido não é da página de aparência.
+    bool choose_look(PanelAct act) {
+        switch (act) {
+        case PanelAct::theme_system: restyle(&Look::theme, Theme::system); break;
+        case PanelAct::theme_light: restyle(&Look::theme, Theme::light); break;
+        case PanelAct::theme_dark: restyle(&Look::theme, Theme::dark); break;
+        case PanelAct::narrow_width: restyle(&Look::width, 380); break;
+        case PanelAct::usual_width: restyle(&Look::width, 660); break;
+        case PanelAct::wide_width: restyle(&Look::width, 900); break;
+        case PanelAct::place_fixed: restyle(&Look::placing, Placing::fixed); break;
+        case PanelAct::place_field: restyle(&Look::placing, Placing::field); break;
+        case PanelAct::place_pointer: restyle(&Look::placing, Placing::pointer); break;
+        case PanelAct::follow_motion: restyle(&Look::still, false); break;
+        case PanelAct::no_motion: restyle(&Look::still, true); break;
+        case PanelAct::notes: restyle(&Look::notes, !editor->look().notes); break;
+        case PanelAct::sound_ready: case PanelAct::sound_delivered: case PanelAct::sound_attention: {
+            auto sounds = editor->look().sounds;
+            auto& one = sounds[static_cast<int>(act) - static_cast<int>(PanelAct::sound_ready)];
+            one = !one;
+            restyle(&Look::sounds, sounds);
+            break;
+        }
+        case PanelAct::hear_ready: case PanelAct::hear_delivered: case PanelAct::hear_attention: {
+            const auto cue = static_cast<Cue>(static_cast<int>(act) - static_cast<int>(PanelAct::hear_ready));
+            if (open_microphone()) break;
+            sound(cue);
+            panel->sounding(cue);
+            break;
+        }
+        default: return false;
+        }
+        return true;
+    }
     void answer(PanelAct act) {
         if (!panel || !panel->window() || menu_open) return;
-        if (act == PanelAct::read_again) return read_again();
+        if (act == PanelAct::read_again) return panel->page() == PanelPage::look ? read_look() : read_again();
         if (act == PanelAct::open_folder) {
             if (shell.browse) shell.browse(shell.directory);
             else ShellExecuteW(panel->window(), L"open", shell.directory.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
             return;
         }
+        if (choose_look(act)) return;
         if (unread) return;
         switch (act) {
+        case PanelAct::power_economy: choose_power(Power::economy); break;
+        case PanelAct::power_balanced: choose_power(Power::balanced); break;
+        case PanelAct::power_custom: choose_power(Power::custom); break;
+        case PanelAct::preload: tune([&] { settings.preload = !settings.preload; }); break;
+        case PanelAct::keep_reviewer: tune([&] { settings.keep_reviewer = !settings.keep_reviewer; }); break;
+        case PanelAct::load:
+            if (input.load()) panel->tell(L"Carregando os modelos. O microfone continua fechado");
+            weigh();
+            break;
+        case PanelAct::release:
+            input.unload();
+            panel->tell(L"Modelos liberados");
+            weigh();
+            break;
         case PanelAct::direct: case PanelAct::rules: case PanelAct::model:
             telling = true;
             choose_mode(act == PanelAct::direct ? Reviewing::direct : act == PanelAct::rules ? Reviewing::rules : Reviewing::model);
@@ -898,8 +1072,7 @@ struct Host {
             persist();
             break;
         case PanelAct::preview:
-            show_preview(!settings.preview);
-            change(&Settings::preview, !settings.preview);
+            tune([&] { settings.preview = !settings.preview; });
             break;
         case PanelAct::require_pause: change(&Settings::require_pause, !settings.require_pause); break;
         case PanelAct::engine_stop: if (shell.engine) shell.engine->cancel(); break;
@@ -1180,15 +1353,7 @@ struct Host {
             explain_refusal();
             return false;
         case tray::preview:
-            show_preview(!settings.preview);
-            settings.preview = !settings.preview;
-            persist();
-            break;
-        case tray::themes: case tray::themes + 1: case tray::themes + 2:
-            if (!editor) return false;
-            editor->theme(static_cast<Theme>(choice - tray::themes));
-            if (panel) panel->theme(editor->look().theme);
-            remember(editor->look());
+            tune([&] { settings.preview = !settings.preview; });
             break;
         case tray::toggle: case tray::startup: case tray::pause: {
             if (shell.mode == Mode::tray && (!preferences || unread)) return false;
@@ -1274,6 +1439,18 @@ LRESULT CALLBACK dispatch(HWND window, UINT message, WPARAM w, LPARAM l) {
                 host->heard = host->lister->found;
             }
             host->push();
+            return 0;
+        }
+        if (message == weighed) {
+            {
+                std::lock_guard lock(host->scale->mutex);
+                host->burden = host->scale->found;
+            }
+            host->push();
+            return 0;
+        }
+        if (message == WM_TIMER && w == burden_timer) {
+            if (host->weighing()) host->weigh();
             return 0;
         }
         if (message == WM_TIMER && w == level_timer) {
@@ -1378,6 +1555,7 @@ LRESULT CALLBACK dispatch(HWND window, UINT message, WPARAM w, LPARAM l) {
             } else if (w == PBT_APMRESUMEAUTOMATIC || w == PBT_APMRESUMESUSPEND) {
                 host->sleeping = false;
                 host->input.wake();
+                host->warming = host->settings.preload;
                 host->update_worker();
             }
             return TRUE;
@@ -1480,7 +1658,11 @@ int serve(Host& host, HINSTANCE module) {
             host.editor->pick = [&host](Range range) { host.input.select(range); };
             host.editor->choose = [&host](const Aim& at, Wish wish) { host.choose(at, wish); };
             host.input.use_summon(true);
-            host.editor->keep = [&host](const Look& look) { host.remember(look); };
+            host.editor->keep = [&host](const Look& look) {
+                host.remember(look);
+                host.push();
+            };
+            host.editor->locate = [&host] { return host.destinations->locate(reinterpret_cast<HWND>(host.focus()), 150); };
             if (host.editor->create(host.look.current())) host.indicator = host.editor->window();
             else host.close(1);
         } else if (host.shell.mode == Mode::test) {
@@ -1507,7 +1689,10 @@ int serve(Host& host, HINSTANCE module) {
                     return open ? open() : nullptr;
                 }, {}, host.shell.warm);
             }
-            host.input.use_preview(host.settings.preview);
+            host.follow_power();
+            // Sem preferências não há perfil para seguir.
+            host.input.use_upkeep(host.local() && host.preferences);
+            host.warming = host.settings.preload;
             receiver = &host;
             if (host.editor) {
                 host.noticed_front(host.shell.foreground());

@@ -89,10 +89,16 @@ public:
         }), keys_(keys) {}
     void suspend();
     void wake();
-    void unload() { resources_.request(); }
+    void unload() { resources_.request(); resources_.spent(); warmed_ = false; }
+    // Depois de cada fala, deixa a próxima pronta pelo tempo ocioso escolhido. Sem isto, o auxiliar sai e a próxima carrega de novo.
+    void use_upkeep(bool enabled) { upkeep_ = enabled; }
+    // Vale na hora, sem mexer no ditado aberto.
+    void use_idle(int seconds, bool keep_reviewer) { settings_.idle_seconds = seconds; settings_.keep_reviewer = keep_reviewer; resources_.spent(); }
     bool maintain(Id now);
     // Deixa a fala pronta para o próximo ditado, sem abrir o microfone. Falso durante uma gravação ou sem motor aceito.
     bool load();
+    // O mesmo ao abrir o programa, sem avisar se não couber. Espera a primeira fala, seja qual for o tempo ocioso.
+    bool warm();
     bool loadable() const { return external_ && preload_ && !sleeping_ && !busy() && session_.current().phase != Phase::dictating; }
     bool loaded() { return resources_.loaded(); }
     // Verdadeiro uma vez quando o que foi pedido não coube ou não abriu.
@@ -337,7 +343,9 @@ private:
     Resources resources_;
     Scheduler scheduler_;
     bool sleeping_ = false;
-    bool external_ = false, review_ = false, preload_ = false, previews_ = false;
+    bool external_ = false, review_ = false, preload_ = false, previews_ = false, upkeep_ = false;
+    // O que warm preparou ainda não foi usado.
+    bool warmed_ = false;
     Preview preview_;
     std::map<Id, Signs> signs_;
     std::function<void(const Scheduler::Completion&)> observer_;

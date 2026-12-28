@@ -13,8 +13,8 @@
 namespace enuncy {
 // O que revisa cada fala. rules são as regras locais. model soma o modelo, e só existe por escolha da pessoa.
 enum class Reviewing { direct, rules, model };
-// Perfil de desempenho. Por enquanto só é guardado. custom diz que a pessoa mudou um valor à parte.
-enum class Power { economy, balanced, performance, custom };
+// Perfil de desempenho. Cada um é só um nome para quatro valores. custom diz que a pessoa mudou um deles à parte.
+enum class Power { economy, balanced, custom };
 // Pasta de um motor, como a pessoa escreveu, e o que a última conferência aceita deixou. Ver FolderCheck.
 struct EngineFolder {
     std::wstring path{};
@@ -36,11 +36,19 @@ struct Settings {
     EngineFolder engine{}, reviewer{};
     // O que a tecla de iniciar faz.
     Starting starting = Starting::tap;
+    // A fala carrega ao abrir o programa, e o revisor fica na memória entre uma fala e outra.
+    bool preload = false, keep_reviewer = true;
     bool operator==(const Settings&) const = default;
 };
+// O perfil que tem exatamente os quatro valores em uso. custom se nenhum tem.
+Power power_of(const Settings& settings);
+// Põe os quatro valores do perfil. custom não muda nenhum.
+void use_power(Settings& settings, Power power);
 
 // Aparência da janela do editor. Nunca guarda texto.
 enum class Theme { system, light, dark };
+// Onde a janela abre. Sem achar o campo ou o cursor, vale a posição fixa.
+enum class Placing { fixed, field, pointer };
 struct Look {
     Theme theme = Theme::system;
     // Só o indicador, sem o texto.
@@ -53,14 +61,27 @@ struct Look {
     bool review = false;
     // Comandos de voz ligados, pelo mesmo motivo.
     bool voice = false;
+    // Do fundo da janela, em por cento. O alto contraste do Windows não deixa ver através.
+    int opacity = 93;
+    Placing placing = Placing::fixed;
+    // Desliga as animações daqui, mesmo com as do Windows ligadas.
+    bool still = false;
+    // Avisos de sucesso. Os de problema aparecem sempre.
+    bool notes = true;
+    // Na ordem de Cue.
+    std::array<bool, 3> sounds{};
     bool operator==(const Look&) const = default;
 };
+bool valid(const Look& look);
 // Caminho vazio mantém tudo em memória. Um arquivo que não se entende não é substituído.
 class LookFile {
 public:
     explicit LookFile(std::filesystem::path path = {});
     const Look& current() const { return look_; }
+    bool writable() const { return writable_; }
     bool save(const Look& next);
+    // Lê o arquivo de novo, depois que a pessoa mexeu nele. Falso se ele ainda não foi entendido.
+    bool reload();
 
 private:
     std::filesystem::path path_;

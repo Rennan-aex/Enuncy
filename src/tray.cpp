@@ -188,12 +188,6 @@ TrayContent compose_tray(const TrayFacts& facts) {
     add(facts.loaded && !facts.recording, {tray::unload, L"Liberar modelos", L'l', Glyph::chip});
     add(!facts.loaded && facts.loadable && !facts.recording && !facts.engine, {tray::load, L"Carregar modelos", L'c', Glyph::chip});
     split();
-    const auto shade = [&](Theme theme, const wchar_t* text, wchar_t letter) {
-        return TrayItem{tray::themes + static_cast<UINT>(theme), text, letter, Glyph::none, {}, facts.theme == theme};
-    };
-    // Fica aqui até a página Aparência existir.
-    items.push_back({tray::theme, L"Tema", L't', Glyph::eye, {}, false,
-        {shade(Theme::system, L"Seguir o Windows", L'w'), shade(Theme::light, L"Claro", L'c'), shade(Theme::dark, L"Escuro", L'e')}});
     add(true, {tray::panels, L"Painéis", L'p', Glyph::sliders});
     add(true, {tray::quit, L"Sair", L'a', Glyph::power});
     made.items = std::move(items);
@@ -204,50 +198,38 @@ TrayMenu::TrayMenu(Kit& kit, TrayContent content, const Palette& palette, UINT d
     : kit_(kit), content_(std::move(content)), palette_(palette), unit_(dpi / 96.f), back_(CreateSolidBrush(palette.solid)), target_(make_target(kit, false)) {
     menu_ = CreatePopupMenu();
     // O estado vem no alto, e não pode ser escolhido.
-    if (menu_ && !(append(menu_, nullptr, nullptr) && fill(menu_, content_.items))) DestroyMenu(std::exchange(menu_, nullptr));
+    if (menu_ && !(append(menu_, nullptr) && fill(menu_, content_.items))) DestroyMenu(std::exchange(menu_, nullptr));
 }
 TrayMenu::~TrayMenu() {
     if (menu_) DestroyMenu(menu_);
     if (back_) DeleteObject(back_);
 }
-bool TrayMenu::append(HMENU menu, const TrayItem* item, HMENU below) {
+bool TrayMenu::append(HMENU menu, const TrayItem* item) {
     auto& entry = entries_.emplace_back();
     entry.item = item;
     entry.name = !item ? content_.title + L". " + content_.detail : item->key.empty() ? item->text : item->text + L", " + item->key;
     entry.said = {MSAA_MENU_SIG, static_cast<DWORD>(entry.name.size()), entry.name.data()};
     MENUITEMINFOW info{sizeof(info)};
     const bool split = item && item->id == tray::separator;
-    info.fMask = MIIM_FTYPE | MIIM_DATA | MIIM_ID | MIIM_STATE | MIIM_STRING | (below ? MIIM_SUBMENU : 0);
-    info.fType = MFT_OWNERDRAW | (split ? MFT_SEPARATOR : 0) | (item && item->id >= tray::themes && item->id < tray::themes + 3 ? MFT_RADIOCHECK : 0);
-    info.fState = (item ? 0 : MFS_DISABLED) | (item && item->checked ? MFS_CHECKED : 0);
+    info.fMask = MIIM_FTYPE | MIIM_DATA | MIIM_ID | MIIM_STATE | MIIM_STRING;
+    info.fType = MFT_OWNERDRAW | (split ? MFT_SEPARATOR : 0);
+    info.fState = item ? 0 : MFS_DISABLED;
     info.wID = item ? item->id : 0;
     info.dwItemData = reinterpret_cast<ULONG_PTR>(&entry);
     // O sublinhado diz ao Windows qual é a letra. Sem ele, valeria a primeira de cada item, e duas começam igual.
     auto marked = entry.name;
     if (item && item->letter) if (const auto at = accent(marked, item->letter); at < marked.size()) marked.insert(at, 1, L'&');
     info.dwTypeData = marked.data();
-    info.hSubMenu = below;
     return InsertMenuItemW(menu, GetMenuItemCount(menu), TRUE, &info) != FALSE;
 }
 bool TrayMenu::fill(HMENU menu, const std::vector<TrayItem>& items) {
     MENUINFO info{sizeof(info), MIM_BACKGROUND, 0, 0, back_, 0, 0};
     SetMenuInfo(menu, &info);
-    for (const auto& item : items) {
-        HMENU below{};
-        if (!item.more.empty()) {
-            below = CreatePopupMenu();
-            if (!below || !fill(below, item.more)) { if (below) DestroyMenu(below); return false; }
-        }
-        if (!append(menu, &item, below)) { if (below) DestroyMenu(below); return false; }
-    }
-    return true;
+    return std::ranges::all_of(items, [&](const TrayItem& item) { return append(menu, &item); });
 }
 SIZE TrayMenu::size(const Entry& entry) const {
-    float height = row, width = menu_width;
-    if (!entry.item) height = 69;
-    else if (entry.item->id == tray::separator) height = line;
-    else if (entry.item->id >= tray::themes && entry.item->id < tray::themes + 3) width = 200;
-    return {std::lround(width * unit_), std::lround(height * unit_)};
+    const float height = !entry.item ? 69.f : entry.item->id == tray::separator ? line : row;
+    return {std::lround(menu_width * unit_), std::lround(height * unit_)};
 }
 bool TrayMenu::measure(MEASUREITEMSTRUCT& item) {
     if (item.CtlType != ODT_MENU || !item.itemData) return false;
@@ -278,8 +260,7 @@ void TrayMenu::paint(Pen& pen, const Entry& entry, float width, float height, bo
     if (item.id == tray::separator) return pen.fill({18, 4, width - 36, 1}, tint(p.line));
     if (hot) pen.fill({6, 0, width - 12, height}, tint(p.contrast ? p.selection : p.button), 8);
     const auto ink = tint(hot && p.contrast ? p.selected : p.ink), dim = hot && p.contrast ? ink : tint(p.dim);
-    if (item.checked) pen.icon(Glyph::check, 18, height / 2 - 9, 18, hot && p.contrast ? ink : tint(p.blue));
-    else if (item.glyph != Glyph::none) pen.icon(item.glyph, 18, height / 2 - 9, 18, dim);
+    if (item.glyph != Glyph::none) pen.icon(item.glyph, 18, height / 2 - 9, 18, dim);
     const Box box{48, 0, width - 66, height};
     pen.text(item.text, box, item_type, ink);
     if (lined && item.letter) {
@@ -288,10 +269,6 @@ void TrayMenu::paint(Pen& pen, const Entry& entry, float width, float height, bo
             pen.fill({48 + kit_.width(item.text.substr(0, at), item_type), height / 2 + 9, std::max(3.f, kit_.width(item.text.substr(at, 1), item_type)), 1}, ink);
     }
     if (!item.key.empty()) pen.text(item.key, {width - 18 - kit_.width(item.key, key_type), 0, 200, height}, key_type, dim);
-    if (!item.more.empty()) {
-        pen.line(width - 26, height / 2 - 4, width - 22, height / 2, dim, 1.5f);
-        pen.line(width - 22, height / 2, width - 26, height / 2 + 4, dim, 1.5f);
-    }
 }
 bool TrayMenu::draw(const DRAWITEMSTRUCT& item) {
     if (item.CtlType != ODT_MENU || !item.itemData) return false;
@@ -304,8 +281,6 @@ bool TrayMenu::draw(const DRAWITEMSTRUCT& item) {
     paint(pen, entry, (item.rcItem.right - item.rcItem.left) / unit_, (item.rcItem.bottom - item.rcItem.top) / unit_,
         (item.itemState & ODS_SELECTED) != 0, !(item.itemState & ODS_NOACCEL));
     if (FAILED(target_->EndDraw())) target_ = make_target(kit_, false);
-    // Sem isto, o Windows desenha a seta dele por cima.
-    if (entry.item && !entry.item->more.empty()) ExcludeClipRect(item.hDC, item.rcItem.left, item.rcItem.top, item.rcItem.right, item.rcItem.bottom);
     return true;
 }
 std::optional<LRESULT> TrayMenu::letter(wchar_t typed, HMENU menu) const {
@@ -322,8 +297,6 @@ bool TrayMenu::still(Image& image, UINT hot) {
     LONG wide = 0, tall = 0;
     std::vector<const Entry*> shown;
     for (const auto& entry : entries_) {
-        const bool inner = entry.item && entry.item->id >= tray::themes && entry.item->id < tray::themes + 3;
-        if (inner) continue;
         shown.push_back(&entry);
         wide = std::max(wide, size(entry).cx);
         tall += size(entry).cy;

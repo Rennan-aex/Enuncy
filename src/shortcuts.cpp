@@ -18,8 +18,17 @@ void Shortcuts::release() {
 }
 
 bool Shortcuts::maintain(Id now) {
-    return resources_.maintain(now, settings_.idle_seconds,
-        busy() || session_.current().phase == Phase::dictating);
+    const bool occupied = busy() || session_.current().phase == Phase::dictating;
+    // Só depois de a revisão terminar, porque ela pode precisar da memória que a fala acabou de soltar.
+    if (upkeep_ && enabled_ && !occupied && settings_.idle_seconds && loadable() && resources_.spent() && resources_.present()) resources_.keep(previews_);
+    warmed_ = warmed_ && resources_.held() != Resources::Held::none;
+    return resources_.maintain(now, !settings_.idle_seconds && warmed_ ? -1 : settings_.idle_seconds, occupied, settings_.keep_reviewer);
+}
+
+bool Shortcuts::warm() {
+    if (!enabled_ || !loadable() || !resources_.present()) return false;
+    resources_.keep(previews_);
+    return warmed_ = true;
 }
 
 bool Shortcuts::load() {

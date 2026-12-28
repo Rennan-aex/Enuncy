@@ -62,9 +62,25 @@ PanelFacts facts_of(const std::string& scene) {
     if (has("-conf")) audio.capturing = 2, audio.refused = objection({0, VK_XBUTTON1}, 2, audio.keys, audio.starting);
     if (has("-hold")) audio.starting = Starting::hold;
     if (has("-dup")) audio.keys[0] = "F8", audio.starting = Starting::twice;
+    // Aparência e sons.
+    auto& look = facts.look.look;
+    facts.look.locked = has("-lock");
+    facts.look.listening = has("-live");
+    if (has("visual-outro")) look.placing = Placing::field, look.opacity = 84, look.width = 380;
+    if (has("visual-som")) look.sounds = {true, true, true};
+    // Desempenho.
+    auto& power = facts.power;
+    Settings chosen;
+    use_power(chosen, power.power = has("-eco") ? Power::economy : Power::balanced);
+    if (has("-pers")) chosen.idle_seconds = 3600, chosen.preload = true, power.power = Power::custom;
+    power.preload = chosen.preload, power.keep_reviewer = chosen.keep_reviewer, power.idle_seconds = chosen.idle_seconds;
+    if (scene.starts_with("power")) facts.preview = chosen.preview;
+    power.loaded = !has("-frio"), power.loadable = true;
+    const auto gigabytes = [](double n) { return static_cast<Id>(std::lround(n * 1024)); };
+    power.memory = {Burden::Part{gigabytes(16), gigabytes(power.loaded ? 8.7 : 7.8), gigabytes(power.loaded ? 1.1 : .2)}, Burden::Part{gigabytes(8), gigabytes(power.loaded ? 3.2 : 1.3), gigabytes(power.loaded ? 1.9 : 0)}};
     return facts;
 }
-PanelPage page_of(const std::string& scene) { return scene.starts_with("geral") ? PanelPage::general : scene.starts_with("audio") ? PanelPage::audio : PanelPage::review; }
+PanelPage page_of(const std::string& scene) { return scene.starts_with("geral") ? PanelPage::general : scene.starts_with("audio") ? PanelPage::audio : scene.starts_with("visual") ? PanelPage::look : scene.starts_with("power") ? PanelPage::power : PanelPage::review; }
 struct Measure { char kind; float x, y, w, h; std::wstring text; };
 std::map<std::string, std::vector<Measure>> prototype(const wchar_t* path) {
     std::map<std::string, std::vector<Measure>> scenes;
@@ -99,7 +115,7 @@ bool pages(const wchar_t* path) {
     Kit kit;
     CHECK(kit.create());
     const auto scenes = prototype(path);
-    CHECK(scenes.size() == 28);
+    CHECK(scenes.size() == 43);
     // Sem a fonte do protótipo, como em um Windows Server, os textos têm outra largura. As frases e a ordem continuam conferidas.
     const bool same_font = has_font(L"Segoe UI Variable Text");
     {
@@ -142,10 +158,10 @@ bool pages(const wchar_t* path) {
             said.erase(found);
         }
         // Nada a mais, fora do título da janela e dos nomes das páginas.
-        for (const auto& s : said) if (s.text != L"Enuncy" && s.text != general && s.text != speaking && s.text != sounds) { wrong({'T', 0, 0, 0, 0, s.text}, L"frase a mais", s.box); same = false; }
+        for (const auto& s : said) if (s.text != L"Enuncy" && s.text != general && s.text != speaking && s.text != sounds && s.text != visuals && s.text != powers) { wrong({'T', 0, 0, 0, 0, s.text}, L"frase a mais", s.box); same = false; }
         std::vector<Box> made;
         for (const auto& n : panel.nodes()) {
-            if (n.kind == PanelWindow::Kind::radio || n.kind == PanelWindow::Kind::toggle || n.kind == PanelWindow::Kind::button || n.kind == PanelWindow::Kind::progress || n.kind == PanelWindow::Kind::image || (n.kind == PanelWindow::Kind::pages && n.flow)) made.push_back(panel.view(n.id));
+            if (n.kind == PanelWindow::Kind::radio || n.kind == PanelWindow::Kind::toggle || n.kind == PanelWindow::Kind::button || n.kind == PanelWindow::Kind::progress || n.kind == PanelWindow::Kind::image || n.kind == PanelWindow::Kind::slider || (n.kind == PanelWindow::Kind::pages && n.flow)) made.push_back(panel.view(n.id));
         }
         CHECK(made.size() == controls.size());
         const auto order = [](const auto& a, const auto& b) { return std::abs(a.y - b.y) > 4 ? a.y < b.y : a.x < b.x; };
@@ -180,7 +196,7 @@ bool pages(const wchar_t* path) {
         }
         for (const auto& n : panel.nodes()) for (const auto& m : panel.nodes()) {
             using K = PanelWindow::Kind;
-            const auto act = [](K k) { return k == K::button || k == K::toggle || k == K::radio || k == K::pages; };
+            const auto act = [](K k) { return k == K::button || k == K::toggle || k == K::radio || k == K::pages || k == K::slider; };
             if (&n == &m || !act(n.kind) || !act(m.kind)) continue;
             const auto a = panel.view(n.id), b = panel.view(m.id);
             CHECK(a.x + a.w <= b.x + .5f || b.x + b.w <= a.x + .5f || a.y + a.h <= b.y + .5f || b.y + b.h <= a.y + .5f);
@@ -309,7 +325,7 @@ bool tour() {
     for (const bool key : {false, true}) {
         CHECK(panel(general));
         facing = panes::window();
-        CHECK(panel(speaking) && !panes::all().empty() && panel(general) && panel(sounds) && panel(speaking));
+        CHECK(panel(speaking) && !panes::all().empty() && panel(general) && panel(sounds) && panel(visuals) && panel(powers) && panel(speaking));
         // Tempo para algo dar errado por trás.
         Sleep(120);
         if (key) type(VK_ESCAPE);
@@ -348,6 +364,8 @@ bool quiet() {
     CHECK(dictate() && until([] { return created(speech_exe) == 1; }) && tour() && !device.closed() && shows(L"| Gravando |"));
     press(pause);
     CHECK(paused() && until([] { return scene().mood == Mood::paused && !scene().text.empty(); }) && until([] { return created(review_exe) == 1; }));
+    // O auxiliar da próxima fala também já abriu. As páginas não podem abrir outro.
+    CHECK(until([] { return created(speech_exe) == 2; }));
     CHECK(until([] { return shows(L"| Pausa |"); }) && tour());
     press(cancel);
     CHECK(resting() && tour() && app.close());
@@ -575,7 +593,8 @@ bool items() {
         CHECK(one(id::unload, f.loaded && !f.recording) && one(id::load, !f.loaded && f.loadable && !f.recording && !f.engine) && one(id::toggle, true) && one(id::panels, true) && one(id::quit, true));
         CHECK(made.icon == (f.recording ? TrayIcon::recording : f.suspended ? TrayIcon::suspended : TrayIcon::idle) && made.tip.starts_with(L"Enuncy. ") && !made.title.empty());
     }
-    write_bytes(folder->file(Store::settings), with());
+    // Nada fica pronto depois da fala, para o menu oferecer sempre a mesma coisa.
+    write_bytes(folder->file(Store::settings), with({{"idleSeconds", "0"}}));
     const Place place, other, bar(L"Shell_TrayWnd");
     facing = place.window;
     Opened app;
@@ -583,7 +602,7 @@ bool items() {
     // A barra de tarefas passa para a frente antes de o menu abrir.
     const auto at_bar = [&] { facing = bar.window; return look_at_menu(); };
     auto shown = at_bar();
-    CHECK(offers(shown, {id::begin, id::blank, id::load}) && shown.has(L"Pronto. Texto direto") && shown.has(L"Iniciar ditado, Ctrl + Mouse 4") && shown.has(L"Tema"));
+    CHECK(offers(shown, {id::begin, id::blank, id::load}) && shown.has(L"Pronto. Texto direto") && shown.has(L"Iniciar ditado, Ctrl + Mouse 4") && !shown.has(L"Tema"));
     device.flowing = true;
     device.feed(40, {0.5f});
     raised = nullptr;
@@ -657,21 +676,31 @@ bool models() {
     CHECK(silent() && !device.attempts && resting() && !exited() && !look_at_menu().has(L"Carregar modelos"));
     CHECK(choose(L'l') && until(exited) && until([] { return look_at_menu().has(L"Carregar modelos"); }));
     // O ditado seguinte usa o que já está pronto, sem outra carga.
-    CHECK(choose(L'c') && until([] { return created(speech_exe) == 2; }) && speaks() && created() == 2 && until(exited));
+    CHECK(choose(L'c') && until([] { return created(speech_exe) == 2; }) && speaks() && until([] { return created(speech_exe) == 3; }));
+    // No Equilibrado, outro fica pronto para a próxima fala até alguém liberar.
+    CHECK(until([] { return look_at_menu().has(L"Liberar modelos"); }) && choose(L'l') && until(exited));
     // Com o revisor na memória e outra fala sendo transcrita, liberar não tira o texto nem fecha o ditado.
     SetEnvironmentVariableW(L"ENUNCY_LLAMA_ANSWER", L"");
-    CHECK(panel(speaking) && panes::press(model) && until([] { return !kept().reviewer.seal.empty(); }) && dictate());
+    const auto name = L"Local\\Enuncy.Liberar." + std::to_wstring(GetCurrentProcessId());
+    const auto gate = CreateEventW(nullptr, TRUE, FALSE, name.c_str());
+    CHECK(gate && panel(speaking) && panes::press(model) && until([] { return !kept().reviewer.seal.empty(); }) && dictate() && until([] { return created(speech_exe) == 4; }));
+    // O próximo auxiliar pode abrir logo depois desta fala, e é ele que espera a escolha.
+    CHECK(SetEnvironmentVariableW(L"ENUNCY_GATE", name.c_str()));
     CHECK(!look_at_menu().has(L"Liberar modelos"));
     press(pause);
     CHECK(until([] { return created(review_exe) == 1; }) && until([] { return scene().mood == Mood::paused; }));
     const auto first = scene().text;
-    SetEnvironmentVariableW(L"ENUNCY_FAKE", L"slow");
     CHECK(!first.empty() && look_at_menu().has(L"Liberar modelos") && dictate(pause));
     press(pause);
     CHECK(until([] { return device.closed() && scene().mood == Mood::transcribing; }) && until([] { return look_at_menu().has(L"Liberar modelos"); }));
-    CHECK(choose(L'l') && scene().editable);
+    CHECK(choose(L'l') && scene().editable && scene().mood == Mood::transcribing && SetEvent(gate));
     CHECK(until([&] { return scene().mood == Mood::paused && scene().text.size() > first.size() && scene().text.starts_with(first); }, 20000));
-    SetEnvironmentVariableW(L"ENUNCY_FAKE", nullptr);
+    SetEnvironmentVariableW(L"ENUNCY_GATE", nullptr);
+    CloseHandle(gate);
+    // Quem pediu para liberar durante a fala não ganha outro auxiliar depois dela.
+    CHECK(until([] { return look_at_menu().has(L"Carregar modelos"); }) && until(exited));
+    Sleep(500);
+    CHECK(created(speech_exe) == 5);
     press(cancel);
     CHECK(resting());
     // Sem memória para a fala, a pessoa fica sabendo na hora, e o próximo ditado tenta de novo.
@@ -748,7 +777,7 @@ bool access() {
     // Uma janela comum do Windows, com barra de título, que o Narrador lê com as setas.
     CHECK((GetWindowLongPtrW(window, GWL_STYLE) & WS_CAPTION) == WS_CAPTION && !(GetWindowLongPtrW(window, GWL_EXSTYLE) & (WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW)));
     const auto focused = [] { for (const auto& it : panes::all()) if (it.focused) return it.name; return std::wstring{}; };
-    for (const auto* page : {general, speaking, sounds}) {
+    for (const auto* page : {general, speaking, sounds, visuals, powers}) {
         CHECK(panel(page));
         std::set<std::wstring> wanted, reached;
         std::size_t options = 0;
@@ -758,7 +787,7 @@ bool access() {
             if (it.type == UIA_TabItemControlTypeId && !*it.on) continue;
             if (it.reachable && it.enabled && it.type != UIA_WindowControlTypeId && it.type != UIA_TabControlTypeId) wanted.insert(it.name);
         }
-        CHECK(wanted.size() >= (page == general ? 5u : 7u) && options == (page == general ? 0u : 3u));
+        CHECK(wanted.size() >= (page == general ? 5u : 7u) && options == (page == general ? 0u : page == visuals ? 11u : page == powers ? 3u : 3u));
         // Tab passa por todos e volta ao começo.
         for (int i = 0; i < 24; ++i) {
             const auto before = focused();

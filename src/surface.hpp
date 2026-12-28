@@ -29,6 +29,8 @@ struct Palette {
     bool contrast;
 };
 Palette light_palette();
+// As cores da janela com uma opacidade de 50 a 100. Os textos escurecem no claro e clareiam no escuro só o que falta para 4,5:1.
+Palette veil(Palette palette, int opacity);
 Palette dark_palette();
 Palette contrast_palette();
 // Seguir o Windows consulta o modo dos aplicativos. O alto contraste vence qualquer escolha.

@@ -925,3 +925,799 @@ audio-conf-n|C|8.0|1030.2|544.0|63.3|
 audio-conf-n|C|8.0|1093.6|544.0|63.3|
 audio-conf-n|C|8.0|1156.9|544.0|82.2|
 audio-conf-n|C|20.0|1253.1|176.8|36.0|
+visual-ok|W|0|0|960|1128|
+visual-ok|T|268.0|62.0|180.0|32.0|Aparência e sons
+visual-ok|T|324.2|154.0|159.4|15.0|Mensagem — Editor de exemplo
+visual-ok|T|330.2|181.0|388.6|31.5|Cozinha da Marina. Bancada de 2,40 m, com a pia ao lado da janela. Pendências: piso, vidro e armários.
+visual-ok|T|330.2|223.0|338.5|15.0|Visita na quarta, às 16h. O eletricista já terminou os três pontos novos.
+visual-ok|T|339.2|314.0|52.5|15.0|Oi, Marina.
+visual-ok|T|458.0|154.0|35.2|12.0|Pausado
+visual-ok|T|458.0|167.2|237.9|16.0|Precisamos decidir o piso ainda esta semana.
+visual-ok|T|268.0|374.5|34.8|20.0|Tema
+visual-ok|T|697.2|375.5|81.0|19.0|Do Windows
+visual-ok|T|808.2|375.5|32.3|19.0|Claro
+visual-ok|T|870.5|375.5|40.5|19.0|Escuro
+visual-ok|T|268.0|431.0|71.5|20.0|Opacidade
+visual-ok|T|268.0|453.0|324.6|35.8|De 50% a 100%. O alto contraste do Windows vence esta escolha.
+visual-ok|T|901.4|451.3|26.6|19.0|93%
+visual-ok|T|268.0|517.7|113.6|20.0|Largura da janela
+visual-ok|T|268.0|539.7|334.4|17.0|Arrastar a borda da janela também muda, e fica guardado.
+visual-ok|T|727.5|528.6|45.2|19.0|Estreita
+visual-ok|T|802.8|528.6|44.3|19.0|Padrão
+visual-ok|T|877.0|528.6|34.0|19.0|Larga
+visual-ok|T|268.0|585.5|105.1|20.0|Posição ao abrir
+visual-ok|T|268.0|607.5|250.8|17.0|Sempre no lugar onde você deixou a janela.
+visual-ok|T|629.3|596.5|25.0|19.0|Fixa
+visual-ok|T|684.3|596.5|98.7|19.0|Perto do campo
+visual-ok|T|813.0|596.5|98.0|19.0|Perto do mouse
+visual-ok|T|268.0|653.4|72.3|20.0|Animações
+visual-ok|T|268.0|675.4|299.2|17.0|Desligadas no Windows, continuam desligadas aqui.
+visual-ok|T|699.1|664.3|115.3|19.0|Seguir o Windows
+visual-ok|T|844.5|664.3|66.5|19.0|Desligadas
+visual-ok|T|268.0|721.2|117.8|20.0|Avisos de sucesso
+visual-ok|T|268.0|743.2|405.6|35.8|Inserido e copiado. Sem eles, desfazer fica no menu da bandeja. Avisos de problema aparecem sempre.
+visual-ok|T|268.0|820.9|32.3|20.0|Sons
+visual-ok|T|268.0|847.4|428.0|19.0|Curtos e baixos, no volume do Windows. Todos começam desligados.
+visual-ok|T|268.0|891.4|66.2|20.0|Pode falar
+visual-ok|T|268.0|913.4|393.4|35.8|Uma nota aguda, quando o microfone já está ouvindo. Com caixa de som, ela pode entrar na gravação. Prefira fone.
+visual-ok|T|827.3|911.2|34.7|19.0|Ouvir
+visual-ok|T|268.0|978.1|98.8|20.0|Texto entregue
+visual-ok|T|268.0|1000.1|334.2|17.0|Duas notas que sobem, depois de inserir, copiar ou enviar.
+visual-ok|T|827.3|988.4|34.7|19.0|Ouvir
+visual-ok|T|268.0|1045.9|123.3|20.0|Precisa de atenção
+visual-ok|T|268.0|1067.9|338.8|17.0|Três notas graves que descem. Algo não saiu como pedido.
+visual-ok|T|827.3|1056.3|34.7|19.0|Ouvir
+visual-ok|C|268.0|132.0|660.0|216.0|
+visual-ok|C|683.2|369.0|109.0|32.0|
+visual-ok|C|794.2|369.0|60.3|32.0|
+visual-ok|C|856.5|369.0|68.5|32.0|
+visual-ok|C|656.0|446.8|220.0|28.0|
+visual-ok|C|713.5|522.1|73.2|32.0|
+visual-ok|C|788.8|522.1|72.3|32.0|
+visual-ok|C|863.0|522.1|62.0|32.0|
+visual-ok|C|615.3|590.0|53.0|32.0|
+visual-ok|C|670.3|590.0|126.7|32.0|
+visual-ok|C|799.0|590.0|126.0|32.0|
+visual-ok|C|685.1|657.8|143.3|32.0|
+visual-ok|C|830.5|657.8|94.5|32.0|
+visual-ok|C|884.0|739.1|44.0|24.0|
+visual-ok|C|788.3|903.2|87.7|36.0|
+visual-ok|C|884.0|909.2|44.0|24.0|
+visual-ok|C|788.3|980.5|87.7|36.0|
+visual-ok|C|884.0|986.5|44.0|24.0|
+visual-ok|C|788.3|1048.4|87.7|36.0|
+visual-ok|C|884.0|1054.4|44.0|24.0|
+visual-outro|W|0|0|960|1147|
+visual-outro|T|268.0|62.0|180.0|32.0|Aparência e sons
+visual-outro|T|324.2|154.0|159.4|15.0|Mensagem — Editor de exemplo
+visual-outro|T|330.2|181.0|388.6|31.5|Cozinha da Marina. Bancada de 2,40 m, com a pia ao lado da janela. Pendências: piso, vidro e armários.
+visual-outro|T|330.2|223.0|338.5|15.0|Visita na quarta, às 16h. O eletricista já terminou os três pontos novos.
+visual-outro|T|339.2|314.0|52.5|15.0|Oi, Marina.
+visual-outro|T|340.2|218.0|35.2|12.0|Pausado
+visual-outro|T|340.2|231.2|166.5|33.4|Precisamos decidir o piso ainda esta semana.
+visual-outro|T|268.0|374.5|34.8|20.0|Tema
+visual-outro|T|697.2|375.5|81.0|19.0|Do Windows
+visual-outro|T|808.2|375.5|32.3|19.0|Claro
+visual-outro|T|870.5|375.5|40.5|19.0|Escuro
+visual-outro|T|268.0|431.0|71.5|20.0|Opacidade
+visual-outro|T|268.0|453.0|324.6|35.8|De 50% a 100%. O alto contraste do Windows vence esta escolha.
+visual-outro|T|901.4|451.3|26.6|19.0|84%
+visual-outro|T|268.0|517.7|113.6|20.0|Largura da janela
+visual-outro|T|268.0|539.7|334.4|17.0|Arrastar a borda da janela também muda, e fica guardado.
+visual-outro|T|727.1|528.6|47.0|19.0|Estreita
+visual-outro|T|804.1|528.6|42.9|19.0|Padrão
+visual-outro|T|877.0|528.6|34.0|19.0|Larga
+visual-outro|T|268.0|585.5|105.1|20.0|Posição ao abrir
+visual-outro|T|268.0|607.5|300.7|35.8|Ao lado do campo de texto, sem cobri-lo. Se ele não for encontrado, usa a posição fixa.
+visual-outro|T|627.9|605.9|23.8|19.0|Fixa
+visual-outro|T|681.7|605.9|101.3|19.0|Perto do campo
+visual-outro|T|813.0|605.9|98.0|19.0|Perto do mouse
+visual-outro|T|268.0|672.2|72.3|20.0|Animações
+visual-outro|T|268.0|694.2|299.2|17.0|Desligadas no Windows, continuam desligadas aqui.
+visual-outro|T|699.1|683.1|115.3|19.0|Seguir o Windows
+visual-outro|T|844.5|683.1|66.5|19.0|Desligadas
+visual-outro|T|268.0|740.1|117.8|20.0|Avisos de sucesso
+visual-outro|T|268.0|762.1|405.6|35.8|Inserido e copiado. Sem eles, desfazer fica no menu da bandeja. Avisos de problema aparecem sempre.
+visual-outro|T|268.0|839.8|32.3|20.0|Sons
+visual-outro|T|268.0|866.2|428.0|19.0|Curtos e baixos, no volume do Windows. Todos começam desligados.
+visual-outro|T|268.0|910.2|66.2|20.0|Pode falar
+visual-outro|T|268.0|932.2|393.4|35.8|Uma nota aguda, quando o microfone já está ouvindo. Com caixa de som, ela pode entrar na gravação. Prefira fone.
+visual-outro|T|827.3|930.0|34.7|19.0|Ouvir
+visual-outro|T|268.0|996.9|98.8|20.0|Texto entregue
+visual-outro|T|268.0|1018.9|334.2|17.0|Duas notas que sobem, depois de inserir, copiar ou enviar.
+visual-outro|T|827.3|1007.3|34.7|19.0|Ouvir
+visual-outro|T|268.0|1064.8|123.3|20.0|Precisa de atenção
+visual-outro|T|268.0|1086.8|338.8|17.0|Três notas graves que descem. Algo não saiu como pedido.
+visual-outro|T|827.3|1075.1|34.7|19.0|Ouvir
+visual-outro|C|268.0|132.0|660.0|216.0|
+visual-outro|C|683.2|369.0|109.0|32.0|
+visual-outro|C|794.2|369.0|60.3|32.0|
+visual-outro|C|856.5|369.0|68.5|32.0|
+visual-outro|C|656.0|446.8|220.0|28.0|
+visual-outro|C|713.1|522.1|75.0|32.0|
+visual-outro|C|790.1|522.1|70.9|32.0|
+visual-outro|C|863.0|522.1|62.0|32.0|
+visual-outro|C|613.9|599.4|51.8|32.0|
+visual-outro|C|667.7|599.4|129.3|32.0|
+visual-outro|C|799.0|599.4|126.0|32.0|
+visual-outro|C|685.1|676.6|143.3|32.0|
+visual-outro|C|830.5|676.6|94.5|32.0|
+visual-outro|C|884.0|757.9|44.0|24.0|
+visual-outro|C|788.3|922.1|87.7|36.0|
+visual-outro|C|884.0|928.1|44.0|24.0|
+visual-outro|C|788.3|999.4|87.7|36.0|
+visual-outro|C|884.0|1005.4|44.0|24.0|
+visual-outro|C|788.3|1067.2|87.7|36.0|
+visual-outro|C|884.0|1073.2|44.0|24.0|
+visual-som|W|0|0|960|1128|
+visual-som|T|268.0|62.0|180.0|32.0|Aparência e sons
+visual-som|T|324.2|154.0|159.4|15.0|Mensagem — Editor de exemplo
+visual-som|T|330.2|181.0|388.6|31.5|Cozinha da Marina. Bancada de 2,40 m, com a pia ao lado da janela. Pendências: piso, vidro e armários.
+visual-som|T|330.2|223.0|338.5|15.0|Visita na quarta, às 16h. O eletricista já terminou os três pontos novos.
+visual-som|T|339.2|314.0|52.5|15.0|Oi, Marina.
+visual-som|T|458.0|154.0|35.2|12.0|Pausado
+visual-som|T|458.0|167.2|237.9|16.0|Precisamos decidir o piso ainda esta semana.
+visual-som|T|268.0|374.5|34.8|20.0|Tema
+visual-som|T|697.2|375.5|81.0|19.0|Do Windows
+visual-som|T|808.2|375.5|32.3|19.0|Claro
+visual-som|T|870.5|375.5|40.5|19.0|Escuro
+visual-som|T|268.0|431.0|71.5|20.0|Opacidade
+visual-som|T|268.0|453.0|324.6|35.8|De 50% a 100%. O alto contraste do Windows vence esta escolha.
+visual-som|T|901.4|451.3|26.6|19.0|93%
+visual-som|T|268.0|517.7|113.6|20.0|Largura da janela
+visual-som|T|268.0|539.7|334.4|17.0|Arrastar a borda da janela também muda, e fica guardado.
+visual-som|T|727.5|528.6|45.2|19.0|Estreita
+visual-som|T|802.8|528.6|44.3|19.0|Padrão
+visual-som|T|877.0|528.6|34.0|19.0|Larga
+visual-som|T|268.0|585.5|105.1|20.0|Posição ao abrir
+visual-som|T|268.0|607.5|250.8|17.0|Sempre no lugar onde você deixou a janela.
+visual-som|T|629.3|596.5|25.0|19.0|Fixa
+visual-som|T|684.3|596.5|98.7|19.0|Perto do campo
+visual-som|T|813.0|596.5|98.0|19.0|Perto do mouse
+visual-som|T|268.0|653.4|72.3|20.0|Animações
+visual-som|T|268.0|675.4|299.2|17.0|Desligadas no Windows, continuam desligadas aqui.
+visual-som|T|699.1|664.3|115.3|19.0|Seguir o Windows
+visual-som|T|844.5|664.3|66.5|19.0|Desligadas
+visual-som|T|268.0|721.2|117.8|20.0|Avisos de sucesso
+visual-som|T|268.0|743.2|405.6|35.8|Inserido e copiado. Sem eles, desfazer fica no menu da bandeja. Avisos de problema aparecem sempre.
+visual-som|T|268.0|820.9|32.3|20.0|Sons
+visual-som|T|268.0|847.4|428.0|19.0|Curtos e baixos, no volume do Windows. Todos começam desligados.
+visual-som|T|268.0|891.4|66.2|20.0|Pode falar
+visual-som|T|268.0|913.4|393.4|35.8|Uma nota aguda, quando o microfone já está ouvindo. Com caixa de som, ela pode entrar na gravação. Prefira fone.
+visual-som|T|827.3|911.2|34.7|19.0|Ouvir
+visual-som|T|268.0|978.1|98.8|20.0|Texto entregue
+visual-som|T|268.0|1000.1|334.2|17.0|Duas notas que sobem, depois de inserir, copiar ou enviar.
+visual-som|T|827.3|988.4|34.7|19.0|Ouvir
+visual-som|T|268.0|1045.9|123.3|20.0|Precisa de atenção
+visual-som|T|268.0|1067.9|338.8|17.0|Três notas graves que descem. Algo não saiu como pedido.
+visual-som|T|827.3|1056.3|34.7|19.0|Ouvir
+visual-som|C|268.0|132.0|660.0|216.0|
+visual-som|C|683.2|369.0|109.0|32.0|
+visual-som|C|794.2|369.0|60.3|32.0|
+visual-som|C|856.5|369.0|68.5|32.0|
+visual-som|C|656.0|446.8|220.0|28.0|
+visual-som|C|713.5|522.1|73.2|32.0|
+visual-som|C|788.8|522.1|72.3|32.0|
+visual-som|C|863.0|522.1|62.0|32.0|
+visual-som|C|615.3|590.0|53.0|32.0|
+visual-som|C|670.3|590.0|126.7|32.0|
+visual-som|C|799.0|590.0|126.0|32.0|
+visual-som|C|685.1|657.8|143.3|32.0|
+visual-som|C|830.5|657.8|94.5|32.0|
+visual-som|C|884.0|739.1|44.0|24.0|
+visual-som|C|788.3|903.2|87.7|36.0|
+visual-som|C|884.0|909.2|44.0|24.0|
+visual-som|C|788.3|980.5|87.7|36.0|
+visual-som|C|884.0|986.5|44.0|24.0|
+visual-som|C|788.3|1048.4|87.7|36.0|
+visual-som|C|884.0|1054.4|44.0|24.0|
+visual-live|W|0|0|960|1214|
+visual-live|T|268.0|62.0|180.0|32.0|Aparência e sons
+visual-live|T|314.0|146.0|159.6|20.0|Há um ditado em curso
+visual-live|T|314.0|168.5|323.6|19.0|O que você mudar aqui vale a partir da próxima fala.
+visual-live|T|324.2|240.5|159.4|15.0|Mensagem — Editor de exemplo
+visual-live|T|330.2|267.5|388.6|31.5|Cozinha da Marina. Bancada de 2,40 m, com a pia ao lado da janela. Pendências: piso, vidro e armários.
+visual-live|T|330.2|309.5|338.5|15.0|Visita na quarta, às 16h. O eletricista já terminou os três pontos novos.
+visual-live|T|339.2|400.5|52.5|15.0|Oi, Marina.
+visual-live|T|458.0|240.5|35.2|12.0|Pausado
+visual-live|T|458.0|253.8|237.9|16.0|Precisamos decidir o piso ainda esta semana.
+visual-live|T|268.0|461.0|34.8|20.0|Tema
+visual-live|T|697.2|462.0|81.0|19.0|Do Windows
+visual-live|T|808.2|462.0|32.3|19.0|Claro
+visual-live|T|870.5|462.0|40.5|19.0|Escuro
+visual-live|T|268.0|517.5|71.5|20.0|Opacidade
+visual-live|T|268.0|539.5|324.6|35.8|De 50% a 100%. O alto contraste do Windows vence esta escolha.
+visual-live|T|901.4|537.8|26.6|19.0|93%
+visual-live|T|268.0|604.2|113.6|20.0|Largura da janela
+visual-live|T|268.0|626.2|334.4|17.0|Arrastar a borda da janela também muda, e fica guardado.
+visual-live|T|727.5|615.1|45.2|19.0|Estreita
+visual-live|T|802.8|615.1|44.3|19.0|Padrão
+visual-live|T|877.0|615.1|34.0|19.0|Larga
+visual-live|T|268.0|672.0|105.1|20.0|Posição ao abrir
+visual-live|T|268.0|694.0|250.8|17.0|Sempre no lugar onde você deixou a janela.
+visual-live|T|629.3|683.0|25.0|19.0|Fixa
+visual-live|T|684.3|683.0|98.7|19.0|Perto do campo
+visual-live|T|813.0|683.0|98.0|19.0|Perto do mouse
+visual-live|T|268.0|739.9|72.3|20.0|Animações
+visual-live|T|268.0|761.9|299.2|17.0|Desligadas no Windows, continuam desligadas aqui.
+visual-live|T|699.1|750.8|115.3|19.0|Seguir o Windows
+visual-live|T|844.5|750.8|66.5|19.0|Desligadas
+visual-live|T|268.0|807.7|117.8|20.0|Avisos de sucesso
+visual-live|T|268.0|829.7|405.6|35.8|Inserido e copiado. Sem eles, desfazer fica no menu da bandeja. Avisos de problema aparecem sempre.
+visual-live|T|268.0|907.4|32.3|20.0|Sons
+visual-live|T|268.0|933.9|428.0|19.0|Curtos e baixos, no volume do Windows. Todos começam desligados.
+visual-live|T|268.0|977.9|66.2|20.0|Pode falar
+visual-live|T|268.0|999.9|393.4|35.8|Uma nota aguda, quando o microfone já está ouvindo. Com caixa de som, ela pode entrar na gravação. Prefira fone.
+visual-live|T|827.3|997.7|34.7|19.0|Ouvir
+visual-live|T|268.0|1064.6|98.8|20.0|Texto entregue
+visual-live|T|268.0|1086.6|334.2|17.0|Duas notas que sobem, depois de inserir, copiar ou enviar.
+visual-live|T|827.3|1074.9|34.7|19.0|Ouvir
+visual-live|T|268.0|1132.4|123.3|20.0|Precisa de atenção
+visual-live|T|268.0|1154.4|338.8|17.0|Três notas graves que descem. Algo não saiu como pedido.
+visual-live|T|827.3|1142.8|34.7|19.0|Ouvir
+visual-live|C|268.0|218.5|660.0|216.0|
+visual-live|C|683.2|455.5|109.0|32.0|
+visual-live|C|794.2|455.5|60.3|32.0|
+visual-live|C|856.5|455.5|68.5|32.0|
+visual-live|C|656.0|533.3|220.0|28.0|
+visual-live|C|713.5|608.6|73.2|32.0|
+visual-live|C|788.8|608.6|72.3|32.0|
+visual-live|C|863.0|608.6|62.0|32.0|
+visual-live|C|615.3|676.5|53.0|32.0|
+visual-live|C|670.3|676.5|126.7|32.0|
+visual-live|C|799.0|676.5|126.0|32.0|
+visual-live|C|685.1|744.3|143.3|32.0|
+visual-live|C|830.5|744.3|94.5|32.0|
+visual-live|C|884.0|825.6|44.0|24.0|
+visual-live|C|788.3|989.8|87.7|36.0|
+visual-live|C|884.0|995.8|44.0|24.0|
+visual-live|C|788.3|1067.0|87.7|36.0|
+visual-live|C|884.0|1073.0|44.0|24.0|
+visual-live|C|788.3|1134.9|87.7|36.0|
+visual-live|C|884.0|1140.9|44.0|24.0|
+visual-lock|W|0|0|960|1234|
+visual-lock|T|268.0|62.0|180.0|32.0|Aparência e sons
+visual-lock|T|314.0|145.0|239.3|20.0|O Enuncy não entendeu editor.json
+visual-lock|T|314.0|167.5|344.7|40.0|Nada foi alterado nele. Esta página mostra os padrões e fica bloqueada até o arquivo ser corrigido.
+visual-lock|T|703.9|166.2|81.0|19.0|Abrir a pasta
+visual-lock|T|825.0|166.2|75.0|19.0|Ler de novo
+visual-lock|T|324.2|260.5|159.4|15.0|Mensagem — Editor de exemplo
+visual-lock|T|330.2|287.5|388.6|31.5|Cozinha da Marina. Bancada de 2,40 m, com a pia ao lado da janela. Pendências: piso, vidro e armários.
+visual-lock|T|330.2|329.5|338.5|15.0|Visita na quarta, às 16h. O eletricista já terminou os três pontos novos.
+visual-lock|T|339.2|420.5|52.5|15.0|Oi, Marina.
+visual-lock|T|458.0|260.5|35.2|12.0|Pausado
+visual-lock|T|458.0|273.8|237.9|16.0|Precisamos decidir o piso ainda esta semana.
+visual-lock|T|268.0|481.0|34.8|20.0|Tema
+visual-lock|T|697.2|482.0|81.0|19.0|Do Windows
+visual-lock|T|808.2|482.0|32.3|19.0|Claro
+visual-lock|T|870.5|482.0|40.5|19.0|Escuro
+visual-lock|T|268.0|537.5|71.5|20.0|Opacidade
+visual-lock|T|268.0|559.5|324.6|35.8|De 50% a 100%. O alto contraste do Windows vence esta escolha.
+visual-lock|T|901.4|557.8|26.6|19.0|93%
+visual-lock|T|268.0|624.2|113.6|20.0|Largura da janela
+visual-lock|T|268.0|646.2|334.4|17.0|Arrastar a borda da janela também muda, e fica guardado.
+visual-lock|T|727.5|635.1|45.2|19.0|Estreita
+visual-lock|T|802.8|635.1|44.3|19.0|Padrão
+visual-lock|T|877.0|635.1|34.0|19.0|Larga
+visual-lock|T|268.0|692.0|105.1|20.0|Posição ao abrir
+visual-lock|T|268.0|714.0|250.8|17.0|Sempre no lugar onde você deixou a janela.
+visual-lock|T|629.3|703.0|25.0|19.0|Fixa
+visual-lock|T|684.3|703.0|98.7|19.0|Perto do campo
+visual-lock|T|813.0|703.0|98.0|19.0|Perto do mouse
+visual-lock|T|268.0|759.9|72.3|20.0|Animações
+visual-lock|T|268.0|781.9|299.2|17.0|Desligadas no Windows, continuam desligadas aqui.
+visual-lock|T|699.1|770.8|115.3|19.0|Seguir o Windows
+visual-lock|T|844.5|770.8|66.5|19.0|Desligadas
+visual-lock|T|268.0|827.7|117.8|20.0|Avisos de sucesso
+visual-lock|T|268.0|849.7|405.6|35.8|Inserido e copiado. Sem eles, desfazer fica no menu da bandeja. Avisos de problema aparecem sempre.
+visual-lock|T|268.0|927.4|32.3|20.0|Sons
+visual-lock|T|268.0|953.9|428.0|19.0|Curtos e baixos, no volume do Windows. Todos começam desligados.
+visual-lock|T|268.0|997.9|66.2|20.0|Pode falar
+visual-lock|T|268.0|1019.9|393.4|35.8|Uma nota aguda, quando o microfone já está ouvindo. Com caixa de som, ela pode entrar na gravação. Prefira fone.
+visual-lock|T|827.3|1017.7|34.7|19.0|Ouvir
+visual-lock|T|268.0|1084.6|98.8|20.0|Texto entregue
+visual-lock|T|268.0|1106.6|334.2|17.0|Duas notas que sobem, depois de inserir, copiar ou enviar.
+visual-lock|T|827.3|1094.9|34.7|19.0|Ouvir
+visual-lock|T|268.0|1152.4|123.3|20.0|Precisa de atenção
+visual-lock|T|268.0|1174.4|338.8|17.0|Três notas graves que descem. Algo não saiu como pedido.
+visual-lock|T|827.3|1162.8|34.7|19.0|Ouvir
+visual-lock|C|689.9|158.2|109.0|36.0|
+visual-lock|C|811.0|158.2|103.0|36.0|
+visual-lock|C|268.0|238.5|660.0|216.0|
+visual-lock|C|683.2|475.5|109.0|32.0|
+visual-lock|C|794.2|475.5|60.3|32.0|
+visual-lock|C|856.5|475.5|68.5|32.0|
+visual-lock|C|656.0|553.3|220.0|28.0|
+visual-lock|C|713.5|628.6|73.2|32.0|
+visual-lock|C|788.8|628.6|72.3|32.0|
+visual-lock|C|863.0|628.6|62.0|32.0|
+visual-lock|C|615.3|696.5|53.0|32.0|
+visual-lock|C|670.3|696.5|126.7|32.0|
+visual-lock|C|799.0|696.5|126.0|32.0|
+visual-lock|C|685.1|764.3|143.3|32.0|
+visual-lock|C|830.5|764.3|94.5|32.0|
+visual-lock|C|884.0|845.6|44.0|24.0|
+visual-lock|C|788.3|1009.8|87.7|36.0|
+visual-lock|C|884.0|1015.8|44.0|24.0|
+visual-lock|C|788.3|1087.0|87.7|36.0|
+visual-lock|C|884.0|1093.0|44.0|24.0|
+visual-lock|C|788.3|1154.9|87.7|36.0|
+visual-lock|C|884.0|1160.9|44.0|24.0|
+visual-fail|W|0|0|960|1213|
+visual-fail|T|268.0|62.0|180.0|32.0|Aparência e sons
+visual-fail|T|314.0|145.0|150.3|20.0|Não deu para guardar
+visual-fail|T|314.0|167.5|402.7|19.0|O disco recusou a gravação. A mudança vale até o Enuncy fechar.
+visual-fail|T|804.9|155.7|95.1|19.0|Tentar de novo
+visual-fail|T|324.2|239.5|159.4|15.0|Mensagem — Editor de exemplo
+visual-fail|T|330.2|266.5|388.6|31.5|Cozinha da Marina. Bancada de 2,40 m, com a pia ao lado da janela. Pendências: piso, vidro e armários.
+visual-fail|T|330.2|308.5|338.5|15.0|Visita na quarta, às 16h. O eletricista já terminou os três pontos novos.
+visual-fail|T|339.2|399.5|52.5|15.0|Oi, Marina.
+visual-fail|T|458.0|239.5|35.2|12.0|Pausado
+visual-fail|T|458.0|252.8|237.9|16.0|Precisamos decidir o piso ainda esta semana.
+visual-fail|T|268.0|460.0|34.8|20.0|Tema
+visual-fail|T|697.2|461.0|81.0|19.0|Do Windows
+visual-fail|T|808.2|461.0|32.3|19.0|Claro
+visual-fail|T|870.5|461.0|40.5|19.0|Escuro
+visual-fail|T|268.0|516.5|71.5|20.0|Opacidade
+visual-fail|T|268.0|538.5|324.6|35.8|De 50% a 100%. O alto contraste do Windows vence esta escolha.
+visual-fail|T|901.4|536.8|26.6|19.0|93%
+visual-fail|T|268.0|603.2|113.6|20.0|Largura da janela
+visual-fail|T|268.0|625.2|334.4|17.0|Arrastar a borda da janela também muda, e fica guardado.
+visual-fail|T|727.5|614.1|45.2|19.0|Estreita
+visual-fail|T|802.8|614.1|44.3|19.0|Padrão
+visual-fail|T|877.0|614.1|34.0|19.0|Larga
+visual-fail|T|268.0|671.0|105.1|20.0|Posição ao abrir
+visual-fail|T|268.0|693.0|250.8|17.0|Sempre no lugar onde você deixou a janela.
+visual-fail|T|629.3|682.0|25.0|19.0|Fixa
+visual-fail|T|684.3|682.0|98.7|19.0|Perto do campo
+visual-fail|T|813.0|682.0|98.0|19.0|Perto do mouse
+visual-fail|T|268.0|738.9|72.3|20.0|Animações
+visual-fail|T|268.0|760.9|299.2|17.0|Desligadas no Windows, continuam desligadas aqui.
+visual-fail|T|699.1|749.8|115.3|19.0|Seguir o Windows
+visual-fail|T|844.5|749.8|66.5|19.0|Desligadas
+visual-fail|T|268.0|806.7|117.8|20.0|Avisos de sucesso
+visual-fail|T|268.0|828.7|405.6|35.8|Inserido e copiado. Sem eles, desfazer fica no menu da bandeja. Avisos de problema aparecem sempre.
+visual-fail|T|268.0|906.4|32.3|20.0|Sons
+visual-fail|T|268.0|932.9|428.0|19.0|Curtos e baixos, no volume do Windows. Todos começam desligados.
+visual-fail|T|268.0|976.9|66.2|20.0|Pode falar
+visual-fail|T|268.0|998.9|393.4|35.8|Uma nota aguda, quando o microfone já está ouvindo. Com caixa de som, ela pode entrar na gravação. Prefira fone.
+visual-fail|T|827.3|996.7|34.7|19.0|Ouvir
+visual-fail|T|268.0|1063.6|98.8|20.0|Texto entregue
+visual-fail|T|268.0|1085.6|334.2|17.0|Duas notas que sobem, depois de inserir, copiar ou enviar.
+visual-fail|T|827.3|1073.9|34.7|19.0|Ouvir
+visual-fail|T|268.0|1131.4|123.3|20.0|Precisa de atenção
+visual-fail|T|268.0|1153.4|338.8|17.0|Três notas graves que descem. Algo não saiu como pedido.
+visual-fail|T|827.3|1141.8|34.7|19.0|Ouvir
+visual-fail|C|790.9|147.8|123.1|36.0|
+visual-fail|C|268.0|217.5|660.0|216.0|
+visual-fail|C|683.2|454.5|109.0|32.0|
+visual-fail|C|794.2|454.5|60.3|32.0|
+visual-fail|C|856.5|454.5|68.5|32.0|
+visual-fail|C|656.0|532.3|220.0|28.0|
+visual-fail|C|713.5|607.6|73.2|32.0|
+visual-fail|C|788.8|607.6|72.3|32.0|
+visual-fail|C|863.0|607.6|62.0|32.0|
+visual-fail|C|615.3|675.5|53.0|32.0|
+visual-fail|C|670.3|675.5|126.7|32.0|
+visual-fail|C|799.0|675.5|126.0|32.0|
+visual-fail|C|685.1|743.3|143.3|32.0|
+visual-fail|C|830.5|743.3|94.5|32.0|
+visual-fail|C|884.0|824.6|44.0|24.0|
+visual-fail|C|788.3|988.8|87.7|36.0|
+visual-fail|C|884.0|994.8|44.0|24.0|
+visual-fail|C|788.3|1066.0|87.7|36.0|
+visual-fail|C|884.0|1072.0|44.0|24.0|
+visual-fail|C|788.3|1133.9|87.7|36.0|
+visual-fail|C|884.0|1139.9|44.0|24.0|
+visual-ok-n|W|0|0|560|1440|
+visual-ok-n|T|32.0|66.5|104.5|19.0|Aparência e sons
+visual-ok-n|T|66.4|154.0|159.4|15.0|Mensagem — Editor de exemplo
+visual-ok-n|T|72.4|181.0|388.6|31.5|Cozinha da Marina. Bancada de 2,40 m, com a pia ao lado da janela. Pendências: piso, vidro e armários.
+visual-ok-n|T|72.4|223.0|338.5|15.0|Visita na quarta, às 16h. O eletricista já terminou os três pontos novos.
+visual-ok-n|T|81.4|314.0|52.5|15.0|Oi, Marina.
+visual-ok-n|T|140.0|154.0|35.2|12.0|Pausado
+visual-ok-n|T|140.0|167.2|237.9|16.0|Precisamos decidir o piso ainda esta semana.
+visual-ok-n|T|20.0|366.0|34.8|20.0|Tema
+visual-ok-n|T|37.0|404.5|81.0|19.0|Do Windows
+visual-ok-n|T|148.0|404.5|32.3|19.0|Claro
+visual-ok-n|T|210.3|404.5|40.5|19.0|Escuro
+visual-ok-n|T|20.0|460.0|71.5|20.0|Opacidade
+visual-ok-n|T|20.0|482.0|374.1|17.0|De 50% a 100%. O alto contraste do Windows vence esta escolha.
+visual-ok-n|T|265.4|513.3|26.6|19.0|93%
+visual-ok-n|T|20.0|563.8|113.6|20.0|Largura da janela
+visual-ok-n|T|20.0|585.8|334.4|17.0|Arrastar a borda da janela também muda, e fica guardado.
+visual-ok-n|T|37.0|622.2|45.2|19.0|Estreita
+visual-ok-n|T|112.2|622.2|44.3|19.0|Padrão
+visual-ok-n|T|186.5|622.2|34.0|19.0|Larga
+visual-ok-n|T|20.0|677.7|105.1|20.0|Posição ao abrir
+visual-ok-n|T|20.0|699.7|250.8|17.0|Sempre no lugar onde você deixou a janela.
+visual-ok-n|T|37.0|736.0|25.0|19.0|Fixa
+visual-ok-n|T|92.0|736.0|98.7|19.0|Perto do campo
+visual-ok-n|T|220.7|736.0|98.0|19.0|Perto do mouse
+visual-ok-n|T|20.0|791.5|72.3|20.0|Animações
+visual-ok-n|T|20.0|813.5|299.2|17.0|Desligadas no Windows, continuam desligadas aqui.
+visual-ok-n|T|37.0|849.9|115.3|19.0|Seguir o Windows
+visual-ok-n|T|182.3|849.9|66.5|19.0|Desligadas
+visual-ok-n|T|20.0|905.4|117.8|20.0|Avisos de sucesso
+visual-ok-n|T|20.0|927.4|405.6|35.8|Inserido e copiado. Sem eles, desfazer fica no menu da bandeja. Avisos de problema aparecem sempre.
+visual-ok-n|T|20.0|1005.1|32.3|20.0|Sons
+visual-ok-n|T|20.0|1031.6|428.0|19.0|Curtos e baixos, no volume do Windows. Todos começam desligados.
+visual-ok-n|T|20.0|1075.6|66.2|20.0|Pode falar
+visual-ok-n|T|20.0|1097.6|393.4|35.8|Uma nota aguda, quando o microfone já está ouvindo. Com caixa de som, ela pode entrar na gravação. Prefira fone.
+visual-ok-n|T|159.0|1151.2|34.7|19.0|Ouvir
+visual-ok-n|T|20.0|1206.2|98.8|20.0|Texto entregue
+visual-ok-n|T|20.0|1228.2|334.2|17.0|Duas notas que sobem, depois de inserir, copiar ou enviar.
+visual-ok-n|T|159.0|1263.0|34.7|19.0|Ouvir
+visual-ok-n|T|20.0|1318.1|123.3|20.0|Precisa de atenção
+visual-ok-n|T|20.0|1340.1|338.8|17.0|Três notas graves que descem. Algo não saiu como pedido.
+visual-ok-n|T|159.0|1374.8|34.7|19.0|Ouvir
+visual-ok-n|C|20.0|132.0|520.0|216.0|
+visual-ok-n|C|23.0|398.0|109.0|32.0|
+visual-ok-n|C|134.0|398.0|60.3|32.0|
+visual-ok-n|C|196.3|398.0|68.5|32.0|
+visual-ok-n|C|20.0|508.8|220.0|28.0|
+visual-ok-n|C|23.0|615.7|73.2|32.0|
+visual-ok-n|C|98.2|615.7|72.3|32.0|
+visual-ok-n|C|172.5|615.7|62.0|32.0|
+visual-ok-n|C|23.0|729.5|53.0|32.0|
+visual-ok-n|C|78.0|729.5|126.7|32.0|
+visual-ok-n|C|206.7|729.5|126.0|32.0|
+visual-ok-n|C|23.0|843.4|143.3|32.0|
+visual-ok-n|C|168.3|843.4|94.5|32.0|
+visual-ok-n|C|496.0|923.2|44.0|24.0|
+visual-ok-n|C|120.0|1143.2|87.7|36.0|
+visual-ok-n|C|215.7|1149.2|44.0|24.0|
+visual-ok-n|C|120.0|1255.1|87.7|36.0|
+visual-ok-n|C|215.7|1261.1|44.0|24.0|
+visual-ok-n|C|120.0|1366.9|87.7|36.0|
+visual-ok-n|C|215.7|1372.9|44.0|24.0|
+visual-outro-n|W|0|0|560|1459|
+visual-outro-n|T|32.0|66.5|104.5|19.0|Aparência e sons
+visual-outro-n|T|66.4|154.0|159.4|15.0|Mensagem — Editor de exemplo
+visual-outro-n|T|72.4|181.0|388.6|31.5|Cozinha da Marina. Bancada de 2,40 m, com a pia ao lado da janela. Pendências: piso, vidro e armários.
+visual-outro-n|T|72.4|223.0|338.5|15.0|Visita na quarta, às 16h. O eletricista já terminou os três pontos novos.
+visual-outro-n|T|81.4|314.0|52.5|15.0|Oi, Marina.
+visual-outro-n|T|82.4|218.0|35.2|12.0|Pausado
+visual-outro-n|T|82.4|231.2|166.5|33.4|Precisamos decidir o piso ainda esta semana.
+visual-outro-n|T|20.0|366.0|34.8|20.0|Tema
+visual-outro-n|T|37.0|404.5|81.0|19.0|Do Windows
+visual-outro-n|T|148.0|404.5|32.3|19.0|Claro
+visual-outro-n|T|210.3|404.5|40.5|19.0|Escuro
+visual-outro-n|T|20.0|460.0|71.5|20.0|Opacidade
+visual-outro-n|T|20.0|482.0|374.1|17.0|De 50% a 100%. O alto contraste do Windows vence esta escolha.
+visual-outro-n|T|265.4|513.3|26.6|19.0|84%
+visual-outro-n|T|20.0|563.8|113.6|20.0|Largura da janela
+visual-outro-n|T|20.0|585.8|334.4|17.0|Arrastar a borda da janela também muda, e fica guardado.
+visual-outro-n|T|37.0|622.2|47.0|19.0|Estreita
+visual-outro-n|T|114.0|622.2|42.9|19.0|Padrão
+visual-outro-n|T|186.9|622.2|34.0|19.0|Larga
+visual-outro-n|T|20.0|677.7|105.1|20.0|Posição ao abrir
+visual-outro-n|T|20.0|699.7|392.8|35.8|Ao lado do campo de texto, sem cobri-lo. Se ele não for encontrado, usa a posição fixa.
+visual-outro-n|T|37.0|754.9|23.8|19.0|Fixa
+visual-outro-n|T|90.8|754.9|101.3|19.0|Perto do campo
+visual-outro-n|T|222.1|754.9|98.0|19.0|Perto do mouse
+visual-outro-n|T|20.0|810.4|72.3|20.0|Animações
+visual-outro-n|T|20.0|832.4|299.2|17.0|Desligadas no Windows, continuam desligadas aqui.
+visual-outro-n|T|37.0|868.7|115.3|19.0|Seguir o Windows
+visual-outro-n|T|182.3|868.7|66.5|19.0|Desligadas
+visual-outro-n|T|20.0|924.2|117.8|20.0|Avisos de sucesso
+visual-outro-n|T|20.0|946.2|405.6|35.8|Inserido e copiado. Sem eles, desfazer fica no menu da bandeja. Avisos de problema aparecem sempre.
+visual-outro-n|T|20.0|1023.9|32.3|20.0|Sons
+visual-outro-n|T|20.0|1050.4|428.0|19.0|Curtos e baixos, no volume do Windows. Todos começam desligados.
+visual-outro-n|T|20.0|1094.4|66.2|20.0|Pode falar
+visual-outro-n|T|20.0|1116.4|393.4|35.8|Uma nota aguda, quando o microfone já está ouvindo. Com caixa de som, ela pode entrar na gravação. Prefira fone.
+visual-outro-n|T|159.0|1170.0|34.7|19.0|Ouvir
+visual-outro-n|T|20.0|1225.1|98.8|20.0|Texto entregue
+visual-outro-n|T|20.0|1247.1|334.2|17.0|Duas notas que sobem, depois de inserir, copiar ou enviar.
+visual-outro-n|T|159.0|1281.8|34.7|19.0|Ouvir
+visual-outro-n|T|20.0|1336.9|123.3|20.0|Precisa de atenção
+visual-outro-n|T|20.0|1358.9|338.8|17.0|Três notas graves que descem. Algo não saiu como pedido.
+visual-outro-n|T|159.0|1393.7|34.7|19.0|Ouvir
+visual-outro-n|C|20.0|132.0|520.0|216.0|
+visual-outro-n|C|23.0|398.0|109.0|32.0|
+visual-outro-n|C|134.0|398.0|60.3|32.0|
+visual-outro-n|C|196.3|398.0|68.5|32.0|
+visual-outro-n|C|20.0|508.8|220.0|28.0|
+visual-outro-n|C|23.0|615.7|75.0|32.0|
+visual-outro-n|C|100.0|615.7|70.9|32.0|
+visual-outro-n|C|172.9|615.7|62.0|32.0|
+visual-outro-n|C|23.0|748.4|51.8|32.0|
+visual-outro-n|C|76.8|748.4|129.3|32.0|
+visual-outro-n|C|208.1|748.4|126.0|32.0|
+visual-outro-n|C|23.0|862.2|143.3|32.0|
+visual-outro-n|C|168.3|862.2|94.5|32.0|
+visual-outro-n|C|496.0|942.1|44.0|24.0|
+visual-outro-n|C|120.0|1162.1|87.7|36.0|
+visual-outro-n|C|215.7|1168.1|44.0|24.0|
+visual-outro-n|C|120.0|1273.9|87.7|36.0|
+visual-outro-n|C|215.7|1279.9|44.0|24.0|
+visual-outro-n|C|120.0|1385.8|87.7|36.0|
+visual-outro-n|C|215.7|1391.8|44.0|24.0|
+power-ok|W|0|0|960|969|
+power-ok|T|268.0|62.0|141.4|32.0|Desempenho
+power-ok|T|268.0|133.0|34.8|20.0|Perfil
+power-ok|T|300.0|170.5|74.7|20.0|Econômico
+power-ok|T|300.0|192.0|353.4|17.0|Carrega só quando você fala e libera logo depois. Sem prévia.
+power-ok|T|300.0|233.8|77.7|20.0|Equilibrado
+power-ok|T|300.0|255.3|390.3|17.0|Carrega na primeira fala e libera após 5 minutos parado. É o padrão.
+power-ok|T|300.0|297.2|94.4|20.0|Personalizado
+power-ok|T|300.0|318.7|150.4|17.0|Como você ajustar abaixo.
+power-ok|T|268.0|375.5|140.9|20.0|O que o perfil define
+power-ok|T|268.0|402.0|352.8|19.0|Mudar um destes itens passa o perfil para Personalizado.
+power-ok|T|268.0|446.0|112.0|20.0|Carregar ao abrir
+power-ok|T|268.0|468.0|330.3|17.0|O modelo já fica na memória, sem esperar a primeira fala.
+power-ok|T|268.0|513.9|164.4|20.0|Liberar após ficar parado
+power-ok|T|268.0|535.9|170.2|17.0|Nunca interrompe um ditado.
+power-ok|T|834.4|524.8|61.6|19.0|5 minutos
+power-ok|T|268.0|581.7|96.2|20.0|Mostrar prévia
+power-ok|T|268.0|603.7|232.2|17.0|A mesma chave de Transcrição e revisão.
+power-ok|T|268.0|649.6|180.0|20.0|Manter o revisor carregado
+power-ok|T|268.0|671.6|230.7|17.0|Só se couber junto com o motor de fala.
+power-ok|T|268.0|730.4|104.8|20.0|Memória agora
+power-ok|T|268.0|766.9|32.4|19.0|RAM
+power-ok|T|856.8|766.9|71.2|19.0|1,1 de 16 GB
+power-ok|T|268.0|793.9|38.1|19.0|Vídeo
+power-ok|T|856.8|793.9|68.1|19.0|1,9 de 8 GB
+power-ok|T|284.0|824.9|41.0|17.0|Enuncy
+power-ok|T|359.0|824.9|104.7|17.0|Outros programas
+power-ok|T|497.6|824.9|26.8|17.0|Livre
+power-ok|T|268.0|854.4|465.8|40.0|O Enuncy só carrega um modelo se ainda sobrarem 2 GB de RAM e 1 GB de vídeo.
+power-ok|T|282.0|913.3|84.5|19.0|Liberar agora
+power-ok|C|256.0|158.5|684.0|63.3|
+power-ok|C|256.0|221.8|684.0|63.3|
+power-ok|C|256.0|285.2|684.0|63.3|
+power-ok|C|884.0|454.5|44.0|24.0|
+power-ok|C|822.4|516.3|105.6|36.0|
+power-ok|C|884.0|590.1|44.0|24.0|
+power-ok|C|884.0|658.0|44.0|24.0|
+power-ok|C|320.1|771.4|522.7|10.0|
+power-ok|C|320.1|798.4|522.7|10.0|
+power-ok|C|268.0|905.4|112.5|36.0|
+power-eco|W|0|0|960|969|
+power-eco|T|268.0|62.0|141.4|32.0|Desempenho
+power-eco|T|268.0|133.0|34.8|20.0|Perfil
+power-eco|T|300.0|170.5|74.7|20.0|Econômico
+power-eco|T|300.0|192.0|353.4|17.0|Carrega só quando você fala e libera logo depois. Sem prévia.
+power-eco|T|300.0|233.8|77.7|20.0|Equilibrado
+power-eco|T|300.0|255.3|390.3|17.0|Carrega na primeira fala e libera após 5 minutos parado. É o padrão.
+power-eco|T|300.0|297.2|94.4|20.0|Personalizado
+power-eco|T|300.0|318.7|150.4|17.0|Como você ajustar abaixo.
+power-eco|T|268.0|375.5|140.9|20.0|O que o perfil define
+power-eco|T|268.0|402.0|352.8|19.0|Mudar um destes itens passa o perfil para Personalizado.
+power-eco|T|268.0|446.0|112.0|20.0|Carregar ao abrir
+power-eco|T|268.0|468.0|330.3|17.0|O modelo já fica na memória, sem esperar a primeira fala.
+power-eco|T|268.0|513.9|164.4|20.0|Liberar após ficar parado
+power-eco|T|268.0|535.9|170.2|17.0|Nunca interrompe um ditado.
+power-eco|T|821.7|524.8|74.3|19.0|Liberar logo
+power-eco|T|268.0|581.7|96.2|20.0|Mostrar prévia
+power-eco|T|268.0|603.7|232.2|17.0|A mesma chave de Transcrição e revisão.
+power-eco|T|268.0|649.6|180.0|20.0|Manter o revisor carregado
+power-eco|T|268.0|671.6|230.7|17.0|Só se couber junto com o motor de fala.
+power-eco|T|268.0|730.4|104.8|20.0|Memória agora
+power-eco|T|268.0|766.9|32.4|19.0|RAM
+power-eco|T|856.8|766.9|71.2|19.0|1,1 de 16 GB
+power-eco|T|268.0|793.9|38.1|19.0|Vídeo
+power-eco|T|856.8|793.9|68.1|19.0|1,9 de 8 GB
+power-eco|T|284.0|824.9|41.0|17.0|Enuncy
+power-eco|T|359.0|824.9|104.7|17.0|Outros programas
+power-eco|T|497.6|824.9|26.8|17.0|Livre
+power-eco|T|268.0|854.4|465.8|40.0|O Enuncy só carrega um modelo se ainda sobrarem 2 GB de RAM e 1 GB de vídeo.
+power-eco|T|282.0|913.3|84.5|19.0|Liberar agora
+power-eco|C|256.0|158.5|684.0|63.3|
+power-eco|C|256.0|221.8|684.0|63.3|
+power-eco|C|256.0|285.2|684.0|63.3|
+power-eco|C|884.0|454.5|44.0|24.0|
+power-eco|C|809.7|516.3|118.3|36.0|
+power-eco|C|884.0|590.1|44.0|24.0|
+power-eco|C|884.0|658.0|44.0|24.0|
+power-eco|C|320.1|771.4|522.7|10.0|
+power-eco|C|320.1|798.4|522.7|10.0|
+power-eco|C|268.0|905.4|112.5|36.0|
+power-pers|W|0|0|960|969|
+power-pers|T|268.0|62.0|141.4|32.0|Desempenho
+power-pers|T|268.0|133.0|34.8|20.0|Perfil
+power-pers|T|300.0|170.5|74.7|20.0|Econômico
+power-pers|T|300.0|192.0|353.4|17.0|Carrega só quando você fala e libera logo depois. Sem prévia.
+power-pers|T|300.0|233.8|77.7|20.0|Equilibrado
+power-pers|T|300.0|255.3|390.3|17.0|Carrega na primeira fala e libera após 5 minutos parado. É o padrão.
+power-pers|T|300.0|297.2|94.4|20.0|Personalizado
+power-pers|T|300.0|318.7|150.4|17.0|Como você ajustar abaixo.
+power-pers|T|268.0|375.5|140.9|20.0|O que o perfil define
+power-pers|T|268.0|402.0|352.8|19.0|Mudar um destes itens passa o perfil para Personalizado.
+power-pers|T|268.0|446.0|112.0|20.0|Carregar ao abrir
+power-pers|T|268.0|468.0|330.3|17.0|O modelo já fica na memória, sem esperar a primeira fala.
+power-pers|T|268.0|513.9|164.4|20.0|Liberar após ficar parado
+power-pers|T|268.0|535.9|170.2|17.0|Nunca interrompe um ditado.
+power-pers|T|858.7|524.8|37.3|19.0|1 hora
+power-pers|T|268.0|581.7|96.2|20.0|Mostrar prévia
+power-pers|T|268.0|603.7|232.2|17.0|A mesma chave de Transcrição e revisão.
+power-pers|T|268.0|649.6|180.0|20.0|Manter o revisor carregado
+power-pers|T|268.0|671.6|230.7|17.0|Só se couber junto com o motor de fala.
+power-pers|T|268.0|730.4|104.8|20.0|Memória agora
+power-pers|T|268.0|766.9|32.4|19.0|RAM
+power-pers|T|856.8|766.9|71.2|19.0|1,1 de 16 GB
+power-pers|T|268.0|793.9|38.1|19.0|Vídeo
+power-pers|T|856.8|793.9|68.1|19.0|1,9 de 8 GB
+power-pers|T|284.0|824.9|41.0|17.0|Enuncy
+power-pers|T|359.0|824.9|104.7|17.0|Outros programas
+power-pers|T|497.6|824.9|26.8|17.0|Livre
+power-pers|T|268.0|854.4|465.8|40.0|O Enuncy só carrega um modelo se ainda sobrarem 2 GB de RAM e 1 GB de vídeo.
+power-pers|T|282.0|913.3|84.5|19.0|Liberar agora
+power-pers|C|256.0|158.5|684.0|63.3|
+power-pers|C|256.0|221.8|684.0|63.3|
+power-pers|C|256.0|285.2|684.0|63.3|
+power-pers|C|884.0|454.5|44.0|24.0|
+power-pers|C|846.7|516.3|81.3|36.0|
+power-pers|C|884.0|590.1|44.0|24.0|
+power-pers|C|884.0|658.0|44.0|24.0|
+power-pers|C|320.1|771.4|522.7|10.0|
+power-pers|C|320.1|798.4|522.7|10.0|
+power-pers|C|268.0|905.4|112.5|36.0|
+power-frio|W|0|0|960|969|
+power-frio|T|268.0|62.0|141.4|32.0|Desempenho
+power-frio|T|268.0|133.0|34.8|20.0|Perfil
+power-frio|T|300.0|170.5|74.7|20.0|Econômico
+power-frio|T|300.0|192.0|353.4|17.0|Carrega só quando você fala e libera logo depois. Sem prévia.
+power-frio|T|300.0|233.8|77.7|20.0|Equilibrado
+power-frio|T|300.0|255.3|390.3|17.0|Carrega na primeira fala e libera após 5 minutos parado. É o padrão.
+power-frio|T|300.0|297.2|94.4|20.0|Personalizado
+power-frio|T|300.0|318.7|150.4|17.0|Como você ajustar abaixo.
+power-frio|T|268.0|375.5|140.9|20.0|O que o perfil define
+power-frio|T|268.0|402.0|352.8|19.0|Mudar um destes itens passa o perfil para Personalizado.
+power-frio|T|268.0|446.0|112.0|20.0|Carregar ao abrir
+power-frio|T|268.0|468.0|330.3|17.0|O modelo já fica na memória, sem esperar a primeira fala.
+power-frio|T|268.0|513.9|164.4|20.0|Liberar após ficar parado
+power-frio|T|268.0|535.9|170.2|17.0|Nunca interrompe um ditado.
+power-frio|T|834.4|524.8|61.6|19.0|5 minutos
+power-frio|T|268.0|581.7|96.2|20.0|Mostrar prévia
+power-frio|T|268.0|603.7|232.2|17.0|A mesma chave de Transcrição e revisão.
+power-frio|T|268.0|649.6|180.0|20.0|Manter o revisor carregado
+power-frio|T|268.0|671.6|230.7|17.0|Só se couber junto com o motor de fala.
+power-frio|T|268.0|730.4|104.8|20.0|Memória agora
+power-frio|T|268.0|766.9|32.4|19.0|RAM
+power-frio|T|852.3|766.9|75.7|19.0|0,2 de 16 GB
+power-frio|T|268.0|793.9|38.1|19.0|Vídeo
+power-frio|T|852.3|793.9|59.8|19.0|0 de 8 GB
+power-frio|T|284.0|824.9|41.0|17.0|Enuncy
+power-frio|T|359.0|824.9|104.7|17.0|Outros programas
+power-frio|T|497.6|824.9|26.8|17.0|Livre
+power-frio|T|268.0|854.4|465.8|40.0|O Enuncy só carrega um modelo se ainda sobrarem 2 GB de RAM e 1 GB de vídeo.
+power-frio|T|282.0|913.3|113.3|19.0|Carregar modelos
+power-frio|C|256.0|158.5|684.0|63.3|
+power-frio|C|256.0|221.8|684.0|63.3|
+power-frio|C|256.0|285.2|684.0|63.3|
+power-frio|C|884.0|454.5|44.0|24.0|
+power-frio|C|822.4|516.3|105.6|36.0|
+power-frio|C|884.0|590.1|44.0|24.0|
+power-frio|C|884.0|658.0|44.0|24.0|
+power-frio|C|320.1|771.4|518.2|10.0|
+power-frio|C|320.1|798.4|518.2|10.0|
+power-frio|C|268.0|905.4|141.3|36.0|
+power-live|W|0|0|960|1056|
+power-live|T|268.0|62.0|141.4|32.0|Desempenho
+power-live|T|314.0|146.0|159.6|20.0|Há um ditado em curso
+power-live|T|314.0|168.5|323.6|19.0|O que você mudar aqui vale a partir da próxima fala.
+power-live|T|268.0|219.5|34.8|20.0|Perfil
+power-live|T|300.0|257.0|74.7|20.0|Econômico
+power-live|T|300.0|278.5|353.4|17.0|Carrega só quando você fala e libera logo depois. Sem prévia.
+power-live|T|300.0|320.3|77.7|20.0|Equilibrado
+power-live|T|300.0|341.8|390.3|17.0|Carrega na primeira fala e libera após 5 minutos parado. É o padrão.
+power-live|T|300.0|383.7|94.4|20.0|Personalizado
+power-live|T|300.0|405.2|150.4|17.0|Como você ajustar abaixo.
+power-live|T|268.0|462.0|140.9|20.0|O que o perfil define
+power-live|T|268.0|488.5|352.8|19.0|Mudar um destes itens passa o perfil para Personalizado.
+power-live|T|268.0|532.5|112.0|20.0|Carregar ao abrir
+power-live|T|268.0|554.5|330.3|17.0|O modelo já fica na memória, sem esperar a primeira fala.
+power-live|T|268.0|600.4|164.4|20.0|Liberar após ficar parado
+power-live|T|268.0|622.4|170.2|17.0|Nunca interrompe um ditado.
+power-live|T|834.4|611.3|61.6|19.0|5 minutos
+power-live|T|268.0|668.2|96.2|20.0|Mostrar prévia
+power-live|T|268.0|690.2|232.2|17.0|A mesma chave de Transcrição e revisão.
+power-live|T|268.0|736.1|180.0|20.0|Manter o revisor carregado
+power-live|T|268.0|758.1|230.7|17.0|Só se couber junto com o motor de fala.
+power-live|T|268.0|816.9|104.8|20.0|Memória agora
+power-live|T|268.0|853.4|32.4|19.0|RAM
+power-live|T|856.8|853.4|71.2|19.0|1,1 de 16 GB
+power-live|T|268.0|880.4|38.1|19.0|Vídeo
+power-live|T|856.8|880.4|68.1|19.0|1,9 de 8 GB
+power-live|T|284.0|911.4|41.0|17.0|Enuncy
+power-live|T|359.0|911.4|104.7|17.0|Outros programas
+power-live|T|497.6|911.4|26.8|17.0|Livre
+power-live|T|268.0|940.9|465.8|40.0|O Enuncy só carrega um modelo se ainda sobrarem 2 GB de RAM e 1 GB de vídeo.
+power-live|T|282.0|999.8|84.5|19.0|Liberar agora
+power-live|C|256.0|245.0|684.0|63.3|
+power-live|C|256.0|308.3|684.0|63.3|
+power-live|C|256.0|371.7|684.0|63.3|
+power-live|C|884.0|541.0|44.0|24.0|
+power-live|C|822.4|602.8|105.6|36.0|
+power-live|C|884.0|676.6|44.0|24.0|
+power-live|C|884.0|744.5|44.0|24.0|
+power-live|C|320.1|857.9|522.7|10.0|
+power-live|C|320.1|884.9|522.7|10.0|
+power-live|C|268.0|991.9|112.5|36.0|
+power-lock|W|0|0|960|1076|
+power-lock|T|268.0|62.0|141.4|32.0|Desempenho
+power-lock|T|314.0|145.0|251.9|20.0|O Enuncy não entendeu settings.json
+power-lock|T|314.0|167.5|344.7|40.0|Nada foi alterado nele. Esta página mostra os padrões e fica bloqueada até o arquivo ser corrigido.
+power-lock|T|703.9|166.2|81.0|19.0|Abrir a pasta
+power-lock|T|825.0|166.2|75.0|19.0|Ler de novo
+power-lock|T|268.0|239.5|34.8|20.0|Perfil
+power-lock|T|300.0|277.0|74.7|20.0|Econômico
+power-lock|T|300.0|298.5|353.4|17.0|Carrega só quando você fala e libera logo depois. Sem prévia.
+power-lock|T|300.0|340.3|77.7|20.0|Equilibrado
+power-lock|T|300.0|361.8|390.3|17.0|Carrega na primeira fala e libera após 5 minutos parado. É o padrão.
+power-lock|T|300.0|403.7|94.4|20.0|Personalizado
+power-lock|T|300.0|425.2|150.4|17.0|Como você ajustar abaixo.
+power-lock|T|268.0|482.0|140.9|20.0|O que o perfil define
+power-lock|T|268.0|508.5|352.8|19.0|Mudar um destes itens passa o perfil para Personalizado.
+power-lock|T|268.0|552.5|112.0|20.0|Carregar ao abrir
+power-lock|T|268.0|574.5|330.3|17.0|O modelo já fica na memória, sem esperar a primeira fala.
+power-lock|T|268.0|620.4|164.4|20.0|Liberar após ficar parado
+power-lock|T|268.0|642.4|170.2|17.0|Nunca interrompe um ditado.
+power-lock|T|834.4|631.3|61.6|19.0|5 minutos
+power-lock|T|268.0|688.2|96.2|20.0|Mostrar prévia
+power-lock|T|268.0|710.2|232.2|17.0|A mesma chave de Transcrição e revisão.
+power-lock|T|268.0|756.1|180.0|20.0|Manter o revisor carregado
+power-lock|T|268.0|778.1|230.7|17.0|Só se couber junto com o motor de fala.
+power-lock|T|268.0|836.9|104.8|20.0|Memória agora
+power-lock|T|268.0|873.4|32.4|19.0|RAM
+power-lock|T|856.8|873.4|71.2|19.0|1,1 de 16 GB
+power-lock|T|268.0|900.4|38.1|19.0|Vídeo
+power-lock|T|856.8|900.4|68.1|19.0|1,9 de 8 GB
+power-lock|T|284.0|931.4|41.0|17.0|Enuncy
+power-lock|T|359.0|931.4|104.7|17.0|Outros programas
+power-lock|T|497.6|931.4|26.8|17.0|Livre
+power-lock|T|268.0|960.9|465.8|40.0|O Enuncy só carrega um modelo se ainda sobrarem 2 GB de RAM e 1 GB de vídeo.
+power-lock|T|282.0|1019.8|84.5|19.0|Liberar agora
+power-lock|C|689.9|158.2|109.0|36.0|
+power-lock|C|811.0|158.2|103.0|36.0|
+power-lock|C|256.0|265.0|684.0|63.3|
+power-lock|C|256.0|328.3|684.0|63.3|
+power-lock|C|256.0|391.7|684.0|63.3|
+power-lock|C|884.0|561.0|44.0|24.0|
+power-lock|C|822.4|622.8|105.6|36.0|
+power-lock|C|884.0|696.6|44.0|24.0|
+power-lock|C|884.0|764.5|44.0|24.0|
+power-lock|C|320.1|877.9|522.7|10.0|
+power-lock|C|320.1|904.9|522.7|10.0|
+power-lock|C|268.0|1011.9|112.5|36.0|
+power-ok-n|W|0|0|560|965|
+power-ok-n|T|32.0|66.5|82.1|19.0|Desempenho
+power-ok-n|T|20.0|133.0|34.8|20.0|Perfil
+power-ok-n|T|52.0|170.5|74.7|20.0|Econômico
+power-ok-n|T|52.0|192.0|353.4|17.0|Carrega só quando você fala e libera logo depois. Sem prévia.
+power-ok-n|T|52.0|233.8|77.7|20.0|Equilibrado
+power-ok-n|T|52.0|255.3|390.3|17.0|Carrega na primeira fala e libera após 5 minutos parado. É o padrão.
+power-ok-n|T|52.0|297.2|94.4|20.0|Personalizado
+power-ok-n|T|52.0|318.7|150.4|17.0|Como você ajustar abaixo.
+power-ok-n|T|20.0|375.5|140.9|20.0|O que o perfil define
+power-ok-n|T|20.0|402.0|352.8|19.0|Mudar um destes itens passa o perfil para Personalizado.
+power-ok-n|T|20.0|446.0|112.0|20.0|Carregar ao abrir
+power-ok-n|T|20.0|468.0|330.3|17.0|O modelo já fica na memória, sem esperar a primeira fala.
+power-ok-n|T|20.0|513.9|164.4|20.0|Liberar após ficar parado
+power-ok-n|T|20.0|535.9|170.2|17.0|Nunca interrompe um ditado.
+power-ok-n|T|446.4|524.8|61.6|19.0|5 minutos
+power-ok-n|T|20.0|581.7|96.2|20.0|Mostrar prévia
+power-ok-n|T|20.0|603.7|232.2|17.0|A mesma chave de Transcrição e revisão.
+power-ok-n|T|20.0|649.6|180.0|20.0|Manter o revisor carregado
+power-ok-n|T|20.0|671.6|230.7|17.0|Só se couber junto com o motor de fala.
+power-ok-n|T|20.0|730.4|104.8|20.0|Memória agora
+power-ok-n|T|20.0|766.9|32.4|19.0|RAM
+power-ok-n|T|468.8|766.9|71.2|19.0|1,1 de 16 GB
+power-ok-n|T|20.0|793.9|38.1|19.0|Vídeo
+power-ok-n|T|468.8|793.9|68.1|19.0|1,9 de 8 GB
+power-ok-n|T|36.0|824.9|41.0|17.0|Enuncy
+power-ok-n|T|111.0|824.9|104.7|17.0|Outros programas
+power-ok-n|T|249.6|824.9|26.8|17.0|Livre
+power-ok-n|T|20.0|854.4|465.8|40.0|O Enuncy só carrega um modelo se ainda sobrarem 2 GB de RAM e 1 GB de vídeo.
+power-ok-n|T|34.0|913.3|84.5|19.0|Liberar agora
+power-ok-n|C|8.0|158.5|544.0|63.3|
+power-ok-n|C|8.0|221.8|544.0|63.3|
+power-ok-n|C|8.0|285.2|544.0|63.3|
+power-ok-n|C|496.0|454.5|44.0|24.0|
+power-ok-n|C|434.4|516.3|105.6|36.0|
+power-ok-n|C|496.0|590.1|44.0|24.0|
+power-ok-n|C|496.0|658.0|44.0|24.0|
+power-ok-n|C|72.1|771.4|382.7|10.0|
+power-ok-n|C|72.1|798.4|382.7|10.0|
+power-ok-n|C|20.0|905.4|112.5|36.0|

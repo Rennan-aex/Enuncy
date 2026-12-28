@@ -35,6 +35,7 @@ bool upgrade() {
         CHECK(Preferences(folder->profile).current() == next);
         // Da segunda em diante, a cópia fica como está.
         next.idle_seconds = -1;
+        next.power = Power::custom;
         CHECK(store.save(next) && read_bytes(copy) == old && Preferences(folder->profile).current() == next && folder->names().size() == 2);
     }
     // A cópia de uma mudança anterior dá lugar à nova.
@@ -50,7 +51,8 @@ bool upgrade() {
     whole.microphone = "{0.0.1.00000000}.{01234567-89ab-cdef-0123-456789abcdef}";
     whole.review = Reviewing::model;
     whole.preview = false;
-    whole.power = Power::economy;
+    whole.preload = true;
+    whole.keep_reviewer = false;
     whole.engine = {LR"(D:\Motores de fala\ação)", std::string(64, 'a')};
     whole.reviewer = {L"E:/revisor", {}};
     CHECK(Preferences(folder->profile).save(whole) && Preferences(folder->profile).current() == whole);
@@ -209,6 +211,7 @@ bool crash() {
             auto next = after.current();
             next.require_pause = true;
             next.idle_seconds = 7;
+            next.power = Power::custom;
             next.startup = true;
             CHECK(after.save(next) && Preferences(folder->profile).current() == next && folder->registered().starts_with(L"\""));
         }
@@ -233,6 +236,7 @@ bool crash() {
         Preferences store(folder->profile);
         auto next = store.current();
         next.idle_seconds = static_cast<int>(busy_ms);
+        next.power = Power::custom;
         const bool kept = store.save(next);
         passing = nullptr;
         reader.join();
@@ -266,7 +270,8 @@ bool open() {
         // Abrir e fechar não cria arquivo.
         CHECK(folder->names().empty());
     }
-    write_bytes(file, third({{"engine", json(folder->root / L"motor")}}));
+    // Sem deixar outro auxiliar pronto depois da fala, para a conta de processos ser a dos ditados.
+    write_bytes(file, third({{"engine", json(folder->root / L"motor")}, {"idleSeconds", "0"}}));
     {
         Opened app;
         CHECK(until([] { return shows(L"Enuncy LOCAL | Turbo | nada é enviado"); }) && resting() && silent() && !device.attempts && !created());

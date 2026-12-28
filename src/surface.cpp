@@ -1,5 +1,6 @@
 #include "surface.hpp"
 
+#include <array>
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -128,6 +129,35 @@ Palette light_palette() {
     return {RGB(255, 255, 255), RGB(0x15, 0x17, 0x1b), RGB(0x5c, 0x63, 0x6e), RGB(0xdf, 0xe2, 0xe7), RGB(0xf0, 0xf2, 0xf5),
             RGB(0xe0, 0x36, 0x1f), RGB(0x0b, 0x63, 0xd8), RGB(0xbe, 0x41, 0x00), RGB(0xcf, 0xe1, 0xfb), RGB(0x15, 0x17, 0x1b),
             RGB(0xff, 0xd9, 0xd2), RGB(0x15, 0x17, 0x1b), RGB(255, 255, 255), RGB(255, 255, 255), RGB(0xc2, 0x18, 0x2b), RGB(0xff, 0x9d, 0x52), .93f, false};
+}
+static double shine(const std::array<double, 3>& parts) {
+    const auto one = [](double v) { v /= 255; return v <= .04045 ? v / 12.92 : std::pow((v + .055) / 1.055, 2.4); };
+    return .2126 * one(parts[0]) + .7152 * one(parts[1]) + .0722 * one(parts[2]);
+}
+Palette veil(Palette palette, int opacity) {
+    if (palette.contrast) return palette;
+    palette.opacity = opacity / 100.f;
+    const bool night = GetRValue(palette.back) < 128;
+    // O desfoque do Windows clareia o que está atrás da janela clara e escurece o que está atrás da escura.
+    // Estes são os piores tons, medidos com preto e com branco atrás e com uma folga.
+    const double behind = night ? 165 : 130, cover = opacity / 100.;
+    const auto parts = [](COLORREF c) { return std::array<double, 3>{double(GetRValue(c)), double(GetGValue(c)), double(GetBValue(c))}; };
+    auto under = parts(palette.back);
+    for (auto& part : under) part = part * cover + behind * (1 - cover);
+    const double back = shine(under) + .05;
+    for (COLORREF* text : {&palette.ink, &palette.dim, &palette.blue, &palette.attention, &palette.recording}) {
+        const auto from = parts(*text);
+        for (int step = 0; step <= 50; ++step) {
+            auto to = from;
+            for (auto& part : to) part = std::round(part + ((night ? 255 : 0) - part) * step / 50.);
+            const double own = shine(to) + .05;
+            // A folga cobre o arredondamento da cor de fundo.
+            if (std::max(own, back) / std::min(own, back) < 4.55 && step < 50) continue;
+            *text = RGB(static_cast<BYTE>(to[0]), static_cast<BYTE>(to[1]), static_cast<BYTE>(to[2]));
+            break;
+        }
+    }
+    return palette;
 }
 Palette dark_palette() {
     return {RGB(0x14, 0x15, 0x17), RGB(0xf3, 0xf3, 0xf1), RGB(0xa8, 0xac, 0xb3), RGB(0x34, 0x37, 0x3c), RGB(0x2a, 0x2d, 0x31),

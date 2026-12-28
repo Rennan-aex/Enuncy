@@ -137,6 +137,7 @@ std::wstring unsent(Barrier barrier, SendKey key, const std::wstring& confirm) {
     default: return L"O programa não deixou conferir o campo. Envie você";
     }
 }
+} // namespace
 
 Note outcome_note(const Conclusion& done, const Aim& aim, const std::wstring& confirm) {
     const auto text = widen(done.text);
@@ -148,7 +149,7 @@ Note outcome_note(const Conclusion& done, const Aim& aim, const std::wstring& co
         if (done.receipt.sent == Sent::unsure)
             return {Glyph::eye, key + L" sem confirmação", (place.empty() ? L"O texto entrou. Olhe" : L"O texto entrou. Olhe o " + place) + L" antes de enviar de novo", L"", true, L"Envio sem confirmação"};
         if (done.receipt.sent == Sent::yes)
-            return {Glyph::plane, L"Inserido e " + key + L" enviado", words(text) + (place.empty() ? L"" : L" no " + place) + L". Confira se a mensagem saiu", L"", false, L"Inserido e enviado"};
+            return {Glyph::plane, L"Inserido e " + key + L" enviado", words(text) + (place.empty() ? L"" : L" no " + place) + L". Confira se a mensagem saiu", L"", false, L"Inserido e enviado", Command::reopen, true};
         if (done.receipt.outcome == Outcome::inserted)
             return {Glyph::warn, L"Inserido, mas não enviado", unsent(done.receipt.barrier, done.key, confirm), L"", true, L"Inserido, não enviado"};
     }
@@ -157,10 +158,11 @@ Note outcome_note(const Conclusion& done, const Aim& aim, const std::wstring& co
         // Sem ter como conferir o trecho de novo, o botão não aparece.
         Note note{Glyph::check, L"Inserido" + at, words(text), done.undoable ? L"Desfazer" : L""};
         note.command = Command::withdraw;
+        note.fine = true;
         return note;
     }
     case Outcome::copied:
-        if (done.chosen) return {Glyph::copy, L"Copiado", words(text) + L". Cole com Ctrl + V", L""};
+        if (done.chosen) return {Glyph::copy, L"Copiado", words(text) + L". Cole com Ctrl + V", L"", false, {}, Command::reopen, true};
         return {Glyph::copy, L"Copiado, não inserido", L"Cole" + at + L" com Ctrl + V", L"Reabrir"};
     default: break;
     }
@@ -169,6 +171,7 @@ Note outcome_note(const Conclusion& done, const Aim& aim, const std::wstring& co
     return {Glyph::eye, L"Não conferido" + at, done.receipt.act == Act::send ? L"O texto pode ter entrado. Nada foi enviado" : L"O texto pode ter entrado. Olhe antes de repetir", L"Reabrir", true, L"Não conferido. Olhe lá"};
 }
 
+namespace {
 // O texto direto continua pronto. O aviso não pede nada à pessoa.
 const wchar_t* unrevised(Failure why) {
     switch (why) {

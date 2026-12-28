@@ -12,6 +12,7 @@
 
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -76,6 +77,8 @@ public:
     const Destination* find(Id serial) const;
     // Consultas que passaram do prazo e ficaram para trás.
     int abandoned() const { return abandoned_; }
+    // Onde fica o campo desta janela agora. Espera no máximo o prazo, porque o microfone vem depois. Vazio se não deu tempo.
+    std::optional<RECT> locate(HWND window, DWORD limit);
 
 private:
     struct Desk;

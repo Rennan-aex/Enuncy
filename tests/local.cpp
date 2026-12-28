@@ -4,6 +4,7 @@
 #include "fake_source.hpp"
 #include "host.hpp"
 #include "local.hpp"
+#include "panel_window.hpp"
 #include "scene.hpp"
 #include "settings.hpp"
 #include <ole2.h>
@@ -503,14 +504,12 @@ HWND menu() {
     return menu;
 }
 
-// O tema escolhido na bandeja fica guardado na pasta indicada.
+// O tema escolhido nos painéis fica guardado na pasta indicada.
 bool look() {
-    const auto menu = ::menu();
-    CHECK(menu);
-    // T abre o submenu Tema e E escolhe Escuro.
-    PostMessageW(menu, WM_CHAR, L't', 0);
-    Sleep(300);
-    PostMessageW(menu, WM_CHAR, L'e', 0);
+    const auto popup = menu();
+    CHECK(popup);
+    PostMessageW(popup, WM_CHAR, L'p', 0);
+    CHECK(until([] { return panes::window() != nullptr; }) && panes::press(L"Aparência e sons") && until([] { return panes::enabled(L"Escuro"); }) && panes::press(L"Escuro"));
     const auto file = folder->root / L"editor.json";
     CHECK(until([&] { return fs::exists(file); }));
     Sleep(100);

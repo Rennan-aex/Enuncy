@@ -27,6 +27,11 @@ struct Destinations::Desk {
     std::condition_variable ready;
     std::optional<Job> job;
     std::deque<Reply> replies;
+    // A janela cujo campo alguém espera, e a resposta. Quem desistiu muda o número.
+    struct Place { HWND window; std::uint64_t number; };
+    std::optional<Place> place;
+    std::optional<RECT> spot;
+    std::uint64_t places = 0;
     // A thread nasce ocupada, preparando a automação.
     bool stop = false, working = true;
     // Até quando a consulta em curso pode ir. Só conta depois que ela tem vez no processador.
@@ -36,6 +41,8 @@ struct Destinations::Desk {
 
 void Destinations::work(std::shared_ptr<Desk> desk, decltype(&GetForegroundWindow) front, DestinationLimits limits) {
     const bool com = SUCCEEDED(CoInitializeEx(nullptr, COINIT_MULTITHREADED));
+    // As posições vêm em pixels de verdade, em qualquer escala.
+    SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     auto api = com ? automation() : nullptr;
     std::map<std::wstring, std::wstring> names;
 
@@ -43,8 +50,18 @@ void Destinations::work(std::shared_ptr<Desk> desk, decltype(&GetForegroundWindo
         std::unique_lock guard(desk->lock);
         desk->working = false;
         desk->ready.notify_all();
-        desk->ready.wait(guard, [&] { return desk->stop || desk->job; });
+        desk->ready.wait(guard, [&] { return desk->stop || desk->job || desk->place; });
         if (desk->stop) break;
+        if (const auto place = std::exchange(desk->place, std::nullopt)) {
+            desk->working = true;
+            guard.unlock();
+            desk->due = GetTickCount64() + limits.query;
+            const auto spot = front() == place->window ? spot_of(api.Get(), place->window) : std::nullopt;
+            guard.lock();
+            desk->due = 0;
+            if (desk->places == place->number) desk->spot = spot.value_or(RECT{});
+            continue;
+        }
         auto [at, verdict, away] = *std::exchange(desk->job, std::nullopt);
         desk->working = true;
         guard.unlock();
@@ -164,6 +181,18 @@ void Destinations::report(Id serial, Barrier barrier) {
     if (it == records_.end()) return;
     it->second.at.barrier = barrier;
     it->second.next_ms = GetTickCount64() + limits_.again;
+}
+
+std::optional<RECT> Destinations::locate(HWND window, DWORD limit) {
+    if (!desk_ || !window || front_() != window) return {};
+    std::unique_lock guard(desk_->lock);
+    desk_->place = Desk::Place{window, ++desk_->places};
+    desk_->spot.reset();
+    desk_->ready.notify_all();
+    desk_->ready.wait_for(guard, std::chrono::milliseconds(limit), [&] { return desk_->spot.has_value(); });
+    desk_->place.reset();
+    ++desk_->places;
+    return std::exchange(desk_->spot, std::nullopt);
 }
 
 bool Destinations::busy() const {

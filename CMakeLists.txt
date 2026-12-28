@@ -47,8 +47,8 @@ add_part(llama_helper_part src/helper.cpp REVIEW_HELPER REVIEW_ENGINE)
 target_include_directories(whisper_engine_part SYSTEM PRIVATE third_party/whisper.cpp)
 target_include_directories(llama_engine_part SYSTEM PRIVATE third_party/llama.cpp)
 
-add_library(enuncy_core STATIC src/preview.cpp src/capture.cpp src/audio_converter.cpp src/audio_queue.cpp src/resources.cpp src/core.cpp src/chord.cpp src/settings.cpp src/engine_check.cpp src/site.cpp src/document.cpp src/rules.cpp src/voice.cpp src/pattern.cpp src/review.cpp src/changes.cpp src/session.cpp src/delivery.cpp src/destination.cpp src/field.cpp src/insertion.cpp src/clipboard.cpp src/shortcuts.cpp src/scene.cpp src/scheduler.cpp src/worker.cpp)
-target_link_libraries(enuncy_core PUBLIC dxgi pdh shell32 ole32 oleaut32 advapi32 bcrypt version)
+add_library(enuncy_core STATIC src/preview.cpp src/capture.cpp src/audio_converter.cpp src/audio_queue.cpp src/resources.cpp src/core.cpp src/chord.cpp src/settings.cpp src/engine_check.cpp src/site.cpp src/document.cpp src/rules.cpp src/voice.cpp src/pattern.cpp src/review.cpp src/changes.cpp src/session.cpp src/delivery.cpp src/destination.cpp src/field.cpp src/insertion.cpp src/clipboard.cpp src/shortcuts.cpp src/scene.cpp src/scheduler.cpp src/worker.cpp src/sound.cpp)
+target_link_libraries(enuncy_core PUBLIC winmm psapi dxgi pdh shell32 ole32 oleaut32 advapi32 bcrypt version)
 target_include_directories(enuncy_core PUBLIC src)
 # Janela do editor. Só quem monta o host precisa dela.
 add_library(enuncy_editor STATIC src/editor_window.cpp src/panel_window.cpp src/tray.cpp src/surface.cpp src/text_box.cpp)
@@ -237,10 +237,20 @@ target_link_libraries(panes_tests PRIVATE enuncy_editor)
 add_executable(sounds_tests tests/sounds.cpp $<TARGET_OBJECTS:wasapi_part> $<TARGET_OBJECTS:launch_part> $<TARGET_OBJECTS:host_part> $<TARGET_OBJECTS:local_part> $<TARGET_OBJECTS:settings_double> $<TARGET_OBJECTS:engine_files_part> $<TARGET_OBJECTS:fake_files_part> $<TARGET_OBJECTS:fake_review_files_part> $<TARGET_OBJECTS:worker_double>)
 target_compile_definitions(sounds_tests PRIVATE WORKER_TEST SETTINGS_TEST)
 target_link_libraries(sounds_tests PRIVATE enuncy_editor)
+# Aparência, os três sons e os perfis de desempenho.
+add_executable(looks_tests tests/looks.cpp $<TARGET_OBJECTS:launch_part> $<TARGET_OBJECTS:host_part> $<TARGET_OBJECTS:local_part> $<TARGET_OBJECTS:settings_double> $<TARGET_OBJECTS:engine_files_part> $<TARGET_OBJECTS:fake_files_part> $<TARGET_OBJECTS:fake_review_files_part> $<TARGET_OBJECTS:worker_double>)
+target_compile_definitions(looks_tests PRIVATE WORKER_TEST SETTINGS_TEST)
+target_link_libraries(looks_tests PRIVATE enuncy_editor)
+add_dependencies(looks_tests speech_whisper fake_whisper review_llama fake_llama enuncy_speech enuncy_review)
 add_dependencies(sounds_tests speech_whisper fake_whisper review_llama fake_llama enuncy_speech enuncy_review)
 add_dependencies(panes_tests speech_whisper fake_whisper review_llama fake_llama enuncy_speech enuncy_review)
 
 # O mesmo com o Turbo e o revisor reais, só em bancada autorizada.
+# Medidas de F6, com o Turbo real. Só em bancada autorizada, fora do CTest.
+add_executable(looks_real tests/looks_real.cpp $<TARGET_OBJECTS:wasapi_part> $<TARGET_OBJECTS:launch_part> $<TARGET_OBJECTS:host_part> $<TARGET_OBJECTS:local_part> $<TARGET_OBJECTS:settings_double> $<TARGET_OBJECTS:engine_files_part> $<TARGET_OBJECTS:whisper_files_part> $<TARGET_OBJECTS:llama_files_part> $<TARGET_OBJECTS:worker_double>)
+target_compile_definitions(looks_real PRIVATE WORKER_TEST SETTINGS_TEST REAL_ENGINES)
+target_link_libraries(looks_real PRIVATE enuncy_editor)
+add_dependencies(looks_real enuncy_whisper enuncy_llama fake_whisper fake_llama)
 add_executable(panes_real tests/panes_real.cpp $<TARGET_OBJECTS:launch_part> $<TARGET_OBJECTS:host_part> $<TARGET_OBJECTS:local_part> $<TARGET_OBJECTS:settings_double> $<TARGET_OBJECTS:engine_files_part> $<TARGET_OBJECTS:whisper_files_part> $<TARGET_OBJECTS:llama_files_part> $<TARGET_OBJECTS:worker_double>)
 target_compile_definitions(panes_real PRIVATE WORKER_TEST SETTINGS_TEST REAL_ENGINES)
 target_link_libraries(panes_real PRIVATE enuncy_editor)
@@ -332,7 +342,7 @@ target_compile_definitions(scene_tests PRIVATE WORKER_TEST)
 target_link_libraries(scene_tests PRIVATE enuncy_core)
 add_dependencies(scene_tests speech_engine enuncy_speech)
 
-foreach(target IN LISTS shared_parts ITEMS panes_real sounds_tests panes_tests prefs_tests together_tests enuncy_llama review_llama fake_llama llama_tests review_tests changes_tests real_review_tests enuncy_editor panel_tests editor_tests edit_tests drafts_tests rules_tests voice_tests scene_tests document_tests delivery_tests destination_tests insertion_tests targets_tests window_tests onset_tests audit_tests contention_tests gpu_occupier overlap_tests local_tests setup_tests whisper_measured resident_tests real_tests enuncy_whisper speech_whisper fake_whisper whisper_tests budget_tests speech_measured measure_tests resume_tests preview_tests speech_engine engine_tests speech_detect detection_tests speech_exact transport_tests capture_tests audio_converter_tests audio_queue_tests resource_tests review_barrier priority_tests enuncy_speech enuncy_review worker_tests enuncy_core enuncy enuncy_tests host_tests settings_tests session_tests shortcut_tests)
+foreach(target IN LISTS shared_parts ITEMS panes_real looks_real looks_tests sounds_tests panes_tests prefs_tests together_tests enuncy_llama review_llama fake_llama llama_tests review_tests changes_tests real_review_tests enuncy_editor panel_tests editor_tests edit_tests drafts_tests rules_tests voice_tests scene_tests document_tests delivery_tests destination_tests insertion_tests targets_tests window_tests onset_tests audit_tests contention_tests gpu_occupier overlap_tests local_tests setup_tests whisper_measured resident_tests real_tests enuncy_whisper speech_whisper fake_whisper whisper_tests budget_tests speech_measured measure_tests resume_tests preview_tests speech_engine engine_tests speech_detect detection_tests speech_exact transport_tests capture_tests audio_converter_tests audio_queue_tests resource_tests review_barrier priority_tests enuncy_speech enuncy_review worker_tests enuncy_core enuncy enuncy_tests host_tests settings_tests session_tests shortcut_tests)
     target_compile_definitions(${target} PRIVATE UNICODE _UNICODE)
     target_compile_options(${target} PRIVATE /W4 /permissive- /utf-8)
 endforeach()
@@ -548,6 +558,15 @@ foreach(scenario IN ITEMS audio_devices audio_missing audio_test keys_capture ke
 endforeach()
 add_test(NAME keys_scope COMMAND sounds_tests keys_scope "${CMAKE_CURRENT_SOURCE_DIR}/src")
 set_tests_properties(audio_devices audio_missing audio_test keys_capture keys_conflict keys_hold keys_double keys_scope keys_rescue PROPERTIES LABELS F5 TIMEOUT 120)
+foreach(scenario IN ITEMS look_opacity look_place look_motion sound_off sound_events sound_absent power_profiles panel_look)
+    add_test(NAME ${scenario} COMMAND looks_tests ${scenario})
+endforeach()
+# Só a conta, sem janela nem aparelho.
+add_test(NAME berth_sweep COMMAND looks_tests berths)
+add_test(NAME cue_rules COMMAND looks_tests cues)
+add_test(NAME power_table COMMAND looks_tests table)
+add_test(NAME destination_spot COMMAND destination_tests spot)
+set_tests_properties(look_opacity look_place look_motion sound_off sound_events sound_absent power_profiles panel_look berth_sweep cue_rules power_table destination_spot PROPERTIES LABELS F6 TIMEOUT 120)
 # Ditados, com erro, acertos e correções pela metade de cada grupo de ajuste.
 function(add_adjust_test scenario group)
     add_test(NAME ${scenario} COMMAND changes_tests adjust "${CMAKE_CURRENT_SOURCE_DIR}/docs/benchmarks/triagem/respostas_${group}.tsv"
@@ -635,7 +654,7 @@ set_tests_properties(local_destination PROPERTIES LABELS E4 TIMEOUT 60)
 # Um teste novo barra, a não ser que o nome dele entre aqui.
 get_directory_property(every_test TESTS)
 set(paced budget capture destination drafts edit editor engine host insertion keys llama local measure panel prefs preview resources resume scene
-    targets transport tray whisper window worker audio_devices audio_missing audio_test detection_helper detection_fault detection_verdict detection_drafts
+    targets transport tray whisper window worker look_opacity look_place look_motion sound_off sound_events sound_absent power_profiles audio_devices audio_missing audio_test detection_helper detection_fault detection_verdict detection_drafts
     detection_capture priority_partial priority_ignore priority_timing rules_session rules_mouse rules_keys rules_option rules_access
     voice_session voice_lone voice_list voice_window voice_notes voice_tools)
 list(JOIN paced "|" paced)

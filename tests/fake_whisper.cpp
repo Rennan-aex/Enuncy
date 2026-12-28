@@ -77,6 +77,7 @@ whisper_full_params whisper_full_default_params(whisper_sampling_strategy strate
 int whisper_full(whisper_context* context, whisper_full_params p, const float* samples, int count) {
     if (mode(L"run_memory")) { log("ggml_gallocr_reserve: failed to allocate CUDA0 buffer\n"); return -7; }
     if (mode(L"run_fail")) return -6;
+    if (mode(L"run_fail_late")) { Sleep(1500); return -6; }
     if (p.no_context) context->residue.clear();
     // Como o motor real, devolve vazio quando o próprio VAD não acha fala.
     if (mode(L"blank")) { text = " \n"; return 0; }

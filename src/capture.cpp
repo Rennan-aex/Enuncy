@@ -76,6 +76,7 @@ bool Capture::withdraw() {
 void Capture::start() {
     if (run_) return;
     view_ = {CaptureState::opening};
+    ++runs_;
     audio_.reset();
     try {
         auto run = std::make_shared<Run>(limits_);

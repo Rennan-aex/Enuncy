@@ -193,6 +193,39 @@ struct Bench {
     }
 };
 
+// Onde o campo está, para a janela abrir perto dele. Nada do conteúdo é lido, e quem pergunta não espera mais que o prazo.
+bool spot() {
+    Child child;
+    CHECK(child.window && child.ask(focus, first));
+    facing = child.window;
+    Bench bench;
+    const auto real = [&](int id) { RECT r{}; GetWindowRect(child.item(id), &r); return r; };
+    auto found = bench.all.locate(child.window, 5000);
+    const auto where = real(first);
+    CHECK(found && EqualRect(&*found, &where));
+    // A janela andou.
+    SetWindowPos(child.window, nullptr, 240, 170, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+    found = bench.all.locate(child.window, 5000);
+    const auto moved = real(first);
+    CHECK(found && EqualRect(&*found, &moved) && !EqualRect(&where, &moved));
+    // Senha, botão e campo só de leitura não são lugar de texto. Vale a posição fixa.
+    for (const int id : {secret, button, fixed}) {
+        CHECK(child.ask(focus, id));
+        found = bench.all.locate(child.window, 5000);
+        CHECK(found && IsRectEmpty(&*found));
+    }
+    // Outra janela na frente, ou nenhuma.
+    CHECK(child.ask(focus, first) && !bench.all.locate(nullptr, 100));
+    facing = nullptr;
+    CHECK(!bench.all.locate(child.window, 100));
+    facing = child.window;
+    // Um programa que segura a automação não atrasa o microfone além do prazo, e a resposta velha não vale depois.
+    CHECK(child.ask(hold, first));
+    const auto before = GetTickCount64();
+    CHECK(!bench.all.locate(child.window, 150) && GetTickCount64() - before < 1500);
+    return true;
+}
+
 bool same() {
     Child child;
     CHECK(child.window && child.ask(focus, first));
@@ -481,7 +514,7 @@ int wmain(int argc, wchar_t** argv) {
     }
     if (argc != 3) return 2;
     const std::pair<std::wstring_view, bool (*)()> scenarios[] = {{L"same", same}, {L"refused", refused}, {L"late", late}, {L"closed", closed},
-        {L"hung", hung}, {L"stuck", stuck}, {L"drafts", drafts}, {L"elevated", elevated}, {L"list", list}, {L"suggested", suggested}, {L"dozing", dozing}};
+        {L"hung", hung}, {L"stuck", stuck}, {L"drafts", drafts}, {L"elevated", elevated}, {L"list", list}, {L"suggested", suggested}, {L"dozing", dozing}, {L"spot", spot}};
     for (const auto& [key, scenario] : scenarios) if (key == argv[2]) {
         const bool ok = scenario();
         std::fflush(stdout);

@@ -1,0 +1,808 @@
+// Aparência, sons e perfis de desempenho de F6. As janelas ficam em uma área de trabalho própria, e nenhum som sai pelo aparelho.
+// Antes dos outros, porque scenes.hpp usa min e max do C++, e nomes que opened.hpp também tem.
+#include "scenes.hpp"
+#include "aside.hpp"
+#include "destination.hpp"
+#include "editor_window.hpp"
+#include "opened.hpp"
+#include "panel_window.hpp"
+
+#include <cmath>
+#include <set>
+
+namespace {
+constexpr auto general = L"Geral";
+constexpr const wchar_t* cue_names[]{L"Pode falar", L"Texto entregue", L"Precisa de atenção"};
+std::string with(std::map<std::string, std::string> changed = {}) {
+    changed.try_emplace("engine", json(folder->root / L"motor"));
+    return third(changed);
+}
+Settings kept() { return Preferences(folder->profile).current(); }
+Look looked() { return LookFile(folder->file(Store::look)).current(); }
+bool ready() { return until([] { return shows(L"| Turbo |"); }) && resting() && until([] { return !kept().engine.seal.empty(); }); }
+
+// ---------- a janela do ditado ----------
+
+void pump(int ms = 0) {
+    const auto end = GetTickCount64() + ms;
+    do {
+        for (MSG msg{}; PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE);) DispatchMessageW(&msg);
+        if (ms) Sleep(2);
+    } while (GetTickCount64() < end);
+}
+RECT frame(const EditorWindow& window) {
+    RECT r{};
+    GetWindowRect(window.window(), &r);
+    return r;
+}
+RECT desk_area() {
+    MONITORINFO info{sizeof(info), {}, {}, 0};
+    GetMonitorInfoW(MonitorFromPoint({}, MONITOR_DEFAULTTOPRIMARY), &info);
+    return info.rcWork;
+}
+bool inside(const RECT& r, const RECT& area) { return r.left >= area.left && r.top >= area.top && r.right <= area.right && r.bottom <= area.bottom; }
+bool apart(const RECT& a, const RECT& b) { RECT both{}; return !IntersectRect(&both, &a, &b); }
+Scene sample(std::wstring_view name) {
+    for (auto& s : scenes::all()) if (s.name == name) return s.scene;
+    return {};
+}
+bool moving() { return true; }
+bool motionless() { return false; }
+Palette contrasted(Theme) { return contrast_palette(); }
+
+double light(double r, double g, double b) {
+    const auto one = [](double v) { v /= 255; return v <= .04045 ? v / 12.92 : std::pow((v + .055) / 1.055, 2.4); };
+    return .2126 * one(r) + .7152 * one(g) + .0722 * one(b);
+}
+double contrast(COLORREF text, COLORREF back, double opacity, int behind) {
+    const auto over = [&](int part) { return std::round(part * opacity + behind * (1 - opacity)); };
+    const double a = light(GetRValue(text), GetGValue(text), GetBValue(text)), b = light(over(GetRValue(back)), over(GetGValue(back)), over(GetBValue(back)));
+    return ((std::max)(a, b) + .05) / ((std::min)(a, b) + .05);
+}
+// O desfoque do Windows clareia o que está atrás da janela clara e escurece o que está atrás da escura.
+// Estes são os piores tons aceitos. O roteiro da tela confere, com uma janela preta e uma branca atrás, que o Windows fica dentro deles.
+constexpr int darkest_behind_light = 130, lightest_behind_dark = 165;
+bool opacity() {
+    for (const auto theme : {Theme::light, Theme::dark}) {
+        const auto p = theme == Theme::light ? light_palette() : dark_palette();
+        const int behind = theme == Theme::light ? darkest_behind_light : lightest_behind_dark;
+        for (int percent = 50; percent <= 100; ++percent) for (const auto q = veil(p, percent); const auto text : {q.ink, q.dim, q.blue, q.attention, q.recording}) for (const int back : {behind, theme == Theme::light ? 255 : 0}) {
+            const auto got = contrast(text, p.back, percent / 100., back);
+            if (got < 4.5) std::printf("%d%%, fundo %d, texto %06lx: %.2f\n", percent, back, text, got);
+            CHECK(got >= 4.5);
+        }
+        // A janela desenha com a opacidade escolhida, também depois de aberta. Fora da faixa, nada muda.
+        Look look;
+        look.theme = theme;
+        look.opacity = 50;
+        EditorWindow window;
+        CHECK(window.create(look, {false, 96, GetForegroundWindow, SetForegroundWindow, motionless}));
+        const auto scene = sample(L"pausa");
+        const auto alpha = [&] {
+            const auto shots = window.still(scene, {}, 1);
+            const auto& image = shots.front().image;
+            return static_cast<int>(image.data[(static_cast<std::size_t>(image.height / 2) * image.width + 4) * 4 + 3]);
+        };
+        // Na opacidade do protótipo e acima dela, as cores são as aprovadas.
+        for (int percent = 93; percent <= 100; ++percent) { const auto q = veil(p, percent); CHECK(q.ink == p.ink && q.dim == p.dim && q.blue == p.blue && q.attention == p.attention && q.recording == p.recording); }
+        for (const int percent : {50, 65, 80, 93, 100}) {
+            look.opacity = percent;
+            window.restyle(look);
+            CHECK(std::abs(alpha() - std::lround(percent * 2.55)) <= 1);
+        }
+        // O alto contraste vence.
+        EditorWindow strong;
+        look.opacity = 50;
+        CHECK(strong.create(look, {false, 96, GetForegroundWindow, SetForegroundWindow, motionless, contrasted}));
+        CHECK(static_cast<int>(strong.still(scene, {}, 1).front().image.data[3 + 4 * (strong.still(scene, {}, 1).front().image.width * 40 + 4)]) == 255);
+    }
+    for (const int wrong : {0, 49, 101}) { Look look; look.opacity = wrong; CHECK(!valid(look)); }
+    // No alto contraste, a página também não mostra o exemplo transparente.
+    return Look{}.opacity == 93;
+}
+
+// Todos os lugares de um campo e do ponteiro na tela, sem janela nenhuma.
+bool berths() {
+    constexpr RECT area{100, 50, 2020, 1090};
+    constexpr SIZE wanted{660, 560};
+    constexpr LONG least = 400, gap = 12;
+    // Do menor ao maior tamanho: sempre dentro da tela, sem tocar no que não pode e sem sair do lugar.
+    const auto grows = [&](const Berth& berth, std::initializer_list<RECT> clear) {
+        if (berth.room < (std::min)(least, wanted.cy) || berth.work.left != area.left) return false;
+        for (LONG height = 200; height <= (std::min)(berth.room, wanted.cy); height += 40) {
+            const LONG top = berth.side == Berth::Side::above ? berth.edge - height : berth.edge;
+            const RECT window{berth.x, top, berth.x + wanted.cx, top + height};
+            if (!inside(window, area)) return false;
+            for (const auto& one : clear) if (!apart(window, one)) return false;
+        }
+        return true;
+    };
+    int near_field = 0, beside = 0, none = 0, by_mouse = 0, moved = 0;
+    for (LONG x = -200; x < 2000; x += 97) for (LONG y = -100; y < 1100; y += 61) for (const LONG w : {60L, 400L, 1100L, 1900L}) for (const LONG h : {24L, 200L, 520L, 1000L}) {
+        const RECT field{x, y, x + w, y + h};
+        RECT shown{};
+        const bool visible = IntersectRect(&shown, &field, &area) != FALSE;
+        const auto berth = find_berth(area, field, {}, wanted, least, gap);
+        // Onde caberia, olhando só a conta.
+        const bool vertical = visible && (std::max)(shown.top - gap - area.top, area.bottom - shown.bottom - gap) >= least;
+        const bool sideways = visible && (std::max)(shown.left - gap - area.left, area.right - shown.right - gap) >= wanted.cx;
+        CHECK(berth.has_value() == (vertical || sideways));
+        if (!berth) ++none;
+        else {
+            CHECK(grows(*berth, {field}));
+            ++(berth->side == Berth::Side::beside ? beside : near_field);
+        }
+        // O ponteiro em cima do campo, longe dele e na barra de tarefas.
+        for (const POINT mouse : {POINT{x + w / 2, y + h / 2}, POINT{300, 200}, POINT{1900, 1000}, POINT{1000, 1105}}) {
+            const POINT held{(std::clamp)(mouse.x, area.left, area.right - 1), (std::clamp)(mouse.y, area.top, area.bottom - 1)};
+            const RECT arrow{held.x, held.y, held.x + 1, held.y + 1};
+            const auto by = find_berth(area, field, mouse, wanted, least, gap);
+            CHECK(by.has_value());
+            if (vertical || sideways) CHECK(grows(*by, {field}));
+            else CHECK(grows(*by, {arrow}));
+            // Sem o campo no caminho, a janela encosta no ponteiro.
+            const auto alone = find_berth(area, {}, mouse, wanted, least, gap);
+            CHECK(alone && grows(*alone, {arrow}));
+            const LONG away = alone->side == Berth::Side::above ? held.y - alone->edge : alone->edge - held.y;
+            CHECK(away >= gap && away <= gap * 3 && alone->x == (std::min)(held.x, area.right - wanted.cx));
+            ++(by->side == alone->side && by->x == alone->x && by->edge == alone->edge ? by_mouse : moved);
+        }
+    }
+    CHECK(!find_berth(area, {}, {}, wanted, least, gap));
+    // Medido na sessão guiada: uma linha no alto da tela e o ponteiro no meio. A janela fica junto do ponteiro e cresce até a linha.
+    const auto close = find_berth({0, 0, 1920, 1080}, {324, 48, 1567, 80}, POINT{552, 611}, {660, 596}, 388, 12);
+    CHECK(close && close->side == Berth::Side::above && close->x == 552 && close->edge == 599 && close->room == 507);
+    // A posição guardada, levada para um monitor à direita, um menor e um à esquerda.
+    const auto carried = [](std::array<int, 2> at, RECT to) { return transposed(at, {0, 0, 1920, 1040}, to); };
+    CHECK((carried({960, 94}, {1920, 0, 3840, 1040}) == std::array{2880, 94}) && (carried({960, 520}, {1920, 0, 3200, 520}) == std::array{2560, 260}) && (carried({0, 0}, {-1280, 200, 0, 1000}) == std::array{-1280, 200}));
+    std::printf("acima ou abaixo %d, ao lado %d, posição fixa %d, no ponteiro %d, desviou do campo %d\n", near_field, beside, none, by_mouse, moved);
+    return near_field && beside && none && by_mouse && moved;
+}
+
+bool place() {
+    const auto area = desk_area();
+    const LONG across = area.right - area.left, tall = area.bottom - area.top;
+    const auto rec = sample(L"rec"), done = sample(L"pausa");
+    auto lengthy = done;
+    for (int i = 0; i < 40; ++i) lengthy.text += L" Mais uma frase para a janela crescer até o limite dela.";
+    Scene rest;
+    rest.rest = true;
+    int asked = 0;
+    std::optional<RECT> spot;
+    static POINT mouse;
+    const auto where_mouse = [](POINT* at) -> BOOL { *at = mouse; return TRUE; };
+    // Em cima, no meio e embaixo, à esquerda e à direita. Uma tela pequena pode não ter espaço, e aí vale a posição fixa.
+    const std::vector<RECT> fields{{area.left + 20, area.top + 10, area.left + 420, area.top + 40}, {area.right - 320, area.bottom - 60, area.right - 10, area.bottom - 20},
+        {area.left + across / 2, area.bottom - 40, area.left + across / 2 + 300, area.bottom + 30}, {area.left + 40, area.top + 6, area.right - 40, area.top + 30},
+        // Só sobra lugar para a janela com pouco texto.
+        {area.left + 40, area.top + 420, area.right - 40, area.bottom}};
+    // Uma janela só, como no programa. Cada janela nova em uma área sem teclado espera dois segundos pelo Windows.
+    EditorWindow window;
+    window.locate = [&] { ++asked; return spot; };
+    CHECK(window.create({}, {false, 96, GetForegroundWindow, SetForegroundWindow, motionless, choose_palette, where_mouse}));
+    for (const auto placing : {Placing::field, Placing::pointer}) for (const int width : {380, 660}) for (const auto& field : fields) {
+        Look look;
+        look.placing = placing;
+        look.width = width;
+        look.anchor = std::array<int, 2>{field.left + 100, field.top};
+        window.restyle(look);
+        spot = field;
+        mouse = {field.left + 60, field.top + 5};
+        asked = 0;
+        CHECK(window.show(rec));
+        pump(20);
+        const auto opened = frame(window);
+        CHECK(asked == 1 && inside(opened, area) && apart(opened, field));
+        const bool above = opened.bottom <= field.top;
+        // O campo e o ponteiro andam, o texto cresce e a gravação volta. A janela só cresce para longe do campo.
+        spot = area;
+        mouse = {area.left + 5, area.top + 5};
+        for (const Scene* one : std::initializer_list<const Scene*>{&rec, &done, &lengthy, &rec, &lengthy, &done}) {
+            CHECK(window.show(*one));
+            pump(20);
+            const auto now = frame(window);
+            CHECK(inside(now, area) && apart(now, field) && now.left == opened.left && (above ? now.bottom == opened.bottom : now.top == opened.top));
+        }
+        // Todos os estados, com aviso e contagem.
+        if (placing == Placing::field && width == 660) for (const auto& one : scenes::all()) if (!one.compact && one.width == 660) {
+            CHECK(window.show(one.scene));
+            pump();
+            CHECK(inside(frame(window), area) && apart(frame(window), field));
+        }
+        CHECK(asked == 1 && window.look().anchor == look.anchor);
+        // Na abertura seguinte, pergunta de novo.
+        CHECK(window.show(rest));
+        window.hide();
+        CHECK(window.show(rec) && asked == 2);
+        window.hide();
+    }
+    // Sem campo, na posição fixa ou com a tela tomada, vale o lugar em que a pessoa deixou.
+    Look look;
+    look.anchor = std::array<int, 2>{area.left + across / 2, area.top + tall / 4};
+    const auto opens = [&](Placing placing, std::optional<RECT> where, POINT at = {}) {
+        look.placing = placing;
+        spot = where;
+        mouse = at;
+        window.restyle(look);
+        window.show(rec);
+        pump(20);
+        const auto shown = frame(window);
+        window.hide();
+        return shown;
+    };
+    asked = 0;
+    const auto usual = opens(Placing::fixed, fields[0]);
+    CHECK(!asked && usual.top == (*look.anchor)[1]);
+    const auto same = [&](const RECT& r) { return EqualRect(&r, &usual) != FALSE; };
+    CHECK(same(opens(Placing::field, {})) && same(opens(Placing::field, RECT{})) && same(opens(Placing::field, area)) && asked == 3);
+    // Junto do ponteiro, com ou sem campo conhecido, e mesmo com um campo que toma a tela.
+    const POINT low{area.left + 30, area.bottom - 30}, high{area.left + 30, area.top + 30};
+    for (const auto& field : {std::optional<RECT>{}, std::optional<RECT>{area}}) for (const auto at : {low, high}) {
+        const auto by = opens(Placing::pointer, field, at);
+        CHECK(inside(by, area) && by.left == at.x && (at.y == low.y ? by.bottom < at.y && by.bottom > at.y - 40 : by.top > at.y && by.top < at.y + 60));
+    }
+    CHECK(window.look().anchor == look.anchor);
+    return true;
+}
+
+bool motion() {
+    // Com as duas ligadas, a janela desliza ao crescer. Com qualquer uma desligada, o tamanho novo vale na hora.
+    const auto slides = [](decltype(&windows_motion) windows, bool still) {
+        Look look;
+        look.still = still;
+        EditorWindow window;
+        if (!window.create(look, {false, 96, GetForegroundWindow, SetForegroundWindow, windows})) return -1;
+        auto scene = sample(L"pausa");
+        window.show(scene);
+        pump(900);
+        for (int i = 0; i < 12; ++i) scene.text += L" Mais uma frase para a janela crescer.";
+        window.show(scene);
+        const auto first = frame(window);
+        pump(900);
+        const auto final_one = frame(window);
+        return EqualRect(&first, &final_one) ? 0 : 1;
+    };
+    CHECK(slides(moving, false) == 1 && slides(moving, true) == 0 && slides(motionless, false) == 0 && slides(motionless, true) == 0);
+    // Muda também com a janela aberta.
+    Look look;
+    EditorWindow window;
+    CHECK(window.create(look, {false, 96, GetForegroundWindow, SetForegroundWindow, moving}));
+    auto scene = sample(L"pausa");
+    CHECK(window.show(scene));
+    pump(900);
+    look.still = true;
+    window.restyle(look);
+    for (int i = 0; i < 12; ++i) scene.text += L" Mais uma frase para a janela crescer.";
+    CHECK(window.show(scene));
+    const auto first = frame(window);
+    pump(600);
+    const auto final_one = frame(window);
+    CHECK(EqualRect(&first, &final_one));
+    return true;
+}
+
+// ---------- os sons ----------
+
+struct Played { int cue; bool closed; int opens, reads; std::string status; };
+std::mutex played_mutex;
+std::vector<Played> played;
+std::atomic<int> calls = 0, hushes = 0;
+std::atomic<bool> broken = false, stuck = false;
+int cue_of(const BYTE* wave) {
+    static const std::array<std::vector<BYTE>, cue_count> known{cue_wave(Cue::ready), cue_wave(Cue::delivered), cue_wave(Cue::attention)};
+    DWORD size = 0;
+    std::memcpy(&size, wave + 4, 4);
+    for (int i = 0; i < cue_count; ++i) if (known[i].size() == size + 8ull && !std::memcmp(known[i].data(), wave, known[i].size())) return i;
+    return -1;
+}
+bool listen_to(const BYTE* wave) {
+    ++calls;
+    while (stuck) Sleep(1);
+    if (!wave) { ++hushes; return true; }
+    std::lock_guard lock(played_mutex);
+    played.push_back({cue_of(wave), device.closed(), device.opens, device.reads, {}});
+    return !broken;
+}
+std::vector<Played> heard() { std::lock_guard lock(played_mutex); return played; }
+std::string order() { std::string all; for (const auto& one : heard()) all += "ptx"[one.cue]; return all; }
+bool hears(const char* expected) {
+    const bool good = until([&] { return order().size() >= std::strlen(expected); });
+    Sleep(150);
+    if (good && order() == expected) return true;
+    std::printf("sons: %s, esperados: %s\n", order().c_str(), expected);
+    return false;
+}
+void silence() { std::lock_guard lock(played_mutex); played.clear(); }
+
+struct Place {
+    HWND window{};
+    std::thread thread;
+    Place() {
+        std::atomic<bool> made = false;
+        thread = std::thread([&] {
+            window = CreateWindowExW(0, L"STATIC", L"lugar", WS_POPUP, 0, 0, 10, 10, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
+            made = true;
+            MSG message{};
+            while (GetMessageW(&message, nullptr, 0, 0) > 0) DispatchMessageW(&message);
+            DestroyWindow(window);
+        });
+        while (!made) Sleep(1);
+    }
+    ~Place() { PostThreadMessageW(GetThreadId(thread.native_handle()), WM_QUIT, 0, 0); thread.join(); }
+};
+void choose_copy() { write_bytes(folder->file(Store::profiles), R"({"version":2,"programs":{"looks_tests":"copy"},"sites":{}})"); }
+void sounding(bool a, bool b, bool c) {
+    Look look;
+    look.sounds = {a, b, c};
+    LookFile(folder->file(Store::look)).save(look);
+}
+bool texted() { return until([] { return scene().mood == Mood::paused && !scene().text.empty(); }); }
+// O destino já foi consultado, e a ação à vista é copiar por escolha.
+bool chosen() { return until([] { return scene().aim.checked && scene().act == Act::copy; }); }
+
+bool sound_off() {
+    CHECK((Look{}.sounds == std::array<bool, 3>{}));
+    adjust = [](Shell& shell) { shell.sound = listen_to; };
+    write_bytes(folder->file(Store::settings), with());
+    choose_copy();
+    const Place place;
+    facing = place.window;
+    {
+        Opened app;
+        CHECK(ready());
+        // Um ditado entregue, um que o motor não transcreve, um cancelado e um com o microfone recusado.
+        CHECK(dictate());
+        press(pause);
+        CHECK(paused() && texted() && chosen());
+        press(confirm);
+        CHECK(resting() && dictate());
+        press(cancel);
+        CHECK(resting());
+        device.refusal = CaptureError::denied;
+        press(start);
+        CHECK(until([] { return scene().mood == Mood::error; }));
+        device.refusal = CaptureError::none;
+        press(cancel);
+        CHECK(resting());
+        Sleep(200);
+        CHECK(!calls && app.close());
+    }
+    // Ligado só um, os outros dois continuam sem chamar ninguém.
+    sounding(false, true, false);
+    Opened app;
+    CHECK(ready() && dictate());
+    press(pause);
+    CHECK(paused() && texted() && chosen() && !calls);
+    press(confirm);
+    CHECK(resting() && hears("t") && calls == 1 && app.close());
+    return true;
+}
+
+bool sound_events() {
+    adjust = [](Shell& shell) { shell.sound = listen_to; };
+    write_bytes(folder->file(Store::settings), with());
+    sounding(true, true, true);
+    choose_copy();
+    const Place place, other;
+    facing = place.window;
+    Opened app;
+    CHECK(ready() && !calls);
+    // O aparelho abre e demora a entregar som. Até lá, silêncio.
+    press(start);
+    CHECK(until([] { return device.opens == 1; }));
+    Sleep(300);
+    CHECK(!calls);
+    device.feed(20, {0.f});
+    device.feed(40, {0.5f});
+    CHECK(until([] { return device.drained(); }) && hears("p") && !heard()[0].closed);
+    press(pause);
+    CHECK(paused() && texted() && chosen() && hears("p"));
+    // Retomar é outra abertura, com outro aviso.
+    CHECK(dictate(pause) && hears("pp"));
+    press(pause);
+    CHECK(paused() && texted() && chosen());
+    press(confirm);
+    CHECK(resting() && hears("ppt") && heard()[2].closed);
+    // Nada toca de novo com o Enuncy parado, nem ao reabrir e cancelar.
+    CHECK(choose(L'b') && until([] { return scene().editable; }));
+    press(cancel);
+    CHECK(resting() && hears("ppt"));
+    // Copiar por falta de opção não é entregar.
+    silence();
+    write_bytes(folder->file(Store::profiles), R"({"version":2,"programs":{},"sites":{}})");
+    CHECK(app.close());
+    {
+        Opened again;
+        CHECK(ready() && dictate() && hears("p"));
+        press(pause);
+        CHECK(paused() && texted() && chosen());
+        press(confirm);
+        CHECK(resting() && hears("px") && heard()[1].closed);
+        // Confirmado durante a fala, o resultado só chega com o microfone já fechado.
+        silence();
+        device.hold_close = true;
+        CHECK(dictate() && hears("p"));
+        press(confirm);
+        Sleep(200);
+        CHECK(order() == "p");
+        device.hold_close = false;
+        CHECK(resting() && hears("px") && heard()[1].closed);
+        // O microfone recusado pede atenção, uma vez só, e nunca diz que pode falar.
+        silence();
+        device.refusal = CaptureError::denied;
+        press(start);
+        CHECK(until([] { return scene().mood == Mood::error; }) && hears("x"));
+        device.refusal = CaptureError::none;
+        press(cancel);
+        CHECK(resting() && hears("x"));
+        // Parado antes do primeiro quadro, também não.
+        silence();
+        const int opens = device.opens;
+        press(start);
+        CHECK(until([&] { return device.opens == opens + 1; }));
+        press(cancel);
+        CHECK(resting() && until([] { return device.closed(); }) && hears(""));
+        // O exemplo dos painéis toca com o microfone fechado, e nunca com ele aberto.
+        CHECK(panel(visuals) && panes::enabled(L"Ouvir Pode falar"));
+        for (const auto* name : cue_names) CHECK(panes::press(L"Ouvir "s + name) && until([&] { return heard().size() == static_cast<std::size_t>(std::ranges::find(cue_names, name) - cue_names) + 1; }));
+        CHECK(order() == "ptx");
+        silence();
+        CHECK(dictate() && hears("p") && until([] { return !panes::enabled(L"Ouvir Pode falar"); }));
+        PostMessageW(::tray, WM_APP + 7, static_cast<WPARAM>(PanelAct::hear_attention), 0);
+        CHECK(caught_up() && hears("p"));
+        press(cancel);
+        CHECK(resting() && again.close());
+    }
+    // Um trecho falha enquanto a pessoa já fala o seguinte. O aviso fica escrito, e o som espera o microfone fechar.
+    silence();
+    SetEnvironmentVariableW(L"ENUNCY_FAKE", L"run_fail_late");
+    {
+        Opened app_late;
+        CHECK(ready() && dictate() && hears("p"));
+        press(pause);
+        CHECK(until([] { return device.closed(); }));
+        device.flowing = true;
+        device.feed(40, {0.5f});
+        press(pause);
+        CHECK(hears("pp"));
+        Sleep(2200);
+        CHECK(scene().mood == Mood::recording && order() == "pp");
+        press(pause);
+        device.flowing = false;
+        CHECK(until([] { return device.closed(); }) && hears("ppx") && heard()[2].closed);
+        press(cancel);
+        CHECK(resting() && app_late.close());
+    }
+    SetEnvironmentVariableW(L"ENUNCY_FAKE", nullptr);
+    return true;
+}
+
+bool sound_absent() {
+    write_bytes(folder->file(Store::settings), with());
+    sounding(true, true, true);
+    choose_copy();
+    const Place place;
+    facing = place.window;
+    adjust = [](Shell& shell) { shell.sound = listen_to; };
+    // Sem saída de som, a chamada volta com erro. Depois, um driver travado, que não volta nunca.
+    for (const bool frozen : {false, true}) {
+        broken = !frozen;
+        stuck = frozen;
+        calls = 0;
+        Opened app;
+        CHECK(ready());
+        for (int i = 0; i < 3; ++i) {
+            CHECK(dictate());
+            press(pause);
+            CHECK(paused() && texted() && chosen());
+            press(confirm);
+            CHECK(resting() && scene().mood != Mood::error);
+        }
+        CHECK(calls >= 1 && copied.find(L"ação 16000") != copied.npos && !announced());
+        // A janela nunca esperou pelo som, nem para sair.
+        const auto before = GetTickCount64();
+        CHECK(app.close() && GetTickCount64() - before < 5000);
+    }
+    stuck = false;
+    // Sem ninguém para tocar, também.
+    adjust = {};
+    Opened app;
+    CHECK(ready() && dictate());
+    press(cancel);
+    CHECK(resting() && app.close());
+    return true;
+}
+
+// Só a conta, sem janela nem aparelho.
+bool cues() {
+    using M = CueMoment;
+    CueWatch watcher;
+    const auto next = [&](M moment) { const auto cue = watcher.next(moment); return cue ? static_cast<int>(*cue) : -1; };
+    CHECK(next({}) == -1 && next({.run = 1, .open = true}) == -1 && next({.run = 1, .heard = true, .open = true}) == 0 && next({.run = 1, .heard = true, .open = true}) == -1);
+    // O resultado espera o microfone fechar, e toca uma vez.
+    CHECK(next({.run = 1, .open = true, .ended = 5, .fine = true}) == -1 && next({.run = 1, .ended = 5, .fine = true}) == 1 && next({.run = 1, .ended = 5, .fine = true}) == -1);
+    CHECK(next({.run = 1, .ended = 6}) == 2 && next({.run = 1}) == -1 && next({.run = 1, .trouble = 3}) == 2 && next({.run = 1, .trouble = 3}) == -1 && next({.run = 1, .trouble = 4}) == 2);
+    // Uma fala nova apaga o que ainda não tocou.
+    CHECK(next({.run = 1, .open = true, .trouble = 9}) == -1 && next({.run = 2, .open = true}) == -1 && next({.run = 2, .heard = true, .open = true}) == 0 && next({.run = 2}) == -1);
+    // Duas aberturas seguidas, sem nada entre elas, dão dois avisos.
+    CHECK(next({.run = 3, .heard = true, .open = true}) == 0 && next({.run = 4, .heard = true, .open = true}) == 0);
+    // Trocar para um rascunho que já tinha problema não é um acontecimento.
+    CHECK(next({.run = 4}) == -1 && next({.run = 4, .trouble = 7, .draft = 2}) == -1 && next({.run = 4, .draft = 1}) == -1);
+    // Só é entrega o que a pessoa pediu. Não conferido, recusado e copiado por falta de opção pedem atenção.
+    const auto fine = [](Act act, Outcome outcome, Sent sent, bool chosen) {
+        Conclusion done;
+        done.receipt.act = act, done.receipt.outcome = outcome, done.receipt.sent = sent;
+        done.chosen = chosen, done.text = "a";
+        return outcome_note(done, {}, L"Mouse 5").fine;
+    };
+    CHECK(fine(Act::insert, Outcome::inserted, Sent::no, false) && fine(Act::copy, Outcome::copied, Sent::no, true) && fine(Act::send, Outcome::inserted, Sent::yes, false));
+    CHECK(!fine(Act::copy, Outcome::copied, Sent::no, false) && !fine(Act::insert, Outcome::uncertain, Sent::no, false) && !fine(Act::send, Outcome::inserted, Sent::unsure, false) &&
+        !fine(Act::send, Outcome::inserted, Sent::no, false) && !fine(Act::send, Outcome::uncertain, Sent::no, false));
+    // Curtos, baixos, diferentes entre si e sem estalo no começo ou no fim.
+    std::set<std::size_t> sizes;
+    for (const auto cue : {Cue::ready, Cue::delivered, Cue::attention}) {
+        const auto samples = synthesize(cue);
+        float peak = 0;
+        for (const float s : samples) peak = (std::max)(peak, std::abs(s));
+        CHECK(cue_length(cue) <= 1 && peak > .02f && peak < .5f && std::abs(samples.front()) < .01f && std::abs(samples.back()) < .01f);
+        const auto wave = cue_wave(cue);
+        CHECK(!std::memcmp(wave.data(), "RIFF", 4) && wave.size() == 44 + samples.size() * 2);
+        sizes.insert(wave.size());
+        for (const float bar : cue_shape(cue)) CHECK(bar >= 0 && bar <= 1);
+    }
+    CHECK(sizes.size() == 3);
+    // Quem pede um som não espera por ele, e calar sem nada tocando não chama ninguém.
+    std::atomic<int> count = 0;
+    std::atomic<bool> held = true;
+    {
+        CuePlayer speaker([&](const BYTE*) { ++count; while (held) Sleep(1); return true; });
+        speaker.hush();
+        const auto before = GetTickCount64();
+        for (int i = 0; i < 100; ++i) speaker.play(Cue::ready);
+        speaker.hush();
+        CHECK(GetTickCount64() - before < 2000 && until([&] { return count == 1; }));
+    }
+    held = false;
+    // A thread solta ainda usa as duas variáveis. O último pedido é o de sair.
+    CHECK(until([&] { return count == 2; }));
+    Sleep(50);
+    return true;
+}
+
+// ---------- os perfis ----------
+
+struct Profile4 { const wchar_t* name; Power power; bool preload; int idle; bool preview, reviewer; };
+constexpr Profile4 profiles[]{{L"Econômico", Power::economy, false, 0, false, false}, {L"Equilibrado", Power::balanced, false, 300, true, true}};
+bool matches(const Settings& s, const Profile4& p) { return s.power == p.power && s.preload == p.preload && s.idle_seconds == p.idle && s.preview == p.preview && s.keep_reviewer == p.reviewer; }
+// Os mesmos valores com o resto igual ao de antes.
+Settings rested(Settings s) { s.power = {}, s.preload = {}, s.idle_seconds = {}, s.preview = {}, s.keep_reviewer = {}; return s; }
+
+bool table() {
+    CHECK(matches(Settings{}, profiles[1]));
+    for (const auto& p : profiles) {
+        Settings s;
+        s.require_pause = true, s.microphone = "usb", s.review = Reviewing::rules;
+        const auto before = rested(s);
+        use_power(s, p.power);
+        CHECK(matches(s, p) && rested(s) == before && power_of(s) == p.power);
+        // Qualquer dos quatro, mudado, tira o nome.
+        for (int i = 0; i < 4; ++i) {
+            auto other = s;
+            if (i == 0) other.preload = !other.preload;
+            if (i == 1) other.idle_seconds = 60;
+            if (i == 2) other.preview = !other.preview;
+            if (i == 3) other.keep_reviewer = !other.keep_reviewer;
+            CHECK(power_of(other) == Power::custom);
+        }
+        auto same = s;
+        use_power(same, Power::custom);
+        CHECK(same.power == Power::custom);
+        same.power = s.power;
+        CHECK(same == s);
+        // Ida e volta pelo arquivo.
+        Preferences file(folder->profile);
+        CHECK(file.save(s) && Preferences(folder->profile).current() == s);
+    }
+    return true;
+}
+
+// O rádio de um perfil.
+std::optional<panes::Seen> radio(std::wstring_view name) {
+    for (auto& seen : panes::all()) if (seen.name == name && seen.type == UIA_RadioButtonControlTypeId) return seen;
+    return {};
+}
+bool pick_radio(std::wstring_view name) {
+    const auto seen = radio(name);
+    panes::ComPtr<IUIAutomationSelectionItemPattern> choice;
+    return seen && SUCCEEDED(seen->element->GetCurrentPatternAs(UIA_SelectionItemPatternId, IID_PPV_ARGS(&choice))) && choice && SUCCEEDED(choice->Select()) &&
+        until([&] { const auto now = radio(name); return now && now->on.value_or(false); });
+}
+constexpr auto preloading = L"Carregar ao abrir", keeping = L"Manter o revisor carregado", idling = L"Liberar após ficar parado";
+std::wstring idle_shown() {
+    const auto seen = panes::find(idling);
+    panes::ComPtr<IUIAutomationValuePattern> value;
+    BSTR text = nullptr;
+    for (const auto& one : panes::all()) if (one.name == idling && one.type == UIA_ComboBoxControlTypeId && SUCCEEDED(one.element->GetCurrentPatternAs(UIA_ValuePatternId, IID_PPV_ARGS(&value))) && value) value->get_CurrentValue(&text);
+    std::wstring shown(text ? text : L"");
+    SysFreeString(text);
+    return shown;
+}
+bool profiles_page() {
+    write_bytes(folder->file(Store::settings), with({{"review", "\"rules\""}, {"requirePause", "true"}}));
+    Burden now{Burden::Part{16384, 9000, 200}, Burden::Part{8192, 1400, 0}};
+    adjust = [&](Shell& shell) { shell.burden = [now] { return now; }; };
+    {
+        Opened app;
+        CHECK(ready() && panel(powers) && radio(L"Equilibrado")->on.value_or(false) && idle_shown() == L"5 minutos");
+        CHECK(until([] { return panes::find(L"RAM: Enuncy usa 0,2 GB de 16 GB") && panes::find(L"Vídeo: Enuncy usa 0 GB de 8 GB"); }));
+        const auto before = rested(kept());
+        const wchar_t* shown[]{L"Liberar logo", L"5 minutos"};
+        for (int i = 0; i < 4; ++i) {
+            const auto& p = profiles[i % 2];
+            CHECK(pick_radio(p.name) && until([&] { return matches(kept(), p); }) && rested(kept()) == before);
+            CHECK(panes::on(preloading) == p.preload && panes::on(glimpse) == p.preview && panes::on(keeping) == p.reviewer && idle_shown() == shown[i % 2]);
+            // Escolher um perfil não carrega nada na hora.
+            CHECK(!created() && !device.attempts);
+        }
+        // Mudar um item passa para Personalizado, e voltar devolve o nome.
+        for (const auto* item : {preloading, glimpse, keeping}) {
+            CHECK(flip(item) && until([] { return radio(L"Personalizado")->on.value_or(false); }) && until([] { return kept().power == Power::custom; }));
+            CHECK(flip(item) && until([] { return radio(L"Equilibrado")->on.value_or(false); }) && until([] { return matches(kept(), profiles[1]); }));
+        }
+        // Escolher Personalizado não muda valor nenhum.
+        const auto same = kept();
+        CHECK(pick_radio(L"Personalizado") && until([] { return kept().power == Power::custom; }));
+        auto expected = same;
+        expected.power = Power::custom;
+        CHECK(kept() == expected);
+        // Carregar e liberar por aqui, sem microfone.
+        CHECK(panes::press(L"Carregar modelos") && until([] { return created(speech_exe) == 1; }) && until([] { return panes::enabled(L"Liberar agora"); }));
+        CHECK(panes::press(L"Liberar agora") && until(exited) && until([] { return panes::enabled(L"Carregar modelos"); }) && !device.attempts && app.close());
+    }
+    return true;
+}
+bool profiles_run() {
+    adjust = {};
+    // Econômico: nada antes da fala, sem prévia, e nada depois.
+    write_bytes(folder->file(Store::settings), with({{"power", "\"economy\""}, {"idleSeconds", "0"}, {"preview", "false"}, {"keepReviewer", "false"}}));
+    {
+        const auto before = created();
+        Opened app;
+        CHECK(ready() && matches(kept(), profiles[0]));
+        Sleep(300);
+        CHECK(created() == before && speaks() && created() == before + 1 && until(exited));
+        Sleep(700);
+        CHECK(created() == before + 1 && look_at_menu().has(L"Carregar modelos") && app.close());
+    }
+    // Equilibrado: a primeira fala carrega, e a seguinte já encontra o modelo.
+    write_bytes(folder->file(Store::settings), with());
+    {
+        const auto before = created();
+        Opened app;
+        CHECK(ready() && matches(kept(), profiles[1]));
+        Sleep(300);
+        CHECK(created() == before && speaks() && until([&] { return created() == before + 2; }) && until([] { return look_at_menu().has(L"Liberar modelos"); }));
+        CHECK(speaks() && until([&] { return created() == before + 3; }));
+        // Liberado pela pessoa, não volta sozinho.
+        CHECK(choose(L'l') && until(exited));
+        Sleep(700);
+        CHECK(created() == before + 3 && app.close());
+    }
+    // Carregar ao abrir, à parte dos perfis: pronto sem microfone. O nome antigo do arquivo vale como Personalizado.
+    const auto fast = with({{"power", "\"performance\""}, {"idleSeconds", "-1"}, {"preload", "true"}});
+    write_bytes(folder->file(Store::settings), fast);
+    {
+        const auto before = created();
+        const int attempts = device.attempts;
+        Opened app;
+        CHECK(until([&] { return created() == before + 1; }) && ready() && kept().power == Power::custom && kept().preload && kept().idle_seconds == -1 && device.attempts == attempts);
+        CHECK(speaks() && until([&] { return created() == before + 2; }) && app.close());
+    }
+    // A proteção de memória vale em todos. Sem folga, nada carrega ao abrir nem depois da fala, e ninguém é avisado à toa.
+    full = true;
+    for (const auto& text : {fast, with(), with({{"power", "\"economy\""}, {"idleSeconds", "0"}, {"preview", "false"}, {"keepReviewer", "false"}})}) {
+        write_bytes(folder->file(Store::settings), text);
+        const auto before = created();
+        Opened app;
+        CHECK(ready());
+        Sleep(300);
+        CHECK(created() == before && !announced() && dictate());
+        press(pause);
+        CHECK(until([] { return device.closed() && scene().mood == Mood::error; }) && created() == before);
+        press(cancel);
+        CHECK(resting() && app.close());
+    }
+    full = false;
+    return true;
+}
+bool powers_all() { return profiles_page() && profiles_run(); }
+
+// ---------- a página Aparência e sons ----------
+
+// O valor da opacidade, como um leitor de tela o ouve.
+double dragged() { for (const auto& one : panes::all()) if (one.type == UIA_SliderControlTypeId) return one.value.value_or(0); return 0; }
+bool look_page() {
+    write_bytes(folder->file(Store::settings), with());
+    const auto file = folder->file(Store::look);
+    {
+        Opened app;
+        CHECK(ready() && panel(visuals));
+        Look expected = looked();
+        const std::vector<std::pair<const wchar_t*, std::function<void(Look&)>>> controls{
+            {L"Claro", [](Look& l) { l.theme = Theme::light; }}, {L"Escuro", [](Look& l) { l.theme = Theme::dark; }}, {L"Do Windows", [](Look& l) { l.theme = Theme::system; }},
+            {L"Estreita", [](Look& l) { l.width = 380; }}, {L"Larga", [](Look& l) { l.width = 900; }}, {L"Padrão", [](Look& l) { l.width = 660; }},
+            {L"Perto do campo", [](Look& l) { l.placing = Placing::field; }}, {L"Perto do mouse", [](Look& l) { l.placing = Placing::pointer; }}, {L"Fixa", [](Look& l) { l.placing = Placing::fixed; }},
+            {L"Desligadas", [](Look& l) { l.still = true; }}, {L"Seguir o Windows", [](Look& l) { l.still = false; }}, {L"Avisos de sucesso", [](Look& l) { l.notes = false; }},
+            {cue_names[0], [](Look& l) { l.sounds[0] = true; }}, {cue_names[1], [](Look& l) { l.sounds[1] = true; }}, {cue_names[2], [](Look& l) { l.sounds[2] = true; }}};
+        const auto settings = read_bytes(folder->file(Store::settings));
+        for (const auto& [name, change] : controls) {
+            change(expected);
+            if (!(panes::press(name) && until([&] { return looked() == expected; }))) { std::printf("%ls\n", name); return false; }
+        }
+        // A opacidade pela automação, como faria um leitor de tela. Fora da faixa é recusada.
+        panes::ComPtr<IUIAutomationRangeValuePattern> range;
+        for (const auto& seen : panes::all()) if (seen.type == UIA_SliderControlTypeId) seen.element->GetCurrentPatternAs(UIA_RangeValuePatternId, IID_PPV_ARGS(&range));
+        CHECK(range && FAILED(range->SetValue(40)) && SUCCEEDED(range->SetValue(84)));
+        expected.opacity = 84;
+        CHECK(until([&] { return looked() == expected; }) && until([] { return dragged() == 84; }));
+        // Arrastar mostra na hora e grava só quando a pessoa solta.
+        const auto window = panes::window();
+        for (const auto& slider : panes::all()) if (slider.type == UIA_SliderControlTypeId) {
+            RECT r{};
+            CHECK(SUCCEEDED(slider.element->get_CurrentBoundingRectangle(&r)));
+            const auto at = [&](LONG x) { POINT p{x, (r.top + r.bottom) / 2}; ScreenToClient(window, &p); return MAKELPARAM(p.x, p.y); };
+            SendMessageW(window, WM_LBUTTONDOWN, MK_LBUTTON, at(r.right - 1));
+            CHECK(until([] { return dragged() == 100; }) && looked().opacity == 84);
+            SendMessageW(window, WM_MOUSEMOVE, MK_LBUTTON, at(r.left));
+            CHECK(until([] { return dragged() == 50; }) && looked().opacity == 84);
+            SendMessageW(window, WM_LBUTTONUP, 0, at(r.left));
+            expected.opacity = 50;
+            CHECK(until([&] { return looked() == expected; }));
+        }
+        CHECK(read_bytes(folder->file(Store::settings)) == settings && !device.attempts && app.close() && looked() == expected);
+    }
+    // Um arquivo que não se entende fica como está, e a página não muda nada até ele ser corrigido.
+    write_bytes(file, "{metade");
+    Opened app;
+    CHECK(ready() && panel(visuals) && panes::says(L"O Enuncy não entendeu editor.json") && !panes::enabled(L"Escuro") && !panes::enabled(cue_names[0]));
+    PostMessageW(::tray, WM_APP + 7, static_cast<WPARAM>(PanelAct::theme_dark), 0);
+    CHECK(caught_up() && read_bytes(file) == "{metade" && !panes::on(L"Escuro") && panes::on(L"Do Windows"));
+    // As outras páginas são do outro arquivo.
+    CHECK(panel(powers) && panes::enabled(preloading) && panel(visuals));
+    fs::remove(file);
+    Look fixed;
+    fixed.theme = Theme::dark;
+    fixed.placing = Placing::pointer;
+    CHECK(LookFile(file).save(fixed) && panes::press(L"Ler de novo") && until([] { return panes::on(L"Escuro") && panes::on(L"Perto do mouse") && panes::enabled(L"Claro"); }));
+    CHECK(panes::press(L"Claro") && until([] { return looked().theme == Theme::light; }) && app.close());
+    return true;
+}
+} // namespace
+
+int wmain(int argc, wchar_t** argv) {
+    setvbuf(stdout, nullptr, _IONBF, 0);
+    if (argc < 2) return 1;
+    const std::wstring_view first = argv[1];
+    if (first == L"berths") return berths() ? 0 : 1;
+    if (first == L"cues") return cues() ? 0 : 1;
+    if (first == L"table") {
+        Folder mine;
+        folder = &mine;
+        return table() ? 0 : 1;
+    }
+    if (first != L"run") return aside(L"\""s + argv[1] + L"\" ");
+    if (argc < 3) return 1;
+    SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    const std::pair<std::wstring_view, bool (*)()> scenarios[] = {{L"look_opacity", opacity}, {L"look_place", place}, {L"look_motion", motion}, {L"sound_off", sound_off},
+        {L"sound_events", sound_events}, {L"sound_absent", sound_absent}, {L"power_profiles", powers_all}, {L"panel_look", look_page}};
+    for (const auto& [key, scenario] : scenarios) if (key == argv[2]) {
+        Folder mine;
+        folder = &mine;
+        const bool ok = scenario();
+        stuck = false;
+        const bool clean = until(exited);
+        if (!clean) std::fprintf(stderr, "saída com processo\n");
+        return ok && clean ? 0 : 1;
+    }
+    return 1;
+}

@@ -22,6 +22,9 @@ struct Machine {
     MicrophoneList microphones;
     const wchar_t* speech = L"enuncy_whisper.exe";
     const wchar_t* review = L"enuncy_llama.exe";
+    // Só o programa de verdade traz os dois. Um teste que não os troca não toca nada nem pergunta à placa.
+    SoundOutput sound = {};
+    std::function<Burden()> burden = {};
 };
 // Só para shortcuts, capture e local. Nada aqui abre o microfone ou um motor.
 Shell make_shell(const Request& request, const Profile& profile, const Settings& settings, const Machine& machine);

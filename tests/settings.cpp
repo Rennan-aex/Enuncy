@@ -25,6 +25,8 @@ bool verify(std::string_view scenario, const Profile& profile, HKEY key) {
     next.suspended = next.require_pause = true;
     next.shortcuts[0] = "F9";
     next.idle_seconds = -1;
+    // Um valor fora dos três perfis é Personalizado.
+    next.power = Power::custom;
 
     // Tema, posição e tamanho da janela do editor, em arquivo separado.
     if (scenario == "look") {
@@ -234,7 +236,7 @@ bool verify(std::string_view scenario, const Profile& profile, HKEY key) {
     CHECK(store.save(next));
     auto good = read_bytes(path);
     CHECK(good == R"({"version":3,"start":"F9","pause":"Mouse4","confirm":"Mouse5","cancel":"Esc","suspended":true,"requirePause":true,"idleSeconds":-1,"startup":false,)"
-        R"("microphone":"","review":"direct","preview":true,"power":"balanced","engine":"","engineSeal":"","reviewer":"","reviewerSeal":""})" "\n");
+        R"("microphone":"","review":"direct","preview":true,"power":"custom","engine":"","engineSeal":"","reviewer":"","reviewerSeal":""})" "\n");
     if (scenario == "restart") {
         Preferences again(profile);
         CHECK(again.current() == next);
