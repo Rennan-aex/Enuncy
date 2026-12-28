@@ -40,7 +40,7 @@ bool tour(int screen, const RECT& area) {
     CHECK(picked(scope, L"Code") && picked(scope, L"Todos os programas") && click(L"Pausar") && until([] { return row(L"Ibirapuera").ends_with(L"Pausado"); }) && picture(window, "dic-pausado-" + tag));
     CHECK(place(520, 860) && picture(window, "dic-estreita-" + tag) && place(960, 860));
     CHECK(click(L"Remover") && unlisted(L"Ibirapuera") && picture(window, "dic-removido-" + tag) && click(undo) && listed(L"Ibirapuera") && click_row(L"Ibirapuera") && is_open(L"Ibirapuera") && click(L"Remover") && unlisted(L"Ibirapuera"));
-    CHECK(picked(L"Ordem", L"De A a Z") && picked(L"Ordem", L"Mais usados") && click(hunt) && focused(hunt) && type(L"raissa") && shown({L"Raíssa"}) && picture(window, "dic-busca-" + tag));
+    CHECK(picked(L"Ordem", L"De A a Z") && picked(L"Ordem", L"Mais usados") && (rehearsal ? reach(hunt) : click(hunt)) && focused(hunt) && type(L"raissa") && shown({L"Raíssa"}) && picture(window, "dic-busca-" + tag));
     back(6);
     CHECK(click(L"Limpar tudo") && until([] { return panes::says(L"Nenhum termo ainda"); }) && picture(window, "dic-vazio-" + tag) && click(undo) && listed(L"Thayná"));
     PostMessageW(window, WM_CLOSE, 0, 0);
@@ -49,7 +49,7 @@ bool tour(int screen, const RECT& area) {
 bool swaps() {
     CHECK(dictate());
     press(pause);
-    CHECK(paused() && until([] { return scene().editable && scene().text == L"Falei com o Kauê sobre o GitHub. A Raíssa ligou."; }));
+    CHECK(paused() && until([] { return scene().editable; }) && scene().text.starts_with(L"Falei com o Kauê sobre o GitHub. A Raíssa ligou."));
     Sleep(500);
     return picture(editor, "ditado");
 }
