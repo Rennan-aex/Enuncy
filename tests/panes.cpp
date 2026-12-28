@@ -93,6 +93,32 @@ PanelFacts facts_of(const std::string& scene) {
     if (has("dest-") && !has("-zero")) facts.places.list = {{L"Codex", false, {Act::send, has("-env") ? SendKey::ctrl_shift_enter : SendKey::ctrl_enter}}, {L"Claude Code", false, Act::insert},
         {L"keep.google.com", true, Act::copy}, {L"OpenCode", false, Act::copy, L"Este programa não deixa conferir o texto"}, {L"web.whatsapp.com", true, {Act::send, SendKey::enter}}};
     if (has("dest-env")) facts.places.list.erase(facts.places.list.begin() + 1, facts.places.list.begin() + 4);
+    // Histórico e Privacidade.
+    if (scene.starts_with("hist") || scene.starts_with("priv")) {
+        // 26 de dezembro de 2026.
+        constexpr int day = 20813;
+        const auto kept = [&](int back, int hour, int minute, const wchar_t* program, const wchar_t* text) { return Entry{static_cast<Id>(1000 * (10 - back) + hour), day - back, hour * 60 + minute, program, text}; };
+        History list;
+        if (!has("-off") && !has("-zero")) list = {kept(0, 14, 32, L"Codex", L"Separa a tela de preferências em dois arquivos e mantém os nomes que já existem."),
+            kept(0, 11, 8, L"Google Keep", L"Lista do mercado: arroz, café, tomate e duas caixas de leite."),
+            kept(0, 9, 41, L"Bloco de Notas", L"Oi, Marina. Vi a planta da cozinha ontem à noite e a bancada ficou ótima. Precisamos decidir o piso ainda esta semana."),
+            kept(1, 18, 20, L"Firefox", L"Chego às oito. Levo a sobremesa e o suco."), kept(1, 16, 2, L"Claude Code", L"Explica por que este teste falha só quando o computador está ocupado."),
+            kept(2, 10, 15, L"Bloco de Notas", L"Medidas da estante: um metro e oitenta de altura por noventa de largura."), kept(2, 8, 50, L"Google Keep", L"Ligar para a Marcenaria Teixeira antes do almoço.")};
+        // Um ponteiro por cena, porque cada leitura do disco é outra lista.
+        static std::map<std::string, std::shared_ptr<const History>> lists;
+        auto& held = lists[scene];
+        if (!held) held = std::make_shared<const History>(std::move(list));
+        facts.history = {!has("-off"), 30, held, day};
+        auto& privacy = facts.privacy;
+        for (const auto id : {Store::settings, Store::look, Store::profiles, Store::phrases}) privacy.sizes[id] = 900;
+        if (has("priv-on") || has("-deslig") || has("-tudo") || has("-preso")) {
+            privacy.on.fill(true);
+            privacy.stock = {{{214, 0, 1258291}, {2, 0, 18432}, {1, 0, 6144}}};
+            privacy.sizes[Store::history] = 1258291, privacy.sizes[Store::drafts] = 18432, privacy.sizes[Store::recovery] = 6144, privacy.sizes[Store::terms] = 60;
+        }
+        if (has("-deslig")) privacy.on[0] = false, privacy.asking[0] = true;
+        if (has("-preso")) privacy.busy = {L"historico\\2026-12-24"};
+    }
     power.loaded = !has("-frio"), power.loadable = true;
     const auto gigabytes = [](double n) { return static_cast<Id>(std::lround(n * 1024)); };
     power.memory = {Burden::Part{gigabytes(16), gigabytes(power.loaded ? 8.7 : 7.8), gigabytes(power.loaded ? 1.1 : .2)}, Burden::Part{gigabytes(8), gigabytes(power.loaded ? 3.2 : 1.3), gigabytes(power.loaded ? 1.9 : 0)}};
@@ -102,8 +128,11 @@ PanelFacts facts_of(const std::string& scene) {
 void write_draft(PanelWindow& panel, const std::string& scene) {
     if (scene.starts_with("voz-rep")) panel.type(L"nova linha");
     if (scene.starts_with("voz-pont")) panel.type(L"outro parágrafo!");
+    if (scene.starts_with("hist-busca")) panel.type(L"marina");
+    if (scene.starts_with("hist-nada")) panel.type(L"xilofone");
+    if (scene.starts_with("priv-tudo")) panel.confirm(wipe_question(PanelAct::ask_all, facts_of(scene).privacy));
 }
-PanelPage page_of(const std::string& scene) { return scene.starts_with("geral") ? PanelPage::general : scene.starts_with("audio") ? PanelPage::audio : scene.starts_with("visual") ? PanelPage::look : scene.starts_with("power") ? PanelPage::power : scene.starts_with("voz") ? PanelPage::voice : scene.starts_with("dest") ? PanelPage::places : PanelPage::review; }
+PanelPage page_of(const std::string& scene) { return scene.starts_with("geral") ? PanelPage::general : scene.starts_with("audio") ? PanelPage::audio : scene.starts_with("visual") ? PanelPage::look : scene.starts_with("power") ? PanelPage::power : scene.starts_with("voz") ? PanelPage::voice : scene.starts_with("dest") ? PanelPage::places : scene.starts_with("hist") ? PanelPage::history : scene.starts_with("priv") ? PanelPage::privacy : PanelPage::review; }
 struct Measure { char kind; float x, y, w, h; std::wstring text; };
 std::map<std::string, std::vector<Measure>> prototype(const wchar_t* path) {
     std::map<std::string, std::vector<Measure>> scenes;
@@ -138,7 +167,7 @@ bool pages(const wchar_t* path) {
     Kit kit;
     CHECK(kit.create());
     const auto scenes = prototype(path);
-    CHECK(scenes.size() == 63);
+    CHECK(scenes.size() == 84);
     // Sem a fonte do protótipo, como em um Windows Server, os textos têm outra largura. As frases e a ordem continuam conferidas.
     const bool same_font = has_font(L"Segoe UI Variable Text");
     {
@@ -154,6 +183,8 @@ bool pages(const wchar_t* path) {
         PanelWindow panel(kit);
         const auto& frame = wanted.front();
         CHECK(panel.open(page_of(scene), facts_of(scene), theme, {false, 96, still_motion, SetForegroundWindow, theme == Theme::light ? light_palette() : dark_palette(), {static_cast<LONG>(frame.w), static_cast<LONG>(frame.h)}}));
+        // A busca escrita e a pergunta aberta fazem parte destas cenas.
+        if (page_of(scene) >= PanelPage::history) write_draft(panel, scene);
         Image image;
         std::vector<PanelWindow::Said> said;
         CHECK(panel.still(image, &said) && image.width == static_cast<UINT>(frame.w) && image.height == static_cast<UINT>(frame.h));
@@ -181,7 +212,7 @@ bool pages(const wchar_t* path) {
             said.erase(found);
         }
         // Nada a mais, fora do título da janela e dos nomes das páginas.
-        for (const auto& s : said) if (s.text != L"Enuncy" && s.text != general && s.text != speaking && s.text != sounds && s.text != visuals && s.text != powers && s.text != voicing && s.text != destinies) { wrong({'T', 0, 0, 0, 0, s.text}, L"frase a mais", s.box); same = false; }
+        for (const auto& s : said) if (s.text != L"Enuncy" && s.text != general && s.text != speaking && s.text != sounds && s.text != visuals && s.text != powers && s.text != voicing && s.text != destinies && s.text != past && s.text != privately) { wrong({'T', 0, 0, 0, 0, s.text}, L"frase a mais", s.box); same = false; }
         std::vector<Box> made;
         for (const auto& n : panel.nodes()) {
             if (n.kind == PanelWindow::Kind::radio || n.kind == PanelWindow::Kind::toggle || n.kind == PanelWindow::Kind::button || n.kind == PanelWindow::Kind::progress || n.kind == PanelWindow::Kind::image || n.kind == PanelWindow::Kind::slider || n.kind == PanelWindow::Kind::press || n.kind == PanelWindow::Kind::field || (n.kind == PanelWindow::Kind::pages && n.flow)) made.push_back(panel.view(n.id));
@@ -196,12 +227,19 @@ bool pages(const wchar_t* path) {
                 same = false;
             }
         if (!same) { good = false; break; }
+        // A pergunta fica no meio, sobre a página escurecida.
+        if (const auto asked = std::ranges::find(wanted, 'D', &Measure::kind); asked != wanted.end()) {
+            const auto box = panel.view(PanelWindow::question);
+            CHECK(!same_font || (std::abs(box.x - asked->x) < 1 && std::abs(box.y - asked->y) < 1.5f && std::abs(box.w - asked->w) < 1 && std::abs(box.h - asked->h) < 1.5f));
+            CHECK(GetRValue(pixel(image, 4, frame.h - 4)) < 0x90);
+            continue;
+        }
         // As cores do tema: fundo, coluna das páginas, marca vermelha e o controle ligado.
         const bool dark = theme == Theme::dark, thin = frame.w < 720;
         CHECK(near_to(pixel(image, frame.w - 14, frame.h - 4), dark ? RGB(0x14, 0x15, 0x17) : RGB(255, 255, 255)));
         CHECK(near_to(pixel(image, 300, 4), dark ? RGB(0x1a, 0x1c, 0x1f) : RGB(0xf5, 0xf6, 0xf8)));
         const auto live = (dark ? dark_palette() : light_palette()).live;
-        CHECK(thin || (near_to(pixel(image, 100, frame.h - 4), dark ? RGB(0x1a, 0x1c, 0x1f) : RGB(0xf5, 0xf6, 0xf8)) && near_to(pixel(image, 29, 67.f + 38 * static_cast<float>(page_of(scene)) + (page_of(scene) >= PanelPage::voice ? 12 : 0)), live)));
+        CHECK(thin || (near_to(pixel(image, 100, frame.h - 4), dark ? RGB(0x1a, 0x1c, 0x1f) : RGB(0xf5, 0xf6, 0xf8)) && near_to(pixel(image, 29, 67.f + 38 * static_cast<float>(page_of(scene)) + (page_of(scene) >= PanelPage::voice ? 12 : 0) + (page_of(scene) >= PanelPage::history ? 12 : 0) + (page_of(scene) >= PanelPage::privacy ? 12 : 0)), live)));
     }
     CHECK(good);
     // Nada é cortado em outra escala, em janela estreita ou em alto contraste.
@@ -241,6 +279,7 @@ bool stills(const wchar_t* directory, const wchar_t* path) {
         Image image;
         const auto& frame = wanted.front();
         CHECK(panel.open(page_of(scene), facts_of(scene), theme, {false, 96, still_motion, SetForegroundWindow, theme == Theme::light ? light_palette() : dark_palette(), {static_cast<LONG>(frame.w), static_cast<LONG>(frame.h)}}));
+        if (page_of(scene) >= PanelPage::history) write_draft(panel, scene);
         CHECK(panel.still(image));
         save(image, scene + (theme == Theme::dark ? "-e" : ""));
     }

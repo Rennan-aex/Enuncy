@@ -2998,3 +2998,979 @@ dest-zero-n|T|32.0|66.5|53.3|19.0|Destinos
 dest-zero-n|T|20.0|133.0|458.7|40.0|O que o botão de confirmar faz em cada lugar. Quem não está na lista usa Inserir.
 dest-zero-n|T|218.3|260.5|123.5|22.0|Tudo usa Inserir
 dest-zero-n|T|48.8|290.0|462.5|40.0|Para mudar um programa ou site, clique em Destino na janela do ditado. A escolha aparece aqui.
+hist-ok|W|0|0|960|894|
+hist-ok|T|268.0|62.0|96.0|32.0|Histórico
+hist-ok|T|268.0|195.8|150.3|20.0|Hoje, 26 de dezembro
+hist-ok|T|838.5|195.9|81.5|19.0|Apagar o dia
+hist-ok|T|268.0|238.0|30.9|17.0|14:32
+hist-ok|T|332.0|236.0|475.4|42.5|Separa a tela de preferências em dois arquivos e mantém os nomes que já existem.
+hist-ok|T|332.0|283.0|36.1|17.0|Codex
+hist-ok|T|268.0|326.5|30.9|17.0|11:08
+hist-ok|T|332.0|324.5|390.7|20.0|Lista do mercado: arroz, café, tomate e duas caixas de leite.
+hist-ok|T|332.0|349.0|73.9|17.0|Google Keep
+hist-ok|T|268.0|392.5|30.9|17.0|09:41
+hist-ok|T|332.0|390.5|438.6|42.5|Oi, Marina. Vi a planta da cozinha ontem à noite e a bancada ficou ótima. Precisamos decidir o piso ainda esta semana.
+hist-ok|T|332.0|437.5|87.3|17.0|Bloco de Notas
+hist-ok|T|268.0|494.8|165.2|20.0|Ontem, 25 de dezembro
+hist-ok|T|838.5|494.9|81.5|19.0|Apagar o dia
+hist-ok|T|268.0|537.0|30.9|17.0|18:20
+hist-ok|T|332.0|535.0|280.4|20.0|Chego às oito. Levo a sobremesa e o suco.
+hist-ok|T|332.0|559.5|38.5|17.0|Firefox
+hist-ok|T|268.0|603.0|30.9|17.0|16:02
+hist-ok|T|332.0|601.0|474.7|20.0|Explica por que este teste falha só quando o computador está ocupado.
+hist-ok|T|332.0|625.5|73.3|17.0|Claude Code
+hist-ok|T|268.0|682.8|201.2|20.0|Quinta-feira, 24 de dezembro
+hist-ok|T|838.5|682.9|81.5|19.0|Apagar o dia
+hist-ok|T|268.0|725.0|30.9|17.0|10:15
+hist-ok|T|332.0|723.0|432.9|42.5|Medidas da estante: um metro e oitenta de altura por noventa de largura.
+hist-ok|T|332.0|770.0|87.3|17.0|Bloco de Notas
+hist-ok|T|268.0|813.5|30.9|17.0|08:50
+hist-ok|T|332.0|811.5|325.8|20.0|Ligar para a Marcenaria Teixeira antes do almoço.
+hist-ok|T|332.0|836.0|73.9|17.0|Google Keep
+hist-ok|T|280.0|140.5|200.1|19.0|Buscar no texto ou no programa
+hist-ok|C|268.0|132.0|660.0|36.0|
+hist-ok|C|830.5|188.0|97.5|36.0|
+hist-ok|C|820.0|235.0|36.0|34.0|
+hist-ok|C|856.0|235.0|36.0|34.0|
+hist-ok|C|892.0|235.0|36.0|34.0|
+hist-ok|C|820.0|323.5|36.0|34.0|
+hist-ok|C|856.0|323.5|36.0|34.0|
+hist-ok|C|892.0|323.5|36.0|34.0|
+hist-ok|C|820.0|389.5|36.0|34.0|
+hist-ok|C|856.0|389.5|36.0|34.0|
+hist-ok|C|892.0|389.5|36.0|34.0|
+hist-ok|C|830.5|487.0|97.5|36.0|
+hist-ok|C|820.0|534.0|36.0|34.0|
+hist-ok|C|856.0|534.0|36.0|34.0|
+hist-ok|C|892.0|534.0|36.0|34.0|
+hist-ok|C|820.0|600.0|36.0|34.0|
+hist-ok|C|856.0|600.0|36.0|34.0|
+hist-ok|C|892.0|600.0|36.0|34.0|
+hist-ok|C|830.5|675.0|97.5|36.0|
+hist-ok|C|820.0|722.0|36.0|34.0|
+hist-ok|C|856.0|722.0|36.0|34.0|
+hist-ok|C|892.0|722.0|36.0|34.0|
+hist-ok|C|820.0|810.5|36.0|34.0|
+hist-ok|C|856.0|810.5|36.0|34.0|
+hist-ok|C|892.0|810.5|36.0|34.0|
+hist-off|W|0|0|960|680|
+hist-off|T|268.0|62.0|96.0|32.0|Histórico
+hist-off|T|497.9|194.5|200.1|22.0|O histórico está desligado
+hist-off|T|349.0|224.0|497.9|40.0|Nenhum ditado vai para o disco. Ligado, o texto confirmado fica cifrado pela sua conta do Windows por 30 dias.
+hist-off|T|481.7|286.9|102.6|19.0|Ligar o histórico
+hist-off|T|616.4|286.9|97.9|19.0|Ver Privacidade
+hist-off|C|467.7|279.0|130.6|36.0|
+hist-off|C|602.4|279.0|125.9|36.0|
+hist-zero|W|0|0|960|680|
+hist-zero|T|268.0|62.0|96.0|32.0|Histórico
+hist-zero|T|497.4|194.5|201.2|22.0|Nenhum ditado guardado
+hist-zero|T|445.0|224.0|305.9|19.0|Os próximos ditados confirmados aparecem aqui.
+hist-busca|W|0|0|960|680|
+hist-busca|T|268.0|62.0|96.0|32.0|Histórico
+hist-busca|T|268.0|189.0|150.3|20.0|Hoje, 26 de dezembro
+hist-busca|T|268.0|224.5|30.9|17.0|09:41
+hist-busca|T|332.0|222.5|438.6|42.5|Oi, Marina. Vi a planta da cozinha ontem à noite e a bancada ficou ótima. Precisamos decidir o piso ainda esta semana.
+hist-busca|T|332.0|269.5|87.3|17.0|Bloco de Notas
+hist-busca|T|280.0|140.5|42.5|19.0|marina
+hist-busca|C|268.0|132.0|660.0|36.0|
+hist-busca|C|820.0|221.5|36.0|34.0|
+hist-busca|C|856.0|221.5|36.0|34.0|
+hist-busca|C|892.0|221.5|36.0|34.0|
+hist-nada|W|0|0|960|680|
+hist-nada|T|268.0|62.0|96.0|32.0|Histórico
+hist-nada|T|517.7|252.5|160.7|22.0|Nada com “xilofone”
+hist-nada|T|459.6|282.0|276.8|19.0|A busca olha o texto e o nome do programa.
+hist-nada|T|550.3|323.9|95.4|19.0|Limpar a busca
+hist-nada|T|280.0|140.5|49.2|19.0|xilofone
+hist-nada|C|268.0|132.0|660.0|36.0|
+hist-nada|C|536.3|316.0|123.4|36.0|
+hist-live|W|0|0|960|980|
+hist-live|T|268.0|62.0|96.0|32.0|Histórico
+hist-live|T|314.0|146.0|159.6|20.0|Há um ditado em curso
+hist-live|T|314.0|168.5|294.9|19.0|O que você mudar aqui já vale para este ditado.
+hist-live|T|268.0|282.2|150.3|20.0|Hoje, 26 de dezembro
+hist-live|T|838.5|282.4|81.5|19.0|Apagar o dia
+hist-live|T|268.0|324.5|30.9|17.0|14:32
+hist-live|T|332.0|322.5|475.4|42.5|Separa a tela de preferências em dois arquivos e mantém os nomes que já existem.
+hist-live|T|332.0|369.5|36.1|17.0|Codex
+hist-live|T|268.0|413.0|30.9|17.0|11:08
+hist-live|T|332.0|411.0|390.7|20.0|Lista do mercado: arroz, café, tomate e duas caixas de leite.
+hist-live|T|332.0|435.5|73.9|17.0|Google Keep
+hist-live|T|268.0|479.0|30.9|17.0|09:41
+hist-live|T|332.0|477.0|438.6|42.5|Oi, Marina. Vi a planta da cozinha ontem à noite e a bancada ficou ótima. Precisamos decidir o piso ainda esta semana.
+hist-live|T|332.0|524.0|87.3|17.0|Bloco de Notas
+hist-live|T|268.0|581.2|165.2|20.0|Ontem, 25 de dezembro
+hist-live|T|838.5|581.4|81.5|19.0|Apagar o dia
+hist-live|T|268.0|623.5|30.9|17.0|18:20
+hist-live|T|332.0|621.5|280.4|20.0|Chego às oito. Levo a sobremesa e o suco.
+hist-live|T|332.0|646.0|38.5|17.0|Firefox
+hist-live|T|268.0|689.5|30.9|17.0|16:02
+hist-live|T|332.0|687.5|474.7|20.0|Explica por que este teste falha só quando o computador está ocupado.
+hist-live|T|332.0|712.0|73.3|17.0|Claude Code
+hist-live|T|268.0|769.2|201.2|20.0|Quinta-feira, 24 de dezembro
+hist-live|T|838.5|769.4|81.5|19.0|Apagar o dia
+hist-live|T|268.0|811.5|30.9|17.0|10:15
+hist-live|T|332.0|809.5|432.9|42.5|Medidas da estante: um metro e oitenta de altura por noventa de largura.
+hist-live|T|332.0|856.5|87.3|17.0|Bloco de Notas
+hist-live|T|268.0|900.0|30.9|17.0|08:50
+hist-live|T|332.0|898.0|325.8|20.0|Ligar para a Marcenaria Teixeira antes do almoço.
+hist-live|T|332.0|922.5|73.9|17.0|Google Keep
+hist-live|T|280.0|227.0|200.1|19.0|Buscar no texto ou no programa
+hist-live|C|268.0|218.5|660.0|36.0|
+hist-live|C|830.5|274.5|97.5|36.0|
+hist-live|C|820.0|321.5|36.0|34.0|
+hist-live|C|856.0|321.5|36.0|34.0|
+hist-live|C|892.0|321.5|36.0|34.0|
+hist-live|C|820.0|410.0|36.0|34.0|
+hist-live|C|856.0|410.0|36.0|34.0|
+hist-live|C|892.0|410.0|36.0|34.0|
+hist-live|C|820.0|476.0|36.0|34.0|
+hist-live|C|856.0|476.0|36.0|34.0|
+hist-live|C|892.0|476.0|36.0|34.0|
+hist-live|C|830.5|573.5|97.5|36.0|
+hist-live|C|820.0|620.5|36.0|34.0|
+hist-live|C|856.0|620.5|36.0|34.0|
+hist-live|C|892.0|620.5|36.0|34.0|
+hist-live|C|820.0|686.5|36.0|34.0|
+hist-live|C|856.0|686.5|36.0|34.0|
+hist-live|C|892.0|686.5|36.0|34.0|
+hist-live|C|830.5|761.5|97.5|36.0|
+hist-live|C|820.0|808.5|36.0|34.0|
+hist-live|C|856.0|808.5|36.0|34.0|
+hist-live|C|892.0|808.5|36.0|34.0|
+hist-live|C|820.0|897.0|36.0|34.0|
+hist-live|C|856.0|897.0|36.0|34.0|
+hist-live|C|892.0|897.0|36.0|34.0|
+hist-lock|W|0|0|960|680|
+hist-lock|T|268.0|62.0|96.0|32.0|Histórico
+hist-lock|T|314.0|145.0|251.9|20.0|O Enuncy não entendeu settings.json
+hist-lock|T|314.0|167.5|344.7|40.0|Nada foi alterado nele. Esta página mostra os padrões e fica bloqueada até o arquivo ser corrigido.
+hist-lock|T|703.9|166.2|81.0|19.0|Abrir a pasta
+hist-lock|T|825.0|166.2|75.0|19.0|Ler de novo
+hist-lock|T|514.3|301.0|167.4|22.0|Histórico indisponível
+hist-lock|T|450.9|330.5|294.1|19.0|Os arquivos continuam na pasta, sem mudança.
+hist-lock|C|689.9|158.2|109.0|36.0|
+hist-lock|C|811.0|158.2|103.0|36.0|
+hist-fail|W|0|0|960|979|
+hist-fail|T|268.0|62.0|96.0|32.0|Histórico
+hist-fail|T|314.0|145.0|150.3|20.0|Não deu para guardar
+hist-fail|T|314.0|167.5|402.7|19.0|O disco recusou a gravação. A mudança vale até o Enuncy fechar.
+hist-fail|T|804.9|155.7|95.1|19.0|Tentar de novo
+hist-fail|T|268.0|281.2|150.3|20.0|Hoje, 26 de dezembro
+hist-fail|T|838.5|281.4|81.5|19.0|Apagar o dia
+hist-fail|T|268.0|323.5|30.9|17.0|14:32
+hist-fail|T|332.0|321.5|475.4|42.5|Separa a tela de preferências em dois arquivos e mantém os nomes que já existem.
+hist-fail|T|332.0|368.5|36.1|17.0|Codex
+hist-fail|T|268.0|412.0|30.9|17.0|11:08
+hist-fail|T|332.0|410.0|390.7|20.0|Lista do mercado: arroz, café, tomate e duas caixas de leite.
+hist-fail|T|332.0|434.5|73.9|17.0|Google Keep
+hist-fail|T|268.0|478.0|30.9|17.0|09:41
+hist-fail|T|332.0|476.0|438.6|42.5|Oi, Marina. Vi a planta da cozinha ontem à noite e a bancada ficou ótima. Precisamos decidir o piso ainda esta semana.
+hist-fail|T|332.0|523.0|87.3|17.0|Bloco de Notas
+hist-fail|T|268.0|580.2|165.2|20.0|Ontem, 25 de dezembro
+hist-fail|T|838.5|580.4|81.5|19.0|Apagar o dia
+hist-fail|T|268.0|622.5|30.9|17.0|18:20
+hist-fail|T|332.0|620.5|280.4|20.0|Chego às oito. Levo a sobremesa e o suco.
+hist-fail|T|332.0|645.0|38.5|17.0|Firefox
+hist-fail|T|268.0|688.5|30.9|17.0|16:02
+hist-fail|T|332.0|686.5|474.7|20.0|Explica por que este teste falha só quando o computador está ocupado.
+hist-fail|T|332.0|711.0|73.3|17.0|Claude Code
+hist-fail|T|268.0|768.2|201.2|20.0|Quinta-feira, 24 de dezembro
+hist-fail|T|838.5|768.4|81.5|19.0|Apagar o dia
+hist-fail|T|268.0|810.5|30.9|17.0|10:15
+hist-fail|T|332.0|808.5|432.9|42.5|Medidas da estante: um metro e oitenta de altura por noventa de largura.
+hist-fail|T|332.0|855.5|87.3|17.0|Bloco de Notas
+hist-fail|T|268.0|899.0|30.9|17.0|08:50
+hist-fail|T|332.0|897.0|325.8|20.0|Ligar para a Marcenaria Teixeira antes do almoço.
+hist-fail|T|332.0|921.5|73.9|17.0|Google Keep
+hist-fail|T|280.0|226.0|200.1|19.0|Buscar no texto ou no programa
+hist-fail|C|790.9|147.8|123.1|36.0|
+hist-fail|C|268.0|217.5|660.0|36.0|
+hist-fail|C|830.5|273.5|97.5|36.0|
+hist-fail|C|820.0|320.5|36.0|34.0|
+hist-fail|C|856.0|320.5|36.0|34.0|
+hist-fail|C|892.0|320.5|36.0|34.0|
+hist-fail|C|820.0|409.0|36.0|34.0|
+hist-fail|C|856.0|409.0|36.0|34.0|
+hist-fail|C|892.0|409.0|36.0|34.0|
+hist-fail|C|820.0|475.0|36.0|34.0|
+hist-fail|C|856.0|475.0|36.0|34.0|
+hist-fail|C|892.0|475.0|36.0|34.0|
+hist-fail|C|830.5|572.5|97.5|36.0|
+hist-fail|C|820.0|619.5|36.0|34.0|
+hist-fail|C|856.0|619.5|36.0|34.0|
+hist-fail|C|892.0|619.5|36.0|34.0|
+hist-fail|C|820.0|685.5|36.0|34.0|
+hist-fail|C|856.0|685.5|36.0|34.0|
+hist-fail|C|892.0|685.5|36.0|34.0|
+hist-fail|C|830.5|760.5|97.5|36.0|
+hist-fail|C|820.0|807.5|36.0|34.0|
+hist-fail|C|856.0|807.5|36.0|34.0|
+hist-fail|C|892.0|807.5|36.0|34.0|
+hist-fail|C|820.0|896.0|36.0|34.0|
+hist-fail|C|856.0|896.0|36.0|34.0|
+hist-fail|C|892.0|896.0|36.0|34.0|
+hist-ok-n|W|0|0|560|957|
+hist-ok-n|T|32.0|66.5|55.2|19.0|Histórico
+hist-ok-n|T|20.0|195.8|150.3|20.0|Hoje, 26 de dezembro
+hist-ok-n|T|450.5|195.9|81.5|19.0|Apagar o dia
+hist-ok-n|T|20.0|238.0|30.9|17.0|14:32
+hist-ok-n|T|84.0|236.0|319.4|42.5|Separa a tela de preferências em dois arquivos e mantém os nomes que já existem.
+hist-ok-n|T|84.0|283.0|36.1|17.0|Codex
+hist-ok-n|T|20.0|326.5|30.9|17.0|11:08
+hist-ok-n|T|84.0|324.5|334.5|42.5|Lista do mercado: arroz, café, tomate e duas caixas de leite.
+hist-ok-n|T|84.0|371.5|73.9|17.0|Google Keep
+hist-ok-n|T|20.0|415.0|30.9|17.0|09:41
+hist-ok-n|T|84.0|413.0|330.1|65.0|Oi, Marina. Vi a planta da cozinha ontem à noite e a bancada ficou ótima. Precisamos decidir o piso ainda esta semana.
+hist-ok-n|T|84.0|482.5|87.3|17.0|Bloco de Notas
+hist-ok-n|T|20.0|539.8|165.2|20.0|Ontem, 25 de dezembro
+hist-ok-n|T|450.5|539.9|81.5|19.0|Apagar o dia
+hist-ok-n|T|20.0|582.0|30.9|17.0|18:20
+hist-ok-n|T|84.0|580.0|280.4|20.0|Chego às oito. Levo a sobremesa e o suco.
+hist-ok-n|T|84.0|604.5|38.5|17.0|Firefox
+hist-ok-n|T|20.0|648.0|30.9|17.0|16:02
+hist-ok-n|T|84.0|646.0|292.4|42.5|Explica por que este teste falha só quando o computador está ocupado.
+hist-ok-n|T|84.0|693.0|73.3|17.0|Claude Code
+hist-ok-n|T|20.0|750.2|201.2|20.0|Quinta-feira, 24 de dezembro
+hist-ok-n|T|450.5|750.4|81.5|19.0|Apagar o dia
+hist-ok-n|T|20.0|792.5|30.9|17.0|10:15
+hist-ok-n|T|84.0|790.5|327.6|42.5|Medidas da estante: um metro e oitenta de altura por noventa de largura.
+hist-ok-n|T|84.0|837.5|87.3|17.0|Bloco de Notas
+hist-ok-n|T|20.0|881.0|30.9|17.0|08:50
+hist-ok-n|T|84.0|879.0|325.8|20.0|Ligar para a Marcenaria Teixeira antes do almoço.
+hist-ok-n|T|84.0|903.5|73.9|17.0|Google Keep
+hist-ok-n|T|32.0|140.5|200.1|19.0|Buscar no texto ou no programa
+hist-ok-n|C|20.0|132.0|520.0|36.0|
+hist-ok-n|C|442.5|188.0|97.5|36.0|
+hist-ok-n|C|432.0|235.0|36.0|34.0|
+hist-ok-n|C|468.0|235.0|36.0|34.0|
+hist-ok-n|C|504.0|235.0|36.0|34.0|
+hist-ok-n|C|432.0|323.5|36.0|34.0|
+hist-ok-n|C|468.0|323.5|36.0|34.0|
+hist-ok-n|C|504.0|323.5|36.0|34.0|
+hist-ok-n|C|432.0|412.0|36.0|34.0|
+hist-ok-n|C|468.0|412.0|36.0|34.0|
+hist-ok-n|C|504.0|412.0|36.0|34.0|
+hist-ok-n|C|442.5|532.0|97.5|36.0|
+hist-ok-n|C|432.0|579.0|36.0|34.0|
+hist-ok-n|C|468.0|579.0|36.0|34.0|
+hist-ok-n|C|504.0|579.0|36.0|34.0|
+hist-ok-n|C|432.0|645.0|36.0|34.0|
+hist-ok-n|C|468.0|645.0|36.0|34.0|
+hist-ok-n|C|504.0|645.0|36.0|34.0|
+hist-ok-n|C|442.5|742.5|97.5|36.0|
+hist-ok-n|C|432.0|789.5|36.0|34.0|
+hist-ok-n|C|468.0|789.5|36.0|34.0|
+hist-ok-n|C|504.0|789.5|36.0|34.0|
+hist-ok-n|C|432.0|878.0|36.0|34.0|
+hist-ok-n|C|468.0|878.0|36.0|34.0|
+hist-ok-n|C|504.0|878.0|36.0|34.0|
+hist-nada-n|W|0|0|560|680|
+hist-nada-n|T|32.0|66.5|55.2|19.0|Histórico
+hist-nada-n|T|199.7|252.5|160.7|22.0|Nada com “xilofone”
+hist-nada-n|T|141.6|282.0|276.8|19.0|A busca olha o texto e o nome do programa.
+hist-nada-n|T|232.3|323.9|95.4|19.0|Limpar a busca
+hist-nada-n|T|32.0|140.5|49.2|19.0|xilofone
+hist-nada-n|C|20.0|132.0|520.0|36.0|
+hist-nada-n|C|218.3|316.0|123.4|36.0|
+priv-ok|W|0|0|960|1129|
+priv-ok|T|268.0|62.0|123.1|32.0|Privacidade
+priv-ok|T|268.0|133.0|480.9|40.0|Com tudo desligado, nada do que você fala vai para o disco. Cada item é uma escolha sua.
+priv-ok|T|268.0|198.0|59.1|20.0|Histórico
+priv-ok|T|268.0|220.0|383.4|35.8|O texto de cada ditado confirmado, a hora e o nome do programa. Cifrado.
+priv-ok|T|268.0|284.7|70.5|20.0|Rascunhos
+priv-ok|T|268.0|306.7|398.9|35.8|O texto dos rascunhos abertos, para continuar depois de sair. Cifrado, por no máximo 7 dias.
+priv-ok|T|268.0|371.4|84.7|20.0|Recuperação
+priv-ok|T|268.0|393.4|386.2|35.8|O ditado em curso, para voltar após uma queda. Cifrado e apagado quando o ditado termina.
+priv-ok|T|268.0|458.1|83.1|20.0|Apagar tudo
+priv-ok|T|268.0|480.1|378.6|17.0|Remove histórico, rascunhos e recuperação. As preferências ficam.
+priv-ok|T|834.0|468.4|80.0|19.0|Apagar tudo
+priv-ok|T|268.0|538.9|158.6|20.0|O que nunca é gravado
+priv-ok|T|268.0|565.4|482.1|40.0|Áudio, texto original do motor, título de janela, endereço de página, conteúdo de outros programas e qualquer ditado feito em campo de senha.
+priv-ok|T|268.0|633.4|135.3|20.0|Arquivos do Enuncy
+priv-ok|T|268.0|666.9|44.9|17.0|Arquivo
+priv-ok|T|380.5|666.9|83.4|17.0|Para que serve
+priv-ok|T|875.9|666.9|52.1|17.0|Tamanho
+priv-ok|T|268.0|701.4|76.8|19.0|settings.json
+priv-ok|T|380.5|701.4|433.8|19.0|Atalhos, revisão, prévia, desempenho, microfone e pastas dos motores
+priv-ok|T|902.7|701.4|25.3|19.0|1 KB
+priv-ok|T|268.0|737.4|94.0|19.0|settings.v2.json
+priv-ok|T|380.5|737.4|329.4|19.0|Cópia das preferências antes da mudança de formato
+priv-ok|T|863.2|737.4|64.8|19.0|Não existe
+priv-ok|T|268.0|773.4|65.3|19.0|editor.json
+priv-ok|T|380.5|773.4|451.4|19.0|Aparência, posição e tamanho da janela, sons, estrela e comandos de voz
+priv-ok|T|902.7|773.4|25.3|19.0|1 KB
+priv-ok|T|268.0|809.4|74.2|19.0|profiles.json
+priv-ok|T|380.5|809.4|279.6|19.0|O que confirmar faz em cada programa e site
+priv-ok|T|902.7|809.4|25.3|19.0|1 KB
+priv-ok|T|268.0|845.4|96.5|19.0|commands.json
+priv-ok|T|380.5|845.4|327.3|19.0|Frases dos comandos de voz, se você mudou alguma
+priv-ok|T|902.7|845.4|25.3|19.0|1 KB
+priv-ok|T|268.0|881.4|53.1|19.0|historico
+priv-ok|T|380.5|881.4|166.2|19.0|Um arquivo cifrado por dia
+priv-ok|T|863.2|881.4|64.8|19.0|Não existe
+priv-ok|T|268.0|917.4|62.3|19.0|rascunhos
+priv-ok|T|380.5|917.4|171.6|19.0|Rascunhos abertos, cifrados
+priv-ok|T|863.2|917.4|64.8|19.0|Não existe
+priv-ok|T|268.0|953.4|75.9|19.0|recuperacao
+priv-ok|T|380.5|953.4|151.5|19.0|Ditado em curso, cifrado
+priv-ok|T|863.2|953.4|64.8|19.0|Não existe
+priv-ok|T|268.0|989.4|40.7|19.0|prazos
+priv-ok|T|380.5|989.4|322.8|19.0|Contagem dos dias para apagar no prazo, sem texto
+priv-ok|T|863.2|989.4|64.8|19.0|Não existe
+priv-ok|T|268.0|1029.4|488.8|61.0|Apagar não garante a remoção física em um SSD nem em cópias de segurança. A cifra protege contra outra conta e contra o disco copiado, não contra um programa aberto na sua conta.
+priv-ok|C|884.0|198.0|44.0|24.0|
+priv-ok|C|884.0|284.7|44.0|24.0|
+priv-ok|C|884.0|371.4|44.0|24.0|
+priv-ok|C|820.0|460.5|108.0|36.0|
+priv-on|W|0|0|960|1255|
+priv-on|T|268.0|62.0|123.1|32.0|Privacidade
+priv-on|T|268.0|133.0|480.9|40.0|Com tudo desligado, nada do que você fala vai para o disco. Cada item é uma escolha sua.
+priv-on|T|268.0|198.0|59.1|20.0|Histórico
+priv-on|T|268.0|220.0|383.4|35.8|O texto de cada ditado confirmado, a hora e o nome do programa. Cifrado.
+priv-on|T|268.0|272.8|108.9|17.0|214 ditados, 1,2 MB
+priv-on|T|396.9|271.6|69.9|19.0|Abrir pasta
+priv-on|T|488.8|271.6|46.1|19.0|Apagar
+priv-on|T|800.4|206.5|43.6|19.0|30 dias
+priv-on|T|268.0|326.7|70.5|20.0|Rascunhos
+priv-on|T|268.0|348.7|398.9|35.8|O texto dos rascunhos abertos, para continuar depois de sair. Cifrado, por no máximo 7 dias.
+priv-on|T|268.0|401.5|105.3|17.0|2 rascunhos, 18 KB
+priv-on|T|393.3|400.3|69.9|19.0|Abrir pasta
+priv-on|T|485.2|400.3|46.1|19.0|Apagar
+priv-on|T|268.0|455.4|84.7|20.0|Recuperação
+priv-on|T|268.0|477.4|386.2|35.8|O ditado em curso, para voltar após uma queda. Cifrado e apagado quando o ditado termina.
+priv-on|T|268.0|530.1|77.5|17.0|1 ditado, 6 KB
+priv-on|T|365.5|529.0|69.9|19.0|Abrir pasta
+priv-on|T|457.4|529.0|46.1|19.0|Apagar
+priv-on|T|268.0|584.1|83.1|20.0|Apagar tudo
+priv-on|T|268.0|606.1|378.6|17.0|Remove histórico, rascunhos e recuperação. As preferências ficam.
+priv-on|T|834.0|594.4|80.0|19.0|Apagar tudo
+priv-on|T|268.0|664.9|158.6|20.0|O que nunca é gravado
+priv-on|T|268.0|691.4|482.1|40.0|Áudio, texto original do motor, título de janela, endereço de página, conteúdo de outros programas e qualquer ditado feito em campo de senha.
+priv-on|T|268.0|759.4|135.3|20.0|Arquivos do Enuncy
+priv-on|T|268.0|792.9|44.9|17.0|Arquivo
+priv-on|T|380.5|792.9|83.4|17.0|Para que serve
+priv-on|T|875.9|792.9|52.1|17.0|Tamanho
+priv-on|T|268.0|827.4|76.8|19.0|settings.json
+priv-on|T|380.5|827.4|433.8|19.0|Atalhos, revisão, prévia, desempenho, microfone e pastas dos motores
+priv-on|T|902.7|827.4|25.3|19.0|1 KB
+priv-on|T|268.0|863.4|94.0|19.0|settings.v2.json
+priv-on|T|380.5|863.4|329.4|19.0|Cópia das preferências antes da mudança de formato
+priv-on|T|863.2|863.4|64.8|19.0|Não existe
+priv-on|T|268.0|899.4|65.3|19.0|editor.json
+priv-on|T|380.5|899.4|451.4|19.0|Aparência, posição e tamanho da janela, sons, estrela e comandos de voz
+priv-on|T|902.7|899.4|25.3|19.0|1 KB
+priv-on|T|268.0|935.4|74.2|19.0|profiles.json
+priv-on|T|380.5|935.4|279.6|19.0|O que confirmar faz em cada programa e site
+priv-on|T|902.7|935.4|25.3|19.0|1 KB
+priv-on|T|268.0|971.4|96.5|19.0|commands.json
+priv-on|T|380.5|971.4|327.3|19.0|Frases dos comandos de voz, se você mudou alguma
+priv-on|T|902.7|971.4|25.3|19.0|1 KB
+priv-on|T|268.0|1007.4|53.1|19.0|historico
+priv-on|T|380.5|1007.4|166.2|19.0|Um arquivo cifrado por dia
+priv-on|T|887.7|1007.4|40.3|19.0|1,2 MB
+priv-on|T|268.0|1043.4|62.3|19.0|rascunhos
+priv-on|T|380.5|1043.4|171.6|19.0|Rascunhos abertos, cifrados
+priv-on|T|895.2|1043.4|32.8|19.0|18 KB
+priv-on|T|268.0|1079.4|75.9|19.0|recuperacao
+priv-on|T|380.5|1079.4|151.5|19.0|Ditado em curso, cifrado
+priv-on|T|900.5|1079.4|27.5|19.0|6 KB
+priv-on|T|268.0|1115.4|40.7|19.0|prazos
+priv-on|T|380.5|1115.4|322.8|19.0|Contagem dos dias para apagar no prazo, sem texto
+priv-on|T|902.7|1115.4|25.3|19.0|1 KB
+priv-on|T|268.0|1155.4|488.8|61.0|Apagar não garante a remoção física em um SSD nem em cópias de segurança. A cifra protege contra outra conta e contra o disco copiado, não contra um programa aberto na sua conta.
+priv-on|C|388.9|263.7|85.9|36.0|
+priv-on|C|480.8|263.7|62.1|36.0|
+priv-on|C|788.4|198.0|87.6|36.0|
+priv-on|C|884.0|204.0|44.0|24.0|
+priv-on|C|385.3|392.4|85.9|36.0|
+priv-on|C|477.2|392.4|62.1|36.0|
+priv-on|C|884.0|326.7|44.0|24.0|
+priv-on|C|357.5|521.1|85.9|36.0|
+priv-on|C|449.4|521.1|62.1|36.0|
+priv-on|C|884.0|455.4|44.0|24.0|
+priv-on|C|820.0|586.5|108.0|36.0|
+priv-deslig|W|0|0|960|1282|
+priv-deslig|T|268.0|62.0|123.1|32.0|Privacidade
+priv-deslig|T|268.0|133.0|480.9|40.0|Com tudo desligado, nada do que você fala vai para o disco. Cada item é uma escolha sua.
+priv-deslig|T|268.0|198.0|59.1|20.0|Histórico
+priv-deslig|T|268.0|220.0|383.4|35.8|O texto de cada ditado confirmado, a hora e o nome do programa. Cifrado.
+priv-deslig|T|292.0|263.7|379.1|17.0|Desligado. O que já existe continua guardado: 214 ditados, 1,2 MB.
+priv-deslig|T|282.0|298.4|86.5|19.0|Apagar agora
+priv-deslig|T|402.5|298.4|111.6|19.0|Manter guardado
+priv-deslig|T|268.0|353.5|70.5|20.0|Rascunhos
+priv-deslig|T|268.0|375.5|398.9|35.8|O texto dos rascunhos abertos, para continuar depois de sair. Cifrado, por no máximo 7 dias.
+priv-deslig|T|268.0|428.3|105.3|17.0|2 rascunhos, 18 KB
+priv-deslig|T|393.3|427.1|69.9|19.0|Abrir pasta
+priv-deslig|T|485.2|427.1|46.1|19.0|Apagar
+priv-deslig|T|268.0|482.2|84.7|20.0|Recuperação
+priv-deslig|T|268.0|504.2|386.2|35.8|O ditado em curso, para voltar após uma queda. Cifrado e apagado quando o ditado termina.
+priv-deslig|T|268.0|557.0|77.5|17.0|1 ditado, 6 KB
+priv-deslig|T|365.5|555.8|69.9|19.0|Abrir pasta
+priv-deslig|T|457.4|555.8|46.1|19.0|Apagar
+priv-deslig|T|268.0|610.9|83.1|20.0|Apagar tudo
+priv-deslig|T|268.0|632.9|378.6|17.0|Remove histórico, rascunhos e recuperação. As preferências ficam.
+priv-deslig|T|834.0|621.2|80.0|19.0|Apagar tudo
+priv-deslig|T|268.0|691.8|158.6|20.0|O que nunca é gravado
+priv-deslig|T|268.0|718.2|482.1|40.0|Áudio, texto original do motor, título de janela, endereço de página, conteúdo de outros programas e qualquer ditado feito em campo de senha.
+priv-deslig|T|268.0|786.2|135.3|20.0|Arquivos do Enuncy
+priv-deslig|T|268.0|819.8|44.9|17.0|Arquivo
+priv-deslig|T|380.5|819.8|83.4|17.0|Para que serve
+priv-deslig|T|875.9|819.8|52.1|17.0|Tamanho
+priv-deslig|T|268.0|854.2|76.8|19.0|settings.json
+priv-deslig|T|380.5|854.2|433.8|19.0|Atalhos, revisão, prévia, desempenho, microfone e pastas dos motores
+priv-deslig|T|902.7|854.2|25.3|19.0|1 KB
+priv-deslig|T|268.0|890.2|94.0|19.0|settings.v2.json
+priv-deslig|T|380.5|890.2|329.4|19.0|Cópia das preferências antes da mudança de formato
+priv-deslig|T|863.2|890.2|64.8|19.0|Não existe
+priv-deslig|T|268.0|926.2|65.3|19.0|editor.json
+priv-deslig|T|380.5|926.2|451.4|19.0|Aparência, posição e tamanho da janela, sons, estrela e comandos de voz
+priv-deslig|T|902.7|926.2|25.3|19.0|1 KB
+priv-deslig|T|268.0|962.2|74.2|19.0|profiles.json
+priv-deslig|T|380.5|962.2|279.6|19.0|O que confirmar faz em cada programa e site
+priv-deslig|T|902.7|962.2|25.3|19.0|1 KB
+priv-deslig|T|268.0|998.2|96.5|19.0|commands.json
+priv-deslig|T|380.5|998.2|327.3|19.0|Frases dos comandos de voz, se você mudou alguma
+priv-deslig|T|902.7|998.2|25.3|19.0|1 KB
+priv-deslig|T|268.0|1034.2|53.1|19.0|historico
+priv-deslig|T|380.5|1034.2|166.2|19.0|Um arquivo cifrado por dia
+priv-deslig|T|887.7|1034.2|40.3|19.0|1,2 MB
+priv-deslig|T|268.0|1070.2|62.3|19.0|rascunhos
+priv-deslig|T|380.5|1070.2|171.6|19.0|Rascunhos abertos, cifrados
+priv-deslig|T|895.2|1070.2|32.8|19.0|18 KB
+priv-deslig|T|268.0|1106.2|75.9|19.0|recuperacao
+priv-deslig|T|380.5|1106.2|151.5|19.0|Ditado em curso, cifrado
+priv-deslig|T|900.5|1106.2|27.5|19.0|6 KB
+priv-deslig|T|268.0|1142.2|40.7|19.0|prazos
+priv-deslig|T|380.5|1142.2|322.8|19.0|Contagem dos dias para apagar no prazo, sem texto
+priv-deslig|T|902.7|1142.2|25.3|19.0|1 KB
+priv-deslig|T|268.0|1182.2|488.8|61.0|Apagar não garante a remoção física em um SSD nem em cópias de segurança. A cifra protege contra outra conta e contra o disco copiado, não contra um programa aberto na sua conta.
+priv-deslig|C|268.0|290.5|114.5|36.0|
+priv-deslig|C|388.5|290.5|139.6|36.0|
+priv-deslig|C|884.0|198.0|44.0|24.0|
+priv-deslig|C|385.3|419.2|85.9|36.0|
+priv-deslig|C|477.2|419.2|62.1|36.0|
+priv-deslig|C|884.0|353.5|44.0|24.0|
+priv-deslig|C|357.5|547.9|85.9|36.0|
+priv-deslig|C|449.4|547.9|62.1|36.0|
+priv-deslig|C|884.0|482.2|44.0|24.0|
+priv-deslig|C|820.0|613.3|108.0|36.0|
+priv-tudo|W|0|0|960|1255|
+priv-tudo|T|268.0|62.0|123.1|32.0|Privacidade
+priv-tudo|T|268.0|133.0|480.9|40.0|Com tudo desligado, nada do que você fala vai para o disco. Cada item é uma escolha sua.
+priv-tudo|T|268.0|198.0|59.1|20.0|Histórico
+priv-tudo|T|268.0|220.0|383.4|35.8|O texto de cada ditado confirmado, a hora e o nome do programa. Cifrado.
+priv-tudo|T|268.0|272.8|108.9|17.0|214 ditados, 1,2 MB
+priv-tudo|T|396.9|271.6|69.9|19.0|Abrir pasta
+priv-tudo|T|488.8|271.6|46.1|19.0|Apagar
+priv-tudo|T|800.4|206.5|43.6|19.0|30 dias
+priv-tudo|T|268.0|326.7|70.5|20.0|Rascunhos
+priv-tudo|T|268.0|348.7|398.9|35.8|O texto dos rascunhos abertos, para continuar depois de sair. Cifrado, por no máximo 7 dias.
+priv-tudo|T|268.0|401.5|105.3|17.0|2 rascunhos, 18 KB
+priv-tudo|T|393.3|400.3|69.9|19.0|Abrir pasta
+priv-tudo|T|485.2|400.3|46.1|19.0|Apagar
+priv-tudo|T|268.0|455.4|84.7|20.0|Recuperação
+priv-tudo|T|268.0|477.4|386.2|35.8|O ditado em curso, para voltar após uma queda. Cifrado e apagado quando o ditado termina.
+priv-tudo|T|268.0|530.1|77.5|17.0|1 ditado, 6 KB
+priv-tudo|T|365.5|529.0|69.9|19.0|Abrir pasta
+priv-tudo|T|457.4|529.0|46.1|19.0|Apagar
+priv-tudo|T|268.0|584.1|83.1|20.0|Apagar tudo
+priv-tudo|T|268.0|606.1|378.6|17.0|Remove histórico, rascunhos e recuperação. As preferências ficam.
+priv-tudo|T|834.0|594.4|80.0|19.0|Apagar tudo
+priv-tudo|T|268.0|664.9|158.6|20.0|O que nunca é gravado
+priv-tudo|T|268.0|691.4|482.1|40.0|Áudio, texto original do motor, título de janela, endereço de página, conteúdo de outros programas e qualquer ditado feito em campo de senha.
+priv-tudo|T|268.0|759.4|135.3|20.0|Arquivos do Enuncy
+priv-tudo|T|268.0|792.9|44.9|17.0|Arquivo
+priv-tudo|T|380.5|792.9|83.4|17.0|Para que serve
+priv-tudo|T|875.9|792.9|52.1|17.0|Tamanho
+priv-tudo|T|268.0|827.4|76.8|19.0|settings.json
+priv-tudo|T|380.5|827.4|433.8|19.0|Atalhos, revisão, prévia, desempenho, microfone e pastas dos motores
+priv-tudo|T|902.7|827.4|25.3|19.0|1 KB
+priv-tudo|T|268.0|863.4|94.0|19.0|settings.v2.json
+priv-tudo|T|380.5|863.4|329.4|19.0|Cópia das preferências antes da mudança de formato
+priv-tudo|T|863.2|863.4|64.8|19.0|Não existe
+priv-tudo|T|268.0|899.4|65.3|19.0|editor.json
+priv-tudo|T|380.5|899.4|451.4|19.0|Aparência, posição e tamanho da janela, sons, estrela e comandos de voz
+priv-tudo|T|902.7|899.4|25.3|19.0|1 KB
+priv-tudo|T|268.0|935.4|74.2|19.0|profiles.json
+priv-tudo|T|380.5|935.4|279.6|19.0|O que confirmar faz em cada programa e site
+priv-tudo|T|902.7|935.4|25.3|19.0|1 KB
+priv-tudo|T|268.0|971.4|96.5|19.0|commands.json
+priv-tudo|T|380.5|971.4|327.3|19.0|Frases dos comandos de voz, se você mudou alguma
+priv-tudo|T|902.7|971.4|25.3|19.0|1 KB
+priv-tudo|T|268.0|1007.4|53.1|19.0|historico
+priv-tudo|T|380.5|1007.4|166.2|19.0|Um arquivo cifrado por dia
+priv-tudo|T|887.7|1007.4|40.3|19.0|1,2 MB
+priv-tudo|T|268.0|1043.4|62.3|19.0|rascunhos
+priv-tudo|T|380.5|1043.4|171.6|19.0|Rascunhos abertos, cifrados
+priv-tudo|T|895.2|1043.4|32.8|19.0|18 KB
+priv-tudo|T|268.0|1079.4|75.9|19.0|recuperacao
+priv-tudo|T|380.5|1079.4|151.5|19.0|Ditado em curso, cifrado
+priv-tudo|T|900.5|1079.4|27.5|19.0|6 KB
+priv-tudo|T|268.0|1115.4|40.7|19.0|prazos
+priv-tudo|T|380.5|1115.4|322.8|19.0|Contagem dos dias para apagar no prazo, sem texto
+priv-tudo|T|902.7|1115.4|25.3|19.0|1 KB
+priv-tudo|T|268.0|1155.4|488.8|61.0|Apagar não garante a remoção física em um SSD nem em cópias de segurança. A cifra protege contra outra conta e contra o disco copiado, não contra um programa aberto na sua conta.
+priv-tudo|C|388.9|263.7|85.9|36.0|
+priv-tudo|C|480.8|263.7|62.1|36.0|
+priv-tudo|C|788.4|198.0|87.6|36.0|
+priv-tudo|C|884.0|204.0|44.0|24.0|
+priv-tudo|C|385.3|392.4|85.9|36.0|
+priv-tudo|C|477.2|392.4|62.1|36.0|
+priv-tudo|C|884.0|326.7|44.0|24.0|
+priv-tudo|C|357.5|521.1|85.9|36.0|
+priv-tudo|C|449.4|521.1|62.1|36.0|
+priv-tudo|C|884.0|455.4|44.0|24.0|
+priv-tudo|C|820.0|586.5|108.0|36.0|
+priv-tudo|T|274.0|521.8|297.2|26.0|Apagar tudo o que ficou no disco?
+priv-tudo|T|274.0|556.2|182.7|19.0|Não há como desfazer. Saem:
+priv-tudo|T|292.0|589.2|172.7|19.0|o histórico, com 214 ditados
+priv-tudo|T|292.0|610.2|306.7|19.0|2 rascunhos guardados e 1 ditado de recuperação
+priv-tudo|T|274.0|645.2|378.5|40.0|As preferências, as frases de comando e os destinos ficam. As chaves desta página não mudam.
+priv-tudo|T|501.7|706.2|54.3|19.0|Cancelar
+priv-tudo|T|592.0|706.2|80.0|19.0|Apagar tudo
+priv-tudo|C|487.7|698.2|82.3|36.0|
+priv-tudo|C|578.0|698.2|108.0|36.0|
+priv-tudo|D|250.0|498.8|460.0|257.5|
+priv-preso|W|0|0|960|1352|
+priv-preso|T|268.0|62.0|123.1|32.0|Privacidade
+priv-preso|T|268.0|133.0|480.9|40.0|Com tudo desligado, nada do que você fala vai para o disco. Cada item é uma escolha sua.
+priv-preso|T|314.0|201.0|195.1|20.0|Um arquivo não foi apagado
+priv-preso|T|314.0|223.5|444.3|40.0|Outro programa está usando o histórico de 24 de dezembro. O resto foi apagado.
+priv-preso|T|804.9|222.2|95.1|19.0|Tentar de novo
+priv-preso|T|268.0|294.5|59.1|20.0|Histórico
+priv-preso|T|268.0|316.5|383.4|35.8|O texto de cada ditado confirmado, a hora e o nome do programa. Cifrado.
+priv-preso|T|268.0|369.3|108.9|17.0|214 ditados, 1,2 MB
+priv-preso|T|396.9|368.1|69.9|19.0|Abrir pasta
+priv-preso|T|488.8|368.1|46.1|19.0|Apagar
+priv-preso|T|800.4|303.0|43.6|19.0|30 dias
+priv-preso|T|268.0|423.2|70.5|20.0|Rascunhos
+priv-preso|T|268.0|445.2|398.9|35.8|O texto dos rascunhos abertos, para continuar depois de sair. Cifrado, por no máximo 7 dias.
+priv-preso|T|268.0|498.0|105.3|17.0|2 rascunhos, 18 KB
+priv-preso|T|393.3|496.8|69.9|19.0|Abrir pasta
+priv-preso|T|485.2|496.8|46.1|19.0|Apagar
+priv-preso|T|268.0|551.9|84.7|20.0|Recuperação
+priv-preso|T|268.0|573.9|386.2|35.8|O ditado em curso, para voltar após uma queda. Cifrado e apagado quando o ditado termina.
+priv-preso|T|268.0|626.6|77.5|17.0|1 ditado, 6 KB
+priv-preso|T|365.5|625.5|69.9|19.0|Abrir pasta
+priv-preso|T|457.4|625.5|46.1|19.0|Apagar
+priv-preso|T|268.0|680.6|83.1|20.0|Apagar tudo
+priv-preso|T|268.0|702.6|378.6|17.0|Remove histórico, rascunhos e recuperação. As preferências ficam.
+priv-preso|T|834.0|690.9|80.0|19.0|Apagar tudo
+priv-preso|T|268.0|761.4|158.6|20.0|O que nunca é gravado
+priv-preso|T|268.0|787.9|482.1|40.0|Áudio, texto original do motor, título de janela, endereço de página, conteúdo de outros programas e qualquer ditado feito em campo de senha.
+priv-preso|T|268.0|855.9|135.3|20.0|Arquivos do Enuncy
+priv-preso|T|268.0|889.4|44.9|17.0|Arquivo
+priv-preso|T|380.5|889.4|83.4|17.0|Para que serve
+priv-preso|T|875.9|889.4|52.1|17.0|Tamanho
+priv-preso|T|268.0|923.9|76.8|19.0|settings.json
+priv-preso|T|380.5|923.9|433.8|19.0|Atalhos, revisão, prévia, desempenho, microfone e pastas dos motores
+priv-preso|T|902.7|923.9|25.3|19.0|1 KB
+priv-preso|T|268.0|959.9|94.0|19.0|settings.v2.json
+priv-preso|T|380.5|959.9|329.4|19.0|Cópia das preferências antes da mudança de formato
+priv-preso|T|863.2|959.9|64.8|19.0|Não existe
+priv-preso|T|268.0|995.9|65.3|19.0|editor.json
+priv-preso|T|380.5|995.9|451.4|19.0|Aparência, posição e tamanho da janela, sons, estrela e comandos de voz
+priv-preso|T|902.7|995.9|25.3|19.0|1 KB
+priv-preso|T|268.0|1031.9|74.2|19.0|profiles.json
+priv-preso|T|380.5|1031.9|279.6|19.0|O que confirmar faz em cada programa e site
+priv-preso|T|902.7|1031.9|25.3|19.0|1 KB
+priv-preso|T|268.0|1067.9|96.5|19.0|commands.json
+priv-preso|T|380.5|1067.9|327.3|19.0|Frases dos comandos de voz, se você mudou alguma
+priv-preso|T|902.7|1067.9|25.3|19.0|1 KB
+priv-preso|T|268.0|1103.9|53.1|19.0|historico
+priv-preso|T|380.5|1103.9|166.2|19.0|Um arquivo cifrado por dia
+priv-preso|T|887.7|1103.9|40.3|19.0|1,2 MB
+priv-preso|T|268.0|1139.9|62.3|19.0|rascunhos
+priv-preso|T|380.5|1139.9|171.6|19.0|Rascunhos abertos, cifrados
+priv-preso|T|895.2|1139.9|32.8|19.0|18 KB
+priv-preso|T|268.0|1175.9|75.9|19.0|recuperacao
+priv-preso|T|380.5|1175.9|151.5|19.0|Ditado em curso, cifrado
+priv-preso|T|900.5|1175.9|27.5|19.0|6 KB
+priv-preso|T|268.0|1211.9|40.7|19.0|prazos
+priv-preso|T|380.5|1211.9|322.8|19.0|Contagem dos dias para apagar no prazo, sem texto
+priv-preso|T|902.7|1211.9|25.3|19.0|1 KB
+priv-preso|T|268.0|1251.9|488.8|61.0|Apagar não garante a remoção física em um SSD nem em cópias de segurança. A cifra protege contra outra conta e contra o disco copiado, não contra um programa aberto na sua conta.
+priv-preso|C|790.9|214.2|123.1|36.0|
+priv-preso|C|388.9|360.2|85.9|36.0|
+priv-preso|C|480.8|360.2|62.1|36.0|
+priv-preso|C|788.4|294.5|87.6|36.0|
+priv-preso|C|884.0|300.5|44.0|24.0|
+priv-preso|C|385.3|488.9|85.9|36.0|
+priv-preso|C|477.2|488.9|62.1|36.0|
+priv-preso|C|884.0|423.2|44.0|24.0|
+priv-preso|C|357.5|617.6|85.9|36.0|
+priv-preso|C|449.4|617.6|62.1|36.0|
+priv-preso|C|884.0|551.9|44.0|24.0|
+priv-preso|C|820.0|683.0|108.0|36.0|
+priv-live|W|0|0|960|1216|
+priv-live|T|268.0|62.0|123.1|32.0|Privacidade
+priv-live|T|314.0|146.0|159.6|20.0|Há um ditado em curso
+priv-live|T|314.0|168.5|294.9|19.0|O que você mudar aqui já vale para este ditado.
+priv-live|T|268.0|219.5|480.9|40.0|Com tudo desligado, nada do que você fala vai para o disco. Cada item é uma escolha sua.
+priv-live|T|268.0|284.5|59.1|20.0|Histórico
+priv-live|T|268.0|306.5|383.4|35.8|O texto de cada ditado confirmado, a hora e o nome do programa. Cifrado.
+priv-live|T|268.0|371.2|70.5|20.0|Rascunhos
+priv-live|T|268.0|393.2|398.9|35.8|O texto dos rascunhos abertos, para continuar depois de sair. Cifrado, por no máximo 7 dias.
+priv-live|T|268.0|457.9|84.7|20.0|Recuperação
+priv-live|T|268.0|479.9|386.2|35.8|O ditado em curso, para voltar após uma queda. Cifrado e apagado quando o ditado termina.
+priv-live|T|268.0|544.6|83.1|20.0|Apagar tudo
+priv-live|T|268.0|566.6|378.6|17.0|Remove histórico, rascunhos e recuperação. As preferências ficam.
+priv-live|T|834.0|554.9|80.0|19.0|Apagar tudo
+priv-live|T|268.0|625.4|158.6|20.0|O que nunca é gravado
+priv-live|T|268.0|651.9|482.1|40.0|Áudio, texto original do motor, título de janela, endereço de página, conteúdo de outros programas e qualquer ditado feito em campo de senha.
+priv-live|T|268.0|719.9|135.3|20.0|Arquivos do Enuncy
+priv-live|T|268.0|753.4|44.9|17.0|Arquivo
+priv-live|T|380.5|753.4|83.4|17.0|Para que serve
+priv-live|T|875.9|753.4|52.1|17.0|Tamanho
+priv-live|T|268.0|787.9|76.8|19.0|settings.json
+priv-live|T|380.5|787.9|433.8|19.0|Atalhos, revisão, prévia, desempenho, microfone e pastas dos motores
+priv-live|T|902.7|787.9|25.3|19.0|1 KB
+priv-live|T|268.0|823.9|94.0|19.0|settings.v2.json
+priv-live|T|380.5|823.9|329.4|19.0|Cópia das preferências antes da mudança de formato
+priv-live|T|863.2|823.9|64.8|19.0|Não existe
+priv-live|T|268.0|859.9|65.3|19.0|editor.json
+priv-live|T|380.5|859.9|451.4|19.0|Aparência, posição e tamanho da janela, sons, estrela e comandos de voz
+priv-live|T|902.7|859.9|25.3|19.0|1 KB
+priv-live|T|268.0|895.9|74.2|19.0|profiles.json
+priv-live|T|380.5|895.9|279.6|19.0|O que confirmar faz em cada programa e site
+priv-live|T|902.7|895.9|25.3|19.0|1 KB
+priv-live|T|268.0|931.9|96.5|19.0|commands.json
+priv-live|T|380.5|931.9|327.3|19.0|Frases dos comandos de voz, se você mudou alguma
+priv-live|T|902.7|931.9|25.3|19.0|1 KB
+priv-live|T|268.0|967.9|53.1|19.0|historico
+priv-live|T|380.5|967.9|166.2|19.0|Um arquivo cifrado por dia
+priv-live|T|863.2|967.9|64.8|19.0|Não existe
+priv-live|T|268.0|1003.9|62.3|19.0|rascunhos
+priv-live|T|380.5|1003.9|171.6|19.0|Rascunhos abertos, cifrados
+priv-live|T|863.2|1003.9|64.8|19.0|Não existe
+priv-live|T|268.0|1039.9|75.9|19.0|recuperacao
+priv-live|T|380.5|1039.9|151.5|19.0|Ditado em curso, cifrado
+priv-live|T|863.2|1039.9|64.8|19.0|Não existe
+priv-live|T|268.0|1075.9|40.7|19.0|prazos
+priv-live|T|380.5|1075.9|322.8|19.0|Contagem dos dias para apagar no prazo, sem texto
+priv-live|T|863.2|1075.9|64.8|19.0|Não existe
+priv-live|T|268.0|1115.9|488.8|61.0|Apagar não garante a remoção física em um SSD nem em cópias de segurança. A cifra protege contra outra conta e contra o disco copiado, não contra um programa aberto na sua conta.
+priv-live|C|884.0|284.5|44.0|24.0|
+priv-live|C|884.0|371.2|44.0|24.0|
+priv-live|C|884.0|457.9|44.0|24.0|
+priv-live|C|820.0|547.0|108.0|36.0|
+priv-lock|W|0|0|960|1236|
+priv-lock|T|268.0|62.0|123.1|32.0|Privacidade
+priv-lock|T|314.0|145.0|251.9|20.0|O Enuncy não entendeu settings.json
+priv-lock|T|314.0|167.5|344.7|40.0|Nada foi alterado nele. Esta página mostra os padrões e fica bloqueada até o arquivo ser corrigido.
+priv-lock|T|703.9|166.2|81.0|19.0|Abrir a pasta
+priv-lock|T|825.0|166.2|75.0|19.0|Ler de novo
+priv-lock|T|268.0|239.5|480.9|40.0|Com tudo desligado, nada do que você fala vai para o disco. Cada item é uma escolha sua.
+priv-lock|T|268.0|304.5|59.1|20.0|Histórico
+priv-lock|T|268.0|326.5|383.4|35.8|O texto de cada ditado confirmado, a hora e o nome do programa. Cifrado.
+priv-lock|T|268.0|391.2|70.5|20.0|Rascunhos
+priv-lock|T|268.0|413.2|398.9|35.8|O texto dos rascunhos abertos, para continuar depois de sair. Cifrado, por no máximo 7 dias.
+priv-lock|T|268.0|477.9|84.7|20.0|Recuperação
+priv-lock|T|268.0|499.9|386.2|35.8|O ditado em curso, para voltar após uma queda. Cifrado e apagado quando o ditado termina.
+priv-lock|T|268.0|564.6|83.1|20.0|Apagar tudo
+priv-lock|T|268.0|586.6|378.6|17.0|Remove histórico, rascunhos e recuperação. As preferências ficam.
+priv-lock|T|834.0|574.9|80.0|19.0|Apagar tudo
+priv-lock|T|268.0|645.4|158.6|20.0|O que nunca é gravado
+priv-lock|T|268.0|671.9|482.1|40.0|Áudio, texto original do motor, título de janela, endereço de página, conteúdo de outros programas e qualquer ditado feito em campo de senha.
+priv-lock|T|268.0|739.9|135.3|20.0|Arquivos do Enuncy
+priv-lock|T|268.0|773.4|44.9|17.0|Arquivo
+priv-lock|T|380.5|773.4|83.4|17.0|Para que serve
+priv-lock|T|875.9|773.4|52.1|17.0|Tamanho
+priv-lock|T|268.0|807.9|76.8|19.0|settings.json
+priv-lock|T|380.5|807.9|433.8|19.0|Atalhos, revisão, prévia, desempenho, microfone e pastas dos motores
+priv-lock|T|902.7|807.9|25.3|19.0|1 KB
+priv-lock|T|268.0|843.9|94.0|19.0|settings.v2.json
+priv-lock|T|380.5|843.9|329.4|19.0|Cópia das preferências antes da mudança de formato
+priv-lock|T|863.2|843.9|64.8|19.0|Não existe
+priv-lock|T|268.0|879.9|65.3|19.0|editor.json
+priv-lock|T|380.5|879.9|451.4|19.0|Aparência, posição e tamanho da janela, sons, estrela e comandos de voz
+priv-lock|T|902.7|879.9|25.3|19.0|1 KB
+priv-lock|T|268.0|915.9|74.2|19.0|profiles.json
+priv-lock|T|380.5|915.9|279.6|19.0|O que confirmar faz em cada programa e site
+priv-lock|T|902.7|915.9|25.3|19.0|1 KB
+priv-lock|T|268.0|951.9|96.5|19.0|commands.json
+priv-lock|T|380.5|951.9|327.3|19.0|Frases dos comandos de voz, se você mudou alguma
+priv-lock|T|902.7|951.9|25.3|19.0|1 KB
+priv-lock|T|268.0|987.9|53.1|19.0|historico
+priv-lock|T|380.5|987.9|166.2|19.0|Um arquivo cifrado por dia
+priv-lock|T|863.2|987.9|64.8|19.0|Não existe
+priv-lock|T|268.0|1023.9|62.3|19.0|rascunhos
+priv-lock|T|380.5|1023.9|171.6|19.0|Rascunhos abertos, cifrados
+priv-lock|T|863.2|1023.9|64.8|19.0|Não existe
+priv-lock|T|268.0|1059.9|75.9|19.0|recuperacao
+priv-lock|T|380.5|1059.9|151.5|19.0|Ditado em curso, cifrado
+priv-lock|T|863.2|1059.9|64.8|19.0|Não existe
+priv-lock|T|268.0|1095.9|40.7|19.0|prazos
+priv-lock|T|380.5|1095.9|322.8|19.0|Contagem dos dias para apagar no prazo, sem texto
+priv-lock|T|863.2|1095.9|64.8|19.0|Não existe
+priv-lock|T|268.0|1135.9|488.8|61.0|Apagar não garante a remoção física em um SSD nem em cópias de segurança. A cifra protege contra outra conta e contra o disco copiado, não contra um programa aberto na sua conta.
+priv-lock|C|689.9|158.2|109.0|36.0|
+priv-lock|C|811.0|158.2|103.0|36.0|
+priv-lock|C|884.0|304.5|44.0|24.0|
+priv-lock|C|884.0|391.2|44.0|24.0|
+priv-lock|C|884.0|477.9|44.0|24.0|
+priv-lock|C|820.0|567.0|108.0|36.0|
+priv-fail|W|0|0|960|1215|
+priv-fail|T|268.0|62.0|123.1|32.0|Privacidade
+priv-fail|T|314.0|145.0|150.3|20.0|Não deu para guardar
+priv-fail|T|314.0|167.5|402.7|19.0|O disco recusou a gravação. A mudança vale até o Enuncy fechar.
+priv-fail|T|804.9|155.7|95.1|19.0|Tentar de novo
+priv-fail|T|268.0|218.5|480.9|40.0|Com tudo desligado, nada do que você fala vai para o disco. Cada item é uma escolha sua.
+priv-fail|T|268.0|283.5|59.1|20.0|Histórico
+priv-fail|T|268.0|305.5|383.4|35.8|O texto de cada ditado confirmado, a hora e o nome do programa. Cifrado.
+priv-fail|T|268.0|370.2|70.5|20.0|Rascunhos
+priv-fail|T|268.0|392.2|398.9|35.8|O texto dos rascunhos abertos, para continuar depois de sair. Cifrado, por no máximo 7 dias.
+priv-fail|T|268.0|456.9|84.7|20.0|Recuperação
+priv-fail|T|268.0|478.9|386.2|35.8|O ditado em curso, para voltar após uma queda. Cifrado e apagado quando o ditado termina.
+priv-fail|T|268.0|543.6|83.1|20.0|Apagar tudo
+priv-fail|T|268.0|565.6|378.6|17.0|Remove histórico, rascunhos e recuperação. As preferências ficam.
+priv-fail|T|834.0|553.9|80.0|19.0|Apagar tudo
+priv-fail|T|268.0|624.4|158.6|20.0|O que nunca é gravado
+priv-fail|T|268.0|650.9|482.1|40.0|Áudio, texto original do motor, título de janela, endereço de página, conteúdo de outros programas e qualquer ditado feito em campo de senha.
+priv-fail|T|268.0|718.9|135.3|20.0|Arquivos do Enuncy
+priv-fail|T|268.0|752.4|44.9|17.0|Arquivo
+priv-fail|T|380.5|752.4|83.4|17.0|Para que serve
+priv-fail|T|875.9|752.4|52.1|17.0|Tamanho
+priv-fail|T|268.0|786.9|76.8|19.0|settings.json
+priv-fail|T|380.5|786.9|433.8|19.0|Atalhos, revisão, prévia, desempenho, microfone e pastas dos motores
+priv-fail|T|902.7|786.9|25.3|19.0|1 KB
+priv-fail|T|268.0|822.9|94.0|19.0|settings.v2.json
+priv-fail|T|380.5|822.9|329.4|19.0|Cópia das preferências antes da mudança de formato
+priv-fail|T|863.2|822.9|64.8|19.0|Não existe
+priv-fail|T|268.0|858.9|65.3|19.0|editor.json
+priv-fail|T|380.5|858.9|451.4|19.0|Aparência, posição e tamanho da janela, sons, estrela e comandos de voz
+priv-fail|T|902.7|858.9|25.3|19.0|1 KB
+priv-fail|T|268.0|894.9|74.2|19.0|profiles.json
+priv-fail|T|380.5|894.9|279.6|19.0|O que confirmar faz em cada programa e site
+priv-fail|T|902.7|894.9|25.3|19.0|1 KB
+priv-fail|T|268.0|930.9|96.5|19.0|commands.json
+priv-fail|T|380.5|930.9|327.3|19.0|Frases dos comandos de voz, se você mudou alguma
+priv-fail|T|902.7|930.9|25.3|19.0|1 KB
+priv-fail|T|268.0|966.9|53.1|19.0|historico
+priv-fail|T|380.5|966.9|166.2|19.0|Um arquivo cifrado por dia
+priv-fail|T|863.2|966.9|64.8|19.0|Não existe
+priv-fail|T|268.0|1002.9|62.3|19.0|rascunhos
+priv-fail|T|380.5|1002.9|171.6|19.0|Rascunhos abertos, cifrados
+priv-fail|T|863.2|1002.9|64.8|19.0|Não existe
+priv-fail|T|268.0|1038.9|75.9|19.0|recuperacao
+priv-fail|T|380.5|1038.9|151.5|19.0|Ditado em curso, cifrado
+priv-fail|T|863.2|1038.9|64.8|19.0|Não existe
+priv-fail|T|268.0|1074.9|40.7|19.0|prazos
+priv-fail|T|380.5|1074.9|322.8|19.0|Contagem dos dias para apagar no prazo, sem texto
+priv-fail|T|863.2|1074.9|64.8|19.0|Não existe
+priv-fail|T|268.0|1114.9|488.8|61.0|Apagar não garante a remoção física em um SSD nem em cópias de segurança. A cifra protege contra outra conta e contra o disco copiado, não contra um programa aberto na sua conta.
+priv-fail|C|790.9|147.8|123.1|36.0|
+priv-fail|C|884.0|283.5|44.0|24.0|
+priv-fail|C|884.0|370.2|44.0|24.0|
+priv-fail|C|884.0|456.9|44.0|24.0|
+priv-fail|C|820.0|546.0|108.0|36.0|
+priv-on-n|W|0|0|560|1401|
+priv-on-n|T|32.0|66.5|70.7|19.0|Privacidade
+priv-on-n|T|20.0|133.0|480.9|40.0|Com tudo desligado, nada do que você fala vai para o disco. Cada item é uma escolha sua.
+priv-on-n|T|20.0|198.0|59.1|20.0|Histórico
+priv-on-n|T|20.0|220.0|383.4|35.8|O texto de cada ditado confirmado, a hora e o nome do programa. Cifrado.
+priv-on-n|T|20.0|272.8|108.9|17.0|214 ditados, 1,2 MB
+priv-on-n|T|148.9|271.6|69.9|19.0|Abrir pasta
+priv-on-n|T|240.8|271.6|46.1|19.0|Apagar
+priv-on-n|T|32.0|316.2|43.6|19.0|30 dias
+priv-on-n|T|20.0|370.7|70.5|20.0|Rascunhos
+priv-on-n|T|20.0|392.7|398.9|35.8|O texto dos rascunhos abertos, para continuar depois de sair. Cifrado, por no máximo 7 dias.
+priv-on-n|T|20.0|445.5|105.3|17.0|2 rascunhos, 18 KB
+priv-on-n|T|145.3|444.3|69.9|19.0|Abrir pasta
+priv-on-n|T|237.2|444.3|46.1|19.0|Apagar
+priv-on-n|T|20.0|531.4|84.7|20.0|Recuperação
+priv-on-n|T|20.0|553.4|386.2|35.8|O ditado em curso, para voltar após uma queda. Cifrado e apagado quando o ditado termina.
+priv-on-n|T|20.0|606.1|77.5|17.0|1 ditado, 6 KB
+priv-on-n|T|117.5|605.0|69.9|19.0|Abrir pasta
+priv-on-n|T|209.4|605.0|46.1|19.0|Apagar
+priv-on-n|T|20.0|692.1|83.1|20.0|Apagar tudo
+priv-on-n|T|20.0|714.1|378.6|17.0|Remove histórico, rascunhos e recuperação. As preferências ficam.
+priv-on-n|T|446.0|702.4|80.0|19.0|Apagar tudo
+priv-on-n|T|20.0|772.9|158.6|20.0|O que nunca é gravado
+priv-on-n|T|20.0|799.4|482.1|40.0|Áudio, texto original do motor, título de janela, endereço de página, conteúdo de outros programas e qualquer ditado feito em campo de senha.
+priv-on-n|T|20.0|867.4|135.3|20.0|Arquivos do Enuncy
+priv-on-n|T|20.0|900.9|44.9|17.0|Arquivo
+priv-on-n|T|128.5|900.9|83.4|17.0|Para que serve
+priv-on-n|T|487.9|900.9|52.1|17.0|Tamanho
+priv-on-n|T|20.0|935.4|76.8|19.0|settings.json
+priv-on-n|T|128.5|935.4|309.5|40.0|Atalhos, revisão, prévia, desempenho, microfone e pastas dos motores
+priv-on-n|T|514.7|935.4|25.3|19.0|1 KB
+priv-on-n|T|20.0|992.4|94.0|19.0|settings.v2.json
+priv-on-n|T|128.5|992.4|329.4|19.0|Cópia das preferências antes da mudança de formato
+priv-on-n|T|475.2|992.4|64.8|19.0|Não existe
+priv-on-n|T|20.0|1028.4|65.3|19.0|editor.json
+priv-on-n|T|128.5|1028.4|327.8|40.0|Aparência, posição e tamanho da janela, sons, estrela e comandos de voz
+priv-on-n|T|514.7|1028.4|25.3|19.0|1 KB
+priv-on-n|T|20.0|1085.4|74.2|19.0|profiles.json
+priv-on-n|T|128.5|1085.4|279.6|19.0|O que confirmar faz em cada programa e site
+priv-on-n|T|514.7|1085.4|25.3|19.0|1 KB
+priv-on-n|T|20.0|1121.4|96.5|19.0|commands.json
+priv-on-n|T|128.5|1121.4|327.3|19.0|Frases dos comandos de voz, se você mudou alguma
+priv-on-n|T|514.7|1121.4|25.3|19.0|1 KB
+priv-on-n|T|20.0|1157.4|53.1|19.0|historico
+priv-on-n|T|128.5|1157.4|166.2|19.0|Um arquivo cifrado por dia
+priv-on-n|T|499.7|1157.4|40.3|19.0|1,2 MB
+priv-on-n|T|20.0|1193.4|62.3|19.0|rascunhos
+priv-on-n|T|128.5|1193.4|171.6|19.0|Rascunhos abertos, cifrados
+priv-on-n|T|507.2|1193.4|32.8|19.0|18 KB
+priv-on-n|T|20.0|1229.4|75.9|19.0|recuperacao
+priv-on-n|T|128.5|1229.4|151.5|19.0|Ditado em curso, cifrado
+priv-on-n|T|512.5|1229.4|27.5|19.0|6 KB
+priv-on-n|T|20.0|1265.4|40.7|19.0|prazos
+priv-on-n|T|128.5|1265.4|322.8|19.0|Contagem dos dias para apagar no prazo, sem texto
+priv-on-n|T|514.7|1265.4|25.3|19.0|1 KB
+priv-on-n|T|20.0|1305.4|488.8|61.0|Apagar não garante a remoção física em um SSD nem em cópias de segurança. A cifra protege contra outra conta e contra o disco copiado, não contra um programa aberto na sua conta.
+priv-on-n|C|140.9|263.7|85.9|36.0|
+priv-on-n|C|232.8|263.7|62.1|36.0|
+priv-on-n|C|20.0|307.7|87.6|36.0|
+priv-on-n|C|115.6|313.7|44.0|24.0|
+priv-on-n|C|137.3|436.4|85.9|36.0|
+priv-on-n|C|229.2|436.4|62.1|36.0|
+priv-on-n|C|20.0|480.4|44.0|24.0|
+priv-on-n|C|109.5|597.1|85.9|36.0|
+priv-on-n|C|201.4|597.1|62.1|36.0|
+priv-on-n|C|20.0|641.1|44.0|24.0|
+priv-on-n|C|432.0|694.5|108.0|36.0|
+priv-deslig-n|W|0|0|560|1416|
+priv-deslig-n|T|32.0|66.5|70.7|19.0|Privacidade
+priv-deslig-n|T|20.0|133.0|480.9|40.0|Com tudo desligado, nada do que você fala vai para o disco. Cada item é uma escolha sua.
+priv-deslig-n|T|20.0|198.0|59.1|20.0|Histórico
+priv-deslig-n|T|20.0|220.0|383.4|35.8|O texto de cada ditado confirmado, a hora e o nome do programa. Cifrado.
+priv-deslig-n|T|44.0|263.7|379.1|17.0|Desligado. O que já existe continua guardado: 214 ditados, 1,2 MB.
+priv-deslig-n|T|34.0|298.4|86.5|19.0|Apagar agora
+priv-deslig-n|T|154.5|298.4|111.6|19.0|Manter guardado
+priv-deslig-n|T|20.0|385.5|70.5|20.0|Rascunhos
+priv-deslig-n|T|20.0|407.5|398.9|35.8|O texto dos rascunhos abertos, para continuar depois de sair. Cifrado, por no máximo 7 dias.
+priv-deslig-n|T|20.0|460.3|105.3|17.0|2 rascunhos, 18 KB
+priv-deslig-n|T|145.3|459.1|69.9|19.0|Abrir pasta
+priv-deslig-n|T|237.2|459.1|46.1|19.0|Apagar
+priv-deslig-n|T|20.0|546.2|84.7|20.0|Recuperação
+priv-deslig-n|T|20.0|568.2|386.2|35.8|O ditado em curso, para voltar após uma queda. Cifrado e apagado quando o ditado termina.
+priv-deslig-n|T|20.0|621.0|77.5|17.0|1 ditado, 6 KB
+priv-deslig-n|T|117.5|619.8|69.9|19.0|Abrir pasta
+priv-deslig-n|T|209.4|619.8|46.1|19.0|Apagar
+priv-deslig-n|T|20.0|706.9|83.1|20.0|Apagar tudo
+priv-deslig-n|T|20.0|728.9|378.6|17.0|Remove histórico, rascunhos e recuperação. As preferências ficam.
+priv-deslig-n|T|446.0|717.2|80.0|19.0|Apagar tudo
+priv-deslig-n|T|20.0|787.8|158.6|20.0|O que nunca é gravado
+priv-deslig-n|T|20.0|814.2|482.1|40.0|Áudio, texto original do motor, título de janela, endereço de página, conteúdo de outros programas e qualquer ditado feito em campo de senha.
+priv-deslig-n|T|20.0|882.2|135.3|20.0|Arquivos do Enuncy
+priv-deslig-n|T|20.0|915.8|44.9|17.0|Arquivo
+priv-deslig-n|T|128.5|915.8|83.4|17.0|Para que serve
+priv-deslig-n|T|487.9|915.8|52.1|17.0|Tamanho
+priv-deslig-n|T|20.0|950.2|76.8|19.0|settings.json
+priv-deslig-n|T|128.5|950.2|309.5|40.0|Atalhos, revisão, prévia, desempenho, microfone e pastas dos motores
+priv-deslig-n|T|514.7|950.2|25.3|19.0|1 KB
+priv-deslig-n|T|20.0|1007.2|94.0|19.0|settings.v2.json
+priv-deslig-n|T|128.5|1007.2|329.4|19.0|Cópia das preferências antes da mudança de formato
+priv-deslig-n|T|475.2|1007.2|64.8|19.0|Não existe
+priv-deslig-n|T|20.0|1043.2|65.3|19.0|editor.json
+priv-deslig-n|T|128.5|1043.2|327.8|40.0|Aparência, posição e tamanho da janela, sons, estrela e comandos de voz
+priv-deslig-n|T|514.7|1043.2|25.3|19.0|1 KB
+priv-deslig-n|T|20.0|1100.2|74.2|19.0|profiles.json
+priv-deslig-n|T|128.5|1100.2|279.6|19.0|O que confirmar faz em cada programa e site
+priv-deslig-n|T|514.7|1100.2|25.3|19.0|1 KB
+priv-deslig-n|T|20.0|1136.2|96.5|19.0|commands.json
+priv-deslig-n|T|128.5|1136.2|327.3|19.0|Frases dos comandos de voz, se você mudou alguma
+priv-deslig-n|T|514.7|1136.2|25.3|19.0|1 KB
+priv-deslig-n|T|20.0|1172.2|53.1|19.0|historico
+priv-deslig-n|T|128.5|1172.2|166.2|19.0|Um arquivo cifrado por dia
+priv-deslig-n|T|499.7|1172.2|40.3|19.0|1,2 MB
+priv-deslig-n|T|20.0|1208.2|62.3|19.0|rascunhos
+priv-deslig-n|T|128.5|1208.2|171.6|19.0|Rascunhos abertos, cifrados
+priv-deslig-n|T|507.2|1208.2|32.8|19.0|18 KB
+priv-deslig-n|T|20.0|1244.2|75.9|19.0|recuperacao
+priv-deslig-n|T|128.5|1244.2|151.5|19.0|Ditado em curso, cifrado
+priv-deslig-n|T|512.5|1244.2|27.5|19.0|6 KB
+priv-deslig-n|T|20.0|1280.2|40.7|19.0|prazos
+priv-deslig-n|T|128.5|1280.2|322.8|19.0|Contagem dos dias para apagar no prazo, sem texto
+priv-deslig-n|T|514.7|1280.2|25.3|19.0|1 KB
+priv-deslig-n|T|20.0|1320.2|488.8|61.0|Apagar não garante a remoção física em um SSD nem em cópias de segurança. A cifra protege contra outra conta e contra o disco copiado, não contra um programa aberto na sua conta.
+priv-deslig-n|C|20.0|290.5|114.5|36.0|
+priv-deslig-n|C|140.5|290.5|139.6|36.0|
+priv-deslig-n|C|20.0|334.5|44.0|24.0|
+priv-deslig-n|C|137.3|451.2|85.9|36.0|
+priv-deslig-n|C|229.2|451.2|62.1|36.0|
+priv-deslig-n|C|20.0|495.2|44.0|24.0|
+priv-deslig-n|C|109.5|611.9|85.9|36.0|
+priv-deslig-n|C|201.4|611.9|62.1|36.0|
+priv-deslig-n|C|20.0|655.9|44.0|24.0|
+priv-deslig-n|C|432.0|709.3|108.0|36.0|
+priv-tudo-n|W|0|0|560|1401|
+priv-tudo-n|T|32.0|66.5|70.7|19.0|Privacidade
+priv-tudo-n|T|20.0|133.0|480.9|40.0|Com tudo desligado, nada do que você fala vai para o disco. Cada item é uma escolha sua.
+priv-tudo-n|T|20.0|198.0|59.1|20.0|Histórico
+priv-tudo-n|T|20.0|220.0|383.4|35.8|O texto de cada ditado confirmado, a hora e o nome do programa. Cifrado.
+priv-tudo-n|T|20.0|272.8|108.9|17.0|214 ditados, 1,2 MB
+priv-tudo-n|T|148.9|271.6|69.9|19.0|Abrir pasta
+priv-tudo-n|T|240.8|271.6|46.1|19.0|Apagar
+priv-tudo-n|T|32.0|316.2|43.6|19.0|30 dias
+priv-tudo-n|T|20.0|370.7|70.5|20.0|Rascunhos
+priv-tudo-n|T|20.0|392.7|398.9|35.8|O texto dos rascunhos abertos, para continuar depois de sair. Cifrado, por no máximo 7 dias.
+priv-tudo-n|T|20.0|445.5|105.3|17.0|2 rascunhos, 18 KB
+priv-tudo-n|T|145.3|444.3|69.9|19.0|Abrir pasta
+priv-tudo-n|T|237.2|444.3|46.1|19.0|Apagar
+priv-tudo-n|T|20.0|531.4|84.7|20.0|Recuperação
+priv-tudo-n|T|20.0|553.4|386.2|35.8|O ditado em curso, para voltar após uma queda. Cifrado e apagado quando o ditado termina.
+priv-tudo-n|T|20.0|606.1|77.5|17.0|1 ditado, 6 KB
+priv-tudo-n|T|117.5|605.0|69.9|19.0|Abrir pasta
+priv-tudo-n|T|209.4|605.0|46.1|19.0|Apagar
+priv-tudo-n|T|20.0|692.1|83.1|20.0|Apagar tudo
+priv-tudo-n|T|20.0|714.1|378.6|17.0|Remove histórico, rascunhos e recuperação. As preferências ficam.
+priv-tudo-n|T|446.0|702.4|80.0|19.0|Apagar tudo
+priv-tudo-n|T|20.0|772.9|158.6|20.0|O que nunca é gravado
+priv-tudo-n|T|20.0|799.4|482.1|40.0|Áudio, texto original do motor, título de janela, endereço de página, conteúdo de outros programas e qualquer ditado feito em campo de senha.
+priv-tudo-n|T|20.0|867.4|135.3|20.0|Arquivos do Enuncy
+priv-tudo-n|T|20.0|900.9|44.9|17.0|Arquivo
+priv-tudo-n|T|128.5|900.9|83.4|17.0|Para que serve
+priv-tudo-n|T|487.9|900.9|52.1|17.0|Tamanho
+priv-tudo-n|T|20.0|935.4|76.8|19.0|settings.json
+priv-tudo-n|T|128.5|935.4|309.5|40.0|Atalhos, revisão, prévia, desempenho, microfone e pastas dos motores
+priv-tudo-n|T|514.7|935.4|25.3|19.0|1 KB
+priv-tudo-n|T|20.0|992.4|94.0|19.0|settings.v2.json
+priv-tudo-n|T|128.5|992.4|329.4|19.0|Cópia das preferências antes da mudança de formato
+priv-tudo-n|T|475.2|992.4|64.8|19.0|Não existe
+priv-tudo-n|T|20.0|1028.4|65.3|19.0|editor.json
+priv-tudo-n|T|128.5|1028.4|327.8|40.0|Aparência, posição e tamanho da janela, sons, estrela e comandos de voz
+priv-tudo-n|T|514.7|1028.4|25.3|19.0|1 KB
+priv-tudo-n|T|20.0|1085.4|74.2|19.0|profiles.json
+priv-tudo-n|T|128.5|1085.4|279.6|19.0|O que confirmar faz em cada programa e site
+priv-tudo-n|T|514.7|1085.4|25.3|19.0|1 KB
+priv-tudo-n|T|20.0|1121.4|96.5|19.0|commands.json
+priv-tudo-n|T|128.5|1121.4|327.3|19.0|Frases dos comandos de voz, se você mudou alguma
+priv-tudo-n|T|514.7|1121.4|25.3|19.0|1 KB
+priv-tudo-n|T|20.0|1157.4|53.1|19.0|historico
+priv-tudo-n|T|128.5|1157.4|166.2|19.0|Um arquivo cifrado por dia
+priv-tudo-n|T|499.7|1157.4|40.3|19.0|1,2 MB
+priv-tudo-n|T|20.0|1193.4|62.3|19.0|rascunhos
+priv-tudo-n|T|128.5|1193.4|171.6|19.0|Rascunhos abertos, cifrados
+priv-tudo-n|T|507.2|1193.4|32.8|19.0|18 KB
+priv-tudo-n|T|20.0|1229.4|75.9|19.0|recuperacao
+priv-tudo-n|T|128.5|1229.4|151.5|19.0|Ditado em curso, cifrado
+priv-tudo-n|T|512.5|1229.4|27.5|19.0|6 KB
+priv-tudo-n|T|20.0|1265.4|40.7|19.0|prazos
+priv-tudo-n|T|128.5|1265.4|322.8|19.0|Contagem dos dias para apagar no prazo, sem texto
+priv-tudo-n|T|514.7|1265.4|25.3|19.0|1 KB
+priv-tudo-n|T|20.0|1305.4|488.8|61.0|Apagar não garante a remoção física em um SSD nem em cópias de segurança. A cifra protege contra outra conta e contra o disco copiado, não contra um programa aberto na sua conta.
+priv-tudo-n|C|140.9|263.7|85.9|36.0|
+priv-tudo-n|C|232.8|263.7|62.1|36.0|
+priv-tudo-n|C|20.0|307.7|87.6|36.0|
+priv-tudo-n|C|115.6|313.7|44.0|24.0|
+priv-tudo-n|C|137.3|436.4|85.9|36.0|
+priv-tudo-n|C|229.2|436.4|62.1|36.0|
+priv-tudo-n|C|20.0|480.4|44.0|24.0|
+priv-tudo-n|C|109.5|597.1|85.9|36.0|
+priv-tudo-n|C|201.4|597.1|62.1|36.0|
+priv-tudo-n|C|20.0|641.1|44.0|24.0|
+priv-tudo-n|C|432.0|694.5|108.0|36.0|
+priv-tudo-n|T|74.0|594.8|297.2|26.0|Apagar tudo o que ficou no disco?
+priv-tudo-n|T|74.0|629.2|182.7|19.0|Não há como desfazer. Saem:
+priv-tudo-n|T|92.0|662.2|172.7|19.0|o histórico, com 214 ditados
+priv-tudo-n|T|92.0|683.2|306.7|19.0|2 rascunhos guardados e 1 ditado de recuperação
+priv-tudo-n|T|74.0|718.2|378.5|40.0|As preferências, as frases de comando e os destinos ficam. As chaves desta página não mudam.
+priv-tudo-n|T|301.7|779.2|54.3|19.0|Cancelar
+priv-tudo-n|T|392.0|779.2|80.0|19.0|Apagar tudo
+priv-tudo-n|C|287.7|771.2|82.3|36.0|
+priv-tudo-n|C|378.0|771.2|108.0|36.0|
+priv-tudo-n|D|50.0|571.8|460.0|257.5|

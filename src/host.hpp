@@ -9,6 +9,7 @@
 #include "insertion.hpp"
 #include "resources.hpp"
 #include "sound.hpp"
+#include "vault.hpp"
 
 #include <filesystem>
 #include <functional>
@@ -65,8 +66,10 @@ struct Shell {
     std::filesystem::path profiles{};
     // Frases dos comandos de voz. Só os painéis gravam. Vazio ou ausente usa as do programa.
     std::filesystem::path phrases{};
-    // Pasta de settings.json, para a pessoa abrir quando ele não for entendido.
+    // Pasta de settings.json, para a pessoa abrir quando ele não for entendido. É também onde fica o que ela mandou guardar.
     std::filesystem::path directory{};
+    // Relógio e chave do que é cifrado. Só os testes mudam.
+    VaultSetup vault{};
     // Pastas pedidas por argumento, só para os painéis dizerem quais são.
     std::filesystem::path engine_given{}, reviewer_given{};
     // Escolher uma pasta e mostrar uma pasta. Vazios usam as janelas do Windows.

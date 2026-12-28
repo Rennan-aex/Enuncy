@@ -177,6 +177,8 @@ public:
     const std::map<Id, Draft>& drafts() const { return drafts_; }
     // Rascunho novo, vazio e já editável. Zero durante a gravação.
     Id create(Id destination);
+    // Um rascunho que estava no disco, sem destino. Fica guardado, e o atual não muda. Devolve o número do ditado, ou zero se o texto não serve.
+    Id revive(std::wstring_view text);
     // Deixa os rascunhos guardados e abre um lugar vazio para o próximo ditado.
     void vacate() { if (current().phase != Phase::idle) select(next_draft_); }
     // Sem texto, fala nem histórico. Pode mudar de destino.

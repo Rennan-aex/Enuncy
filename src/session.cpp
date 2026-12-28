@@ -102,6 +102,19 @@ Id Session::create(Id destination) {
     return id;
 }
 
+Id Session::revive(std::wstring_view text) {
+    Draft d;
+    if (text.empty() || !d.document.rewrite(text)) return 0;
+    // Desfazer não pode voltar a um texto vazio que a pessoa nunca viu.
+    d.document.settle();
+    d.phase = Phase::editing;
+    d.serial = ++serials_;
+    refresh(d);
+    // O mapa segue a ordem de chegada, e o atual continua o mesmo.
+    drafts_.emplace(next_draft_++, std::move(d));
+    return serials_;
+}
+
 bool Session::pristine() const {
     const auto& d = current();
     return (d.phase == Phase::idle || d.phase == Phase::editing) && d.segments.empty() && d.document.text().empty() &&

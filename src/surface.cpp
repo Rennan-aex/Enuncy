@@ -236,6 +236,9 @@ ComPtr<IDWriteTextLayout> Kit::layout(const std::wstring& text, Type type, float
     // A caixa da fonte fica no meio da entrelinha, como no protótipo.
     if (type.line) format->SetLineSpacing(DWRITE_LINE_SPACING_METHOD_UNIFORM, type.line, (type.line - type.size * 1.33f) / 2 + type.size * 1.079f);
     writing_->CreateTextLayout(text.c_str(), static_cast<UINT32>(text.size()), format.Get(), width > 0 ? width : 10000, 10000, &made);
+    ComPtr<IDWriteTypography> digits;
+    if (type.even && made && SUCCEEDED(writing_->CreateTypography(&digits)) && SUCCEEDED(digits->AddFontFeature({DWRITE_FONT_FEATURE_TAG_TABULAR_FIGURES, 1})))
+        made->SetTypography(digits.Get(), {0, static_cast<UINT32>(text.size())});
     return made;
 }
 float Kit::width(const std::wstring& text, Type type) {

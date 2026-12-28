@@ -40,8 +40,13 @@ struct Settings {
     Starting starting = Starting::tap;
     // A fala carrega ao abrir o programa, e o revisor fica na memória entre uma fala e outra.
     bool preload = false, keep_reviewer = true;
+    // O que fica cifrado no disco. Cada um só liga por escolha da pessoa.
+    bool history = false, drafts = false, recovery = false;
+    // Dias que o histórico dura. Zero é até a pessoa apagar.
+    int history_days = 30;
     bool operator==(const Settings&) const = default;
 };
+constexpr int history_terms[]{7, 30, 90, 0};
 // O perfil que tem exatamente os quatro valores em uso. custom se nenhum tem.
 Power power_of(const Settings& settings);
 // Põe os quatro valores do perfil. custom não muda nenhum.
@@ -172,7 +177,7 @@ struct Profile {
 Profile user_profile();
 
 // Tudo que o Enuncy guarda no computador, em uma lista só. Um arquivo novo entra aqui antes de existir.
-enum class Store { settings, previous, look, profiles, phrases };
+enum class Store { settings, previous, look, profiles, phrases, history, drafts, recovery, terms };
 struct LocalFile {
     Store id;
     const wchar_t* name;
@@ -182,7 +187,7 @@ struct LocalFile {
 std::span<const LocalFile> local_files();
 // Vazio sem uma pasta. Aí tudo fica só em memória.
 std::filesystem::path local_file(const Profile& profile, Store id);
-// De qual arquivo é este nome, contando a cópia temporária que uma queda pode deixar. Vazio se não é do Enuncy.
+// De qual arquivo é este nome, a partir da pasta do Enuncy, contando a cópia temporária que uma queda pode deixar. Vazio se não é dele.
 std::optional<Store> recognize(std::wstring_view name);
 
 #ifdef SETTINGS_TEST

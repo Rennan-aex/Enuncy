@@ -213,6 +213,10 @@ public:
     Id closed() const { return keep_ && session_.closed() ? session_.closed()->number : 0; }
     Id closed_serial() const { return closed() ? session_.closed()->draft.serial : 0; }
     bool closed_confirmed() const { return closed() && session_.closed()->confirmed; }
+    // Junta aos rascunhos um que estava no disco, sem mostrar a janela nem o confirmar. Zero se não houver lugar.
+    Id revive(std::wstring_view text) { return keep_ && drafts().size() < draft_limit ? session_.revive(text) : 0; }
+    // Abre um texto do histórico como rascunho novo, sem destino e sem entregar nada.
+    Refusal recall(std::wstring_view text);
     // Volta como estava, pausado, com o destino, o histórico e a fala sem texto.
     bool reopen();
     void forget_closed();

@@ -43,7 +43,7 @@ void before_payload() {}
 namespace fs = std::filesystem;
 using Kind = Request::Kind;
 constexpr UINT toggle = 1, startup = 3;
-constexpr auto pausing = L"Exigir pausa para confirmar", glimpse = L"Mostrar prévia", starting_up = L"Iniciar com o Windows", speaking = L"Transcrição e revisão", sounds = L"Áudio e atalhos", visuals = L"Aparência e sons", powers = L"Desempenho", voicing = L"Comandos de voz", destinies = L"Destinos", unsaved = L"Não deu para guardar";
+constexpr auto pausing = L"Exigir pausa para confirmar", glimpse = L"Mostrar prévia", starting_up = L"Iniciar com o Windows", speaking = L"Transcrição e revisão", sounds = L"Áudio e atalhos", visuals = L"Aparência e sons", powers = L"Desempenho", voicing = L"Comandos de voz", destinies = L"Destinos", past = L"Histórico", privately = L"Privacidade", unsaved = L"Não deu para guardar";
 #ifdef REAL_ENGINES
 constexpr auto speech_exe = L"enuncy_whisper.exe", review_exe = L"enuncy_llama.exe";
 #else
@@ -94,6 +94,9 @@ struct Folder {
     Profile profile{root / L"perfil", L"Software\\Enuncy F3 " + std::to_wstring(GetCurrentProcessId())};
     HKEY key{};
     Folder() {
+        // Um teste interrompido deixa a pasta, e o Windows repete o número do processo.
+        std::error_code ignored;
+        fs::remove_all(root, ignored);
         fs::create_directories(profile.directory);
         DWORD fresh{};
         if (RegCreateKeyExW(HKEY_CURRENT_USER, profile.run_key.c_str(), 0, nullptr, REG_OPTION_VOLATILE, KEY_ALL_ACCESS, nullptr, &key, &fresh) != ERROR_SUCCESS) std::abort();
@@ -155,7 +158,7 @@ inline std::string third(const std::map<std::string, std::string>& changed = {})
         {"suspended", "false"}, {"requirePause", "false"}, {"idleSeconds", "300"}, {"startup", "false"}, {"microphone", "\"\""}, {"review", "\"direct\""}, {"preview", "true"},
         {"power", "\"balanced\""}, {"engine", "\"\""}, {"engineSeal", "\"\""}, {"reviewer", "\"\""}, {"reviewerSeal", "\"\""}};
     // Só aparecem no arquivo quando a pessoa muda o padrão.
-    for (const auto* rare : {"preload", "keepReviewer"}) if (changed.contains(rare)) fields.push_back({rare, ""});
+    for (const auto* rare : {"preload", "keepReviewer", "history", "historyDays", "drafts", "recovery"}) if (changed.contains(rare)) fields.push_back({rare, ""});
     std::string text;
     for (auto& [name, value] : fields) text += (text.empty() ? "{\"" : ",\"") + name + "\":" + (changed.contains(name) ? changed.at(name) : value);
     return text + "}\n";

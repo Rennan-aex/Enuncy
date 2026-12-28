@@ -1,4 +1,5 @@
 #include "settings.hpp"
+#include "disk.hpp"
 #include "site.hpp"
 #include <windows.h>
 #include <shlobj.h>
@@ -14,7 +15,7 @@ namespace enuncy {
 namespace {
 using namespace std::literals;
 using View = std::string_view;
-namespace fs = std::filesystem;
+using namespace disk;
 
 constexpr DWORD settings_limit = 16 * 1024;
 constexpr View review_names[]{"\"direct\"", "\"rules\"", "\"model\""};
@@ -41,6 +42,7 @@ bool valid(const Settings& s) {
     if (s.microphone.size() > 256 || std::ranges::any_of(s.microphone, [](char c) { return c < ' ' || c > '~' || c == '"' || c == '\\'; })) return false;
     if (!valid(s.engine) || !valid(s.reviewer)) return false;
     if (s.idle_seconds < -1 || s.idle_seconds > 86400) return false;
+    if (std::ranges::find(history_terms, s.history_days) == std::end(history_terms)) return false;
     return fit(s.shortcuts, s.starting);
 }
 
@@ -146,9 +148,10 @@ std::optional<Decoded> decode(View input) {
     if (!boolean(fields, "suspended", s.suspended)) return {};
     if (fields["version"] == "1" && fields.size() == 2) return Decoded{s, 1};
     const bool older = fields["version"] == "2";
-    // Os três só aparecem no arquivo de quem mudou.
-    const bool chosen = !older && fields.contains("starting"), early = !older && fields.contains("preload"), resident = !older && fields.contains("keepReviewer");
-    if ((!older && fields["version"] != "3") || fields.size() != (older ? 9u : 17u) + chosen + early + resident ||
+    // Estes só aparecem no arquivo de quem mudou.
+    const bool chosen = !older && fields.contains("starting"), early = !older && fields.contains("preload"), resident = !older && fields.contains("keepReviewer"),
+        history = !older && fields.contains("history"), days = !older && fields.contains("historyDays"), drafts = !older && fields.contains("drafts"), recovery = !older && fields.contains("recovery");
+    if ((!older && fields["version"] != "3") || fields.size() != (older ? 9u : 17u) + chosen + early + resident + history + days + drafts + recovery ||
         !boolean(fields, "startup", s.startup) || !boolean(fields, "requirePause", s.require_pause)) return {};
 
     if (!integer(fields["idleSeconds"], s.idle_seconds)) return {};
@@ -178,6 +181,10 @@ std::optional<Decoded> decode(View input) {
         }
         if (early && !boolean(fields, "preload", s.preload)) return {};
         if (resident && !boolean(fields, "keepReviewer", s.keep_reviewer)) return {};
+        if (history && !boolean(fields, "history", s.history)) return {};
+        if (days && !integer(fields["historyDays"], s.history_days)) return {};
+        if (drafts && !boolean(fields, "drafts", s.drafts)) return {};
+        if (recovery && !boolean(fields, "recovery", s.recovery)) return {};
         // Escrito à mão, o nome pode não combinar com os valores. Valem os valores.
         if (s.power != Power::custom && s.power != power_of(s)) s.power = Power::custom;
     }
@@ -189,77 +196,15 @@ std::string encode(const Settings& s) {
     return std::format(
         R"({{"version":3,"start":"{}","pause":"{}","confirm":"{}","cancel":"{}",)"
         R"("suspended":{},"requirePause":{},"idleSeconds":{},"startup":{},)"
-        R"("microphone":"{}","review":{},"preview":{},"power":{},"engine":"{}","engineSeal":"{}","reviewer":"{}","reviewerSeal":"{}"{}{}{}}})" "\n",
+        R"("microphone":"{}","review":{},"preview":{},"power":{},"engine":"{}","engineSeal":"{}","reviewer":"{}","reviewerSeal":"{}"{}{}{}{}{}{}{}}})" "\n",
         s.shortcuts[0], s.shortcuts[1], s.shortcuts[2], s.shortcuts[3],
         s.suspended, s.require_pause, s.idle_seconds, s.startup,
         s.microphone, review_names[static_cast<int>(s.review)], s.preview, power_names[static_cast<int>(s.power)],
         escaped(s.engine.path), s.engine.seal, escaped(s.reviewer.path), s.reviewer.seal,
         s.starting == Starting::tap ? "" : std::format(R"(,"starting":{})", starting_names[static_cast<int>(s.starting)]),
-        s.preload ? R"(,"preload":true)" : "", s.keep_reviewer ? "" : R"(,"keepReviewer":false)");
-}
-
-bool read_file(const fs::path& path, std::optional<std::string>& bytes, DWORD limit = 4096) {
-    auto file = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
-                            OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (file == INVALID_HANDLE_VALUE) {
-        const auto error = GetLastError();
-        return error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND;
-    }
-    std::string buffer(limit + 1, '\0');
-    DWORD size{};
-    bool ok = ReadFile(file, buffer.data(), limit + 1, &size, nullptr) && size <= limit;
-    CloseHandle(file);
-    buffer.resize(size);
-    if (ok) bytes = std::move(buffer);
-    return ok;
-}
-
-// Nome da cópia que só existe durante uma gravação. Tem o número do processo.
-fs::path draft_of(fs::path path) {
-    path += "." + std::to_string(GetCurrentProcessId()) + ".tmp";
-    return path;
-}
-
-// Ponto em que uma queda precisa deixar tudo inteiro.
-void pass([[maybe_unused]] const char* step) {
-#ifdef SETTINGS_TEST
-    if (passing) passing(step);
-#endif
-}
-
-// Uma sobra com este nome é de um processo que já caiu, e dá lugar.
-bool write_draft(const fs::path& path, View data) {
-    HANDLE file = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);
-    if (file == INVALID_HANDLE_VALUE) return false;
-    pass("opened");
-    DWORD written{};
-    const bool ok = WriteFile(file, data.data(), static_cast<DWORD>(data.size()), &written, nullptr)
-                    && written == data.size() && FlushFileBuffers(file);
-    return CloseHandle(file) && ok;
-}
-
-// Um antivírus ou um backup pode estar lendo o arquivo neste instante, e o Windows recusa a troca. A espera é curta.
-bool swap_in(const fs::path& temp, const fs::path& path, DWORD flags, ULONGLONG patience_ms) {
-    const auto end = GetTickCount64() + patience_ms;
-    while (!MoveFileExW(temp.c_str(), path.c_str(), flags | MOVEFILE_WRITE_THROUGH)) {
-        const auto error = GetLastError();
-        if ((error != ERROR_ACCESS_DENIED && error != ERROR_SHARING_VIOLATION) || GetTickCount64() >= end) return false;
-        Sleep(10);
-    }
-    return true;
-}
-
-// Troca o arquivo inteiro de uma vez, para uma queda não deixar metade. Pode rodar na thread da janela.
-bool replace_file(const fs::path& path, View data) {
-    std::error_code error;
-    fs::create_directories(path.parent_path(), error);
-    if (error) return false;
-    const auto temp = draft_of(path);
-    const bool written = write_draft(temp, data);
-    pass("written");
-    if (written && swap_in(temp, path, MOVEFILE_REPLACE_EXISTING, 100)) return true;
-    DeleteFileW(temp.c_str());
-    return false;
+        s.preload ? R"(,"preload":true)" : "", s.keep_reviewer ? "" : R"(,"keepReviewer":false)",
+        s.history ? R"(,"history":true)" : "", s.history_days == Settings{}.history_days ? "" : std::format(R"(,"historyDays":{})", s.history_days),
+        s.drafts ? R"(,"drafts":true)" : "", s.recovery ? R"(,"recovery":true)" : "");
 }
 
 constexpr DWORD profiles_limit = 64 * 1024;
@@ -399,6 +344,10 @@ constexpr LocalFile files[]{
     {Store::look, L"editor.json", L"Aparência, posição e tamanho da janela, sons, estrela e comandos de voz"},
     {Store::profiles, L"profiles.json", L"O que confirmar faz em cada programa e site"},
     {Store::phrases, L"commands.json", L"Frases dos comandos de voz, se você mudou alguma"},
+    {Store::history, L"historico", L"Um arquivo cifrado por dia"},
+    {Store::drafts, L"rascunhos", L"Rascunhos abertos, cifrados"},
+    {Store::recovery, L"recuperacao", L"Ditado em curso, cifrado"},
+    {Store::terms, L"prazos", L"Contagem dos dias para apagar no prazo, sem texto"},
 };
 } // namespace
 
@@ -416,17 +365,31 @@ fs::path local_file(const Profile& profile, Store id) {
 std::optional<Store> recognize(std::wstring_view name) {
     const auto number = [](std::wstring_view text) { return !text.empty() && text.find_first_not_of(L"0123456789") == text.npos; };
     constexpr auto end = L".tmp"sv;
-    for (const auto& file : files) {
-        const std::wstring_view whole = file.name;
-        if (name == whole) return file.id;
-        if (name.ends_with(end) && name.starts_with(whole) && name.size() > whole.size() + end.size() && name[whole.size()] == L'.' &&
-            number(name.substr(whole.size() + 1, name.size() - whole.size() - 1 - end.size()))) return file.id;
-    }
     // As versões anteriores escreviam settings.123.tmp.
     constexpr auto old = L"settings."sv;
     if (name.starts_with(old) && name.ends_with(end) && name.size() > old.size() + end.size() &&
         number(name.substr(old.size(), name.size() - old.size() - end.size()))) return Store::settings;
-    return {};
+    // A cópia temporária tem o número do processo no fim.
+    if (name.ends_with(end)) {
+        name.remove_suffix(end.size());
+        const auto dot = name.rfind(L'.');
+        if (dot == name.npos || !number(name.substr(dot + 1))) return {};
+        name = name.substr(0, dot);
+    }
+    for (const auto& file : files) if (name == file.name) return file.id;
+    // Ao lado de um arquivo que não abre nesta conta, o seguinte ganha um número.
+    const auto beside = [&](std::wstring_view rest) { return rest.empty() || (rest.size() > 1 && rest.size() < 4 && rest[0] == L'-' && rest[1] != L'0' && number(rest.substr(1))); };
+    for (const auto id : {Store::drafts, Store::recovery, Store::terms}) {
+        const std::wstring_view whole = std::ranges::find(files, id, &LocalFile::id)->name;
+        if (name.starts_with(whole) && beside(name.substr(whole.size()))) return id;
+    }
+    // Um dia do histórico, dentro da pasta dele: historico\2026-12-28.
+    constexpr auto folder = L"historico\\"sv;
+    if (!name.starts_with(folder)) return {};
+    name.remove_prefix(folder.size());
+    if (name.size() < 10 || name[4] != L'-' || name[7] != L'-' || !number(name.substr(0, 4)) || !number(name.substr(5, 2)) || !number(name.substr(8, 2)) ||
+        !beside(name.substr(10))) return {};
+    return Store::history;
 }
 
 std::optional<Phrases> read_phrases(const fs::path& path, Phrases::Flaw& flaw) {

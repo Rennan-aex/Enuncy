@@ -4,6 +4,7 @@
 #include "panel_window.hpp"
 #include "tray.hpp"
 #include "engine_check.hpp"
+#include "keeper.hpp"
 #include "settings.hpp"
 #include "shortcuts.hpp"
 #include <algorithm>
@@ -39,12 +40,16 @@ constexpr UINT chorded = WM_APP + 9;
 constexpr UINT listed = WM_APP + 10;
 // Chegou a memória do computador.
 constexpr UINT weighed = WM_APP + 11;
+// O disco terminou um pedido de keeper.
+constexpr UINT stowed = WM_APP + 12;
 // O andamento da conferência nos painéis, e a folga devolvida depois de fechar.
 constexpr UINT_PTR progress_timer = 2, spare_timer = 3;
 // O desenho do teste de nível, e a conferência dos microfones com a página aberta.
 constexpr UINT_PTR level_timer = 4, list_timer = 5;
 // A memória do computador, só com Desempenho à vista.
 constexpr UINT_PTR burden_timer = 6;
+// O prazo do que está guardado, para quem deixa o programa aberto por dias.
+constexpr UINT_PTR day_timer = 7;
 // Só para perguntar ao Windows se outro programa já usa uma combinação.
 constexpr int probe_id = 9;
 // Tempo para a pessoa ver que vai enviar antes de a confirmação valer como envio.
@@ -307,6 +312,8 @@ struct Host {
     std::optional<Shown> sighted{};
     // Onde cada ditado começou. Só existe com a janela do editor.
     std::unique_ptr<Destinations> destinations{};
+    // O que a pessoa mandou guardar no disco. Só existe com a janela do editor.
+    std::unique_ptr<Keeper> keeper{};
     // Quem escreve no destino. Usa destinations e editor, então sai antes deles.
     std::unique_ptr<Insertion> insertion{};
 
@@ -493,6 +500,23 @@ struct Host {
             held && held->serial == serial ? held->wanted : kept, kept, profiles.lasting(), at->site, at->dozing};
     }
 
+    // Se o texto de um ditado pode ir para o disco.
+    Sight sight(Id serial) const {
+        const auto* at = destinations ? destinations->find(serial) : nullptr;
+        // Voltou do disco, e ainda não vale para janela nenhuma.
+        if (!at) return {std::ranges::any_of(input.drafts(), [&](const DraftView& d) { return d.serial == serial && !d.destination; })};
+        return {at->plain || at->away, at->secret || at->barrier == Barrier::secret, at->name.empty() ? at->program : at->name};
+    }
+    void stow() {
+        if (keeper) keeper->follow(input, [this](Id serial) { return sight(serial); }, GetTickCount64());
+    }
+    // Os rascunhos vão para o disco antes de saírem da memória. Uma vez só.
+    void put_away(bool asked) {
+        let_go();
+        if (std::exchange(keeping, false) && keeper) keeper->leave(input, [this](Id serial) { return sight(serial); }, asked);
+    }
+    bool keeping = true;
+
     // Falso quando o usuário pode não estar vendo o estado do microfone.
     bool display() {
         if (!indicator) return !shell.source;
@@ -584,6 +608,8 @@ struct Host {
         if (!destinations) return;
         const auto& draft = input.draft();
         const bool active = input.situation().active;
+        // Um rascunho que voltou do disco vale para a janela em que a pessoa estava ao abri-lo.
+        if (active && !draft.destination && editor) if (const auto window = before()) input.move(reinterpret_cast<Id>(window));
         if (active) destinations->follow(draft.serial, reinterpret_cast<HWND>(draft.destination), fresh);
         std::vector<Id> alive{active ? draft.serial : 0, input.closed_serial()};
         for (const auto& kept : input.drafts()) alive.push_back(kept.serial);
@@ -772,10 +798,11 @@ struct Host {
         if (const auto waived = input.situation().waived; waived == Failure::memory || waived == Failure::resources) cramped = true;
         else if (input.reviewing()) cramped = false;
         follow();
+        stow();
         if (shell.engine && warned && warned != shell.engine->state()) announce();
         const bool soon = input.busy() || (destinations && destinations->busy()) || (insertion && insertion->lending()) || input.held();
         // Com um ditado aberto, o destino continua sendo conferido.
-        const bool later = monitor || (destinations && input.situation().active);
+        const bool later = monitor || (destinations && input.situation().active) || (keeper && keeper->pending());
         if (!soon && !later) KillTimer(icon.hWnd, 1);
         else if (!SetTimer(icon.hWnd, 1, soon ? 20 : 500, nullptr)) close(1);
         if (!display() && shell.source) input.interrupt(CaptureError::indicator);
@@ -822,6 +849,20 @@ struct Host {
         facts.voice.adding = adding;
         facts.voice.refused = misfit;
         facts.places.locked = !profiles.readable();
+        const Settings& kept = settings;
+        facts.privacy.on = {kept.history, kept.drafts, kept.recovery};
+        facts.privacy.asking = asking;
+        facts.privacy.days = facts.history.days = kept.history_days;
+        facts.history.on = kept.history;
+        facts.history.today = today();
+        if (keeper) {
+            const auto& shelf = keeper->shelf();
+            facts.history.list = seen_history(shelf.history);
+            facts.privacy.stock = shelf.stock;
+            facts.privacy.sizes = shelf.sizes;
+            facts.privacy.busy = shelf.busy;
+            facts.privacy.failed = shelf.failed;
+        }
         if (profiles.readable()) for (const auto& one : profiles.places()) facts.places.list.push_back({one.name, one.site, one.wish, unsendable_there(one.name, one.site)});
         return facts;
     }
@@ -843,6 +884,123 @@ struct Host {
         if (seen == grids.end()) grids.push_back({at.program, at.terminal});
         else seen->second = at.terminal;
     }
+    int today() const { return (shell.vault.clock ? shell.vault.clock() : local_moment()).day; }
+    // Uma chave do que fica no disco. Desligar com algo guardado pergunta o que fazer com ele.
+    void switch_keep(Keep kind) {
+        constexpr bool Settings::* fields[]{&Settings::history, &Settings::drafts, &Settings::recovery};
+        const auto i = static_cast<std::size_t>(kind);
+        const bool on = !(settings.*fields[i]);
+        change(fields[i], on);
+        if (keeper) keeper->apply(settings, input);
+        asking[i] = !on;
+        if (keeper) keeper->look();
+    }
+    void use_term(int days) {
+        change(&Settings::history_days, days);
+        if (keeper) {
+            keeper->apply(settings, input);
+            keeper->expire();
+        }
+        update_worker();
+    }
+    // Um prazo menor pode apagar o que já existe, então pergunta antes.
+    void choose_term(int days) {
+        if (unread || days == settings.history_days || std::ranges::find(history_terms, days) == std::end(history_terms)) return;
+        const auto out = keeper ? keeper->beyond(days) : 0;
+        if (!out) return use_term(days);
+        shorter = days;
+        panel->confirm({L"Guardar só os últimos " + std::to_wstring(days) + L" dias?", {{std::to_wstring(out) + (out == 1 ? L" ditado mais antigo sai agora." : L" ditados mais antigos saem agora.") + L" Não há como desfazer."}}, L"Apagar e mudar", PanelAct::shorten});
+    }
+    // Histórico e Privacidade. Falso se act é de outra página.
+    bool choose_keep(PanelAct act) {
+        const auto which = [&](PanelAct first) -> std::optional<Keep> {
+            const int i = static_cast<int>(act) - static_cast<int>(first);
+            return i >= 0 && i < static_cast<int>(keep_count) ? std::optional(static_cast<Keep>(i)) : std::nullopt;
+        };
+        if (act == PanelAct::history_on) { if (!settings.history) switch_keep(Keep::history); }
+        else if (const auto kind = which(PanelAct::keep_history)) switch_keep(*kind);
+        else if (which(PanelAct::folder_history)) respond(PanelAct::open_folder);
+        else if (const auto wiped = which(PanelAct::wipe_history)) {
+            asking[static_cast<std::size_t>(*wiped)] = false;
+            if (keeper) keeper->erase(*wiped);
+        } else if (const auto left = which(PanelAct::leave_history)) asking[static_cast<std::size_t>(*left)] = false;
+        else if (act == PanelAct::wipe_all) {
+            asking = {};
+            if (keeper) keeper->erase_all();
+        } else if (act == PanelAct::wipe_again || act == PanelAct::keep_again) { if (keeper) keeper->retry(); }
+        else if (act == PanelAct::shorten) { if (const auto days = std::exchange(shorter, std::nullopt)) use_term(*days); }
+        else return false;
+        update_worker();
+        return true;
+    }
+    // O que a pessoa apagou no Histórico sai da lista na hora, e do disco quando Desfazer deixa de valer.
+    struct Withheld { History list; std::optional<int> day; };
+    std::optional<Withheld> withheld;
+    // Já pedidos ao disco, até a lista dele chegar sem eles.
+    std::set<Id> leaving;
+    bool quiet = false;
+    // A lista que a página mostra, refeita só quando algo muda.
+    std::shared_ptr<const History> whole_list, shown_list;
+    std::set<Id> hidden_from;
+    std::shared_ptr<const History> seen_history(const std::shared_ptr<const History>& all) {
+        if (!all) return all;
+        if (all != whole_list) std::erase_if(leaving, [&](Id id) { return std::ranges::find(*all, id, &Entry::id) == all->end(); });
+        auto hidden = leaving;
+        if (withheld) for (const auto& one : withheld->list) hidden.insert(one.id);
+        if (all != whole_list || hidden != hidden_from || !shown_list) {
+            whole_list = all;
+            hidden_from = hidden;
+            if (hidden.empty()) shown_list = all;
+            else {
+                auto rest = std::make_shared<History>();
+                for (const auto& one : *all) if (!hidden.contains(one.id)) rest->push_back(one);
+                shown_list = std::move(rest);
+            }
+        }
+        return shown_list;
+    }
+    void let_go() {
+        const auto gone = std::exchange(withheld, std::nullopt);
+        if (!gone || !keeper) return;
+        quiet = true;
+        std::set<Id> ids;
+        for (const auto& one : gone->list) ids.insert(one.id);
+        leaving.insert(ids.begin(), ids.end());
+        if (gone->day) keeper->drop_day(*gone->day, std::move(ids));
+        else for (const auto& one : gone->list) keeper->drop(one);
+    }
+    void withhold(Withheld next, const wchar_t* said) {
+        if (next.list.empty()) return;
+        let_go();
+        panel->untoast();
+        withheld = std::move(next);
+        update_worker();
+        panel->toast(said, PanelAct::undo_wipe);
+    }
+    void withhold_day(int day) {
+        Withheld next{{}, day};
+        if (shown_list) std::ranges::copy_if(*shown_list, std::back_inserter(next.list), [&](const Entry& e) { return e.day == day; });
+        withhold(std::move(next), L"Dia apagado");
+    }
+    // Um ditado do histórico, a pedido da pessoa. Nada disto confirma, insere ou envia.
+    void recall(const Entry& entry, PanelWindow::Past what) {
+        if (!keeper || closing || menu_open) return;
+        if (what == PanelWindow::Past::erase) withhold({{entry}, {}}, L"Ditado apagado");
+        else if (what == PanelWindow::Past::copy) shell.hands.copy(panel->window(), entry.text) ? panel->saved(L"Copiado") : panel->toast(L"Não deu para copiar");
+        else if (!input.enabled()) panel->toast(L"Retome os atalhos para reabrir");
+        else if (const auto why = input.recall(entry.text); why != Refusal::none) {
+            const auto* reason = explain(why);
+            panel->toast(reason ? reason : L"Não deu para reabrir");
+        } else {
+            follow(true);
+            update_worker();
+            if (input.situation().active) editor->enter();
+            editor->tell(L"Reaberto. Nada é enviado");
+        }
+        update_worker();
+    }
+    std::array<bool, keep_count> asking{};
+    std::optional<int> shorter;
     void stop_adding() {
         adding = -1;
         misfit.clear();
@@ -974,6 +1132,16 @@ struct Host {
             weigh();
             SetTimer(icon.hWnd, burden_timer, 2000, nullptr);
         } else if (!heavy && std::exchange(weighted, heavy)) KillTimer(icon.hWnd, burden_timer);
+        if (keeper) {
+            keeper->watch(panel && panel->window() && (panel->page() == PanelPage::history || panel->page() == PanelPage::privacy));
+            if (const auto gone = keeper->take_erased(); gone && panel && panel->window()) {
+                // O que não saiu volta para a lista.
+                if (!*gone) leaving.clear();
+                if (std::exchange(quiet, false) && *gone) {}
+                else if (*gone) panel->saved(L"Apagado");
+                else panel->tell(L"Outro programa está usando um arquivo. Ele não foi apagado");
+            }
+        }
     }
     bool looked = false, weighted = false;
     void open_panels(PanelPage page) {
@@ -987,11 +1155,15 @@ struct Host {
             panel->change_place = [this](const PlaceFacts& at, std::optional<Wish> wish) { change_place(at, wish); };
             panel->set = [this](int id, int value, bool settled) {
                 if (id == PanelWindow::opacity) restyle(&Look::opacity, value, settled);
+                else if (id == PanelWindow::term) choose_term(value);
                 else if (id == PanelWindow::idle && !unread) {
                     tune([&] { settings.idle_seconds = value; });
                     update_worker();
                 }
             };
+            panel->past = [this](const Entry& entry, PanelWindow::Past what) { recall(entry, what); };
+            panel->drop_day = [this](int day) { if (keeper && !closing) withhold_day(day); };
+            panel->lapsed = [this] { if (withheld) { let_go(); update_worker(); } };
             // Depois de a janela terminar a mensagem dela.
             panel->pressed = [window = icon.hWnd](const Chord& chord) { PostMessageW(window, chorded, chord.key, chord.mods); };
             panel->turned = [this, window = icon.hWnd] {
@@ -999,6 +1171,9 @@ struct Host {
                 capturing = -1;
                 refused.clear();
                 stop_adding();
+                asking = {};
+                shorter.reset();
+                if (withheld) { let_go(); panel->untoast(); }
                 look_again();
                 trouble = CaptureError::none;
                 PostMessageW(window, WM_TIMER, progress_timer, 0);
@@ -1008,6 +1183,11 @@ struct Host {
                 capturing = -1;
                 refused.clear();
                 stop_adding();
+                asking = {};
+                shorter.reset();
+                let_go();
+                if (keeper) keeper->watch(false);
+                whole_list = shown_list = {};
                 back = {};
                 trouble = CaptureError::none;
                 looked = false;
@@ -1126,6 +1306,7 @@ struct Host {
         if (shell.reviewer) shell.reviewer->choose(next.reviewer.path, next.reviewer.seal);
         if (shell.sources && next.microphone != settings.microphone) line->set(shell.sources(next.microphone));
         settings = next;
+        if (keeper) keeper->apply(settings, input);
         if (rebind) configure(next);
         follow_power();
         migrate();
@@ -1195,6 +1376,9 @@ struct Host {
         case PanelAct::preload: return settings.preload;
         case PanelAct::keep_reviewer: return settings.keep_reviewer;
         case PanelAct::voice: return input.commands();
+        case PanelAct::keep_history: case PanelAct::history_on: return settings.history;
+        case PanelAct::keep_drafts: return settings.drafts;
+        case PanelAct::keep_recovery: return settings.recovery;
         case PanelAct::notes: return now.notes;
         case PanelAct::sounds: return now.sounds;
         case PanelAct::sound_dictation: case PanelAct::sound_window: case PanelAct::sound_warnings: case PanelAct::sound_panels:
@@ -1215,6 +1399,9 @@ struct Host {
             }
         } else if (act == PanelAct::default_phrases) {
             if (phrases.current()) usual_phrases();
+        } else if (act == PanelAct::undo_wipe) {
+            withheld.reset();
+            panel->untoast();
         } else if (act == PanelAct::undo_change) {
             if (const auto undo = std::exchange(back, {})) undo();
             panel->untoast();
@@ -1257,7 +1444,7 @@ struct Host {
             return;
         }
         if (choose_look(act) || choose_list(act)) return;
-        if (unread) return;
+        if (unread || choose_keep(act)) return;
         switch (act) {
         case PanelAct::power_economy: choose_power(Power::economy); break;
         case PanelAct::power_balanced: choose_power(Power::balanced); break;
@@ -1489,7 +1676,8 @@ struct Host {
         return !closing && shell.notify(NIM_SETVERSION, &icon);
     }
 
-    void close(int code) {
+    void close(int code, bool asked = true) {
+        put_away(asked);
         closing = true;
         input.disable();
         result = code;
@@ -1667,6 +1855,15 @@ LRESULT CALLBACK dispatch(HWND window, UINT message, WPARAM w, LPARAM l) {
             host->push();
             return 0;
         }
+        if (message == stowed) {
+            host->update_worker();
+            return 0;
+        }
+        if (message == WM_TIMECHANGE || (message == WM_TIMER && w == day_timer)) {
+            if (host->keeper) host->keeper->daily();
+            host->update_worker();
+            return 0;
+        }
         if (message == weighed) {
             {
                 std::lock_guard lock(host->scale->mutex);
@@ -1782,13 +1979,15 @@ LRESULT CALLBACK dispatch(HWND window, UINT message, WPARAM w, LPARAM l) {
                 host->sleeping = false;
                 host->input.wake();
                 host->warming = host->settings.preload;
+                // O dia pode ter virado enquanto o computador dormia.
+                if (host->keeper) host->keeper->daily();
                 host->update_worker();
             }
             return TRUE;
         }
         if (message == WM_QUERYENDSESSION) return TRUE;
         if (message == WM_ENDSESSION) {
-            if (w) host->close(0);
+            if (w) host->close(0, false);
             return 0;
         }
         if (message == WM_CLOSE) {
@@ -1875,6 +2074,7 @@ int serve(Host& host, HINSTANCE module) {
             };
             // O botão passa a oferecer a cópia sem esperar a próxima conferência.
             host.input.declined = [&host](Id serial, Barrier barrier) {
+                if (barrier == Barrier::secret && host.keeper) host.keeper->refuse(serial);
                 if (planned({.checked = true, .barrier = barrier}, L"") == Act::copy) host.destinations->report(serial, barrier);
             };
             host.editor->edit = [&host](Range range, std::wstring_view text, bool typed) {
@@ -1930,7 +2130,15 @@ int serve(Host& host, HINSTANCE module) {
             if (host.shell.mouse) hook = SetWindowsHookExW(WH_MOUSE_LL, mouse_event_proc, module, 0);
             locked = WTSRegisterSessionNotification(window, NOTIFY_FOR_THIS_SESSION) != FALSE;
             if (host.shell.mouse && !hook) host.close(1);
-            else host.configure(host.settings);
+            else {
+                if (host.editor) {
+                    host.keeper = std::make_unique<Keeper>(host.shell.directory, host.shell.vault, [window] { PostMessageW(window, stowed, 0, 0); });
+                    // Os rascunhos do disco voltam aqui, sem abrir a janela.
+                    host.keeper->apply(host.settings, host.input);
+                    SetTimer(window, day_timer, 30 * 60 * 1000, nullptr);
+                }
+                host.configure(host.settings);
+            }
         }
         if (!host.closing && host.local()) {
             for (const auto& folder : {host.shell.engine, host.shell.reviewer})
@@ -1953,6 +2161,7 @@ int serve(Host& host, HINSTANCE module) {
     } else if (!host.closing) {
         host.result = 1;
     }
+    host.put_away(true);
     host.closing = true;
     receiver = nullptr;
     // A leitura de alguns GB não segura a saída.
@@ -1965,6 +2174,7 @@ int serve(Host& host, HINSTANCE module) {
     if (hook) UnhookWindowsHookEx(hook);
     if (front) UnhookWinEvent(front);
     host.input.disable();
+    host.keeper.reset();
     host.insertion.reset();
     host.destinations.reset();
     if (host.panel) host.panel->closed = {};

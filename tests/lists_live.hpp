@@ -1,75 +1,9 @@
 // O roteiro de F7 na tela em uso: as páginas Comandos de voz e Destinos com mouse e teclado, nos dois monitores, e o envio com as teclas de verdade
 // em uma janela do teste. O motor e o microfone são os falsos. Só com a pessoa avisada e o PC livre. Depois ela experimenta as páginas.
 // Em outra área de trabalho, o mesmo roteiro é o ensaio: sem mouse e sem teclas.
-#include "guide.hpp"
-#include "mouse.hpp"
+#include "tour.hpp"
 
 namespace live {
-bool rehearsal = false;
-fs::path out;
-bool stopped() { return !rehearsal && GetAsyncKeyState(VK_F12) < 0; }
-bool picture(HWND window, const std::string& name) {
-    RECT r{};
-    CHECK(GetWindowRect(window, &r));
-    // O contorno arredondado mostraria um pouco do que está atrás.
-    InflateRect(&r, -8, -8);
-    Sleep(700);
-    store(out, shot(r), name);
-    return true;
-}
-bool click(const wchar_t* name) { return !stopped() && (rehearsal ? panes::press(name) : mouse_click(name, stopped)); }
-// Só com a janela certa na frente. Fora dela, nenhuma tecla sai.
-bool type(std::wstring_view text) {
-    for (const auto c : text) {
-        if (rehearsal) { c == L'\r' ? key(VK_RETURN) : letters({&c, 1}); continue; }
-        CHECK(!stopped() && GetForegroundWindow() == panes::window());
-        INPUT keys[2]{};
-        for (auto& one : keys) {
-            one.type = INPUT_KEYBOARD;
-            if (c == L'\r') one.ki.wVk = VK_RETURN;
-            else one.ki.wScan = c, one.ki.dwFlags = KEYEVENTF_UNICODE;
-        }
-        keys[1].ki.dwFlags |= KEYEVENTF_KEYUP;
-        CHECK(SendInput(2, keys, sizeof(INPUT)) == 2);
-        Sleep(25);
-    }
-    return drawn();
-}
-bool picked(const wchar_t* list, const wchar_t* item) {
-    if (rehearsal) return put(list, item) && until([&] { return value(list) == item; });
-    CHECK(click(list) && until([&] { return there(item); }, 2000));
-    CHECK(picture(panes::window(), "lista") && click(item));
-    return until([&] { return value(list) == item; }, 3000);
-}
-bool front(HWND window) {
-    if (rehearsal) return true;
-    // O Windows deixa trocar a janela da frente depois de um clique nela.
-    RECT r{};
-    GetWindowRect(window, &r);
-    SetWindowPos(window, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
-    SetCursorPos(r.left + 160, r.top + 14);
-    Sleep(80);
-    for (const DWORD flag : {MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP}) {
-        INPUT one{};
-        one.type = INPUT_MOUSE;
-        one.mi.dwFlags = flag;
-        SendInput(1, &one, sizeof(one));
-        Sleep(40);
-    }
-    return until([&] { return GetForegroundWindow() == window; }, 3000);
-}
-std::vector<RECT> screens() {
-    std::vector<RECT> all;
-    EnumDisplayMonitors(nullptr, nullptr, [](HMONITOR m, HDC, LPRECT, LPARAM to) -> BOOL {
-        MONITORINFO info{sizeof(info), {}, {}, 0};
-        GetMonitorInfoW(m, &info);
-        reinterpret_cast<std::vector<RECT>*>(to)->push_back(info.rcWork);
-        return TRUE;
-    }, reinterpret_cast<LPARAM>(&all));
-    return all;
-}
-bool page(const wchar_t* name) { return panel(name) && (rehearsal || front(panes::window())); }
-
 bool tour(int screen, const RECT& area) {
     const auto tag = std::to_string(screen + 1);
     CHECK(page(voicing));

@@ -55,6 +55,8 @@ public:
     bool replace(Range range, std::wstring_view text, bool typed = false);
     // Troca tudo. Os lugares reservados vão para o fim e ficam fechados até reopen.
     bool rewrite(std::wstring_view text);
+    // O texto de agora passa a ser o começo, sem passos a desfazer.
+    void settle() { done_.clear(); undone_.clear(); }
 
     // Guarda o cursor ou a seleção para um ditado cujo texto ainda não chegou.
     // Se a seleção guardada for editada antes, nada mais é substituído e só o ponto continua valendo.

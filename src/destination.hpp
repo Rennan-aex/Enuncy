@@ -39,6 +39,10 @@ struct Destination {
     bool checked = false;
     // Por que o texto não poderia ser escrito agora. Só vale depois de checked.
     Barrier barrier = Barrier::none;
+    // O campo com o cursor já foi consultado e não era de senha. Ou era, em algum momento, e isso não se esquece.
+    bool plain = false, secret = false;
+    // A janela ainda não esteve na frente, então nenhum campo foi escolhido.
+    bool away = false;
 };
 
 struct DestinationLimits {
@@ -86,8 +90,6 @@ private:
         Destination at;
         // Identifica a consulta. Muda com o destino, para uma resposta antiga não valer.
         Id ticket = 0;
-        // A janela ainda não esteve na frente, então o campo não pôde ser consultado.
-        bool away = false;
         // O que se sabia do campo na última vez em que ele pôde ser consultado.
         Barrier verdict = Barrier::unsupported;
         Id next_ms = 0;
