@@ -146,6 +146,8 @@ public:
     void use_rules(bool enabled) { rules_ = enabled; session_.use_rules(enabled); }
     // Vazio se não forem oferecidas.
     std::optional<bool> rules() const { return rules_; }
+    // O dicionário, também só para o texto que ainda não chegou.
+    void use_words(Lexicon words) { words_ = std::move(words); session_.use_words(words_); }
     // Oferece os comandos de voz, ligados com estas frases ou desligados sem elas. Também só para o texto que ainda não chegou.
     void use_commands(std::optional<Phrases> phrases) {
         phrases_ = std::move(phrases);
@@ -274,6 +276,7 @@ private:
         session_.echoes(echoes);
         session_.use_rules(rules_.value_or(false));
         session_.use_commands(phrases_);
+        session_.use_words(words_);
         if (delivery_) session_.deliver(act_, pledge_);
     }
     // Trecho gravado cujo texto ainda não entrou no rascunho.
@@ -373,6 +376,7 @@ private:
     bool keep_ = false;
     std::optional<bool> rules_;
     std::optional<Phrases> phrases_;
+    Lexicon words_;
     bool offered_ = false;
     Refusal refusal_ = Refusal::none;
     Keys keys_;

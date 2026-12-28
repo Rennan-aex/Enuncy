@@ -45,6 +45,13 @@ void revoke(Draft& draft) {
     if (draft.phase == Phase::pending) draft.phase = Phase::paused;
 }
 
+// Tira as mudanças que tocam em uma palavra do dicionário.
+void keep_clear(std::vector<Revision>& list, const std::vector<Spotted>& words) {
+    std::erase_if(list, [&](const Revision& r) {
+        return std::ranges::any_of(words, [&](const Spotted& w) { return w.range.begin < r.range.end && r.range.begin < w.range.end; });
+    });
+}
+
 bool waiting(const Draft& draft) {
     return std::any_of(draft.segments.begin(), draft.segments.end(),
                        [](const Segment& s) { return s.waiting; });
@@ -434,6 +441,24 @@ Range Session::obey(Draft& d, Range part, std::vector<Say>& said) {
     return {part.begin, document.text().size() - after};
 }
 
+std::vector<Spotted> Session::spot(const Draft& d, Range part) const {
+    if (!words_) return {};
+    const std::wstring_view text = d.document.text();
+    auto list = words_.speller->spot(text, part, words_.program ? words_.program(d.serial) : std::wstring(), phrases_ ? commanded(text, part, *phrases_) : std::vector<Range>{});
+    // Um termo pode ter virado frase de comando depois de entrar no dicionário.
+    if (phrases_) std::erase_if(list, [&](const Spotted& one) { return phrases_->reserves(one.spelling) || phrases_->reserves(text.substr(one.range.begin, one.range.end - one.range.begin)); });
+    return list;
+}
+void Session::swap_words(Draft& d, Range part) {
+    std::vector<Revision> list;
+    std::vector<std::wstring> used;
+    for (auto& one : spot(d, part)) if (one.swap) {
+        used.push_back(one.spelling);
+        list.push_back({one.range, std::move(one.spelling), L"Dicionário", false});
+    }
+    if (!list.empty() && d.document.revise(list) && words_.used) words_.used(used);
+}
+
 void Session::waive(Task review) {
     if (review.engine != Engine::review || !expects(review)) return;
     auto& d = drafts_.at(review.draft);
@@ -457,6 +482,8 @@ std::optional<SimulatedIntent> Session::complete(Task task, std::optional<std::s
         std::erase_if(list, [&](const Revision& r) {
             return std::ranges::any_of(d.document.highlights(), [&](const Highlight& h) { return h.range.begin < r.range.end && r.range.begin < h.range.end; });
         });
+        // Uma palavra do dicionário também, mesmo quando já veio certa.
+        keep_clear(list, spot(d, d.reviewed));
         if (!d.document.revise(list)) return {};
         ++d.version;
         refresh(d);
@@ -498,7 +525,12 @@ std::optional<SimulatedIntent> Session::complete(Task task, std::optional<std::s
                 else shown = words;
             } else if (segment.shown) {
                 // Quem já confirmou não veria a mudança, então vale o texto direto. Uma citação ditada fica como foi dita.
-                if (rules_ && !pending && !(phrases_ && cites(document.text(), part(), *phrases_))) document.revise(local_rules(document.text(), part()));
+                if (!pending) swap_words(d, part());
+                if (rules_ && !pending && !(phrases_ && cites(document.text(), part(), *phrases_))) {
+                    auto list = local_rules(document.text(), part());
+                    keep_clear(list, spot(d, part()));
+                    document.revise(list);
+                }
                 shown = phrases_ ? obey(d, part(), said) : part();
                 // Só quebras de linha não têm o que revisar.
                 if (blank(narrow(document.text().substr(shown->begin, shown->end - shown->begin)))) shown.reset();

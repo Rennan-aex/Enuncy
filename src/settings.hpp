@@ -177,7 +177,7 @@ struct Profile {
 Profile user_profile();
 
 // Tudo que o Enuncy guarda no computador, em uma lista só. Um arquivo novo entra aqui antes de existir.
-enum class Store { settings, previous, look, profiles, phrases, history, drafts, recovery, terms };
+enum class Store { settings, previous, look, profiles, phrases, dictionary, history, drafts, recovery, terms };
 struct LocalFile {
     Store id;
     const wchar_t* name;

@@ -32,6 +32,8 @@ public:
     std::optional<Say> owner(std::wstring_view phrase) const;
     const std::map<std::wstring, Say>& all() const { return list_; }
     const std::vector<Written>& written() const { return written_; }
+    // A frase é um comando, ou começa com a palavra que pede o texto literal. O dicionário não pode ficar com ela.
+    bool reserves(std::wstring_view phrase) const;
     // Uma delas como foi escrita, para ensinar. A de parágrafo, se houver.
     std::wstring example() const;
     bool operator==(const Phrases&) const = default;
@@ -54,6 +56,8 @@ struct Heard {
 std::optional<Heard> next_command(std::wstring_view text, Range part, const Phrases& phrases, bool tight = false);
 // Alguma citação começa nesta fala.
 bool cites(std::wstring_view text, Range part, const Phrases& phrases);
+// Onde estão os comandos e as citações desta fala, que o dicionário não toca.
+std::vector<Range> commanded(std::wstring_view text, Range part, const Phrases& phrases);
 // O comando que é a fala inteira e age sobre o que já estava escrito.
 std::optional<Say> lone_command(std::wstring_view text, const Phrases& phrases);
 // Do começo da última frase antes de at até at. Vazio se não houver nenhuma.
