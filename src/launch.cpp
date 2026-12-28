@@ -47,6 +47,7 @@ Shell make_shell(const Request& request, const Profile& profile, const Settings&
     shell.look = local_file(profile, Store::look);
     shell.profiles = local_file(profile, Store::profiles);
     shell.phrases = local_file(profile, Store::phrases);
+    shell.words = local_file(profile, Store::dictionary);
     shell.directory = profile.directory;
     shell.engine_given = request.engine;
     shell.reviewer_given = request.reviewer;

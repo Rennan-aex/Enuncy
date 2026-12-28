@@ -8,6 +8,7 @@
 #include "surface.hpp"
 #include "vault.hpp"
 #include "voice.hpp"
+#include "words.hpp"
 
 #include <array>
 #include <functional>
@@ -19,8 +20,8 @@
 
 namespace enuncy {
 // Só as páginas que já existem.
-enum class PanelPage { general, review, audio, look, power, voice, places, history, privacy };
-constexpr int panel_pages = 9;
+enum class PanelPage { general, review, audio, look, power, voice, words, places, history, privacy };
+constexpr int panel_pages = 10;
 const wchar_t* page_name(PanelPage page);
 
 // O que a pessoa pede. É também o número do controle, o mesmo para o clique, o teclado e o leitor de tela.
@@ -53,6 +54,8 @@ enum class PanelAct : unsigned { none, direct, rules, model, startup, suspend, p
     ask_all, wipe_all, wipe_again, keep_again,
     // Um prazo menor, que deixa ditados de fora.
     shorten,
+    // Dicionário. Abre o termo novo, o põe na lista ou desiste dele, e age no termo aberto ou em todos.
+    add_word, create_word, cancel_word, pause_word, remove_word, clear_words,
     // Os dois botões da pergunta aberta sobre a página.
     refuse, accept, count };
 
@@ -128,6 +131,14 @@ struct PlacesFacts {
     std::vector<PlaceFacts> list{};
     bool operator==(const PlacesFacts&) const = default;
 };
+struct WordsFacts {
+    // dictionary.json não foi entendido.
+    bool locked = false;
+    std::shared_ptr<const Words> list{};
+    // Onde um termo pode valer, além de todos.
+    std::vector<std::wstring> programs{};
+    bool operator==(const WordsFacts&) const = default;
+};
 struct HistoryFacts {
     bool on = false;
     int days = 30;
@@ -141,6 +152,8 @@ struct PrivacyFacts {
     std::array<bool, keep_count> on{}, asking{};
     std::array<Stock, keep_count> stock{};
     int days = 30;
+    // Quantos termos o dicionário tem.
+    std::size_t terms = 0;
     std::map<Store, std::uint64_t> sizes{};
     // Os arquivos que a pessoa mandou apagar e estavam em uso.
     std::vector<std::wstring> busy{};
@@ -164,6 +177,7 @@ struct PanelFacts {
     LookFacts look{};
     PowerFacts power{};
     VoiceFacts voice{};
+    WordsFacts words{};
     PlacesFacts places{};
     HistoryFacts history{};
     PrivacyFacts privacy{};
@@ -194,7 +208,9 @@ struct PanelBlock {
     // phrases são as frases de uma ação, place é um destino, table são pares de frases, e empty, uma lista sem nada.
     enum class Kind { heading, paragraph, option, toggle, row, column, actions, banner, example, memory, phrases, place, table, empty,
         // O campo de busca, um dia e um ditado do histórico, e o que pode ficar no disco.
-        search, day, entry, keep } kind = Kind::paragraph;
+        search, day, entry, keep,
+        // A busca do dicionário com a ordem e o botão de adicionar, um termo, e os campos do que está aberto.
+        word_tools, word, word_edit } kind = Kind::paragraph;
     PanelAct act = PanelAct::none;
     std::wstring title{}, detail{};
     std::vector<PanelButton> buttons{};
@@ -227,6 +243,8 @@ struct PanelBlock {
     std::vector<std::wstring> phrases{};
     std::wstring refused{};
     PlaceFacts place{};
+    // Por que o programa ou a volta de um termo não serviu. refused é da grafia dele, e note, da variante.
+    std::wstring misplaced{}, contested{};
     // A primeira é o título das colunas.
     std::vector<std::array<std::wstring, 2>> pairs{};
     // O mesmo com três colunas, a última à direita.
@@ -252,10 +270,23 @@ struct PastView {
     std::size_t most = 100;
     std::optional<int> sure_day{};
 };
+// O que a pessoa procura no dicionário, o termo aberto e por que a última mudança dele não serviu.
+struct WordsView {
+    std::wstring query{};
+    bool by_name = false;
+    std::size_t most = 100;
+    // Pela grafia certa. Com fresh, os campos são de um termo que ainda não existe.
+    std::wstring open{};
+    bool fresh = false;
+    std::wstring misspelled{}, misheard{}, misplaced{}, contested{};
+    // Os termos achados, em ordem, refeitos só quando algo muda.
+    struct Found { std::shared_ptr<const Words> list; bool by_name = false; std::wstring query; std::vector<std::size_t> order; };
+    mutable Found found{};
+};
 // Sem maiúsculas e acentos, com o mesmo número de letras.
 std::wstring fold_text(std::wstring_view text);
 // O conteúdo de uma página. Não depende da janela.
-std::vector<PanelBlock> compose_page(PanelPage page, const PanelFacts& facts, const PastView& view = {});
+std::vector<PanelBlock> compose_page(PanelPage page, const PanelFacts& facts, const PastView& view = {}, const WordsView& words = {});
 // Uma pergunta sobre a página, que espera a resposta.
 struct PanelQuestion {
     std::wstring title{};
@@ -282,8 +313,8 @@ public:
         std::optional<Palette> colors{};
         SIZE size{960, 680};
     };
-    // press é um botão que fica apertado, e field, o campo de uma linha.
-    enum class Kind { none, tabs, tab, heading, text, pages, choice, group, radio, toggle, button, progress, image, slider, press, field };
+    // press é um botão que fica apertado, field, o campo de uma linha, e drawer, uma linha que abre embaixo dela.
+    enum class Kind { none, tabs, tab, heading, text, pages, choice, group, radio, toggle, button, progress, image, slider, press, field, drawer };
     struct Node {
         int id = 0;
         Kind kind = Kind::none;
@@ -304,11 +335,14 @@ public:
         bool beside = false;
         // Da pergunta aberta, que fica sobre tudo.
         bool above = false;
+        // As variantes e o uso de um termo. Pausado, ele fica riscado.
+        std::wstring more{}, side{};
+        bool struck = false;
     };
     // Cada texto desenhado: o espaço que pedia e o que recebeu.
     struct Said { std::wstring text; Box box; float width, height; bool wrapped, flow; };
     enum : int { nothing = 0, tabs = 150, title, pages, group, engine_progress, reviewer_progress, microphone, level_meter,
-        theme_group, width_group, place_group, motion_group, opacity, idle, example, ram_bar, video_bar, phrase_field, search_field, term, question, tab0 = 200, choice0 = 300, text0 = 1000, slot0 = 100000 };
+        theme_group, width_group, place_group, motion_group, opacity, idle, example, ram_bar, video_bar, phrase_field, search_field, term, question, word_spelling, word_heard, word_order, word_place, tab0 = 200, choice0 = 300, text0 = 1000, slot0 = 100000 };
     static constexpr std::size_t longest_phrase = 40, longest_search = 100;
     static_assert(static_cast<int>(PanelAct::count) <= tabs);
 
@@ -330,6 +364,9 @@ public:
     std::function<void(const std::wstring&)> add_phrase, drop_phrase;
     // A ação de um destino. Vazia tira o destino da lista.
     std::function<void(const PlaceFacts&, std::optional<Wish>)> change_place;
+    // Uma mudança no dicionário. word é o termo aberto. Vazio se foi feita, ou por que não foi.
+    struct WordEdit { enum class What { add, spell, hear, unhear, place, pause, remove, clear } what; std::wstring word{}, text{}; };
+    std::function<std::optional<std::wstring>(const WordEdit&)> change_word;
     // Um ditado do histórico, e todos os de um dia.
     enum class Past { copy, reopen, erase };
     std::function<void(const Entry&, Past)> past;
@@ -380,6 +417,9 @@ public:
     void type(const std::wstring& text);
     // No lugar de tudo o que estava escrito.
     void write(const std::wstring& text) { anchor_ = 0; caret_ = typed_.size(); type(text); }
+    // O mesmo em um campo que pode não ser o que está em uso.
+    void write(int id, const std::wstring& text) { use_field(id); write(text); }
+    const std::wstring& written(int id) const;
     void scroll(float y);
     bool celebrating() const { return now() - saved_ < 1.6; }
     bool moving() const { return moving_; }
@@ -414,6 +454,9 @@ private:
     void lay_place(const PanelBlock& block, float left, float wide, float& y);
     void lay_table(const PanelBlock& block, float left, float wide, float& y);
     void lay_rows(const PanelBlock& block, float left, float wide, float& y);
+    void lay_word_tools(const PanelBlock& block, float left, float wide, float& y);
+    void lay_word(const PanelBlock& block, float left, float wide, float& y);
+    void lay_word_edit(const PanelBlock& block, float left, float wide, float& y);
     void lay_entry(const PanelBlock& block, float left, float wide, float& y);
     void lay_keep(const PanelBlock& block, float left, float wide, float& y);
     void lay_question();
@@ -439,7 +482,8 @@ private:
     void paint_memory(Pen& pen, const Box& box, const Burden::Part& part);
     void paint_cord(Pen& pen, const Box& box, float swing, double t, COLORREF color);
     void paint_field(Pen& pen, const Node& node);
-    enum Style : unsigned { plain = 0, right = 1, centered = 2, wrapped = 4, flowing = 8 };
+    void paint_word(Pen& pen, const Node& node);
+    enum Style : unsigned { plain = 0, right = 1, centered = 2, wrapped = 4, flowing = 8, struck = 16 };
     void write(Pen& pen, const std::wstring& text, const Box& box, Type type, COLORREF color, unsigned style = plain, float opacity = 1, Range strong = {});
     void ring(Pen& pen, const Box& box, float radius, float gap = 2);
 
@@ -472,11 +516,11 @@ private:
     void settle(int value, bool settled = true);
     // O arquivo desta página não foi entendido.
     bool locked() const { return locked_page(page(), facts_); }
-    bool lists(int id) const { return id == pages || id == microphone || id == idle || id == term || (slot(id) && slot(id)->what == Slot::What::list); }
+    bool lists(int id) const { return id == pages || id == microphone || id == idle || id == term || id == word_order || id == word_place || (slot(id) && slot(id)->what == Slot::What::list); }
     // Controles que dependem do que está na lista. Cada um fica com o mesmo número enquanto a janela existe, para um
     // pedido atrasado não acertar o vizinho que ficou no lugar.
     struct Slot {
-        enum class What { phrase, list, ctrl, alt, shift, remove, copy, reopen, erase, day, yes, no } what;
+        enum class What { phrase, list, ctrl, alt, shift, remove, copy, reopen, erase, day, yes, no, term, variant } what;
         std::wstring name;
         bool site = false;
         auto operator<=>(const Slot&) const = default;
@@ -490,9 +534,23 @@ private:
     // O histórico mudou de aparência sem os fatos mudarem.
     void sift();
     void answer(bool yes);
-    // O campo desta página, o da frase nova ou o da busca, e quanto cabe nele.
-    int field() const { return page() == PanelPage::history ? search_field : phrase_field; }
-    std::size_t longest() const { return page() == PanelPage::history ? longest_search : longest_phrase; }
+    // O campo em uso nesta página, e quanto cabe em um campo.
+    int field() const { return page() == PanelPage::words ? field_ : page() == PanelPage::history ? search_field : phrase_field; }
+    static std::size_t longest(int id) { return id == search_field ? longest_search : id == phrase_field ? longest_phrase : term_letters; }
+    // O Dicionário tem três campos. O que está escrito nos outros dois espera em parked_.
+    void use_field(int id);
+    void fill_field(int id, const std::wstring& text);
+    // Pede uma mudança. A página só se refaz depois da resposta, com o termo aberto no lugar certo.
+    bool amend(WordEdit::What what, const std::wstring& text, std::wstring WordsView::* reason);
+    void open_word(const std::wstring& spelling);
+    void create_word();
+    void respell_word();
+    void hear_word();
+    // Guarda a grafia que ficou escrita no campo, sem insistir em uma que já foi recusada.
+    void leave_word();
+    // A lista mudou. O termo aberto pode ter saído dela.
+    void follow_word();
+    bool act_word(int id);
     void empty_field();
     bool edit(WPARAM key, bool ctrl, bool alt, bool shift);
     void place_caret(std::size_t at, bool keep);
@@ -547,6 +605,11 @@ private:
     std::optional<Cue> cue_;
     double cued_ = -1e9;
     PastView past_;
+    WordsView words_;
+    int field_ = search_field;
+    std::map<int, std::wstring> parked_;
+    std::wstring tried_;
+    bool amending_ = false;
     std::optional<PanelQuestion> question_;
     Box question_box_{};
     // De onde a pergunta saiu, para o foco voltar.

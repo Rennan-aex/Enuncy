@@ -169,6 +169,10 @@ std::optional<Say> Phrases::owner(View phrase) const {
     const auto it = list_.find(key_of(phrase));
     return it == list_.end() ? std::nullopt : std::optional(it->second);
 }
+bool Phrases::reserves(View phrase) const {
+    const auto key = key_of(phrase);
+    return list_.contains(key) || key == literal || key.starts_with(std::wstring(literal) + L' ');
+}
 std::wstring Phrases::example() const {
     const auto it = std::ranges::find(written_, Say::paragraph, &Written::say);
     return it != written_.end() ? it->text : written_.empty() ? L"" : written_.front().text;
@@ -214,6 +218,25 @@ bool cites(View text, Range part, const Phrases& phrases) {
     const auto found = matches(text, part, words, phrases);
     for (auto it = found.begin(); it != found.end(); ++it) if (it->say == Say::open && !it->literal && separate(text, it, found.end())) return true;
     return false;
+}
+
+std::vector<Range> commanded(View text, Range part, const Phrases& phrases) {
+    const auto words = split(text, part);
+    const auto found = matches(text, part, words, phrases);
+    std::vector<Range> list;
+    bool open = false;
+    for (auto it = found.begin(); it != found.end(); ++it) {
+        if (!separate(text, it, found.end())) {
+            // Uma citação aberta agora só fecha para quem lê o texto depois dos comandos.
+            if (!open || it->say != Say::close || it->literal || it->left.gap == Gap::none || it->right.gap == Gap::none) continue;
+        }
+        if (open) list.back().end = it->range.end;
+        else list.push_back(it->range);
+        if (!it->literal && it->say == Say::open) open = true, list.back().end = part.end;
+        else if (!it->literal && it->say == Say::close) open = false;
+        else if (open) list.back().end = part.end;
+    }
+    return list;
 }
 
 std::optional<Say> lone_command(View text, const Phrases& phrases) {

@@ -344,6 +344,7 @@ constexpr LocalFile files[]{
     {Store::look, L"editor.json", L"Aparência, posição e tamanho da janela, sons, estrela e comandos de voz"},
     {Store::profiles, L"profiles.json", L"O que confirmar faz em cada programa e site"},
     {Store::phrases, L"commands.json", L"Frases dos comandos de voz, se você mudou alguma"},
+    {Store::dictionary, L"dictionary.json", L"Termos do dicionário"},
     {Store::history, L"historico", L"Um arquivo cifrado por dia"},
     {Store::drafts, L"rascunhos", L"Rascunhos abertos, cifrados"},
     {Store::recovery, L"recuperacao", L"Ditado em curso, cifrado"},

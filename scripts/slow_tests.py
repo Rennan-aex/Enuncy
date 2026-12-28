@@ -40,6 +40,8 @@ POINTS = [
      '        ShowWindow(window_, SW_SHOWNORMAL); slow("SLOW_PAINT");'),
     # A mudança de um destino é gravada dentro do pedido da automação. O teste não pode desistir antes.
     ("SLOW_KEEP", 2500, "src/settings.cpp", "    const auto data = encode(*kept);", '    slow("SLOW_KEEP"); const auto data = encode(*kept);'),
+    # Uma mudança no dicionário também é gravada dentro do pedido da automação.
+    ("SLOW_WORDS", 2500, "src/word_file.cpp", "    auto text = encode_words(words);", '    slow("SLOW_WORDS"); auto text = encode_words(words);'),
     # settings.json não pode ser lido enquanto é trocado. O teste não pode tomar o padrão pelo que está lá.
     ("SLOW_SWAP", 120, "src/settings.cpp", "    bool changed = false;\n    if (ok && next.startup",
      '    const auto held = std::getenv("SLOW_SWAP") ? CreateFileW(path.c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr) : INVALID_HANDLE_VALUE;\n'
