@@ -6,18 +6,21 @@
 #include "resources.hpp"
 #include "sound.hpp"
 #include "surface.hpp"
+#include "vault.hpp"
 #include "voice.hpp"
 
 #include <array>
 #include <functional>
+#include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
 
 namespace enuncy {
 // Só as páginas que já existem.
-enum class PanelPage { general, review, audio, look, power, voice, places };
-constexpr int panel_pages = 7;
+enum class PanelPage { general, review, audio, look, power, voice, places, history, privacy };
+constexpr int panel_pages = 9;
 const wchar_t* page_name(PanelPage page);
 
 // O que a pessoa pede. É também o número do controle, o mesmo para o clique, o teclado e o leitor de tela.
@@ -41,7 +44,17 @@ enum class PanelAct : unsigned { none, direct, rules, model, startup, suspend, p
     // Comandos de voz. Uma frase nova para cada ação, na ordem de Say.
     voice, add_phrase, add_last = add_phrase + say_count - 1, default_phrases,
     // Volta a última frase ou o último destino que saiu.
-    undo_change };
+    undo_change,
+    // Histórico. A busca volta ao começo, e a lista mostra mais.
+    history_on, see_privacy, clear_search, see_more,
+    // Privacidade, na ordem de Keep. As chaves, a pasta, o pedido de apagar, que ainda pergunta, apagar de uma vez, e manter o que existe.
+    keep_history, keep_drafts, keep_recovery, folder_history, folder_drafts, folder_recovery, ask_history, ask_drafts, ask_recovery,
+    wipe_history, wipe_drafts, wipe_recovery, leave_history, leave_drafts, leave_recovery,
+    ask_all, wipe_all, wipe_again, keep_again,
+    // Um prazo menor, que deixa ditados de fora.
+    shorten,
+    // Os dois botões da pergunta aberta sobre a página.
+    refuse, accept, count };
 
 // Uma pasta de motor, como a pessoa precisa saber dela.
 struct FolderFacts {
@@ -115,6 +128,26 @@ struct PlacesFacts {
     std::vector<PlaceFacts> list{};
     bool operator==(const PlacesFacts&) const = default;
 };
+struct HistoryFacts {
+    bool on = false;
+    int days = 30;
+    // Do mais novo para o mais antigo. Nulo até o disco responder.
+    std::shared_ptr<const History> list{};
+    int today = 0;
+    bool operator==(const HistoryFacts&) const = default;
+};
+struct PrivacyFacts {
+    // Na ordem de Keep. asking é a chave que acabou de ser desligada com algo guardado.
+    std::array<bool, keep_count> on{}, asking{};
+    std::array<Stock, keep_count> stock{};
+    int days = 30;
+    std::map<Store, std::uint64_t> sizes{};
+    // Os arquivos que a pessoa mandou apagar e estavam em uso.
+    std::vector<std::wstring> busy{};
+    // O texto não ficou no disco.
+    bool failed = false;
+    bool operator==(const PrivacyFacts&) const = default;
+};
 struct PanelFacts {
     bool startup = false, suspended = false, preview = true, require_pause = false;
     Reviewing review = Reviewing::direct;
@@ -132,14 +165,16 @@ struct PanelFacts {
     PowerFacts power{};
     VoiceFacts voice{};
     PlacesFacts places{};
+    HistoryFacts history{};
+    PrivacyFacts privacy{};
     bool operator==(const PanelFacts&) const = default;
 };
 
 struct PanelButton {
     PanelAct act = PanelAct::none;
     std::wstring text{};
-    // cross é o X de uma frase, e bare, o de uma linha.
-    enum class Look { normal, primary, link, key, live, cross, bare } look = Look::normal;
+    // cross é o X de uma frase, e bare, o de uma linha. harsh apaga sem volta.
+    enum class Look { normal, primary, link, key, live, cross, bare, harsh } look = Look::normal;
     Glyph glyph = Glyph::none;
     bool enabled = true;
     // Para o leitor de tela, quando text não basta.
@@ -157,7 +192,9 @@ struct PanelBlock {
     // row tem o controle à direita. column tem os botões embaixo. actions são só os botões.
     // example é a janela do ditado sobre um programa, e memory, as barras da memória.
     // phrases são as frases de uma ação, place é um destino, table são pares de frases, e empty, uma lista sem nada.
-    enum class Kind { heading, paragraph, option, toggle, row, column, actions, banner, example, memory, phrases, place, table, empty } kind = Kind::paragraph;
+    enum class Kind { heading, paragraph, option, toggle, row, column, actions, banner, example, memory, phrases, place, table, empty,
+        // O campo de busca, um dia e um ditado do histórico, e o que pode ficar no disco.
+        search, day, entry, keep } kind = Kind::paragraph;
     PanelAct act = PanelAct::none;
     std::wstring title{}, detail{};
     std::vector<PanelButton> buttons{};
@@ -192,6 +229,14 @@ struct PanelBlock {
     PlaceFacts place{};
     // A primeira é o título das colunas.
     std::vector<std::array<std::wstring, 2>> pairs{};
+    // O mesmo com três colunas, a última à direita.
+    std::vector<std::array<std::wstring, 3>> rows{};
+    // Um ditado do histórico: qual é, a hora, e onde a busca achou o texto e o programa. sure já perguntou se apaga.
+    Id entry = 0;
+    int day = 0;
+    std::wstring hour{};
+    Range found{}, found_title{};
+    bool sure = false;
     // Em janela estreita, o controle passa para baixo do texto.
     bool folding = false;
     // O nível do microfone entre o texto e os botões, e o aviso depois deles.
@@ -201,8 +246,28 @@ struct PanelBlock {
 };
 // O arquivo desta página não foi entendido, e ela fica bloqueada.
 bool locked_page(PanelPage page, const PanelFacts& facts);
+// O que a pessoa procura no histórico, e o que ela já mandou apagar uma vez.
+struct PastView {
+    std::wstring query{};
+    std::size_t most = 100;
+    Id sure = 0;
+    std::optional<int> sure_day{};
+};
+// Sem maiúsculas e acentos, com o mesmo número de letras.
+std::wstring fold_text(std::wstring_view text);
 // O conteúdo de uma página. Não depende da janela.
-std::vector<PanelBlock> compose_page(PanelPage page, const PanelFacts& facts);
+std::vector<PanelBlock> compose_page(PanelPage page, const PanelFacts& facts, const PastView& view = {});
+// Uma pergunta sobre a página, que espera a resposta.
+struct PanelQuestion {
+    std::wstring title{};
+    // item é uma linha de lista.
+    struct Line { std::wstring text{}; bool item = false; };
+    std::vector<Line> lines{};
+    std::wstring button{};
+    PanelAct act = PanelAct::none;
+};
+// O que perguntar antes de apagar. act é um dos ask_.
+PanelQuestion wipe_question(PanelAct act, const PrivacyFacts& facts);
 
 class PanelRoot;
 class PanelWindow {
@@ -238,12 +303,15 @@ public:
         bool inside = false;
         // Uma opção ao lado das outras, ou o fundo delas.
         bool beside = false;
+        // Da pergunta aberta, que fica sobre tudo.
+        bool above = false;
     };
     // Cada texto desenhado: o espaço que pedia e o que recebeu.
     struct Said { std::wstring text; Box box; float width, height; bool wrapped, flow; };
-    enum : int { nothing = 0, tabs = 100, title, pages, group, engine_progress, reviewer_progress, microphone, level_meter,
-        theme_group, width_group, place_group, motion_group, opacity, idle, example, ram_bar, video_bar, phrase_field, tab0 = 200, choice0 = 300, text0 = 1000, slot0 = 100000 };
-    static constexpr std::size_t longest_phrase = 40;
+    enum : int { nothing = 0, tabs = 150, title, pages, group, engine_progress, reviewer_progress, microphone, level_meter,
+        theme_group, width_group, place_group, motion_group, opacity, idle, example, ram_bar, video_bar, phrase_field, search_field, term, question, tab0 = 200, choice0 = 300, text0 = 1000, slot0 = 100000 };
+    static constexpr std::size_t longest_phrase = 40, longest_search = 100;
+    static_assert(static_cast<int>(PanelAct::count) <= tabs);
 
     explicit PanelWindow(Kit& kit) : kit_(kit), surface_(kit) {}
     ~PanelWindow() { close(); }
@@ -263,6 +331,10 @@ public:
     std::function<void(const std::wstring&)> add_phrase, drop_phrase;
     // A ação de um destino. Vazia tira o destino da lista.
     std::function<void(const PlaceFacts&, std::optional<Wish>)> change_place;
+    // Um ditado do histórico, e todos os de um dia.
+    enum class Past { copy, reopen, erase };
+    std::function<void(const Entry&, Past)> past;
+    std::function<void(int day)> drop_day;
     // A pessoa foi para outra página.
     std::function<void()> turned;
 
@@ -276,10 +348,13 @@ public:
     void theme(Theme value);
     void go(PanelPage page) { go(static_cast<int>(page)); }
     // O vermelho passa pelo fio e "Guardado" aparece.
-    void saved();
+    void saved(const std::wstring& text = L"Guardado");
+    // Abre a pergunta. A resposta sim chega como o pedido dela.
+    void confirm(const PanelQuestion& question);
+    bool asking() const { return question_.has_value(); }
     void tell(const std::wstring& text);
-    // Um aviso no pé da janela, por sete segundos, com Desfazer.
-    void toast(const std::wstring& text, PanelAct undo);
+    // Um aviso no pé da janela, por sete segundos, com Desfazer se undo disser o quê.
+    void toast(const std::wstring& text, PanelAct undo = PanelAct::none);
     void untoast();
     // O nível do teste, de 0 a 1. Só muda o desenho.
     void level(float value);
@@ -298,7 +373,7 @@ public:
     float unit() const { return dpi_ / 96.f; }
     float offset() const { return offset_; }
     float length() const { return length_; }
-    // O que está escrito no campo da frase nova, com o cursor e a outra ponta da seleção.
+    // O que está escrito no campo da página, com o cursor e a outra ponta da seleção.
     const std::wstring& typed() const { return typed_; }
     Range typing() const { return {(std::min)(caret_, anchor_), (std::max)(caret_, anchor_)}; }
     void type(const std::wstring& text);
@@ -315,7 +390,7 @@ private:
     friend class PanelElement;
     // Um desenho fixo da página, que não recebe clique.
     struct Mark {
-        enum class What { text, glyph, rule, sheet, tag, cue, square, chip, cord } what = What::text;
+        enum class What { text, glyph, rule, sheet, tag, cue, square, chip, cord, dot } what = What::text;
         Box box{};
         std::wstring text{};
         Type type{};
@@ -324,6 +399,10 @@ private:
         Range strong{};
         bool wrapped = false, inside = false, centered = false;
         Cue cue = Cue::ready;
+        // O que a busca achou.
+        Range found{};
+        // Da pergunta aberta, que fica sobre tudo.
+        bool above = false;
     };
     static LRESULT CALLBACK route(HWND window, UINT message, WPARAM w, LPARAM l);
     LRESULT handle(UINT message, WPARAM w, LPARAM l);
@@ -333,6 +412,10 @@ private:
     void lay_phrases(const PanelBlock& block, float left, float wide, float& y);
     void lay_place(const PanelBlock& block, float left, float wide, float& y);
     void lay_table(const PanelBlock& block, float left, float wide, float& y);
+    void lay_rows(const PanelBlock& block, float left, float wide, float& y);
+    void lay_entry(const PanelBlock& block, float left, float wide, float& y);
+    void lay_keep(const PanelBlock& block, float left, float wide, float& y);
+    void lay_question();
     float lay_warning(const std::wstring& note, bool alarm, float left, float top, float wide);
     // O texto que cabe, com reticências.
     std::wstring clip(const std::wstring& text, Type type, float wide) const;
@@ -344,6 +427,8 @@ private:
     void paint_node(Pen& pen, const Node& node);
     void paint_select(Pen& pen, int id, const std::wstring& text);
     void paint_toast(Pen& pen);
+    void paint_question(Pen& pen);
+    void paint_mark(Pen& pen, const Mark& mark, const Box& box);
     void paint_level(Pen& pen, const Box& box);
     void paint_menu(Pen& pen);
     void paint_segment(Pen& pen, const Node& node);
@@ -386,20 +471,28 @@ private:
     void settle(int value, bool settled = true);
     // O arquivo desta página não foi entendido.
     bool locked() const { return locked_page(page(), facts_); }
-    bool lists(int id) const { return id == pages || id == microphone || id == idle || (slot(id) && slot(id)->what == Slot::What::list); }
+    bool lists(int id) const { return id == pages || id == microphone || id == idle || id == term || (slot(id) && slot(id)->what == Slot::What::list); }
     // Controles que dependem do que está na lista. Cada um fica com o mesmo número enquanto a janela existe, para um
     // pedido atrasado não acertar o vizinho que ficou no lugar.
     struct Slot {
-        enum class What { phrase, list, ctrl, alt, shift, remove } what;
+        enum class What { phrase, list, ctrl, alt, shift, remove, copy, reopen, erase, sure, day } what;
         std::wstring name;
         bool site = false;
-        bool operator==(const Slot&) const = default;
+        auto operator<=>(const Slot&) const = default;
     };
     int slot_id(const Slot& slot);
     const Slot* slot(int id) const { return id >= slot0 && id - slot0 < static_cast<int>(slots_.size()) ? &slots_[id - slot0] : nullptr; }
     // O destino desta linha, como está agora. Nulo se ele saiu da lista.
     const PlaceFacts* row(const Slot& slot) const;
-    // O campo da frase nova.
+    // O ditado deste controle. Nulo se ele saiu da lista.
+    const Entry* found(const Slot& slot) const;
+    // O histórico mudou de aparência sem os fatos mudarem.
+    void sift();
+    void answer(bool yes);
+    // O campo desta página, o da frase nova ou o da busca, e quanto cabe nele.
+    int field() const { return page() == PanelPage::history ? search_field : phrase_field; }
+    std::size_t longest() const { return page() == PanelPage::history ? longest_search : longest_phrase; }
+    void empty_field();
     bool edit(WPARAM key, bool ctrl, bool alt, bool shift);
     void place_caret(std::size_t at, bool keep);
     std::size_t caret_at(float x) const;
@@ -426,6 +519,7 @@ private:
     std::vector<Node> nodes_;
     std::vector<Mark> marks_;
     std::vector<Slot> slots_;
+    std::map<Slot, int> numbers_;
     float width_ = 0, height_ = 0, offset_ = 0, length_ = 0, drift_ = 0;
     bool narrow_ = false;
 
@@ -449,7 +543,14 @@ private:
     bool sliding_ = false;
     std::optional<Cue> cue_;
     double cued_ = -1e9;
-    // O campo da frase nova. dark_ é a metade do piscar em que o cursor some.
+    PastView past_;
+    std::optional<PanelQuestion> question_;
+    Box question_box_{};
+    // De onde a pergunta saiu, para o foco voltar.
+    int asked_from_ = nothing;
+    double asked_ = -1e9;
+    std::wstring praise_ = L"Guardado";
+    // O campo da frase nova ou o da busca. dark_ é a metade do piscar em que o cursor some.
     std::wstring typed_;
     std::size_t caret_ = 0, anchor_ = 0;
     float shift_ = 0;

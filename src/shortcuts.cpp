@@ -196,6 +196,17 @@ bool Shortcuts::open_blank(Id focus) {
     return active_;
 }
 
+Refusal Shortcuts::recall(std::wstring_view text) {
+    if (!keep_ || !enabled_) return Refusal::waiting;
+    if (active_ && session_.current().phase == Phase::dictating) return Refusal::recording;
+    if (delivering()) return Refusal::waiting;
+    if (!revive(text)) return Refusal::crowded;
+    // O que chegou por último é o mais novo.
+    if (active_) open_draft(drafts().back().id);
+    else open_drafts();
+    return Refusal::none;
+}
+
 bool Shortcuts::open_drafts() {
     if (!enabled_ || active_) return false;
     const auto list = drafts();

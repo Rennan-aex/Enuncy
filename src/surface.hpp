@@ -51,7 +51,9 @@ struct Box {
 };
 
 enum class Face { text, strong, bold, keys };
-struct Type { Face face = Face::text; float size = 14; float line = 0; };
+struct Type { Face face = Face::text; float size = 14; float line = 0;
+    // Todos os algarismos com a mesma largura, para as horas ficarem alinhadas.
+    bool even = false; };
 
 // Fábricas e formatos, compartilhados pelas superfícies da mesma thread.
 class Kit {
