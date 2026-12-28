@@ -1859,7 +1859,7 @@ LRESULT CALLBACK dispatch(HWND window, UINT message, WPARAM w, LPARAM l) {
             host->update_worker();
             return 0;
         }
-        if (message == WM_TIMECHANGE || (message == WM_POWERBROADCAST && w == PBT_APMRESUMEAUTOMATIC) || (message == WM_TIMER && w == day_timer)) {
+        if (message == WM_TIMECHANGE || (message == WM_TIMER && w == day_timer)) {
             if (host->keeper) host->keeper->daily();
             host->update_worker();
             return 0;
@@ -1979,6 +1979,8 @@ LRESULT CALLBACK dispatch(HWND window, UINT message, WPARAM w, LPARAM l) {
                 host->sleeping = false;
                 host->input.wake();
                 host->warming = host->settings.preload;
+                // O dia pode ter virado enquanto o computador dormia.
+                if (host->keeper) host->keeper->daily();
                 host->update_worker();
             }
             return TRUE;
