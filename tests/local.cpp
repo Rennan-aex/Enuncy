@@ -407,6 +407,8 @@ bool window() {
     CHECK(quiet() && device.attempts == 1);
     // A janela some no meio da gravação. O microfone fecha e não abre de novo sem ela.
     CHECK(dictate() && visible());
+    // O auxiliar desta gravação precisa estar contado antes da conferência de que nada mais abre.
+    CHECK(until([] { return created() == 2; }));
     destroy = true;
     CHECK(until([] { return !IsWindow(editor); }) && until([] { return device.closed(); }));
     const int attempts = device.attempts;
