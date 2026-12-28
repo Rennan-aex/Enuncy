@@ -26,7 +26,8 @@ std::map<std::wstring, std::string> disk() {
     std::error_code error;
     for (fs::recursive_directory_iterator it(home(), error), end; !error && it != end; it.increment(error)) {
         std::error_code gone;
-        if (it->is_regular_file(gone)) all[fs::relative(it->path(), home()).wstring()] = read_bytes(it->path());
+        // fs::relative consulta o disco e lança uma exceção se o arquivo estiver sendo apagado.
+        if (it->is_regular_file(gone)) all[it->path().lexically_relative(home()).wstring()] = read_bytes(it->path());
     }
     return all;
 }
