@@ -10,10 +10,12 @@ const std::string standard = R"("nova linha":"line","novo parágrafo":"paragraph
 std::string phrases(const std::string& list) { return R"({"version":1,"commands":{)" + list + "}}\n"; }
 std::string places(const std::string& programs, const std::string& sites) { return R"({"version":2,"programs":{)" + programs + R"(},"sites":{)" + sites + "}}\n"; }
 fs::path file(Store id) { return folder->file(id); }
-// Uma gravação troca o arquivo, e a leitura pode cair no meio dela.
+// O Windows recusa trocar um arquivo aberto, mesmo que só para leitura, e o programa insiste por 100 ms.
+// Por isso o teste espera pelo tamanho, que se consulta sem abrir, e só então lê.
 bool has(Store id, const std::string& bytes) {
-    if (until([&] { return read_bytes(file(id)) == bytes; })) return true;
-    std::fprintf(stderr, "no arquivo: %s\nesperado: %s\n", read_bytes(file(id)).c_str(), bytes.c_str());
+    const auto grown = [&] { std::error_code error; return fs::file_size(file(id), error) == bytes.size() && !error; };
+    if (until([&] { return grown() && read_bytes(file(id)) == bytes; })) return true;
+    std::fprintf(stderr, "no arquivo: %s\nesperado: %s\na página diz que o disco recusou: %s\n", read_bytes(file(id)).c_str(), bytes.c_str(), panes::says(unsaved) ? "sim" : "não");
     return false;
 }
 bool ready() {
@@ -41,9 +43,16 @@ bool put(std::wstring_view name, const wchar_t* text) {
     panes::ComPtr<IUIAutomationValuePattern> made;
     const auto seen = panes::find(name);
     const auto wide = SysAllocString(text);
-    const bool ok = seen && SUCCEEDED(seen->element->GetCurrentPatternAs(UIA_ValuePatternId, IID_PPV_ARGS(&made))) && made && SUCCEEDED(made->SetValue(wide));
+    panes::automation();
+    const auto offered = seen ? seen->element->GetCurrentPatternAs(UIA_ValuePatternId, IID_PPV_ARGS(&made)) : E_FAIL;
+    const auto taken = made ? made->SetValue(wide) : E_FAIL;
     SysFreeString(wide);
-    return ok;
+    // Uma opção desligada muda de nome e é recusada de propósito. Qualquer outra recusa precisa dizer onde parou.
+    if (FAILED(taken) && taken != static_cast<HRESULT>(UIA_E_ELEMENTNOTENABLED) && taken != E_INVALIDARG) {
+        std::fprintf(stderr, "não deu para pôr \"%s\": controle %d, padrão %08lx, valor %08lx. Na página:\n", narrow(text).c_str(), seen.has_value(), static_cast<unsigned long>(offered), static_cast<unsigned long>(taken));
+        for (const auto& one : panes::all()) std::fprintf(stderr, "  %s\n", narrow(one.name).c_str());
+    }
+    return SUCCEEDED(taken);
 }
 // Abre o campo da ação, escreve e aperta Enter.
 bool add(const std::wstring& say, const wchar_t* text) {
@@ -178,7 +187,9 @@ bool places_manage() {
     const auto path = file(Store::profiles);
     {
         Opened empty;
-        CHECK(up() && panel(destinies) && panes::says(L"Tudo usa Inserir") && !fs::exists(path) && empty.close() && !fs::exists(path));
+        CHECK(up() && panel(destinies));
+        CHECK(until([] { return panes::says(L"Tudo usa Inserir"); }));
+        CHECK(!fs::exists(path) && empty.close() && !fs::exists(path));
     }
     const auto first = places(R"("chrome":"copy","Code":"insert","notepad":"send:ctrl+enter")", R"("keep.google.com":"copy")");
     write_bytes(path, first);
