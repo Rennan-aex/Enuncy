@@ -48,7 +48,10 @@ bool tour(int screen, const RECT& area) {
     CHECK(until([] { return kept().size() == 6; }, 3000) && gone_from_page(L"Lista do mercado") && picture(window, "hist-apagado-" + tag));
     // Reabrir põe o texto na janela de ditado, sem entregar nada.
     CHECK(click(L"Reabrir o ditado das 16:02") && until([] { return scene().text.starts_with(L"Explica por que"); }, 3000) && !scene().note && kept().size() == 6);
-    CHECK(picture(editor, "reaberto-" + tag));
+    CHECK(picture(GetAncestor(editor, GA_ROOT), "reaberto-" + tag));
+    // A janela de ditado ficou na frente, pronta para editar.
+    if (!rehearsal) CHECK(until([] { return GetForegroundWindow() == GetAncestor(editor, GA_ROOT); }, 3000));
+    facing = GetAncestor(editor, GA_ROOT);
     press(cancel);
     CHECK(resting());
     PostMessageW(panes::window(), WM_CLOSE, 0, 0);

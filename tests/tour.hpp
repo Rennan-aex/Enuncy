@@ -7,11 +7,12 @@ bool rehearsal = false;
 fs::path out;
 bool stopped() { return !rehearsal && GetAsyncKeyState(VK_F12) < 0; }
 bool picture(HWND window, const std::string& name) {
+    // A janela de ditado cresce ao abrir.
+    Sleep(700);
     RECT r{};
     CHECK(GetWindowRect(window, &r));
     // O contorno arredondado mostraria um pouco do que está atrás.
     InflateRect(&r, -8, -8);
-    Sleep(700);
     store(out, shot(r), name);
     return true;
 }

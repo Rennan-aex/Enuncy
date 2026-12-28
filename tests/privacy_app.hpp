@@ -375,11 +375,11 @@ bool searched() {
 
     const auto written = outside.text(101);
     copied.clear();
-    timed_by([&] { click(L"Copiar o ditado das 06:45"); until([] { return !copied.empty(); }); });
+    timed_by([&] { panes::press(L"Copiar o ditado das 06:45"); until([] { return !copied.empty(); }); });
     CHECK(copied.ends_with(L"com a Órion na Conceição"));
     const auto text = copied;
     copied.clear();
-    timed_by([&] { click(L"Reabrir o ditado das 06:45"); until([&] { return scene().text == text; }); });
+    timed_by([&] { panes::press(L"Reabrir o ditado das 06:45"); until([&] { return scene().text == text; }); });
     // Aberto como rascunho novo, com o texto inteiro. Nada foi confirmado, inserido, copiado ou enviado, e desfazer não o esvazia.
     CHECK(scene().text == text && until([] { return scene().aim.name == L"destination_tests"; }));
     Sleep(300);
@@ -392,7 +392,7 @@ bool searched() {
     CHECK(worst < 200);
 #else
     // Sem otimização, o mesmo trabalho leva várias vezes mais.
-    CHECK(worst < 1500);
+    CHECK(worst < 1000);
 #endif
     press(cancel);
     return resting() && app.close() && filed().size() == static_cast<std::size_t>(days * each_day);
