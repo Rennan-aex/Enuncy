@@ -33,6 +33,8 @@ POINTS = [
     ("SLOW_EXIT", 300, "src/helper.cpp", '    slow("SLOW_START");',
      '    slow("SLOW_START"); struct Exit { ~Exit() { slow("SLOW_EXIT"); } } leaving;'),
     ("SLOW_TITLE", 60, "tests/opened.hpp", "    if (window) editor = window;", '    if (window) editor = window;\n    slow("SLOW_TITLE");'),
+    # O auxiliar seguinte abre logo depois de uma frase. O teste não pode tomá-lo por um processo inesperado.
+    ("SLOW_NEXT", 100, "src/resources.cpp", "            // O anterior libera a memória antes da consulta.", '            slow("SLOW_NEXT");'),
     # A janela dos painéis já está à vista, mas ainda não responde a quem lê a tela.
     ("SLOW_PAINT", 2500, "src/panel_window.cpp", "        ShowWindow(window_, SW_SHOWNORMAL);",
      '        ShowWindow(window_, SW_SHOWNORMAL); slow("SLOW_PAINT");'),

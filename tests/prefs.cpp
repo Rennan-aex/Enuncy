@@ -406,6 +406,8 @@ bool review() {
         press(pause);
         CHECK(paused() && text(said) && scene().marks.empty() && !scene().review && !created(review_exe));
         // Em Direto, a estrela não tem o que ligar. O modo é escolhido nos painéis.
+        // O próximo auxiliar de fala abre logo depois da frase. Ele precisa estar contado antes da conferência de que nada abre.
+        CHECK(until([] { return created(speech_exe) == 2; }));
         ask(Command::rules);
         CHECK(silent() && !scene().review && Preferences(folder->profile).current().review == Reviewing::direct && !fs::exists(star));
         CHECK(panel(speaking) && panes::press(L"Regras locais"));
