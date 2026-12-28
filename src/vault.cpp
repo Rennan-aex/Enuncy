@@ -401,7 +401,7 @@ Vault::Left Vault::drop(const Entry& entry) {
     return {};
 }
 
-Vault::Left Vault::drop_day(int day) {
+Vault::Left Vault::drop_day(int day, const std::set<Id>* seen) {
     const std::lock_guard guard(lock_);
     const auto name = named(day);
     Left left;
@@ -410,7 +410,12 @@ Vault::Left Vault::drop_day(int day) {
         if (!file.name.starts_with(name)) continue;
         std::optional<std::string> bytes;
         const bool busy = !read_file(at(file.name), bytes, page_limit);
-        if (busy || temporary(file.name) || page(file.name)) condemn(file.name, left);
+        if (busy || temporary(file.name)) { condemn(file.name, left); continue; }
+        auto page = this->page(file.name);
+        if (!page) continue;
+        if (seen) std::erase_if(page->entries, [&](const Entry& e) { return seen->contains(e.id); });
+        if (!seen || page->entries.empty()) condemn(file.name, left);
+        else if (!store(file.name, *page)) left.push_back(file.name);
     }
     settle();
     return left;

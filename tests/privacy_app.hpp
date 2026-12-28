@@ -129,7 +129,14 @@ bool secrets() {
     CHECK(kept_kinds().empty() && confirmed());
     Sleep(300);
     CHECK(kept_kinds().empty() && later.close() && kept_kinds().empty());
-    // Um programa que não responde não diz se o campo é de senha. Na dúvida, nada vai para o disco.
+    // Uma janela que não diz se o campo é de senha. Na dúvida, nada vai para o disco.
+    facing = reinterpret_cast<HWND>(42);
+    Opened third_one;
+    CHECK(up() && say(L" sem saber"));
+    Sleep(1300);
+    CHECK(kept_kinds().empty() && confirmed());
+    Sleep(500);
+    CHECK(kept_kinds().empty() && third_one.close() && kept_kinds().empty());
     return true;
 }
 
@@ -145,7 +152,16 @@ bool crashed() {
         Opened app;
         CHECK(up() && say(L" pitanga"));
         first = scene().text;
+        CHECK(until([&] { return stowed(Keep::recovery) == Texts{first}; }));
+        // Ao passar da recuperação para os rascunhos, o texto está em um dos dois a cada passo no disco.
+        static std::wstring moving;
+        static std::atomic<int> steps, lost;
+        moving = first, steps = 0, lost = 0;
+        passing = [](const char*) { ++steps; lost += stowed(Keep::recovery) != Texts{moving} && stowed(Keep::drafts) != Texts{moving}; };
         ask_for(Command::add, 0);
+        CHECK(until([] { return stowed(Keep::drafts) == Texts{moving} && stowed(Keep::recovery).empty(); }));
+        passing = nullptr;
+        CHECK(steps && !lost);
         CHECK(until([] { return scene().drafts.size() == 2; }) && say(L" carambola", pause));
         second = scene().text;
         CHECK(until([&] { return stowed(Keep::recovery) == Texts{second} && stowed(Keep::drafts) == Texts{first}; }));
@@ -246,7 +262,10 @@ bool switches() {
     Opened app;
     CHECK(up() && panel(privately));
     for (const auto* one : keys) CHECK(there(one) && !panes::on(one));
-    CHECK(!panes::enabled(L"Apagar tudo") && !there(L"Prazo do histórico") && kept_kinds().empty() && !fs::exists(home() / L"prazos"));
+    CHECK(!panes::enabled(L"Apagar tudo"));
+    CHECK(!there(L"Prazo do histórico"));
+    CHECK(kept_kinds().empty());
+    CHECK(!fs::exists(home() / L"prazos"));
     CHECK(flip(keys[0]) && until([] { return on_disk().history; }) && value(L"Prazo do histórico") == L"30 dias" && kept_kinds().empty());
     CHECK(flip(keys[1]) && flip(keys[2]) && until([] { return on_disk().drafts && on_disk().recovery; }) && kept_kinds().empty());
     // Desligar sem nada guardado não pergunta.
@@ -291,18 +310,38 @@ bool wiped() {
     Outside outside;
     CHECK(outside.window && outside.focus(101));
     facing = outside.window;
-    CHECK(fill({entry(today - 1, 500, L"ontem um"), entry(today - 1, 560, L"ontem dois"), entry(today, 500, L"hoje um"), entry(today, 501, L"hoje dois"), entry(today, 502, L"hoje três")}));
+    CHECK(fill({entry(today - 1, 480, L"ontem um"), entry(today - 1, 560, L"ontem dois"), entry(today, 500, L"hoje um"), entry(today, 501, L"hoje dois"), entry(today, 502, L"hoje três")}));
     Opened app;
     CHECK(up() && panel(past) && shown(L"hoje três"));
-    // Um ditado, em dois passos. Esc desiste no meio.
-    CHECK(click(L"Apagar o ditado das 08:21") && focused(L"Apagar mesmo o ditado das 08:21"));
+    // Um ditado sai da lista na hora, e do disco só quando Desfazer deixa de valer.
+    CHECK(click(L"Apagar o ditado das 08:21") && gone(L"Apagar o ditado das 08:21") && shown(L"Ditado apagado") && focused(L"Copiar o ditado das 08:20") && filed().size() == 5);
+    CHECK(click(L"Desfazer") && until([] { return there(L"Apagar o ditado das 08:21"); }) && gone(L"Desfazer"));
+    Sleep(200);
+    CHECK(filed().size() == 5);
+    const auto pressed = GetTickCount64();
+    CHECK(panes::press(L"Apagar o ditado das 08:21") && until([] { return filed().size() == 4; }, 12000) && GetTickCount64() - pressed >= 6900 && gone(L"Desfazer") && !panes::says(L"hoje dois") && panes::says(L"hoje um"));
+    // Outro antes do fim: o primeiro sai logo, e Desfazer vale para o segundo.
+    CHECK(panes::press(L"Apagar o ditado das 08:20"));
+ CHECK(gone(L"Apagar o ditado das 08:20"));
+    CHECK(panes::press(L"Apagar o ditado das 08:22"));
+    CHECK(until([] { return filed().size() == 3; }));
+    CHECK(gone(L"Apagar o ditado das 08:22"));
+    CHECK(panes::press(L"Desfazer") && until([] { return there(L"Apagar o ditado das 08:22"); }) && !there(L"Apagar o ditado das 08:20") && filed().size() == 3);
+    // O dia pergunta com dois ícones. Esc e o × desistem.
+    const auto yes = L"Confirmar, apagar o dia: Ontem, 23 de dezembro", no = L"Desistir de apagar o dia: Ontem, 23 de dezembro", whole = L"Apagar o dia: Ontem, 23 de dezembro";
+    CHECK(click(whole) && until([&] { return there(yes) && there(no) && !there(whole); }) && focused(no));
     key(VK_ESCAPE);
-    CHECK(until([] { return there(L"Apagar o ditado das 08:21"); }) && filed().size() == 5);
-    CHECK(click(L"Apagar o ditado das 08:21") && focused(L"Apagar mesmo o ditado das 08:21") && click(L"Apagar mesmo o ditado das 08:21") && until([] { return filed().size() == 4; }) && shown(L"hoje um"));
-    CHECK(until([] { return !panes::says(L"hoje dois"); }) && focused(L"Copiar o ditado das 08:20"));
-    // Um dia.
-    CHECK(click(L"Apagar o dia: Ontem, 23 de dezembro") && until([] { return there(L"Apagar mesmo: Ontem, 23 de dezembro"); }) && filed().size() == 4);
-    CHECK(click(L"Apagar mesmo: Ontem, 23 de dezembro") && until([] { return filed().size() == 2; }) && until([] { return !panes::says(L"Ontem"); }));
+    CHECK(until([&] { return there(whole) && !there(yes); }) && focused(whole) && click(whole) && until([&] { return there(no); }) && click(no) && until([&] { return there(whole); }) && filed().size() == 3);
+    CHECK(click(whole) && until([&] { return there(yes); }) && click(yes) && until([] { return !panes::says(L"Ontem"); }) && shown(L"Dia apagado") && filed().size() == 3);
+    CHECK(panes::press(L"Desfazer") && until([&] { return there(whole); }) && filed().size() == 3);
+    // Sair da página vale como o fim do prazo.
+    CHECK(click(whole) && until([&] { return there(yes); }) && click(yes) && until([] { return !panes::says(L"Ontem"); }) && filed().size() == 3 && panel(privately) && until([] { return filed().size() == 1; }) && gone(L"Desfazer") && panel(past) && !panes::says(L"Ontem"));
+    // O que chega depois do pedido não vai junto com o dia. Fechar os painéis também encerra o prazo.
+    const auto today_yes = L"Confirmar, apagar o dia: Hoje, 24 de dezembro";
+    CHECK(say(L" jabuticaba") && confirmed() && shown(L"jabuticaba") && click(L"Apagar o dia: Hoje, 24 de dezembro") && until([&] { return there(today_yes); }) && click(today_yes) && until([] { return !panes::says(L"jabuticaba"); }));
+    CHECK(say(L" pitomba") && confirmed() && shown(L"pitomba") && !panes::says(L"jabuticaba"));
+    PostMessageW(panes::window(), WM_CLOSE, 0, 0);
+    CHECK(until([] { return filed().size() == 1; }) && filed().front().ends_with(L"pitomba") && panel(past) && shown(L"pitomba") && !panes::says(L"hoje três"));
 
     // Tudo, com o dia preso por outro programa. O que saiu, saiu, e o que ficou é dito.
     CHECK(say(L" pitanga"));
@@ -311,8 +350,8 @@ bool wiped() {
     letters(L"carambola");
     CHECK(until([] { return stowed(Keep::recovery) == Texts{L"carambola"}; }));
     const auto held = hold(home() / L"historico\\2026-12-24");
-    CHECK(panel(privately) && until([] { return panes::enabled(L"Apagar tudo"); }) && click(L"Apagar tudo") && focused(L"Cancelar") && panes::says(L"2 ditados") && panes::says(L"1 rascunho guardado e 1 ditado de recuperação"));
-    CHECK(click(L"Cancelar") && gone(L"Cancelar") && filed().size() == 2 && click(L"Apagar tudo") && focused(L"Cancelar"));
+    CHECK(panel(privately) && until([] { return panes::enabled(L"Apagar tudo"); }) && click(L"Apagar tudo") && focused(L"Cancelar") && panes::says(L"1 ditado") && panes::says(L"1 rascunho guardado e 1 ditado de recuperação"));
+    CHECK(click(L"Cancelar") && gone(L"Cancelar") && filed().size() == 1 && click(L"Apagar tudo") && focused(L"Cancelar"));
     // O botão da pergunta tem o mesmo nome do da página, que agora não responde.
     key(VK_TAB);
     key(VK_RETURN);

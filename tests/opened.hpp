@@ -94,6 +94,9 @@ struct Folder {
     Profile profile{root / L"perfil", L"Software\\Enuncy F3 " + std::to_wstring(GetCurrentProcessId())};
     HKEY key{};
     Folder() {
+        // Um teste interrompido deixa a pasta, e o Windows repete o número do processo.
+        std::error_code ignored;
+        fs::remove_all(root, ignored);
         fs::create_directories(profile.directory);
         DWORD fresh{};
         if (RegCreateKeyExW(HKEY_CURRENT_USER, profile.run_key.c_str(), 0, nullptr, REG_OPTION_VOLATILE, KEY_ALL_ACCESS, nullptr, &key, &fresh) != ERROR_SUCCESS) std::abort();

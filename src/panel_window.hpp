@@ -44,7 +44,7 @@ enum class PanelAct : unsigned { none, direct, rules, model, startup, suspend, p
     // Comandos de voz. Uma frase nova para cada ação, na ordem de Say.
     voice, add_phrase, add_last = add_phrase + say_count - 1, default_phrases,
     // Volta a última frase ou o último destino que saiu.
-    undo_change,
+    undo_change, undo_wipe,
     // Histórico. A busca volta ao começo, e a lista mostra mais.
     history_on, see_privacy, clear_search, see_more,
     // Privacidade, na ordem de Keep. As chaves, a pasta, o pedido de apagar, que ainda pergunta, apagar de uma vez, e manter o que existe.
@@ -231,7 +231,7 @@ struct PanelBlock {
     std::vector<std::array<std::wstring, 2>> pairs{};
     // O mesmo com três colunas, a última à direita.
     std::vector<std::array<std::wstring, 3>> rows{};
-    // Um ditado do histórico: qual é, a hora, e onde a busca achou o texto e o programa. sure já perguntou se apaga.
+    // Um ditado do histórico: qual é, a hora, e onde a busca achou o texto e o programa. sure mostra as duas respostas, no dia.
     Id entry = 0;
     int day = 0;
     std::wstring hour{};
@@ -250,7 +250,6 @@ bool locked_page(PanelPage page, const PanelFacts& facts);
 struct PastView {
     std::wstring query{};
     std::size_t most = 100;
-    Id sure = 0;
     std::optional<int> sure_day{};
 };
 // Sem maiúsculas e acentos, com o mesmo número de letras.
@@ -356,6 +355,8 @@ public:
     // Um aviso no pé da janela, por sete segundos, com Desfazer se undo disser o quê.
     void toast(const std::wstring& text, PanelAct undo = PanelAct::none);
     void untoast();
+    // O aviso saiu sozinho, ou deu lugar a outro. Desfazer não vale mais.
+    std::function<void()> lapsed;
     // O nível do teste, de 0 a 1. Só muda o desenho.
     void level(float value);
     // Um exemplo de som começou, e o desenho dele acompanha.
@@ -475,7 +476,7 @@ private:
     // Controles que dependem do que está na lista. Cada um fica com o mesmo número enquanto a janela existe, para um
     // pedido atrasado não acertar o vizinho que ficou no lugar.
     struct Slot {
-        enum class What { phrase, list, ctrl, alt, shift, remove, copy, reopen, erase, sure, day } what;
+        enum class What { phrase, list, ctrl, alt, shift, remove, copy, reopen, erase, day, yes, no } what;
         std::wstring name;
         bool site = false;
         auto operator<=>(const Slot&) const = default;
@@ -537,6 +538,8 @@ private:
     float mark_from_ = 0;
     struct Toast { std::wstring text; PanelAct undo; };
     std::optional<Toast> toast_;
+    // Quando as duas respostas do dia apareceram. Um clique duplo não responde.
+    double sure_at_ = -1e9;
     Box toast_box_{};
     float level_ = 0, swing_ = 0;
     // A opacidade está sendo arrastada.

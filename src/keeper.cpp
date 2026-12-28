@@ -267,10 +267,10 @@ void Keeper::drop(const Entry& entry) {
         clear(done, false, [this, entry] { return vault_.drop(entry); });
     }, true);
 }
-void Keeper::drop_day(int day) {
-    push([this, day](Done& done) {
-        std::erase_if(owed_, [&](const Entry& e) { return e.day == day; });
-        clear(done, true, [this, day] { return vault_.drop_day(day); });
+void Keeper::drop_day(int day, std::set<Id> seen) {
+    push([this, day, seen = std::move(seen)](Done& done) {
+        std::erase_if(owed_, [&](const Entry& e) { return seen.contains(e.id); });
+        clear(done, false, [this, day, seen] { return vault_.drop_day(day, &seen); });
     }, true);
 }
 void Keeper::bar(Keep kind) {

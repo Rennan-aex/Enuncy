@@ -511,7 +511,7 @@ void past(std::vector<Block>& page, const PanelFacts& all, const PastView& view)
         const auto& one = *found[i].entry;
         if (day != one.day) page.push_back({.kind = Block::Kind::day, .title = day_name(one.day, facts.today), .on = !searching, .day = one.day, .sure = view.sure_day == one.day});
         day = one.day;
-        page.push_back({.kind = Block::Kind::entry, .title = one.program, .detail = one.text, .entry = one.id, .day = one.day, .hour = clock_name(one.minute), .found = found[i].text, .found_title = found[i].program, .sure = view.sure == one.id});
+        page.push_back({.kind = Block::Kind::entry, .title = one.program, .detail = one.text, .entry = one.id, .day = one.day, .hour = clock_name(one.minute), .found = found[i].text, .found_title = found[i].program});
     }
     if (shown < found.size()) {
         page.push_back(paragraph((L"Mostrando " + thousands(shown) + L" de " + thousands(found.size()) + L" ditados.").c_str()));
@@ -1189,7 +1189,7 @@ void PanelWindow::show(const PanelFacts& facts) {
     if (facts_.voice.adding != before.voice.adding) {
         empty_field();
     }
-    if (facts_.history.list != before.history.list) past_.sure = 0, past_.sure_day.reset();
+    if (facts_.history.list != before.history.list) past_.sure_day.reset();
     auto next = compose_page(page(), facts_, past_);
     if (next == blocks_) return;
     const auto was_blocks = std::exchange(blocks_, std::move(next));
@@ -1307,6 +1307,7 @@ void PanelWindow::answer(bool yes) {
 void PanelWindow::tell(const std::wstring& text) { if (root_ && !text.empty()) root_->tell(text); }
 void PanelWindow::toast(const std::wstring& text, PanelAct undo) {
     if (!window_) return;
+    if (std::exchange(toast_, std::nullopt) && lapsed) lapsed();
     toast_ = Toast{text, undo};
     SetTimer(window_, toast_timer, 7000, nullptr);
     arrange();
@@ -1377,7 +1378,7 @@ int PanelWindow::slot_id(const Slot& slot) {
     return slot0 + found->second;
 }
 const Entry* PanelWindow::found(const Slot& slot) const {
-    if (slot.what < Slot::What::copy || slot.what > Slot::What::sure || !facts_.history.list) return nullptr;
+    if (slot.what < Slot::What::copy || slot.what > Slot::What::erase || !facts_.history.list) return nullptr;
     const auto id = _wcstoui64(slot.name.c_str(), nullptr, 10);
     const auto at = std::ranges::find(*facts_.history.list, id, &Entry::id);
     return at == facts_.history.list->end() ? nullptr : &*at;
@@ -1448,12 +1449,15 @@ void PanelWindow::lay(const PanelBlock& block, float left, float wide, float& y,
         const float tall = block.on ? item : 22.5f, top = y + (tall - 22.5f) / 2;
         float room = wide;
         if (block.on) {
-            const Button wipe{PanelAct::none, block.sure ? L"Apagar mesmo" : L"Apagar o dia", Button::Look::link};
-            const float w = button_width(wipe);
+            const Button wipe{PanelAct::none, L"Apagar o dia", Button::Look::link};
+            const float w = block.sure ? 76 : button_width(wipe);
             room = wide - w - 8;
             said(Kind::heading, block.title, {left, top, room, 22.5f});
-            nodes_.push_back({.id = slot_id({Slot::What::day, std::to_wstring(block.day)}), .kind = Kind::button, .box = {left + wide - w, y, w, item}, .flow = true,
-                .name = block.sure ? L"Apagar mesmo: " + block.title : L"Apagar o dia: " + block.title, .enabled = !locked(), .shown = wipe.text, .look = wipe.look});
+            if (block.sure) for (const auto& [what, glyph, name, help, x] : {std::tuple{Slot::What::yes, Glyph::check, L"Confirmar, apagar o dia: ", L"Apagar o dia", 0.f}, {Slot::What::no, Glyph::cross, L"Desistir de apagar o dia: ", L"Não apagar", 40.f}})
+                nodes_.push_back({.id = slot_id({what, std::to_wstring(block.day)}), .kind = Kind::button, .box = {left + wide - w + x, y + 1, 36, 34}, .flow = true, .name = name + block.title, .help = help, .enabled = !locked(), .shown = L" ",
+                    .look = Button::Look::bare, .glyph = glyph});
+            else nodes_.push_back({.id = slot_id({Slot::What::day, std::to_wstring(block.day)}), .kind = Kind::button, .box = {left + wide - w, y, w, item}, .flow = true,
+                .name = L"Apagar o dia: " + block.title, .enabled = !locked(), .shown = wipe.text, .look = wipe.look});
         } else said(Kind::heading, block.title, {left, top, room, 22.5f});
         lay_text(clip(block.title, type, room), {left, top, room, 0}, type, &Palette::ink);
         y += tall;
@@ -1869,8 +1873,7 @@ void PanelWindow::lay_rows(const PanelBlock& block, float left, float wide, floa
 void PanelWindow::lay_entry(const PanelBlock& block, float left, float wide, float& y) {
     const float top = y + 11;
     const auto id = std::to_wstring(block.entry);
-    const Button sure{PanelAct::none, L"Apagar mesmo", Button::Look::link};
-    const float control = block.sure ? button_width(sure) : 108, room = std::max(1.f, wide - 52 - 12 - 12 - control), from = left + 64;
+    const float control = 108, room = std::max(1.f, wide - 52 - 12 - 12 - control), from = left + 64;
     lay_text(block.hour, {left, top + 3, 52, 0}, {Face::text, 13, 17, true}, &Palette::dim);
     float text = lay_text(block.detail, {from, top, room, 0}, past_type, &Palette::ink);
     marks_.back().found = block.found;
@@ -1879,14 +1882,12 @@ void PanelWindow::lay_entry(const PanelBlock& block, float left, float wide, flo
     text += 22.5f;
     nodes_.push_back({.id = text0 + static_cast<int>(nodes_.size()), .kind = Kind::text, .box = {left, top, 64 + room, text}, .flow = true, .name = block.hour + L". " + block.title + L". " + block.detail});
     float x = left + wide - control;
-    if (block.sure) nodes_.push_back({.id = slot_id({Slot::What::sure, id}), .kind = Kind::button, .box = {x, top, control, item}, .flow = true, .name = L"Apagar mesmo o ditado das " + block.hour, .enabled = !locked(),
-        .shown = sure.text, .look = sure.look});
-    else for (const auto& [what, glyph, name, help] : {std::tuple{Slot::What::copy, Glyph::copy, L"Copiar", L"Copiar"}, {Slot::What::reopen, Glyph::undo, L"Reabrir", L"Reabrir na janela. Nada é enviado"}, {Slot::What::erase, Glyph::trash, L"Apagar", L"Apagar"}}) {
+    for (const auto& [what, glyph, name, help] : {std::tuple{Slot::What::copy, Glyph::copy, L"Copiar", L"Copiar"}, {Slot::What::reopen, Glyph::undo, L"Reabrir", L"Reabrir na janela. Nada é enviado"}, {Slot::What::erase, Glyph::trash, L"Apagar", L"Apagar"}}) {
         nodes_.push_back({.id = slot_id({what, id}), .kind = Kind::button, .box = {x, top, 36, 34}, .flow = true, .name = std::wstring(name) + L" o ditado das " + block.hour, .help = help, .enabled = !locked(), .shown = L" ",
             .look = Button::Look::bare, .glyph = glyph});
         x += 36;
     }
-    y = top + std::max(text, block.sure ? item : 34.f) + 10;
+    y = top + std::max(text, 34.f) + 10;
 }
 // O que pode ficar no disco, com a chave na altura do título e o que já existe embaixo do texto.
 void PanelWindow::lay_keep(const PanelBlock& block, float left, float wide, float& y) {
@@ -2086,6 +2087,7 @@ void PanelWindow::refocus() {
     if (within({PanelAct::engine_stop, PanelAct::engine_check, PanelAct::engine_choose})) next = {PanelAct::engine_stop, PanelAct::engine_check, PanelAct::engine_choose};
     if (within({PanelAct::reviewer_stop, PanelAct::reviewer_check, PanelAct::reviewer_choose})) next = {PanelAct::reviewer_stop, PanelAct::reviewer_check, PanelAct::reviewer_choose};
     if (within({PanelAct::test, PanelAct::test_stop})) next = {PanelAct::test, PanelAct::test_stop};
+    if (within({PanelAct::undo_wipe})) next = {static_cast<PanelAct>(search_field), PanelAct::history_on};
     if (within({PanelAct::undo_keys})) next = {PanelAct::default_keys};
     if (within({PanelAct::give_up})) next = {static_cast<PanelAct>(left_key_)};
     if (within({PanelAct::see_star, PanelAct::resume_review})) next = {PanelAct::see_star, PanelAct::resume_review};
@@ -2104,7 +2106,10 @@ void PanelWindow::refocus() {
     if (within({PanelAct::wipe_again, PanelAct::keep_again, PanelAct::ask_all})) next = {PanelAct::ask_all, PanelAct::keep_history};
     if (within({PanelAct::history_on, PanelAct::clear_search, PanelAct::see_more})) next = {static_cast<PanelAct>(search_field)};
     if (page() == PanelPage::history && gone) {
-        if (const auto* same = found(*gone)) next = {static_cast<PanelAct>(slot_id({past_.sure == same->id ? Slot::What::sure : Slot::What::erase, gone->name}))};
+        // As respostas do dia entram no lugar do botão dele, e o botão volta com a desistência.
+        if (gone->what >= Slot::What::day && std::ranges::any_of(blocks_, [&](const Block& b) { return b.kind == Block::Kind::day && std::to_wstring(b.day) == gone->name; }))
+            next = {static_cast<PanelAct>(slot_id({gone->what == Slot::What::day ? Slot::What::no : Slot::What::day, gone->name}))};
+        else if (found(*gone)) next = {static_cast<PanelAct>(slot_id({Slot::What::erase, gone->name}))};
         else {
             std::vector<const Block*> list;
             for (const auto& block : blocks_) if (block.kind == Block::Kind::entry) list.push_back(&block);
@@ -2197,23 +2202,17 @@ void PanelWindow::act(int id) {
         // Por cópia, porque a página muda no meio do caminho.
         const auto now = *s;
         if (now.what == Slot::What::phrase) { if (drop_phrase) drop_phrase(now.name); return; }
-        if (now.what == Slot::What::day) {
+        if (now.what >= Slot::What::day) {
             const int day = std::stoi(now.name);
-            if (past_.sure_day == day) { if (drop_day) drop_day(day); return; }
-            past_.sure_day = day;
-            past_.sure = 0;
-            tell(L"Aperte de novo para apagar");
-            return sift();
+            if (now.what == Slot::What::yes) { if (drop_day) drop_day(day); return; }
+            past_.sure_day.reset();
+            if (now.what == Slot::What::day) past_.sure_day = day, sure_at_ = this->now();
+            sift();
+            return tell(now.what == Slot::What::day ? L"Confirme para apagar o dia" : L"O dia continua guardado");
         }
         if (now.what >= Slot::What::copy) {
             const auto* at = this->found(now);
             if (!at) return;
-            if (now.what == Slot::What::erase) {
-                past_.sure = at->id;
-                past_.sure_day.reset();
-                sift();
-                return tell(L"Aperte de novo para apagar");
-            }
             if (past) past(Entry(*at), now.what == Slot::What::copy ? Past::copy : now.what == Slot::What::reopen ? Past::reopen : Past::erase);
             return;
         }
@@ -2298,7 +2297,7 @@ bool PanelWindow::command(WPARAM key) {
     // O campo da frase nova fecha antes da janela.
     if (key == VK_ESCAPE && facts_.voice.adding >= 0 && page() == PanelPage::voice) { if (ask) ask(PanelAct::give_up); return true; }
     // Um pedido de apagar pela metade, e depois a busca, também.
-    if (key == VK_ESCAPE && page() == PanelPage::history && (past_.sure || past_.sure_day)) { past_.sure = 0; past_.sure_day.reset(); sift(); return true; }
+    if (key == VK_ESCAPE && page() == PanelPage::history && past_.sure_day) { past_.sure_day.reset(); sift(); return true; }
     if (key == VK_ESCAPE && page() == PanelPage::history && !typed_.empty()) { write({}); focus(search_field, keyed_); return true; }
     // O teste aberto fecha antes da janela.
     if (key == VK_ESCAPE && facts_.audio.testing && page() == PanelPage::audio) { if (ask) ask(PanelAct::test_stop); return true; }
@@ -2590,7 +2589,7 @@ LRESULT PanelWindow::handle(UINT message, WPARAM w, LPARAM l) {
     case slid: settle(static_cast<int>(w)); return 0;
     case WM_TIMER:
         if (w == blink_timer) { dark_ = !dark_; InvalidateRect(window_, nullptr, FALSE); return 0; }
-        if (w == toast_timer) { untoast(); return 0; } if (w == frame_timer) { animate(); return 0; } return standard();
+        if (w == toast_timer) { untoast(); if (lapsed) lapsed(); return 0; } if (w == frame_timer) { animate(); return 0; } return standard();
     case WM_MOUSEWHEEL: {
         const float by = GET_WHEEL_DELTA_WPARAM(w) / 120.f * 100;
         if (question_) return 0;
@@ -2649,6 +2648,7 @@ LRESULT PanelWindow::handle(UINT message, WPARAM w, LPARAM l) {
         grab_.reset();
         ReleaseCapture();
         InvalidateRect(window_, nullptr, FALSE);
+        if (const auto* one = slot(id); one && one->what == Slot::What::yes && now() - sure_at_ < GetDoubleClickTime() / 1000.) return 0;
         if (id && id == was) act(id);
         return 0;
     }
@@ -2884,9 +2884,11 @@ void PanelWindow::paint_node(Pen& pen, const Node& n) {
         // Só o desenho. O fundo é o da ficha, ou nenhum até o mouse passar.
         const bool chip = n.look == Button::Look::cross;
         const float size = chip ? 14.f : 20.f;
-        if (over && !chip) pen.fill(box, tint(palette_.button), 8);
+        // O ✓ que apaga o dia já vem com fundo e na cor de atenção.
+        const bool wipes = n.glyph == Glyph::check;
+        if ((over || wipes) && !chip) pen.fill(box, tint(palette_.button), 8);
         if (over && palette_.contrast) outline(pen, box, 8, tint(edge_));
-        pen.icon(n.glyph, box.x + (box.w - size) / 2, box.y + (box.h - size) / 2, size, tint(over ? palette_.ink : palette_.dim));
+        pen.icon(n.glyph, box.x + (box.w - size) / 2, box.y + (box.h - size) / 2, size, tint(wipes ? palette_.attention : over ? palette_.ink : palette_.dim));
         return;
     }
     if (n.kind == Kind::button || n.kind == Kind::press) {

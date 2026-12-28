@@ -127,7 +127,21 @@ bool sealed() {
 HANDLE hold(const fs::path& path, DWORD share = FILE_SHARE_READ) { return CreateFileW(path.c_str(), GENERIC_READ, share, nullptr, OPEN_EXISTING, 0, nullptr); }
 bool absent(const fs::path& path) { return GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES; }
 
+// Desligado, o cofre recusa por conta própria, mesmo que alguém peça.
+bool shut() {
+    Vault vault(home(), timed());
+    for (int only = -1; only < 3; ++only) {
+        vault.allow(keeping(only == 0, only == 1, only == 2));
+        vault.add(entry(eve, 600, L"nunca"));
+        vault.write(Keep::drafts, {{1, 1, L"nunca"}});
+        vault.write(Keep::recovery, {{2, 1, L"nunca"}});
+        CHECK(on_paper(Store::history) == (only == 0) && on_paper(Store::drafts) == (only == 1) && on_paper(Store::recovery) == (only == 2));
+        for (const auto kind : {Keep::history, Keep::drafts, Keep::recovery}) CHECK(vault.erase(kind).empty());
+    }
+    return true;
+}
 bool erased() {
+    CHECK(shut());
     today = eve;
     Vault vault(home(), timed());
     vault.allow(keeping(true, true, true));
@@ -145,7 +159,18 @@ bool erased() {
     // Um dia, com a cópia temporária que uma queda deixou. O dia ao lado fica.
     CHECK(vault.add(entry(eve, 700, L"de hoje")));
     write_bytes(day_file(eve - 1) += L".99999999.tmp", "metade");
-    CHECK(vault.drop_day(eve - 1).empty() && texts(vault.list()) == Texts{L"de hoje"} && disk().size() == 4);
+    // Um arquivo do mesmo dia que não abre, e que a pessoa não vê, também fica.
+    const auto locked_file = day_file(eve - 1) += L"-2";
+    write_bytes(locked_file, "de outra conta");
+    // Só o que a pessoa viu sai com o dia.
+    {
+        const auto day = vault.list();
+        std::set<Id> known;
+        for (const auto& one : day) if (one.day == eve - 1 && known.size() < 2) known.insert(one.id);
+        CHECK(vault.drop_day(eve - 1, &known).empty() && vault.list().size() == day.size() - 2);
+    }
+    CHECK(vault.drop_day(eve - 1).empty() && texts(vault.list()) == Texts{L"de hoje"} && disk().size() == 5 && read_bytes(locked_file) == "de outra conta");
+    fs::remove(locked_file);
     // Um tipo, e os outros ficam. Uma cópia temporária e um arquivo que não abre saem junto. O que não é do Enuncy, não.
     for (const auto kind : kinds) {
         for (const auto each : kinds) vault.erase(each);

@@ -99,7 +99,8 @@ public:
     using Left = std::vector<std::wstring>;
     // Um ditado. O arquivo do dia sai junto com o último.
     Left drop(const Entry& entry);
-    Left drop_day(int day);
+    // Com seen, só os ditados que a pessoa viu. O que chegou depois do pedido fica.
+    Left drop_day(int day, const std::set<Id>* seen = nullptr);
     // Tudo do tipo, inclusive as cópias temporárias e o que não abre.
     Left erase(Keep kind);
     // Só os arquivos destes nomes.

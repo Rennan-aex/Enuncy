@@ -512,6 +512,7 @@ struct Host {
     }
     // Os rascunhos vão para o disco antes de saírem da memória. Uma vez só.
     void put_away(bool asked) {
+        let_go();
         if (std::exchange(keeping, false) && keeper) keeper->leave(input, [this](Id serial) { return sight(serial); }, asked);
     }
     bool keeping = true;
@@ -856,7 +857,7 @@ struct Host {
         facts.history.today = today();
         if (keeper) {
             const auto& shelf = keeper->shelf();
-            facts.history.list = shelf.history;
+            facts.history.list = seen_history(shelf.history);
             facts.privacy.stock = shelf.stock;
             facts.privacy.sizes = shelf.sizes;
             facts.privacy.busy = shelf.busy;
@@ -932,10 +933,59 @@ struct Host {
         update_worker();
         return true;
     }
+    // O que a pessoa apagou no Histórico sai da lista na hora, e do disco quando Desfazer deixa de valer.
+    struct Withheld { History list; std::optional<int> day; };
+    std::optional<Withheld> withheld;
+    // Já pedidos ao disco, até a lista dele chegar sem eles.
+    std::set<Id> leaving;
+    bool quiet = false;
+    // A lista que a página mostra, refeita só quando algo muda.
+    std::shared_ptr<const History> whole_list, shown_list;
+    std::set<Id> hidden_from;
+    std::shared_ptr<const History> seen_history(const std::shared_ptr<const History>& all) {
+        if (!all) return all;
+        if (all != whole_list) std::erase_if(leaving, [&](Id id) { return std::ranges::find(*all, id, &Entry::id) == all->end(); });
+        auto hidden = leaving;
+        if (withheld) for (const auto& one : withheld->list) hidden.insert(one.id);
+        if (all != whole_list || hidden != hidden_from || !shown_list) {
+            whole_list = all;
+            hidden_from = hidden;
+            if (hidden.empty()) shown_list = all;
+            else {
+                auto rest = std::make_shared<History>();
+                for (const auto& one : *all) if (!hidden.contains(one.id)) rest->push_back(one);
+                shown_list = std::move(rest);
+            }
+        }
+        return shown_list;
+    }
+    void let_go() {
+        const auto gone = std::exchange(withheld, std::nullopt);
+        if (!gone || !keeper) return;
+        quiet = true;
+        std::set<Id> ids;
+        for (const auto& one : gone->list) ids.insert(one.id);
+        leaving.insert(ids.begin(), ids.end());
+        if (gone->day) keeper->drop_day(*gone->day, std::move(ids));
+        else for (const auto& one : gone->list) keeper->drop(one);
+    }
+    void withhold(Withheld next, const wchar_t* said) {
+        if (next.list.empty()) return;
+        let_go();
+        panel->untoast();
+        withheld = std::move(next);
+        update_worker();
+        panel->toast(said, PanelAct::undo_wipe);
+    }
+    void withhold_day(int day) {
+        Withheld next{{}, day};
+        if (shown_list) std::ranges::copy_if(*shown_list, std::back_inserter(next.list), [&](const Entry& e) { return e.day == day; });
+        withhold(std::move(next), L"Dia apagado");
+    }
     // Um ditado do histórico, a pedido da pessoa. Nada disto confirma, insere ou envia.
     void recall(const Entry& entry, PanelWindow::Past what) {
         if (!keeper || closing || menu_open) return;
-        if (what == PanelWindow::Past::erase) keeper->drop(entry);
+        if (what == PanelWindow::Past::erase) withhold({{entry}, {}}, L"Ditado apagado");
         else if (what == PanelWindow::Past::copy) shell.hands.copy(panel->window(), entry.text) ? panel->saved(L"Copiado") : panel->toast(L"Não deu para copiar");
         else if (!input.enabled()) panel->toast(L"Retome os atalhos para reabrir");
         else if (const auto why = input.recall(entry.text); why != Refusal::none) {
@@ -1085,7 +1135,10 @@ struct Host {
         if (keeper) {
             keeper->watch(panel && panel->window() && (panel->page() == PanelPage::history || panel->page() == PanelPage::privacy));
             if (const auto gone = keeper->take_erased(); gone && panel && panel->window()) {
-                if (*gone) panel->saved(L"Apagado");
+                // O que não saiu volta para a lista.
+                if (!*gone) leaving.clear();
+                if (std::exchange(quiet, false) && *gone) {}
+                else if (*gone) panel->saved(L"Apagado");
                 else panel->tell(L"Outro programa está usando um arquivo. Ele não foi apagado");
             }
         }
@@ -1109,7 +1162,8 @@ struct Host {
                 }
             };
             panel->past = [this](const Entry& entry, PanelWindow::Past what) { recall(entry, what); };
-            panel->drop_day = [this](int day) { if (keeper) keeper->drop_day(day); };
+            panel->drop_day = [this](int day) { if (keeper && !closing) withhold_day(day); };
+            panel->lapsed = [this] { if (withheld) { let_go(); update_worker(); } };
             // Depois de a janela terminar a mensagem dela.
             panel->pressed = [window = icon.hWnd](const Chord& chord) { PostMessageW(window, chorded, chord.key, chord.mods); };
             panel->turned = [this, window = icon.hWnd] {
@@ -1119,6 +1173,7 @@ struct Host {
                 stop_adding();
                 asking = {};
                 shorter.reset();
+                if (withheld) { let_go(); panel->untoast(); }
                 look_again();
                 trouble = CaptureError::none;
                 PostMessageW(window, WM_TIMER, progress_timer, 0);
@@ -1130,7 +1185,9 @@ struct Host {
                 stop_adding();
                 asking = {};
                 shorter.reset();
+                let_go();
                 if (keeper) keeper->watch(false);
+                whole_list = shown_list = {};
                 back = {};
                 trouble = CaptureError::none;
                 looked = false;
@@ -1342,6 +1399,9 @@ struct Host {
             }
         } else if (act == PanelAct::default_phrases) {
             if (phrases.current()) usual_phrases();
+        } else if (act == PanelAct::undo_wipe) {
+            withheld.reset();
+            panel->untoast();
         } else if (act == PanelAct::undo_change) {
             if (const auto undo = std::exchange(back, {})) undo();
             panel->untoast();

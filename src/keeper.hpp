@@ -67,7 +67,7 @@ public:
     std::optional<bool> take_erased() { return std::exchange(erased_, std::nullopt); }
 
     void drop(const Entry& entry);
-    void drop_day(int day);
+    void drop_day(int day, std::set<Id> seen);
     void erase(Keep kind);
     void erase_all();
     // Tenta outra vez o que estava em uso, ou o que não ficou no disco.

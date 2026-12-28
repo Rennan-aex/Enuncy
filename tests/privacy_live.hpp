@@ -43,11 +43,17 @@ bool tour(int screen, const RECT& area) {
     CHECK((rehearsal ? SUCCEEDED(panes::find(ask_field)->element->SetFocus()) : click(ask_field)) && focused(ask_field) && type(L"marina") && gone_from_page(L"sobremesa") && picture(window, "hist-busca-" + tag) && type(L"xx") && shown(L"Nada com “marinaxx”") && picture(window, "hist-nada-" + tag));
     CHECK(click(L"Limpar a busca") && shown(L"sobremesa"));
     CHECK(place(520, 900) && picture(window, "hist-estreita-" + tag) && place(960, 900));
-    // Um ditado, em dois cliques.
-    CHECK(click(L"Apagar o ditado das 08:22") && until([] { return there(L"Apagar mesmo o ditado das 08:22"); }, 3000) && picture(window, "hist-apagar-" + tag) && click(L"Apagar mesmo o ditado das 08:22"));
-    CHECK(until([] { return kept().size() == 6; }, 3000) && gone_from_page(L"Lista do mercado") && picture(window, "hist-apagado-" + tag));
+    // Um ditado sai com um clique, e o dia com dois. Os dois têm Desfazer.
+    CHECK(click(L"Apagar o ditado das 08:22") && gone_from_page(L"Lista do mercado") && picture(window, "hist-apagado-" + tag) && click(L"Desfazer") && shown(L"Lista do mercado"));
+    std::wstring whole;
+    for (const auto& one : panes::all()) if (one.name.starts_with(L"Apagar o dia: Ontem")) whole = one.name;
+    const auto yes = L"Confirmar, a" + whole.substr(1), no = L"Desistir de a" + whole.substr(1);
+    CHECK(!whole.empty() && click(whole.c_str()) && until([&] { return there(yes); }, 3000) && picture(window, "hist-dia-" + tag) && click(no.c_str()) && until([&] { return there(whole); }, 3000));
+    CHECK(click(whole.c_str()) && until([&] { return there(yes); }, 3000));
+    Sleep(800);
+    CHECK(click(yes.c_str()) && gone_from_page(L"sobremesa") && picture(window, "hist-dia-apagado-" + tag) && click(L"Desfazer") && shown(L"sobremesa") && kept().size() == 7);
     // Reabrir põe o texto na janela de ditado, sem entregar nada.
-    CHECK(click(L"Reabrir o ditado das 16:02") && until([] { return scene().text.starts_with(L"Explica por que"); }, 3000) && !scene().note && kept().size() == 6);
+    CHECK(click(L"Reabrir o ditado das 16:02") && until([] { return scene().text.starts_with(L"Explica por que"); }, 3000) && !scene().note && kept().size() == 7);
     CHECK(picture(GetAncestor(editor, GA_ROOT), "reaberto-" + tag));
     // A janela de ditado ficou na frente, pronta para editar.
     if (!rehearsal) CHECK(until([] { return GetForegroundWindow() == GetAncestor(editor, GA_ROOT); }, 3000));
