@@ -1,0 +1,126 @@
+# Falas fictícias de words_apply, escritas antes do código. O que está fora dos colchetes foi digitado; sem eles, tudo veio da fala.
+# termo, grafia certa, variantes. troca, texto, como fica. igual, texto, por que não muda.
+termo	Thayná	Tainá|Tainara
+termo	Kauê	Cauê
+termo	Raíssa	Raissa|Haíssa
+termo	GitHub	guitar hub|git hub
+termo	PostgreSQL	postgre|post gre SQL
+termo	Enuncy	enunci|enúncio
+termo	Weslley	Wesley|Uesley
+termo	Weslley Prado	Wesley Prato|Uesley Prado
+termo	Vila Aurora	
+termo	Pará	
+termo	NF-e	nfe|ene efe e
+termo	C++	cê mais mais|c mais mais
+termo	Node.js	node js|nodi jota esse
+termo	Marcenaria Teixeira	marcenaria Texeira
+termo	notebook	nôti buque
+termo	Claude Code	cloud code|clod code
+termo	iPhone	ai fone
+termo	Bia	Béa
+termo	ANVISA	
+termo	TypeScript	type script
+troca	Falei com a Tainá ontem.	Falei com a Thayná ontem.
+troca	A tainá chega às dez.	A Thayná chega às dez.
+troca	TAINÁ, pode vir?	Thayná, pode vir?
+troca	Tainara assinou o contrato.	Thayná assinou o contrato.
+troca	O Cauê e a Raissa foram juntos.	O Kauê e a Raíssa foram juntos.
+troca	Haíssa, Raissa e Cauê confirmaram.	Raíssa, Raíssa e Kauê confirmaram.
+troca	O código está no guitar hub.	O código está no GitHub.
+troca	Abra o git hub, por favor.	Abra o GitHub, por favor.
+troca	O github caiu de novo.	O GitHub caiu de novo.
+troca	O GITHUB voltou.	O GitHub voltou.
+troca	O banco é o postgre.	O banco é o PostgreSQL.
+troca	O banco é o post gre SQL.	O banco é o PostgreSQL.
+troca	O banco é o post gre sql, versão 16.	O banco é o PostgreSQL, versão 16.
+troca	Abri o enunci hoje cedo.	Abri o Enuncy hoje cedo.
+troca	Enunci. É esse o nome.	Enuncy. É esse o nome.
+troca	O enúncio ficou pronto!	O Enuncy ficou pronto!
+troca	O Wesley saiu.	O Weslley saiu.
+troca	O Wesley Prato saiu.	O Weslley Prado saiu.
+troca	O Uesley Prado e o Uesley Costa saíram.	O Weslley Prado e o Weslley Costa saíram.
+troca	O wesley prado ligou.	O Weslley prado ligou.
+troca	Moro na vila aurora.	Moro na Vila Aurora.
+troca	Moro na VILA AURORA, casa 3.	Moro na Vila Aurora, casa 3.
+troca	Viajou para o pará.	Viajou para o Pará.
+troca	Emita a nfe hoje.	Emita a NF-e hoje.
+troca	Emita a ene efe e hoje.	Emita a NF-e hoje.
+troca	A nf-e saiu errada.	A NF-e saiu errada.
+troca	O curso é de cê mais mais.	O curso é de C++.
+troca	O curso é de c mais mais, à noite.	O curso é de C++, à noite.
+troca	Ele usa c++ todo dia.	Ele usa C++ todo dia.
+troca	O servidor roda node js.	O servidor roda Node.js.
+troca	O servidor roda node.js.	O servidor roda Node.js.
+troca	Aprendi nodi jota esse em casa.	Aprendi Node.js em casa.
+troca	Pedi a mesa na marcenaria Texeira.	Pedi a mesa na Marcenaria Teixeira.
+troca	Pedi a mesa na marcenaria texeira (a do centro).	Pedi a mesa na Marcenaria Teixeira (a do centro).
+troca	Comprei um nôti buque novo.	Comprei um notebook novo.
+troca	Rodei no cloud code e no clod code.	Rodei no Claude Code e no Claude Code.
+troca	O ai fone descarregou.	O iPhone descarregou.
+troca	Béa: pode começar.	Bia: pode começar.
+troca	Quem vem, Béa?	Quem vem, Bia?
+troca	A anvisa aprovou o remédio.	A ANVISA aprovou o remédio.
+troca	Escrevi em type script; ficou bom.	Escrevi em TypeScript; ficou bom.
+troca	Vieram (Cauê, Béa) e mais dois.	Vieram (Kauê, Bia) e mais dois.
+troca	Cauê	Kauê
+troca	O git  hub tem dois espaços.	O GitHub tem dois espaços.
+troca	Ele disse "bom dia" e o Cauê respondeu.	Ele disse "bom dia" e o Kauê respondeu.
+troca	Comprei a tela de 27" com o Cauê.	Comprei a tela de 27" com o Kauê.
+troca	Veja https://exemplo.com e fale com o Cauê.	Veja https://exemplo.com e fale com o Kauê.
+troca	Cauê digitado antes. [O Cauê falou agora.]	Cauê digitado antes. O Kauê falou agora.
+troca	[Liguei para a Tainá.] Tainá digitada depois.	Liguei para a Thayná. Tainá digitada depois.
+troca	Eu e Wesley [e o Wesley] Prato.	Eu e Wesley e o Weslley Prato.
+troca	Cauê… sim, o Cauê.	Kauê… sim, o Kauê.
+igual	A Thayná já está certa.	já está certo
+igual	O GitHub e o PostgreSQL já estão certos.	já está certo
+igual	Fomos para casa.	acento diferente
+igual	Para ou continua?	acento diferente
+igual	O carro da Tainazinha quebrou.	dentro de outra palavra
+igual	Os Cauês da turma são três.	dentro de outra palavra
+igual	O enunciado da prova mudou.	dentro de outra palavra
+igual	Ele vai enunciar o problema.	dentro de outra palavra
+igual	A nfestação foi contida.	dentro de outra palavra
+igual	O postgrespec é outra coisa.	dentro de outra palavra
+igual	A Beatriz e a Bianca vieram.	dentro de outra palavra
+igual	O arquivo cauê_final sumiu.	dentro de outra palavra
+igual	Usei o Cauê2 como apelido.	dentro de outra palavra
+igual	A escola Tainá-Mirim abriu.	palavra com hífen
+igual	O ex-Cauê voltou.	palavra com hífen
+igual	A Vila-Aurora com hífen é outra.	palavra com hífen
+igual	A copa d'Cauê acabou.	palavra com apóstrofo
+igual	Veja https://exemplo.com/cauê hoje.	endereço
+igual	Veja http://git.exemplo/nfe agora.	endereço
+igual	Acesse www.enunci.com.br amanhã.	endereço
+igual	Acesse wesley.com para ver.	endereço
+igual	Acesse postgre.org para baixar.	endereço
+igual	Escreva para tainara@exemplo.com hoje.	endereço
+igual	Escreva para contato@nfe.exemplo.com hoje.	endereço
+igual	Escreva para raissa arroba exemplo ponto com.	endereço falado
+igual	O site é enunci ponto com.	endereço falado
+igual	Está em C:\nfe\2025 desde ontem.	caminho
+igual	Está em docs/nfe/leia desde ontem.	caminho
+igual	Siga o @wesley na rede.	nome de usuário
+igual	Use a marca #enunci na rede.	nome de usuário
+igual	Ele escreveu "Cauê" sem k.	aspas
+igual	Ele escreveu “falei com a Tainá ontem” no bilhete.	aspas
+igual	O livro «Wesley Prato» esgotou.	aspas
+igual	Digite `git hub` no terminal.	aspas
+igual	Ele disse "o Cauê saiu e não voltou.	aspas abertas
+igual	Ele disse: "[o Cauê saiu]" e foi embora.	aspas digitadas antes
+igual	O Cauê digitado fica. [Bom dia.]	digitado
+igual	[Bom dia.] O Cauê digitado fica.	digitado
+igual	Falei com o git [hub] hoje.	metade digitada
+igual	Falei com o [git] hub hoje.	metade digitada
+igual	Super[cauê] é o apelido.	encostado no digitado
+igual	[Cauê]zinho é o apelido.	encostado no digitado
+igual	O git. Hub é outra coisa.	separado por pontuação
+igual	O git, hub e ramo mudaram.	separado por pontuação
+igual	A vila, aurora e praça mudaram.	separado por pontuação
+igual	Uma guitarra e um hub.	palavras diferentes
+igual	A nota tem ene efe apenas.	variante incompleta
+igual	O preço subiu c mais.	variante incompleta
+igual	Notebook novo na mesa.	maiúscula de começo de frase
+igual	Chegou. Notebook novo na mesa.	maiúscula de começo de frase
+igual	A bea sem acento não está na lista.	acento diferente
+igual	O dia foi comum, sem nome nenhum.	texto comum
+igual	A clínica fica na rua das flores.	texto comum

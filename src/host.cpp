@@ -7,9 +7,11 @@
 #include "keeper.hpp"
 #include "settings.hpp"
 #include "shortcuts.hpp"
+#include "word_file.hpp"
 #include <algorithm>
 #include <cmath>
 #include <future>
+#include <set>
 #include <string>
 #include <vector>
 #include <shellscalingapi.h>
@@ -63,7 +65,7 @@ const wchar_t* explain(Phrases::Flaw flaw) {
     }
 }
 // Como a frase fica guardada: letras compostas, minúsculas e um espaço só entre as palavras.
-std::wstring tidy(const std::wstring& typed) {
+std::wstring tidy(const std::wstring& typed, bool low = true) {
     std::wstring text(typed.size() * 3 + 1, L'\0');
     const int size = typed.empty() ? 0 : NormalizeString(NormalizationC, typed.data(), static_cast<int>(typed.size()), text.data(), static_cast<int>(text.size()));
     text = size > 0 ? text.substr(0, static_cast<std::size_t>(size)) : typed;
@@ -73,7 +75,7 @@ std::wstring tidy(const std::wstring& typed) {
         else if (!clean.empty() && clean.back() != L' ') clean += L' ';
     }
     while (!clean.empty() && clean.back() == L' ') clean.pop_back();
-    if (!clean.empty()) LCMapStringEx(LOCALE_NAME_INVARIANT, LCMAP_LOWERCASE, clean.c_str(), static_cast<int>(clean.size()), clean.data(), static_cast<int>(clean.size()), nullptr, nullptr, 0);
+    if (low && !clean.empty()) LCMapStringEx(LOCALE_NAME_INVARIANT, LCMAP_LOWERCASE, clean.c_str(), static_cast<int>(clean.size()), clean.data(), static_cast<int>(clean.size()), nullptr, nullptr, 0);
     return clean;
 }
 const wchar_t* explain(Refusal refusal) {
@@ -295,6 +297,9 @@ struct Host {
     LookFile look{};
     Profiles profiles{};
     PhraseFile phrases{};
+    WordFile words{};
+    // Trocas feitas desde a última gravação do dicionário. Vão para o disco sem ditado aberto, uma tentativa por ditado.
+    bool counting = false;
     // A ação que ganha uma frase nos painéis, e por que a que a pessoa escreveu não serviu.
     int adding = -1;
     std::wstring misfit{};
@@ -513,6 +518,7 @@ struct Host {
     // Os rascunhos vão para o disco antes de saírem da memória. Uma vez só.
     void put_away(bool asked) {
         let_go();
+        words.settle();
         if (std::exchange(keeping, false) && keeper) keeper->leave(input, [this](Id serial) { return sight(serial); }, asked);
     }
     bool keeping = true;
@@ -810,6 +816,11 @@ struct Host {
         cues();
         badging();
         recall_grid();
+        if (counting && !input.situation().active && !input.busy()) {
+            counting = false;
+            words.settle();
+            follow_words();
+        }
         push();
     }
 
@@ -838,7 +849,7 @@ struct Host {
         facts.cramped = cramped;
         facts.visible = input.situation().active || input.enabled();
         facts.locked = unread;
-        facts.failed = failed || unkept || !phrases.lasting() || (profiles.readable() && !profiles.lasting());
+        facts.failed = failed || unkept || !phrases.lasting() || !words.lasting() || (profiles.readable() && !profiles.lasting());
         facts.dictating = input.situation().active;
         facts.audio = audio_facts();
         facts.look = {!look.writable(), editor->look(), open_microphone()};
@@ -848,6 +859,8 @@ struct Host {
         if (phrases.current()) facts.voice.phrases = phrases.current()->written();
         facts.voice.adding = adding;
         facts.voice.refused = misfit;
+        facts.words = {!words.current(), words.current(), known_programs()};
+        facts.privacy.terms = words.current() ? words.current()->list().size() : 0;
         facts.places.locked = !profiles.readable();
         const Settings& kept = settings;
         facts.privacy.on = {kept.history, kept.drafts, kept.recovery};
@@ -865,6 +878,15 @@ struct Host {
         }
         if (profiles.readable()) for (const auto& one : profiles.places()) facts.places.list.push_back({one.name, one.site, one.wish, unsendable_there(one.name, one.site)});
         return facts;
+    }
+    // Onde um termo pode valer: os programas dos destinos, os dos outros termos e os que já receberam um ditado.
+    std::vector<std::wstring> known_programs() const {
+        const auto before = [](const std::wstring& a, const std::wstring& b) { return CompareStringOrdinal(a.c_str(), -1, b.c_str(), -1, TRUE) == CSTR_LESS_THAN; };
+        std::set<std::wstring, decltype(before)> names(before);
+        if (profiles.readable()) for (const auto& one : profiles.places()) if (!one.site) names.insert(one.name);
+        for (const auto& one : grids) names.insert(one.first);
+        if (words.current()) for (const auto& one : words.current()->list()) if (!one.program.empty()) names.insert(one.program);
+        return {names.begin(), names.end()};
     }
     // O mesmo motivo que a janela do ditado dá, com o que já se sabe do lugar.
     std::wstring unsendable_there(const std::wstring& name, bool site) const {
@@ -927,6 +949,7 @@ struct Host {
         else if (act == PanelAct::wipe_all) {
             asking = {};
             if (keeper) keeper->erase_all();
+            wipe_words();
         } else if (act == PanelAct::wipe_again || act == PanelAct::keep_again) { if (keeper) keeper->retry(); }
         else if (act == PanelAct::shorten) { if (const auto days = std::exchange(shorter, std::nullopt)) use_term(*days); }
         else return false;
@@ -1010,6 +1033,8 @@ struct Host {
         const auto was = phrases.current();
         if (phrases.reload() && phrases.current() != was) follow_phrases();
         profiles.reload();
+        words.reload();
+        follow_words();
     }
     // Com os comandos ligados, a lista nova vale para o texto que ainda não chegou.
     void follow_phrases() { if (input.commands().value_or(false) && phrases.current()) input.use_commands(phrases.current()); }
@@ -1026,6 +1051,13 @@ struct Host {
         if (adding < 0 || !phrases.current()) return;
         const auto say = static_cast<Say>(adding);
         const auto text = tidy(typed);
+        // A mesma palavra não pode ser um comando e um termo.
+        if (words.current() && words.current()->find(text)) {
+            misfit = L"Esta palavra está no dicionário.";
+            update_worker();
+            if (panel) panel->tell(misfit);
+            return;
+        }
         auto flaw = Phrases::Flaw::none;
         std::optional<Say> owner;
         const bool added = change_phrases([&](Phrases& list) {
@@ -1063,6 +1095,115 @@ struct Host {
             back = [this, was = *was] { change_phrases([&](Phrases& list) { list = was; return true; }); };
             panel->toast(L"Frases padrão de volta", PanelAct::undo_change);
         } else if (phrases.current()) panel->tell(L"As frases já são as padrão");
+    }
+    // O dicionário novo vale para o texto que ainda não chegou.
+    void follow_words() {
+        if (!editor || words.speller() == spelling) return;
+        spelling = words.speller();
+        input.use_words({spelling, [this](Id serial) { return aim(serial).program; }, [this](const std::vector<std::wstring>& done) {
+            words.used(done);
+            counting = true;
+        }});
+    }
+    std::shared_ptr<const Speller> spelling{};
+    // Falso se o arquivo não se entende mais, ou se não havia o que mudar.
+    bool change_words(const std::function<bool(Words&)>& edit) {
+        const bool changed = words.change(edit);
+        follow_words();
+        if (changed && words.lasting() && panel) panel->saved();
+        if (!words.current() && panel) panel->tell(L"O arquivo do dicionário mudou e não foi entendido. Nada foi alterado nele");
+        return changed;
+    }
+    void wipe_words() {
+        if (words.current() && !words.current()->list().empty()) words.change([](Words& list) { list.clear(); return true; });
+        follow_words();
+    }
+    // Uma mudança pedida na página. Vazio se foi feita, ou por que não foi.
+    std::optional<std::wstring> edit_word(const PanelWindow::WordEdit& wish) {
+        using What = PanelWindow::WordEdit::What;
+        using Flaw = Words::Flaw;
+        if (closing || menu_open || !words.current()) return L"";
+        const auto text = tidy(wish.text, false);
+        const bool spelled = wish.what == What::add || wish.what == What::spell || wish.what == What::hear;
+        const Phrases& commands = phrases.current() ? *phrases.current() : Phrases::standard();
+        if (spelled && commands.reserves(text)) return L"Esta é uma frase de comando de voz. Escolha outra grafia.";
+        auto flaw = Flaw::none;
+        bool gone = false;
+        std::wstring rival;
+        // O que Desfazer devolve.
+        std::vector<Term> out;
+        std::size_t place = 0;
+        const bool changed = change_words([&](Words& list) {
+            if (wish.what == What::add) return (flaw = list.put({}, {.spelling = text}, &rival)) == Flaw::none;
+            if (wish.what == What::clear) {
+                out = list.list();
+                list.clear();
+                return !out.empty();
+            }
+            const auto at = list.find(wish.word);
+            if (!at) { gone = true; return false; }
+            auto next = list.list()[*at];
+            if (wish.what == What::remove) {
+                out = {next};
+                place = *at;
+                list.remove(*at);
+                return true;
+            }
+            const auto was = next;
+            if (wish.what == What::spell) next.spelling = text;
+            if (wish.what == What::hear) next.heard.push_back(text);
+            if (wish.what == What::place) next.program = wish.text;
+            if (wish.what == What::pause) next.paused = !next.paused;
+            if (wish.what == What::unhear) {
+                const auto heard = std::ranges::find(next.heard, wish.text);
+                if (heard == next.heard.end()) return false;
+                place = heard - next.heard.begin();
+                next.heard.erase(heard);
+            }
+            return next != was && (flaw = list.put(at, std::move(next), &rival)) == Flaw::none;
+        });
+        if (changed && !out.empty()) {
+            const bool all = wish.what == What::clear;
+            back = [this, out, place, all] {
+                // O que entrou depois continua lá.
+                bool whole = true;
+                change_words([&](Words& list) {
+                    std::size_t at = all ? 0 : (std::min)(place, list.list().size());
+                    bool any = false;
+                    for (const auto& one : out) if (list.insert(at, one) == Words::Flaw::none) ++at, any = true; else whole = false;
+                    return any;
+                });
+                if (!whole && panel) panel->tell(all ? L"Alguns termos não voltaram, porque outros já usam as mesmas palavras" : L"O termo não voltou, porque outro já usa a mesma palavra");
+            };
+            panel->toast(all ? std::wstring(L"Dicionário limpo") : out.front().spelling + L" saiu do dicionário", PanelAct::undo_change);
+        } else if (changed && wish.what == What::unhear) {
+            back = [this, word = wish.word, heard = wish.text, place] {
+                bool whole = false;
+                change_words([&](Words& list) {
+                    const auto at = list.find(word);
+                    if (!at) return false;
+                    auto next = list.list()[*at];
+                    next.heard.insert(next.heard.begin() + (std::min)(place, next.heard.size()), heard);
+                    return whole = list.put(at, std::move(next)) == Words::Flaw::none;
+                });
+                if (!whole && panel) panel->tell(L"A variante não voltou, porque outro termo já usa a mesma palavra");
+            };
+            panel->toast(L"“" + wish.text + L"” removida", PanelAct::undo_change);
+        }
+        update_worker();
+        if (changed) return {};
+        if (gone && words.current()) return L"Este termo não está mais no dicionário.";
+        switch (flaw) {
+        case Flaw::none: return L"";
+        case Flaw::empty: return wish.what == What::hear ? L"Escreva a variante com letras ou números." : L"Escreva a grafia certa.";
+        case Flaw::longer: return L"Até " + std::to_wstring(term_letters) + L" letras.";
+        case Flaw::marks: return L"Aspas não cabem em um termo.";
+        case Flaw::known: return wish.what == What::hear ? L"“" + text + L"” já é de " + rival + L"." : L"Este termo já está no dicionário.";
+        case Flaw::repeated: return L"“" + text + L"” já é deste termo.";
+        case Flaw::crowded: return L"Limite de " + std::to_wstring(heard_limit) + L" variantes por termo.";
+        case Flaw::full: return L"O dicionário está cheio. Remova um termo para adicionar outro.";
+        default: return spelled ? L"“" + text + L"” já é de " + rival + L"." : L"Uma palavra deste termo já é de " + rival + L".";
+        }
     }
     // Um destino mudou nos painéis. Vazio o tira da lista.
     void change_place(PlaceFacts at, std::optional<Wish> wish) {
@@ -1153,6 +1294,7 @@ struct Host {
             panel->add_phrase = [this](const std::wstring& text) { add_phrase(text); };
             panel->drop_phrase = [this](const std::wstring& text) { remove_phrase(text); };
             panel->change_place = [this](const PlaceFacts& at, std::optional<Wish> wish) { change_place(at, wish); };
+            panel->change_word = [this](const PanelWindow::WordEdit& wish) { return edit_word(wish); };
             panel->set = [this](int id, int value, bool settled) {
                 if (id == PanelWindow::opacity) restyle(&Look::opacity, value, settled);
                 else if (id == PanelWindow::term) choose_term(value);
@@ -1407,22 +1549,26 @@ struct Host {
             panel->untoast();
         } else if (act == PanelAct::save_again) {
             if (!phrases.lasting()) phrases.save();
+            if (!words.lasting()) words.save();
+            follow_words();
             if (profiles.readable() && !profiles.lasting()) unlisted = !profiles.save();
             // O resto é das preferências e da aparência.
             if (unread && unkept) remember(editor->look());
             if (!unread) return false;
-            if (phrases.lasting() && profiles.lasting() && !unkept) panel->saved();
+            if (phrases.lasting() && words.lasting() && profiles.lasting() && !unkept) panel->saved();
         } else return false;
         update_worker();
         return true;
     }
-    // O arquivo de frases ou o de destinos, corrigido ou não.
+    // O arquivo de frases, o do dicionário ou o de destinos, corrigido ou não.
     void read_lists() {
-        const bool voice = panel->page() == PanelPage::voice;
-        if (!(voice ? phrases.reload() : profiles.reload())) return panel->tell(L"O arquivo ainda não foi entendido");
+        const bool voice = panel->page() == PanelPage::voice, places = panel->page() == PanelPage::places;
+        const bool read = voice ? phrases.reload() : places ? profiles.reload() : words.reload();
+        follow_words();
+        if (!read) return panel->tell(L"O arquivo ainda não foi entendido");
         // Os comandos que não ligaram por causa do arquivo ligam agora.
         if (voice && editor->look().voice) listen();
-        if (!voice) unlisted = false;
+        if (places) unlisted = false;
         panel->tell(L"Arquivo lido");
         update_worker();
     }
@@ -1435,7 +1581,7 @@ struct Host {
         if (!panel || !panel->window() || menu_open) return;
         if (act == PanelAct::read_again) switch (panel->page()) {
         case PanelPage::look: return read_look();
-        case PanelPage::voice: case PanelPage::places: return read_lists();
+        case PanelPage::voice: case PanelPage::words: case PanelPage::places: return read_lists();
         default: return read_again();
         }
         if (act == PanelAct::open_folder) {
@@ -2045,6 +2191,7 @@ int serve(Host& host, HINSTANCE module) {
             host.look = LookFile(host.shell.look);
             host.profiles = Profiles(host.shell.profiles);
             host.phrases = PhraseFile(host.shell.phrases);
+            host.words = WordFile(host.shell.words);
             host.editor = std::make_unique<EditorWindow>();
             host.editor->ask = [window](Command command, unsigned generation) { PostMessageW(window, request, static_cast<WPARAM>(command), generation); };
             host.editor->manage = [window](Command command, Id id, unsigned generation) {
@@ -2109,6 +2256,7 @@ int serve(Host& host, HINSTANCE module) {
             if (host.insertion) host.input.use_target(*host.insertion);
             if (host.editor) host.migrate();
             if (host.editor) host.apply_review();
+            if (host.editor) host.follow_words();
             if (host.editor) host.input.use_commands({});
             if (host.editor && host.editor->look().voice) host.muted = host.listen();
             if (host.shell.source) {

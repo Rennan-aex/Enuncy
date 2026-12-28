@@ -452,6 +452,7 @@ bool listed_files() {
     // Mexe em cada página que grava, para todos os arquivos existirem.
     CHECK(panel(voicing) && click(L"Remover a frase nova linha") && panel(visuals) && click(L"Escuro") && panel(general_page) && flip(starting_up));
     CHECK(until([] { return fs::exists(file(Store::phrases)) && fs::exists(file(Store::look)); }));
+    write_bytes(file(Store::dictionary), R"({"version":1,"terms":[{"term":"Kauê"}]})");
     write_bytes(file(Store::profiles), "{\"version\":2,\"programs\":{},\"sites\":{}}\n");
     CHECK(panel(privately) && shown(L"historico. "));
     std::map<Store, std::uint64_t> sizes;

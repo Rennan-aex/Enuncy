@@ -242,9 +242,9 @@ bool crash() {
         reader.join();
         CHECK(kept == (busy_ms == 200) && (kept ? on_disk() == next : read_bytes(file) == before) && folder->names().size() == 1);
     }
-    for (const auto* name : {L"settings.json", L"settings.v2.json", L"editor.json", L"profiles.json", L"commands.json", L"editor.json.12.tmp", L"settings.12.tmp"}) CHECK(recognize(name));
+    for (const auto* name : {L"settings.json", L"settings.v2.json", L"editor.json", L"profiles.json", L"commands.json", L"dictionary.json", L"editor.json.12.tmp", L"settings.12.tmp"}) CHECK(recognize(name));
     for (const auto* name : {L"", L"settings", L"settings.json.bak", L"settings.json..tmp", L"settings.json.x.tmp", L"settings..tmp", L"meusettings.json", L"notas.txt"}) CHECK(!recognize(name));
-    CHECK(local_files().size() == 9 && local_file({}, Store::look).empty());
+    CHECK(local_files().size() == 10 && local_file({}, Store::look).empty());
     for (const auto& one : local_files()) CHECK(*one.purpose && local_file(folder->profile, one.id).filename() == one.name && recognize(one.name) == one.id);
     return true;
 }

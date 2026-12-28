@@ -66,6 +66,8 @@ struct Shell {
     std::filesystem::path profiles{};
     // Frases dos comandos de voz. Só os painéis gravam. Vazio ou ausente usa as do programa.
     std::filesystem::path phrases{};
+    // Os termos do dicionário. Vazio, eles só valem até o programa fechar.
+    std::filesystem::path words{};
     // Pasta de settings.json, para a pessoa abrir quando ele não for entendido. É também onde fica o que ela mandou guardar.
     std::filesystem::path directory{};
     // Relógio e chave do que é cifrado. Só os testes mudam.

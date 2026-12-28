@@ -1,6 +1,7 @@
 #pragma once
 
 #include "voice.hpp"
+#include "words.hpp"
 
 #include <cstdint>
 #include <map>
@@ -151,6 +152,8 @@ public:
     // Comandos de voz em cada fala que chegar daqui em diante. Vazio deixa o texto como veio.
     // Nenhum deles confirma. Os que mudam o que já estava escrito ainda desfazem uma confirmação que espera a fala.
     void use_commands(std::optional<Phrases> phrases) { phrases_ = std::move(phrases); }
+    // O dicionário em cada fala que chegar daqui em diante, antes das regras locais. O revisor não muda uma palavra dele.
+    void use_words(Lexicon words) { words_ = std::move(words); }
     // Quantas falas já tiveram comando. Uma sessão nova continua a contagem, para a janela não confundir as duas.
     Id echoes() const { return echoes_; }
     void echoes(Id value) { echoes_ = value; }
@@ -254,11 +257,16 @@ private:
     std::optional<SimulatedIntent> finish();
     // Aplica os comandos do trecho que acabou de entrar e devolve o trecho como ficou.
     Range obey(Draft& draft, Range part, std::vector<Say>& said);
+    // As palavras do dicionário em um intervalo deste rascunho.
+    std::vector<Spotted> spot(const Draft& draft, Range part) const;
+    // Troca as que chegaram com outra grafia, em um só passo de desfazer.
+    void swap_words(Draft& draft, Range part);
     static void stop(Draft& draft);
     void close(Draft draft, bool confirmed);
 
     bool require_pause_, review_, keep_, rules_ = false;
     std::optional<Phrases> phrases_;
+    Lexicon words_;
     Id echoes_ = 0, edits_ = 0;
     std::optional<Closed> closed_;
     std::optional<Act> act_;
