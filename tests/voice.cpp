@@ -1,5 +1,6 @@
 // Comandos de voz, com texto fictício. A janela fica em uma área de trabalho própria, fora da tela em uso.
-// Sem microfone nem motor real. "count <arquivo>" confere outra lista de falas, sem limite.
+// Sem microfone nem motor real. "count <arquivo>" confere outra lista de falas, sem limite,
+// e "heard <arquivo>" faz o mesmo com as de "literalmente".
 #include "desk.hpp"
 
 #include <algorithm>
@@ -110,6 +111,62 @@ bool phrases(const std::filesystem::path& path, bool strict) {
     std::printf("%zu falas comuns. %zu comandos, %zu reconhecidos, %zu não. %zu falas com perda. %zu indevidas\n", common, wanted, met, wanted - met, missed, wrong);
     CHECK(!wrong);
     CHECK(!strict || (common >= 40 && wanted >= 60 && met >= 51));
+    return true;
+}
+
+// "Literalmente" no meio da frase, com as falas escritas antes da regra. Nada executa, e o uso comum não perde a palavra.
+// "~" é a transcrição de um áudio: basta a palavra ter saído.
+bool literal(const std::filesystem::path& path, bool strict) {
+    std::ifstream file(path, std::ios::binary);
+    CHECK(file);
+    std::size_t common = 0, wanted = 0, met = 0, ran = 0, lost = 0;
+    for (std::string line; std::getline(file, line);) {
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        std::vector<std::string> field;
+        std::istringstream cut(line);
+        for (std::string part; std::getline(cut, part, '\t');) field.push_back(part);
+        CHECK(field.size() == 4 && (field[0] == "quer" || field[0] == "comum") && field[3] == "-");
+        const auto said = plain(field[1]);
+        const bool usual = field[0] == "comum";
+        Talk t;
+        CHECK(t.hear(field[1]));
+        const auto list = names(t.take());
+        const bool fine = field[2] == "~" ? !has(t.text(), L"iteralmente") : t.text() == (field[2] == "=" ? said : plain(field[2]));
+        ++(usual ? common : wanted);
+        ran += list != "-";
+        lost += usual && t.text() != said;
+        met += !usual && fine && list == "-";
+        if (list != "-" || !fine) std::printf("%s: \"%s\"\n  virou \"%s\" com %s\n", field[0].c_str(), field[1].c_str(), narrow(t.text()).c_str(), list.c_str());
+    }
+    std::printf("%zu pedidos, %zu atendidos. %zu falas comuns, %zu mudadas. %zu com comando executado\n", wanted, met, common, lost, ran);
+    CHECK(!ran && !lost);
+    CHECK(!strict || (common >= 30 && wanted >= 30 && met == wanted));
+    if (!strict) return true;
+
+    // Os limites da regra. À esquerda o que foi dito, à direita o que fica.
+    for (const auto& [heard, left] : {std::pair{"Foi um desastre literalmente. Nova linha.", "="}, {"É, literalmente, nova linha.", "="}, {"Ele falou literalmente nova linha!", "="},
+                                      {"Ele falou literalmente nova linha?", "="}, {"Diga literalmente nova linha: é fácil.", "="}, {"Diga literalmente nova linha - é fácil.", "="},
+                                      {"Diga literalmente… nova linha.", "="}, {"Diga literalmente selecionar tudo.", "="}, {"Diga literalmente nova linha,sem espaço.", "="},
+                                      {"Diga, literalmente nova linha.", "Diga, nova linha."}, {"Diga LITERALMENTE Nova Linha.", "Diga Nova Linha."}, {"Diga literalmente nova linha  ", "Diga nova linha  "}}) {
+        Talk t;
+        CHECK(t.hear(heard));
+        const auto kept = widen(*left == '=' ? heard : left);
+        if (t.text() != kept || names(t.take()) != "-") { std::printf("\"%s\" virou \"%s\"\n", heard, narrow(t.text()).c_str()); return false; }
+    }
+    // Um comando de verdade na mesma fala continua valendo, antes e depois.
+    Talk both;
+    CHECK(both.hear("Um. Nova linha. O nome é literalmente novo item. Nova linha. Dois.") && both.text() == L"Um.\nO nome é novo item.\nDois." && names(both.take()) == "line,line");
+    // Desfazer devolve a palavra, e Refazer a tira de novo.
+    Talk back;
+    CHECK(back.hear("O nome é literalmente nova linha.") && back.text() == L"O nome é nova linha." && back.s.undo() && back.text() == L"O nome é literalmente nova linha." && back.s.redo() && back.text() == L"O nome é nova linha.");
+    // Desligados, a palavra fica. Uma frase da pessoa vale como as do programa.
+    Talk off(false);
+    CHECK(off.hear("O nome é literalmente nova linha.") && off.text() == L"O nome é literalmente nova linha.");
+    Phrases own;
+    CHECK(own.add(L"pula linha", Say::line) == Phrases::Flaw::none);
+    Talk other;
+    other.s.use_commands(own);
+    CHECK(other.hear("O nome é literalmente pula linha. Não é literalmente nova linha.") && other.text() == L"O nome é pula linha. Não é literalmente nova linha." && other.take().empty());
     return true;
 }
 
@@ -429,6 +486,7 @@ int wmain(int argc, wchar_t** argv) {
     SetConsoleOutputCP(CP_UTF8);
     const std::wstring_view which = argc > 1 ? argv[1] : L"";
     if ((which == L"phrases" || which == L"count") && argc == 3) return phrases(argv[2], which == L"phrases") ? 0 : 1;
+    if ((which == L"literal" || which == L"heard") && argc == 3) return literal(argv[2], which == L"literal") ? 0 : 1;
     if (which == L"session") return session() ? 0 : 1;
     if (which == L"lone") return lone() ? 0 : 1;
     if (which == L"list") return list() ? 0 : 1;
