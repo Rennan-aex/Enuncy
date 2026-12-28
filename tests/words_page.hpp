@@ -10,8 +10,10 @@ std::vector<Term> terms() {
         Sleep(5);
     }
 }
+// O Windows recusa trocar um arquivo aberto, mesmo que só para leitura. O teste espera pelo tamanho, que se consulta sem abrir, e só então lê.
 bool holds(const std::vector<Term>& wanted) {
-    if (until([&] { return terms() == wanted; })) return true;
+    const auto size = encode_words(*Words::of(wanted))->size();
+    if (until([&] { std::error_code error; return fs::file_size(file(Store::dictionary), error) == size && !error && terms() == wanted; })) return true;
     std::fprintf(stderr, "no dicionário: %s\n", read_bytes(file(Store::dictionary)).c_str());
     return false;
 }
@@ -121,7 +123,7 @@ bool words_page_list() {
         CHECK(put(hunt, L"xilofone") && until([] { return panes::says(L"Nada com “xilofone”"); }) && panes::press(L"Limpar a busca") && shown({L"Ágata", L"Enuncy", L"GitHub", L"Thayná"}) && focused(hunt));
         // O termo aberto continua à vista com uma grafia que a busca não acha. Procurar de novo o fecha.
         CHECK(put(hunt, L"enun") && shown({L"Enuncy"}) && open_term(L"Enuncy") && enter(spelling, L"Marca") && shown({L"Marca"}) && is_open(L"Marca"));
-        CHECK(put(hunt, L"thay") && shown({L"Thayná"}) && !there(spelling) && put(hunt, L"") && open_term(L"Marca") && enter(spelling, L"Enuncy") && until([&] { return read_bytes(path) == first; }));
+        CHECK(put(hunt, L"thay") && shown({L"Thayná"}) && !there(spelling) && put(hunt, L"") && open_term(L"Marca") && enter(spelling, L"Enuncy") && has(Store::dictionary, first));
         // Esc fecha o termo, depois limpa a busca, e só então fecha a janela.
         CHECK(put(hunt, L"enun") && shown({L"Enuncy"}) && open_term(L"Enuncy"));
         key(VK_ESCAPE);
@@ -132,8 +134,10 @@ bool words_page_list() {
         CHECK(open_term(L"Enuncy"));
         CHECK(value(scope) == L"Todos os programas");
         CHECK(put(scope, L"Code"));
-        CHECK( until([] { return terms()[2].program == L"Code"; }) && until([] { return value(scope) == L"Code"; }));
-        CHECK(put(scope, L"Todos os programas") && until([&] { return read_bytes(path) == first; }));
+        auto coded = three;
+        coded[2].program = L"Code";
+        CHECK(holds(coded) && until([] { return value(scope) == L"Code"; }));
+        CHECK(put(scope, L"Todos os programas") && has(Store::dictionary, first));
         // Só olhar não muda um byte.
         CHECK(panel(destinies) && panel(lexicon) && app.close() && read_bytes(path) == first);
     }
@@ -144,8 +148,8 @@ bool words_page_list() {
     Opened app;
     CHECK(up() && panel(lexicon) && until([] { return rows().size() == 100; }) && panes::says(L"Mostrando 100 de 5.000 termos.") && panes::says(L"5.000 de 5.000 termos. Remova algum para adicionar outro.") && !panes::enabled(new_word));
     CHECK(panes::press(L"Mostrar mais") && until([] { return rows().size() == 200; }) && put(hunt, L"nome 4999") && shown({L"Nome 4999"}));
-    CHECK(open_term(L"Nome 4999") && panes::press(L"Remover") && until([] { return terms().size() == term_limit - 1; }) && until([] { return panes::enabled(new_word); }));
-    CHECK(panes::press(undo) && until([&] { return terms() == many; }) && until([] { return !panes::enabled(new_word); }));
+    CHECK(open_term(L"Nome 4999") && panes::press(L"Remover") && holds({many.begin(), many.end() - 1}) && until([] { return panes::enabled(new_word); }));
+    CHECK(panes::press(undo) && holds(many) && until([] { return !panes::enabled(new_word); }));
     return app.close();
 }
 
@@ -173,7 +177,7 @@ bool words_page_file() {
         CHECK(speaks() && terms()[1].uses == 1);
         // Um termo que saiu do arquivo com ele aberto não volta.
         write_bytes(path, R"({"version":1,"terms":[{"term":"Só este"}]})");
-        CHECK(panes::press(L"Voltar a usar") && listed(L"Só este") && unlisted(L"Enuncy") && until([] { return !there(spelling); }) && holds({{L"Só este"}}));
+        CHECK(panes::press(L"Voltar a usar") && listed(L"Só este") && unlisted(L"Enuncy") && until([] { return !there(spelling); }) && terms() == std::vector<Term>{{L"Só este"}});
         // Estragado com a página aberta, ele não é alterado, por nenhum caminho.
         write_bytes(path, "{metade");
         CHECK(open_term(L"Só este") && panes::press(L"Remover") && until([] { return panes::says(locked_note + L"dictionary.json"s) && panes::says(L"Dicionário indisponível"); }) && read_bytes(path) == "{metade");
