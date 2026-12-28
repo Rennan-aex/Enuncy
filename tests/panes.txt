@@ -1945,3 +1945,1056 @@ power-ok-n|C|496.0|658.0|44.0|24.0|
 power-ok-n|C|72.1|771.4|382.7|10.0|
 power-ok-n|C|72.1|798.4|382.7|10.0|
 power-ok-n|C|20.0|905.4|112.5|36.0|
+voz-ok|W|0|0|960|1126|
+voz-ok|T|268.0|62.0|190.6|32.0|Comandos de voz
+voz-ok|T|268.0|132.0|118.8|20.0|Comandos de voz
+voz-ok|T|405.9|134.0|71.2|16.0|Experimental
+voz-ok|T|268.0|154.0|322.9|17.0|A mesma chave do botão com ondas, no topo da janela.
+voz-ok|T|268.0|190.8|461.4|40.0|Faça uma pausa antes e depois do comando. Ele nunca confirma, insere ou envia. Maiúsculas e acentos não fazem diferença.
+voz-ok|T|268.0|258.8|41.8|20.0|Frases
+voz-ok|T|268.0|298.3|70.8|20.0|Nova linha
+voz-ok|T|268.0|320.3|120.1|17.0|Uma quebra de linha
+voz-ok|T|567.0|309.3|63.5|19.0|nova linha
+voz-ok|T|701.5|308.7|33.0|19.0|Frase
+voz-ok|T|268.0|366.2|104.6|20.0|Novo parágrafo
+voz-ok|T|268.0|388.2|127.5|17.0|Duas quebras de linha
+voz-ok|T|567.0|377.1|95.0|19.0|novo parágrafo
+voz-ok|T|733.0|376.5|33.0|19.0|Frase
+voz-ok|T|268.0|434.0|72.5|20.0|Abre aspas
+voz-ok|T|268.0|456.0|214.1|17.0|Aspas encostadas na próxima palavra
+voz-ok|T|567.0|445.0|65.7|19.0|abre aspas
+voz-ok|T|703.7|444.4|33.0|19.0|Frase
+voz-ok|T|268.0|501.9|79.1|20.0|Fecha aspas
+voz-ok|T|268.0|523.9|212.4|17.0|Aspas encostadas na palavra anterior
+voz-ok|T|567.0|512.8|71.4|19.0|fecha aspas
+voz-ok|T|709.4|512.2|33.0|19.0|Frase
+voz-ok|T|268.0|569.7|69.6|20.0|Novo item
+voz-ok|T|268.0|591.7|191.8|17.0|Uma linha que começa com hífen
+voz-ok|T|567.0|580.6|62.4|19.0|novo item
+voz-ok|T|700.4|580.0|33.0|19.0|Frase
+voz-ok|T|268.0|637.6|83.7|20.0|Apagar frase
+voz-ok|T|268.0|659.6|260.6|17.0|Sai a frase antes do cursor. Só sozinho na fala
+voz-ok|T|567.0|648.5|76.2|19.0|apagar frase
+voz-ok|T|714.2|647.9|33.0|19.0|Frase
+voz-ok|T|268.0|705.4|56.9|20.0|Desfazer
+voz-ok|T|268.0|727.4|227.6|17.0|Volta o último passo. Só sozinho na fala
+voz-ok|T|567.0|716.3|51.5|19.0|desfazer
+voz-ok|T|689.5|715.7|33.0|19.0|Frase
+voz-ok|T|268.0|773.2|103.3|20.0|Selecionar tudo
+voz-ok|T|268.0|795.2|247.6|35.8|A próxima fala substitui o texto. Só sozinho na fala
+voz-ok|T|567.0|793.6|94.9|19.0|selecionar tudo
+voz-ok|T|732.9|793.0|33.0|19.0|Frase
+voz-ok|T|282.0|867.8|149.5|19.0|Restaurar frases padrão
+voz-ok|T|268.0|935.9|274.2|20.0|Para escrever a frase em vez de executar
+voz-ok|T|268.0|962.4|180.7|19.0|Diga literalmente logo antes.
+voz-ok|T|268.0|1000.4|51.7|17.0|Você fala
+voz-ok|T|657.1|1000.4|63.7|17.0|Fica escrito
+voz-ok|T|268.0|1034.9|282.5|19.0|O nome do capítulo é literalmente nova linha.
+voz-ok|T|657.1|1034.9|205.1|19.0|O nome do capítulo é nova linha.
+voz-ok|T|268.0|1070.9|178.1|19.0|Foi literalmente um desastre.
+voz-ok|T|657.1|1070.9|178.1|19.0|Foi literalmente um desastre.
+voz-ok|C|884.0|140.4|44.0|24.0|
+voz-ok|C|630.5|302.8|32.0|32.0|
+voz-ok|C|668.5|300.8|74.0|36.0|
+voz-ok|C|662.0|370.6|32.0|32.0|
+voz-ok|C|700.0|368.6|74.0|36.0|
+voz-ok|C|632.7|438.5|32.0|32.0|
+voz-ok|C|670.7|436.5|74.0|36.0|
+voz-ok|C|638.4|506.3|32.0|32.0|
+voz-ok|C|676.4|504.3|74.0|36.0|
+voz-ok|C|629.4|574.1|32.0|32.0|
+voz-ok|C|667.4|572.1|74.0|36.0|
+voz-ok|C|643.2|642.0|32.0|32.0|
+voz-ok|C|681.2|640.0|74.0|36.0|
+voz-ok|C|618.5|709.8|32.0|32.0|
+voz-ok|C|656.5|707.8|74.0|36.0|
+voz-ok|C|661.9|787.1|32.0|32.0|
+voz-ok|C|699.9|785.1|74.0|36.0|
+voz-ok|C|268.0|859.9|177.5|36.0|
+voz-on|W|0|0|960|1126|
+voz-on|T|268.0|62.0|190.6|32.0|Comandos de voz
+voz-on|T|268.0|132.0|118.8|20.0|Comandos de voz
+voz-on|T|405.9|134.0|71.2|16.0|Experimental
+voz-on|T|268.0|154.0|322.9|17.0|A mesma chave do botão com ondas, no topo da janela.
+voz-on|T|268.0|190.8|461.4|40.0|Faça uma pausa antes e depois do comando. Ele nunca confirma, insere ou envia. Maiúsculas e acentos não fazem diferença.
+voz-on|T|268.0|258.8|41.8|20.0|Frases
+voz-on|T|268.0|298.3|70.8|20.0|Nova linha
+voz-on|T|268.0|320.3|120.1|17.0|Uma quebra de linha
+voz-on|T|567.0|309.3|63.5|19.0|nova linha
+voz-on|T|701.5|308.7|33.0|19.0|Frase
+voz-on|T|268.0|366.2|104.6|20.0|Novo parágrafo
+voz-on|T|268.0|388.2|127.5|17.0|Duas quebras de linha
+voz-on|T|567.0|377.1|95.0|19.0|novo parágrafo
+voz-on|T|733.0|376.5|33.0|19.0|Frase
+voz-on|T|268.0|434.0|72.5|20.0|Abre aspas
+voz-on|T|268.0|456.0|214.1|17.0|Aspas encostadas na próxima palavra
+voz-on|T|567.0|445.0|65.7|19.0|abre aspas
+voz-on|T|703.7|444.4|33.0|19.0|Frase
+voz-on|T|268.0|501.9|79.1|20.0|Fecha aspas
+voz-on|T|268.0|523.9|212.4|17.0|Aspas encostadas na palavra anterior
+voz-on|T|567.0|512.8|71.4|19.0|fecha aspas
+voz-on|T|709.4|512.2|33.0|19.0|Frase
+voz-on|T|268.0|569.7|69.6|20.0|Novo item
+voz-on|T|268.0|591.7|191.8|17.0|Uma linha que começa com hífen
+voz-on|T|567.0|580.6|62.4|19.0|novo item
+voz-on|T|700.4|580.0|33.0|19.0|Frase
+voz-on|T|268.0|637.6|83.7|20.0|Apagar frase
+voz-on|T|268.0|659.6|260.6|17.0|Sai a frase antes do cursor. Só sozinho na fala
+voz-on|T|567.0|648.5|76.2|19.0|apagar frase
+voz-on|T|714.2|647.9|33.0|19.0|Frase
+voz-on|T|268.0|705.4|56.9|20.0|Desfazer
+voz-on|T|268.0|727.4|227.6|17.0|Volta o último passo. Só sozinho na fala
+voz-on|T|567.0|716.3|51.5|19.0|desfazer
+voz-on|T|689.5|715.7|33.0|19.0|Frase
+voz-on|T|268.0|773.2|103.3|20.0|Selecionar tudo
+voz-on|T|268.0|795.2|247.6|35.8|A próxima fala substitui o texto. Só sozinho na fala
+voz-on|T|567.0|793.6|94.9|19.0|selecionar tudo
+voz-on|T|732.9|793.0|33.0|19.0|Frase
+voz-on|T|282.0|867.8|149.5|19.0|Restaurar frases padrão
+voz-on|T|268.0|935.9|274.2|20.0|Para escrever a frase em vez de executar
+voz-on|T|268.0|962.4|180.7|19.0|Diga literalmente logo antes.
+voz-on|T|268.0|1000.4|51.7|17.0|Você fala
+voz-on|T|657.1|1000.4|63.7|17.0|Fica escrito
+voz-on|T|268.0|1034.9|282.5|19.0|O nome do capítulo é literalmente nova linha.
+voz-on|T|657.1|1034.9|205.1|19.0|O nome do capítulo é nova linha.
+voz-on|T|268.0|1070.9|178.1|19.0|Foi literalmente um desastre.
+voz-on|T|657.1|1070.9|178.1|19.0|Foi literalmente um desastre.
+voz-on|C|884.0|140.4|44.0|24.0|
+voz-on|C|630.5|302.8|32.0|32.0|
+voz-on|C|668.5|300.8|74.0|36.0|
+voz-on|C|662.0|370.6|32.0|32.0|
+voz-on|C|700.0|368.6|74.0|36.0|
+voz-on|C|632.7|438.5|32.0|32.0|
+voz-on|C|670.7|436.5|74.0|36.0|
+voz-on|C|638.4|506.3|32.0|32.0|
+voz-on|C|676.4|504.3|74.0|36.0|
+voz-on|C|629.4|574.1|32.0|32.0|
+voz-on|C|667.4|572.1|74.0|36.0|
+voz-on|C|643.2|642.0|32.0|32.0|
+voz-on|C|681.2|640.0|74.0|36.0|
+voz-on|C|618.5|709.8|32.0|32.0|
+voz-on|C|656.5|707.8|74.0|36.0|
+voz-on|C|661.9|787.1|32.0|32.0|
+voz-on|C|699.9|785.1|74.0|36.0|
+voz-on|C|268.0|859.9|177.5|36.0|
+voz-varias|W|0|0|960|1159|
+voz-varias|T|268.0|62.0|190.6|32.0|Comandos de voz
+voz-varias|T|268.0|132.0|118.8|20.0|Comandos de voz
+voz-varias|T|405.9|134.0|71.2|16.0|Experimental
+voz-varias|T|268.0|154.0|322.9|17.0|A mesma chave do botão com ondas, no topo da janela.
+voz-varias|T|268.0|190.8|461.4|40.0|Faça uma pausa antes e depois do comando. Ele nunca confirma, insere ou envia. Maiúsculas e acentos não fazem diferença.
+voz-varias|T|268.0|258.8|41.8|20.0|Frases
+voz-varias|T|268.0|314.9|70.8|20.0|Nova linha
+voz-varias|T|268.0|336.9|120.1|17.0|Uma quebra de linha
+voz-varias|T|567.0|304.8|63.5|19.0|nova linha
+voz-varias|T|679.5|304.8|60.3|19.0|pula linha
+voz-varias|T|788.8|304.8|96.7|19.0|quebra de linha
+voz-varias|T|567.0|344.8|83.9|19.0|próxima linha
+voz-varias|T|721.9|344.2|33.0|19.0|Frase
+voz-varias|T|268.0|399.3|104.6|20.0|Novo parágrafo
+voz-varias|T|268.0|421.3|127.5|17.0|Duas quebras de linha
+voz-varias|T|567.0|410.3|95.0|19.0|novo parágrafo
+voz-varias|T|733.0|409.7|33.0|19.0|Frase
+voz-varias|T|268.0|467.2|72.5|20.0|Abre aspas
+voz-varias|T|268.0|489.2|214.1|17.0|Aspas encostadas na próxima palavra
+voz-varias|T|567.0|478.1|65.7|19.0|abre aspas
+voz-varias|T|703.7|477.5|33.0|19.0|Frase
+voz-varias|T|268.0|535.0|79.1|20.0|Fecha aspas
+voz-varias|T|268.0|557.0|212.4|17.0|Aspas encostadas na palavra anterior
+voz-varias|T|567.0|546.0|71.4|19.0|fecha aspas
+voz-varias|T|709.4|545.4|33.0|19.0|Frase
+voz-varias|T|268.0|602.9|69.6|20.0|Novo item
+voz-varias|T|268.0|624.9|191.8|17.0|Uma linha que começa com hífen
+voz-varias|T|567.0|613.8|62.4|19.0|novo item
+voz-varias|T|678.4|613.8|83.7|19.0|mais um item
+voz-varias|T|833.1|613.2|33.0|19.0|Frase
+voz-varias|T|268.0|670.7|83.7|20.0|Apagar frase
+voz-varias|T|268.0|692.7|260.6|17.0|Sai a frase antes do cursor. Só sozinho na fala
+voz-varias|T|567.0|681.6|76.2|19.0|apagar frase
+voz-varias|T|714.2|681.0|33.0|19.0|Frase
+voz-varias|T|268.0|738.6|56.9|20.0|Desfazer
+voz-varias|T|268.0|760.6|227.6|17.0|Volta o último passo. Só sozinho na fala
+voz-varias|T|567.0|749.5|51.5|19.0|desfazer
+voz-varias|T|689.5|748.9|33.0|19.0|Frase
+voz-varias|T|268.0|806.4|103.3|20.0|Selecionar tudo
+voz-varias|T|268.0|828.4|247.6|35.8|A próxima fala substitui o texto. Só sozinho na fala
+voz-varias|T|567.0|826.8|94.9|19.0|selecionar tudo
+voz-varias|T|732.9|826.2|33.0|19.0|Frase
+voz-varias|T|282.0|901.0|149.5|19.0|Restaurar frases padrão
+voz-varias|T|268.0|969.1|274.2|20.0|Para escrever a frase em vez de executar
+voz-varias|T|268.0|995.6|180.7|19.0|Diga literalmente logo antes.
+voz-varias|T|268.0|1033.6|51.7|17.0|Você fala
+voz-varias|T|657.1|1033.6|63.7|17.0|Fica escrito
+voz-varias|T|268.0|1068.1|282.5|19.0|O nome do capítulo é literalmente nova linha.
+voz-varias|T|657.1|1068.1|205.1|19.0|O nome do capítulo é nova linha.
+voz-varias|T|268.0|1104.1|178.1|19.0|Foi literalmente um desastre.
+voz-varias|T|657.1|1104.1|178.1|19.0|Foi literalmente um desastre.
+voz-varias|C|884.0|140.4|44.0|24.0|
+voz-varias|C|630.5|298.3|32.0|32.0|
+voz-varias|C|739.8|298.3|32.0|32.0|
+voz-varias|C|885.5|298.3|32.0|32.0|
+voz-varias|C|650.9|338.3|32.0|32.0|
+voz-varias|C|688.9|336.3|74.0|36.0|
+voz-varias|C|662.0|403.8|32.0|32.0|
+voz-varias|C|700.0|401.8|74.0|36.0|
+voz-varias|C|632.7|471.6|32.0|32.0|
+voz-varias|C|670.7|469.6|74.0|36.0|
+voz-varias|C|638.4|539.5|32.0|32.0|
+voz-varias|C|676.4|537.5|74.0|36.0|
+voz-varias|C|629.4|607.3|32.0|32.0|
+voz-varias|C|762.1|607.3|32.0|32.0|
+voz-varias|C|800.1|605.3|74.0|36.0|
+voz-varias|C|643.2|675.1|32.0|32.0|
+voz-varias|C|681.2|673.1|74.0|36.0|
+voz-varias|C|618.5|743.0|32.0|32.0|
+voz-varias|C|656.5|741.0|74.0|36.0|
+voz-varias|C|661.9|820.2|32.0|32.0|
+voz-varias|C|699.9|818.2|74.0|36.0|
+voz-varias|C|268.0|893.1|177.5|36.0|
+voz-vazia|W|0|0|960|1142|
+voz-vazia|T|268.0|62.0|190.6|32.0|Comandos de voz
+voz-vazia|T|268.0|132.0|118.8|20.0|Comandos de voz
+voz-vazia|T|405.9|134.0|71.2|16.0|Experimental
+voz-vazia|T|268.0|154.0|322.9|17.0|A mesma chave do botão com ondas, no topo da janela.
+voz-vazia|T|268.0|190.8|461.4|40.0|Faça uma pausa antes e depois do comando. Ele nunca confirma, insere ou envia. Maiúsculas e acentos não fazem diferença.
+voz-vazia|T|268.0|258.8|41.8|20.0|Frases
+voz-vazia|T|268.0|306.3|70.8|20.0|Nova linha
+voz-vazia|T|268.0|328.3|120.1|17.0|Uma quebra de linha
+voz-vazia|T|567.0|304.8|63.5|19.0|nova linha
+voz-vazia|T|580.0|336.3|101.2|17.0|A frase está vazia.
+voz-vazia|T|268.0|382.2|104.6|20.0|Novo parágrafo
+voz-vazia|T|268.0|404.2|127.5|17.0|Duas quebras de linha
+voz-vazia|T|567.0|393.1|95.0|19.0|novo parágrafo
+voz-vazia|T|733.0|392.5|33.0|19.0|Frase
+voz-vazia|T|268.0|450.0|72.5|20.0|Abre aspas
+voz-vazia|T|268.0|472.0|214.1|17.0|Aspas encostadas na próxima palavra
+voz-vazia|T|567.0|461.0|65.7|19.0|abre aspas
+voz-vazia|T|703.7|460.4|33.0|19.0|Frase
+voz-vazia|T|268.0|517.9|79.1|20.0|Fecha aspas
+voz-vazia|T|268.0|539.9|212.4|17.0|Aspas encostadas na palavra anterior
+voz-vazia|T|567.0|528.8|71.4|19.0|fecha aspas
+voz-vazia|T|709.4|528.2|33.0|19.0|Frase
+voz-vazia|T|268.0|585.7|69.6|20.0|Novo item
+voz-vazia|T|268.0|607.7|191.8|17.0|Uma linha que começa com hífen
+voz-vazia|T|567.0|596.6|62.4|19.0|novo item
+voz-vazia|T|700.4|596.0|33.0|19.0|Frase
+voz-vazia|T|268.0|653.6|83.7|20.0|Apagar frase
+voz-vazia|T|268.0|675.6|260.6|17.0|Sai a frase antes do cursor. Só sozinho na fala
+voz-vazia|T|567.0|664.5|76.2|19.0|apagar frase
+voz-vazia|T|714.2|663.9|33.0|19.0|Frase
+voz-vazia|T|268.0|721.4|56.9|20.0|Desfazer
+voz-vazia|T|268.0|743.4|227.6|17.0|Volta o último passo. Só sozinho na fala
+voz-vazia|T|567.0|732.3|51.5|19.0|desfazer
+voz-vazia|T|689.5|731.7|33.0|19.0|Frase
+voz-vazia|T|268.0|789.2|103.3|20.0|Selecionar tudo
+voz-vazia|T|268.0|811.2|247.6|35.8|A próxima fala substitui o texto. Só sozinho na fala
+voz-vazia|T|567.0|809.6|94.9|19.0|selecionar tudo
+voz-vazia|T|732.9|809.0|33.0|19.0|Frase
+voz-vazia|T|282.0|883.8|149.5|19.0|Restaurar frases padrão
+voz-vazia|T|268.0|951.9|274.2|20.0|Para escrever a frase em vez de executar
+voz-vazia|T|268.0|978.4|180.7|19.0|Diga literalmente logo antes.
+voz-vazia|T|268.0|1016.4|51.7|17.0|Você fala
+voz-vazia|T|657.1|1016.4|63.7|17.0|Fica escrito
+voz-vazia|T|268.0|1050.9|282.5|19.0|O nome do capítulo é literalmente nova linha.
+voz-vazia|T|657.1|1050.9|205.1|19.0|O nome do capítulo é nova linha.
+voz-vazia|T|268.0|1086.9|178.1|19.0|Foi literalmente um desastre.
+voz-vazia|T|657.1|1086.9|178.1|19.0|Foi literalmente um desastre.
+voz-vazia|T|680.5|304.8|112.9|19.0|Nova frase e Enter
+voz-vazia|C|884.0|140.4|44.0|24.0|
+voz-vazia|C|630.5|298.3|32.0|32.0|
+voz-vazia|C|668.5|298.3|170.0|32.0|
+voz-vazia|C|662.0|386.6|32.0|32.0|
+voz-vazia|C|700.0|384.6|74.0|36.0|
+voz-vazia|C|632.7|454.5|32.0|32.0|
+voz-vazia|C|670.7|452.5|74.0|36.0|
+voz-vazia|C|638.4|522.3|32.0|32.0|
+voz-vazia|C|676.4|520.3|74.0|36.0|
+voz-vazia|C|629.4|590.1|32.0|32.0|
+voz-vazia|C|667.4|588.1|74.0|36.0|
+voz-vazia|C|643.2|658.0|32.0|32.0|
+voz-vazia|C|681.2|656.0|74.0|36.0|
+voz-vazia|C|618.5|725.8|32.0|32.0|
+voz-vazia|C|656.5|723.8|74.0|36.0|
+voz-vazia|C|661.9|803.1|32.0|32.0|
+voz-vazia|C|699.9|801.1|74.0|36.0|
+voz-vazia|C|268.0|875.9|177.5|36.0|
+voz-nada|W|0|0|960|1146|
+voz-nada|T|268.0|62.0|190.6|32.0|Comandos de voz
+voz-nada|T|268.0|132.0|118.8|20.0|Comandos de voz
+voz-nada|T|405.9|134.0|71.2|16.0|Experimental
+voz-nada|T|268.0|154.0|322.9|17.0|A mesma chave do botão com ondas, no topo da janela.
+voz-nada|T|268.0|190.8|461.4|40.0|Faça uma pausa antes e depois do comando. Ele nunca confirma, insere ou envia. Maiúsculas e acentos não fazem diferença.
+voz-nada|T|268.0|258.8|41.8|20.0|Frases
+voz-nada|T|268.0|308.3|70.8|20.0|Nova linha
+voz-nada|T|268.0|330.3|120.1|17.0|Uma quebra de linha
+voz-nada|T|589.0|306.2|33.0|19.0|Frase
+voz-nada|T|580.0|340.3|195.9|17.0|Sem frase. Este comando não age.
+voz-nada|T|268.0|386.2|104.6|20.0|Novo parágrafo
+voz-nada|T|268.0|408.2|127.5|17.0|Duas quebras de linha
+voz-nada|T|567.0|397.1|95.0|19.0|novo parágrafo
+voz-nada|T|733.0|396.5|33.0|19.0|Frase
+voz-nada|T|268.0|454.0|72.5|20.0|Abre aspas
+voz-nada|T|268.0|476.0|214.1|17.0|Aspas encostadas na próxima palavra
+voz-nada|T|567.0|465.0|65.7|19.0|abre aspas
+voz-nada|T|703.7|464.4|33.0|19.0|Frase
+voz-nada|T|268.0|521.9|79.1|20.0|Fecha aspas
+voz-nada|T|268.0|543.9|212.4|17.0|Aspas encostadas na palavra anterior
+voz-nada|T|567.0|532.8|71.4|19.0|fecha aspas
+voz-nada|T|709.4|532.2|33.0|19.0|Frase
+voz-nada|T|268.0|589.7|69.6|20.0|Novo item
+voz-nada|T|268.0|611.7|191.8|17.0|Uma linha que começa com hífen
+voz-nada|T|567.0|600.6|62.4|19.0|novo item
+voz-nada|T|700.4|600.0|33.0|19.0|Frase
+voz-nada|T|268.0|657.6|83.7|20.0|Apagar frase
+voz-nada|T|268.0|679.6|260.6|17.0|Sai a frase antes do cursor. Só sozinho na fala
+voz-nada|T|567.0|668.5|76.2|19.0|apagar frase
+voz-nada|T|714.2|667.9|33.0|19.0|Frase
+voz-nada|T|268.0|725.4|56.9|20.0|Desfazer
+voz-nada|T|268.0|747.4|227.6|17.0|Volta o último passo. Só sozinho na fala
+voz-nada|T|567.0|736.3|51.5|19.0|desfazer
+voz-nada|T|689.5|735.7|33.0|19.0|Frase
+voz-nada|T|268.0|793.2|103.3|20.0|Selecionar tudo
+voz-nada|T|268.0|815.2|247.6|35.8|A próxima fala substitui o texto. Só sozinho na fala
+voz-nada|T|567.0|813.6|94.9|19.0|selecionar tudo
+voz-nada|T|732.9|813.0|33.0|19.0|Frase
+voz-nada|T|282.0|887.8|149.5|19.0|Restaurar frases padrão
+voz-nada|T|268.0|955.9|274.2|20.0|Para escrever a frase em vez de executar
+voz-nada|T|268.0|982.4|180.7|19.0|Diga literalmente logo antes.
+voz-nada|T|268.0|1020.4|51.7|17.0|Você fala
+voz-nada|T|657.1|1020.4|63.7|17.0|Fica escrito
+voz-nada|T|268.0|1054.9|282.5|19.0|O nome do capítulo é literalmente nova linha.
+voz-nada|T|657.1|1054.9|205.1|19.0|O nome do capítulo é nova linha.
+voz-nada|T|268.0|1090.9|178.1|19.0|Foi literalmente um desastre.
+voz-nada|T|657.1|1090.9|178.1|19.0|Foi literalmente um desastre.
+voz-nada|C|884.0|140.4|44.0|24.0|
+voz-nada|C|556.0|298.3|74.0|36.0|
+voz-nada|C|662.0|390.6|32.0|32.0|
+voz-nada|C|700.0|388.6|74.0|36.0|
+voz-nada|C|632.7|458.5|32.0|32.0|
+voz-nada|C|670.7|456.5|74.0|36.0|
+voz-nada|C|638.4|526.3|32.0|32.0|
+voz-nada|C|676.4|524.3|74.0|36.0|
+voz-nada|C|629.4|594.1|32.0|32.0|
+voz-nada|C|667.4|592.1|74.0|36.0|
+voz-nada|C|643.2|662.0|32.0|32.0|
+voz-nada|C|681.2|660.0|74.0|36.0|
+voz-nada|C|618.5|729.8|32.0|32.0|
+voz-nada|C|656.5|727.8|74.0|36.0|
+voz-nada|C|661.9|807.1|32.0|32.0|
+voz-nada|C|699.9|805.1|74.0|36.0|
+voz-nada|C|268.0|879.9|177.5|36.0|
+voz-rep|W|0|0|960|1142|
+voz-rep|T|268.0|62.0|190.6|32.0|Comandos de voz
+voz-rep|T|268.0|132.0|118.8|20.0|Comandos de voz
+voz-rep|T|405.9|134.0|71.2|16.0|Experimental
+voz-rep|T|268.0|154.0|322.9|17.0|A mesma chave do botão com ondas, no topo da janela.
+voz-rep|T|268.0|190.8|461.4|40.0|Faça uma pausa antes e depois do comando. Ele nunca confirma, insere ou envia. Maiúsculas e acentos não fazem diferença.
+voz-rep|T|268.0|258.8|41.8|20.0|Frases
+voz-rep|T|268.0|298.3|70.8|20.0|Nova linha
+voz-rep|T|268.0|320.3|120.1|17.0|Uma quebra de linha
+voz-rep|T|567.0|309.3|63.5|19.0|nova linha
+voz-rep|T|701.5|308.7|33.0|19.0|Frase
+voz-rep|T|268.0|374.2|104.6|20.0|Novo parágrafo
+voz-rep|T|268.0|396.2|127.5|17.0|Duas quebras de linha
+voz-rep|T|567.0|372.7|95.0|19.0|novo parágrafo
+voz-rep|T|580.0|404.2|178.2|17.0|“nova linha” já é de Nova linha.
+voz-rep|T|268.0|450.0|72.5|20.0|Abre aspas
+voz-rep|T|268.0|472.0|214.1|17.0|Aspas encostadas na próxima palavra
+voz-rep|T|567.0|461.0|65.7|19.0|abre aspas
+voz-rep|T|703.7|460.4|33.0|19.0|Frase
+voz-rep|T|268.0|517.9|79.1|20.0|Fecha aspas
+voz-rep|T|268.0|539.9|212.4|17.0|Aspas encostadas na palavra anterior
+voz-rep|T|567.0|528.8|71.4|19.0|fecha aspas
+voz-rep|T|709.4|528.2|33.0|19.0|Frase
+voz-rep|T|268.0|585.7|69.6|20.0|Novo item
+voz-rep|T|268.0|607.7|191.8|17.0|Uma linha que começa com hífen
+voz-rep|T|567.0|596.6|62.4|19.0|novo item
+voz-rep|T|700.4|596.0|33.0|19.0|Frase
+voz-rep|T|268.0|653.6|83.7|20.0|Apagar frase
+voz-rep|T|268.0|675.6|260.6|17.0|Sai a frase antes do cursor. Só sozinho na fala
+voz-rep|T|567.0|664.5|76.2|19.0|apagar frase
+voz-rep|T|714.2|663.9|33.0|19.0|Frase
+voz-rep|T|268.0|721.4|56.9|20.0|Desfazer
+voz-rep|T|268.0|743.4|227.6|17.0|Volta o último passo. Só sozinho na fala
+voz-rep|T|567.0|732.3|51.5|19.0|desfazer
+voz-rep|T|689.5|731.7|33.0|19.0|Frase
+voz-rep|T|268.0|789.2|103.3|20.0|Selecionar tudo
+voz-rep|T|268.0|811.2|247.6|35.8|A próxima fala substitui o texto. Só sozinho na fala
+voz-rep|T|567.0|809.6|94.9|19.0|selecionar tudo
+voz-rep|T|732.9|809.0|33.0|19.0|Frase
+voz-rep|T|282.0|883.8|149.5|19.0|Restaurar frases padrão
+voz-rep|T|268.0|951.9|274.2|20.0|Para escrever a frase em vez de executar
+voz-rep|T|268.0|978.4|180.7|19.0|Diga literalmente logo antes.
+voz-rep|T|268.0|1016.4|51.7|17.0|Você fala
+voz-rep|T|657.1|1016.4|63.7|17.0|Fica escrito
+voz-rep|T|268.0|1050.9|282.5|19.0|O nome do capítulo é literalmente nova linha.
+voz-rep|T|657.1|1050.9|205.1|19.0|O nome do capítulo é nova linha.
+voz-rep|T|268.0|1086.9|178.1|19.0|Foi literalmente um desastre.
+voz-rep|T|657.1|1086.9|178.1|19.0|Foi literalmente um desastre.
+voz-rep|T|712.0|372.7|112.9|19.0|Nova frase e Enter
+voz-rep|C|884.0|140.4|44.0|24.0|
+voz-rep|C|630.5|302.8|32.0|32.0|
+voz-rep|C|668.5|300.8|74.0|36.0|
+voz-rep|C|662.0|366.2|32.0|32.0|
+voz-rep|C|700.0|366.2|170.0|32.0|
+voz-rep|C|632.7|454.5|32.0|32.0|
+voz-rep|C|670.7|452.5|74.0|36.0|
+voz-rep|C|638.4|522.3|32.0|32.0|
+voz-rep|C|676.4|520.3|74.0|36.0|
+voz-rep|C|629.4|590.1|32.0|32.0|
+voz-rep|C|667.4|588.1|74.0|36.0|
+voz-rep|C|643.2|658.0|32.0|32.0|
+voz-rep|C|681.2|656.0|74.0|36.0|
+voz-rep|C|618.5|725.8|32.0|32.0|
+voz-rep|C|656.5|723.8|74.0|36.0|
+voz-rep|C|661.9|803.1|32.0|32.0|
+voz-rep|C|699.9|801.1|74.0|36.0|
+voz-rep|C|268.0|875.9|177.5|36.0|
+voz-pont|W|0|0|960|1161|
+voz-pont|T|268.0|62.0|190.6|32.0|Comandos de voz
+voz-pont|T|268.0|132.0|118.8|20.0|Comandos de voz
+voz-pont|T|405.9|134.0|71.2|16.0|Experimental
+voz-pont|T|268.0|154.0|322.9|17.0|A mesma chave do botão com ondas, no topo da janela.
+voz-pont|T|268.0|190.8|461.4|40.0|Faça uma pausa antes e depois do comando. Ele nunca confirma, insere ou envia. Maiúsculas e acentos não fazem diferença.
+voz-pont|T|268.0|258.8|41.8|20.0|Frases
+voz-pont|T|268.0|298.3|70.8|20.0|Nova linha
+voz-pont|T|268.0|320.3|120.1|17.0|Uma quebra de linha
+voz-pont|T|567.0|309.3|63.5|19.0|nova linha
+voz-pont|T|701.5|308.7|33.0|19.0|Frase
+voz-pont|T|268.0|383.6|104.6|20.0|Novo parágrafo
+voz-pont|T|268.0|405.6|127.5|17.0|Duas quebras de linha
+voz-pont|T|567.0|372.7|95.0|19.0|novo parágrafo
+voz-pont|T|580.0|404.2|330.6|35.8|Só letras, números e espaços. A pontuação vem do motor de fala.
+voz-pont|T|268.0|468.9|72.5|20.0|Abre aspas
+voz-pont|T|268.0|490.9|214.1|17.0|Aspas encostadas na próxima palavra
+voz-pont|T|567.0|479.8|65.7|19.0|abre aspas
+voz-pont|T|703.7|479.2|33.0|19.0|Frase
+voz-pont|T|268.0|536.7|79.1|20.0|Fecha aspas
+voz-pont|T|268.0|558.7|212.4|17.0|Aspas encostadas na palavra anterior
+voz-pont|T|567.0|547.6|71.4|19.0|fecha aspas
+voz-pont|T|709.4|547.0|33.0|19.0|Frase
+voz-pont|T|268.0|604.6|69.6|20.0|Novo item
+voz-pont|T|268.0|626.6|191.8|17.0|Uma linha que começa com hífen
+voz-pont|T|567.0|615.5|62.4|19.0|novo item
+voz-pont|T|700.4|614.9|33.0|19.0|Frase
+voz-pont|T|268.0|672.4|83.7|20.0|Apagar frase
+voz-pont|T|268.0|694.4|260.6|17.0|Sai a frase antes do cursor. Só sozinho na fala
+voz-pont|T|567.0|683.3|76.2|19.0|apagar frase
+voz-pont|T|714.2|682.7|33.0|19.0|Frase
+voz-pont|T|268.0|740.2|56.9|20.0|Desfazer
+voz-pont|T|268.0|762.2|227.6|17.0|Volta o último passo. Só sozinho na fala
+voz-pont|T|567.0|751.2|51.5|19.0|desfazer
+voz-pont|T|689.5|750.6|33.0|19.0|Frase
+voz-pont|T|268.0|808.1|103.3|20.0|Selecionar tudo
+voz-pont|T|268.0|830.1|247.6|35.8|A próxima fala substitui o texto. Só sozinho na fala
+voz-pont|T|567.0|828.4|94.9|19.0|selecionar tudo
+voz-pont|T|732.9|827.8|33.0|19.0|Frase
+voz-pont|T|282.0|902.7|149.5|19.0|Restaurar frases padrão
+voz-pont|T|268.0|970.8|274.2|20.0|Para escrever a frase em vez de executar
+voz-pont|T|268.0|997.3|180.7|19.0|Diga literalmente logo antes.
+voz-pont|T|268.0|1035.3|51.7|17.0|Você fala
+voz-pont|T|657.1|1035.3|63.7|17.0|Fica escrito
+voz-pont|T|268.0|1069.8|282.5|19.0|O nome do capítulo é literalmente nova linha.
+voz-pont|T|657.1|1069.8|205.1|19.0|O nome do capítulo é nova linha.
+voz-pont|T|268.0|1105.8|178.1|19.0|Foi literalmente um desastre.
+voz-pont|T|657.1|1105.8|178.1|19.0|Foi literalmente um desastre.
+voz-pont|T|712.0|372.7|112.9|19.0|Nova frase e Enter
+voz-pont|C|884.0|140.4|44.0|24.0|
+voz-pont|C|630.5|302.8|32.0|32.0|
+voz-pont|C|668.5|300.8|74.0|36.0|
+voz-pont|C|662.0|366.2|32.0|32.0|
+voz-pont|C|700.0|366.2|170.0|32.0|
+voz-pont|C|632.7|473.3|32.0|32.0|
+voz-pont|C|670.7|471.3|74.0|36.0|
+voz-pont|C|638.4|541.1|32.0|32.0|
+voz-pont|C|676.4|539.1|74.0|36.0|
+voz-pont|C|629.4|609.0|32.0|32.0|
+voz-pont|C|667.4|607.0|74.0|36.0|
+voz-pont|C|643.2|676.8|32.0|32.0|
+voz-pont|C|681.2|674.8|74.0|36.0|
+voz-pont|C|618.5|744.7|32.0|32.0|
+voz-pont|C|656.5|742.7|74.0|36.0|
+voz-pont|C|661.9|821.9|32.0|32.0|
+voz-pont|C|699.9|819.9|74.0|36.0|
+voz-pont|C|268.0|894.8|177.5|36.0|
+voz-live|W|0|0|960|1212|
+voz-live|T|268.0|62.0|190.6|32.0|Comandos de voz
+voz-live|T|314.0|146.0|159.6|20.0|Há um ditado em curso
+voz-live|T|314.0|168.5|323.6|19.0|O que você mudar aqui vale a partir da próxima fala.
+voz-live|T|268.0|218.5|118.8|20.0|Comandos de voz
+voz-live|T|405.9|220.5|71.2|16.0|Experimental
+voz-live|T|268.0|240.5|322.9|17.0|A mesma chave do botão com ondas, no topo da janela.
+voz-live|T|268.0|277.3|461.4|40.0|Faça uma pausa antes e depois do comando. Ele nunca confirma, insere ou envia. Maiúsculas e acentos não fazem diferença.
+voz-live|T|268.0|345.3|41.8|20.0|Frases
+voz-live|T|268.0|384.8|70.8|20.0|Nova linha
+voz-live|T|268.0|406.8|120.1|17.0|Uma quebra de linha
+voz-live|T|567.0|395.8|63.5|19.0|nova linha
+voz-live|T|701.5|395.2|33.0|19.0|Frase
+voz-live|T|268.0|452.7|104.6|20.0|Novo parágrafo
+voz-live|T|268.0|474.7|127.5|17.0|Duas quebras de linha
+voz-live|T|567.0|463.6|95.0|19.0|novo parágrafo
+voz-live|T|733.0|463.0|33.0|19.0|Frase
+voz-live|T|268.0|520.5|72.5|20.0|Abre aspas
+voz-live|T|268.0|542.5|214.1|17.0|Aspas encostadas na próxima palavra
+voz-live|T|567.0|531.5|65.7|19.0|abre aspas
+voz-live|T|703.7|530.9|33.0|19.0|Frase
+voz-live|T|268.0|588.4|79.1|20.0|Fecha aspas
+voz-live|T|268.0|610.4|212.4|17.0|Aspas encostadas na palavra anterior
+voz-live|T|567.0|599.3|71.4|19.0|fecha aspas
+voz-live|T|709.4|598.7|33.0|19.0|Frase
+voz-live|T|268.0|656.2|69.6|20.0|Novo item
+voz-live|T|268.0|678.2|191.8|17.0|Uma linha que começa com hífen
+voz-live|T|567.0|667.1|62.4|19.0|novo item
+voz-live|T|700.4|666.5|33.0|19.0|Frase
+voz-live|T|268.0|724.1|83.7|20.0|Apagar frase
+voz-live|T|268.0|746.1|260.6|17.0|Sai a frase antes do cursor. Só sozinho na fala
+voz-live|T|567.0|735.0|76.2|19.0|apagar frase
+voz-live|T|714.2|734.4|33.0|19.0|Frase
+voz-live|T|268.0|791.9|56.9|20.0|Desfazer
+voz-live|T|268.0|813.9|227.6|17.0|Volta o último passo. Só sozinho na fala
+voz-live|T|567.0|802.8|51.5|19.0|desfazer
+voz-live|T|689.5|802.2|33.0|19.0|Frase
+voz-live|T|268.0|859.8|103.3|20.0|Selecionar tudo
+voz-live|T|268.0|881.8|247.6|35.8|A próxima fala substitui o texto. Só sozinho na fala
+voz-live|T|567.0|880.1|94.9|19.0|selecionar tudo
+voz-live|T|732.9|879.5|33.0|19.0|Frase
+voz-live|T|282.0|954.3|149.5|19.0|Restaurar frases padrão
+voz-live|T|268.0|1022.4|274.2|20.0|Para escrever a frase em vez de executar
+voz-live|T|268.0|1048.9|180.7|19.0|Diga literalmente logo antes.
+voz-live|T|268.0|1086.9|51.7|17.0|Você fala
+voz-live|T|657.1|1086.9|63.7|17.0|Fica escrito
+voz-live|T|268.0|1121.4|282.5|19.0|O nome do capítulo é literalmente nova linha.
+voz-live|T|657.1|1121.4|205.1|19.0|O nome do capítulo é nova linha.
+voz-live|T|268.0|1157.4|178.1|19.0|Foi literalmente um desastre.
+voz-live|T|657.1|1157.4|178.1|19.0|Foi literalmente um desastre.
+voz-live|C|884.0|226.9|44.0|24.0|
+voz-live|C|630.5|389.3|32.0|32.0|
+voz-live|C|668.5|387.3|74.0|36.0|
+voz-live|C|662.0|457.1|32.0|32.0|
+voz-live|C|700.0|455.1|74.0|36.0|
+voz-live|C|632.7|525.0|32.0|32.0|
+voz-live|C|670.7|523.0|74.0|36.0|
+voz-live|C|638.4|592.8|32.0|32.0|
+voz-live|C|676.4|590.8|74.0|36.0|
+voz-live|C|629.4|660.6|32.0|32.0|
+voz-live|C|667.4|658.6|74.0|36.0|
+voz-live|C|643.2|728.5|32.0|32.0|
+voz-live|C|681.2|726.5|74.0|36.0|
+voz-live|C|618.5|796.3|32.0|32.0|
+voz-live|C|656.5|794.3|74.0|36.0|
+voz-live|C|661.9|873.6|32.0|32.0|
+voz-live|C|699.9|871.6|74.0|36.0|
+voz-live|C|268.0|946.4|177.5|36.0|
+voz-lock|W|0|0|960|1232|
+voz-lock|T|268.0|62.0|190.6|32.0|Comandos de voz
+voz-lock|T|314.0|145.0|273.1|20.0|O Enuncy não entendeu commands.json
+voz-lock|T|314.0|167.5|344.7|40.0|Nada foi alterado nele. Esta página mostra os padrões e fica bloqueada até o arquivo ser corrigido.
+voz-lock|T|703.9|166.2|81.0|19.0|Abrir a pasta
+voz-lock|T|825.0|166.2|75.0|19.0|Ler de novo
+voz-lock|T|268.0|238.5|118.8|20.0|Comandos de voz
+voz-lock|T|405.9|240.5|71.2|16.0|Experimental
+voz-lock|T|268.0|260.5|322.9|17.0|A mesma chave do botão com ondas, no topo da janela.
+voz-lock|T|268.0|297.3|461.4|40.0|Faça uma pausa antes e depois do comando. Ele nunca confirma, insere ou envia. Maiúsculas e acentos não fazem diferença.
+voz-lock|T|268.0|365.3|41.8|20.0|Frases
+voz-lock|T|268.0|404.8|70.8|20.0|Nova linha
+voz-lock|T|268.0|426.8|120.1|17.0|Uma quebra de linha
+voz-lock|T|567.0|415.8|63.5|19.0|nova linha
+voz-lock|T|701.5|415.2|33.0|19.0|Frase
+voz-lock|T|268.0|472.7|104.6|20.0|Novo parágrafo
+voz-lock|T|268.0|494.7|127.5|17.0|Duas quebras de linha
+voz-lock|T|567.0|483.6|95.0|19.0|novo parágrafo
+voz-lock|T|733.0|483.0|33.0|19.0|Frase
+voz-lock|T|268.0|540.5|72.5|20.0|Abre aspas
+voz-lock|T|268.0|562.5|214.1|17.0|Aspas encostadas na próxima palavra
+voz-lock|T|567.0|551.5|65.7|19.0|abre aspas
+voz-lock|T|703.7|550.9|33.0|19.0|Frase
+voz-lock|T|268.0|608.4|79.1|20.0|Fecha aspas
+voz-lock|T|268.0|630.4|212.4|17.0|Aspas encostadas na palavra anterior
+voz-lock|T|567.0|619.3|71.4|19.0|fecha aspas
+voz-lock|T|709.4|618.7|33.0|19.0|Frase
+voz-lock|T|268.0|676.2|69.6|20.0|Novo item
+voz-lock|T|268.0|698.2|191.8|17.0|Uma linha que começa com hífen
+voz-lock|T|567.0|687.1|62.4|19.0|novo item
+voz-lock|T|700.4|686.5|33.0|19.0|Frase
+voz-lock|T|268.0|744.1|83.7|20.0|Apagar frase
+voz-lock|T|268.0|766.1|260.6|17.0|Sai a frase antes do cursor. Só sozinho na fala
+voz-lock|T|567.0|755.0|76.2|19.0|apagar frase
+voz-lock|T|714.2|754.4|33.0|19.0|Frase
+voz-lock|T|268.0|811.9|56.9|20.0|Desfazer
+voz-lock|T|268.0|833.9|227.6|17.0|Volta o último passo. Só sozinho na fala
+voz-lock|T|567.0|822.8|51.5|19.0|desfazer
+voz-lock|T|689.5|822.2|33.0|19.0|Frase
+voz-lock|T|268.0|879.8|103.3|20.0|Selecionar tudo
+voz-lock|T|268.0|901.8|247.6|35.8|A próxima fala substitui o texto. Só sozinho na fala
+voz-lock|T|567.0|900.1|94.9|19.0|selecionar tudo
+voz-lock|T|732.9|899.5|33.0|19.0|Frase
+voz-lock|T|282.0|974.3|149.5|19.0|Restaurar frases padrão
+voz-lock|T|268.0|1042.4|274.2|20.0|Para escrever a frase em vez de executar
+voz-lock|T|268.0|1068.9|180.7|19.0|Diga literalmente logo antes.
+voz-lock|T|268.0|1106.9|51.7|17.0|Você fala
+voz-lock|T|657.1|1106.9|63.7|17.0|Fica escrito
+voz-lock|T|268.0|1141.4|282.5|19.0|O nome do capítulo é literalmente nova linha.
+voz-lock|T|657.1|1141.4|205.1|19.0|O nome do capítulo é nova linha.
+voz-lock|T|268.0|1177.4|178.1|19.0|Foi literalmente um desastre.
+voz-lock|T|657.1|1177.4|178.1|19.0|Foi literalmente um desastre.
+voz-lock|C|689.9|158.2|109.0|36.0|
+voz-lock|C|811.0|158.2|103.0|36.0|
+voz-lock|C|884.0|246.9|44.0|24.0|
+voz-lock|C|630.5|409.3|32.0|32.0|
+voz-lock|C|668.5|407.3|74.0|36.0|
+voz-lock|C|662.0|477.1|32.0|32.0|
+voz-lock|C|700.0|475.1|74.0|36.0|
+voz-lock|C|632.7|545.0|32.0|32.0|
+voz-lock|C|670.7|543.0|74.0|36.0|
+voz-lock|C|638.4|612.8|32.0|32.0|
+voz-lock|C|676.4|610.8|74.0|36.0|
+voz-lock|C|629.4|680.6|32.0|32.0|
+voz-lock|C|667.4|678.6|74.0|36.0|
+voz-lock|C|643.2|748.5|32.0|32.0|
+voz-lock|C|681.2|746.5|74.0|36.0|
+voz-lock|C|618.5|816.3|32.0|32.0|
+voz-lock|C|656.5|814.3|74.0|36.0|
+voz-lock|C|661.9|893.6|32.0|32.0|
+voz-lock|C|699.9|891.6|74.0|36.0|
+voz-lock|C|268.0|966.4|177.5|36.0|
+voz-fail|W|0|0|960|1211|
+voz-fail|T|268.0|62.0|190.6|32.0|Comandos de voz
+voz-fail|T|314.0|145.0|150.3|20.0|Não deu para guardar
+voz-fail|T|314.0|167.5|402.7|19.0|O disco recusou a gravação. A mudança vale até o Enuncy fechar.
+voz-fail|T|804.9|155.7|95.1|19.0|Tentar de novo
+voz-fail|T|268.0|217.5|118.8|20.0|Comandos de voz
+voz-fail|T|405.9|219.5|71.2|16.0|Experimental
+voz-fail|T|268.0|239.5|322.9|17.0|A mesma chave do botão com ondas, no topo da janela.
+voz-fail|T|268.0|276.3|461.4|40.0|Faça uma pausa antes e depois do comando. Ele nunca confirma, insere ou envia. Maiúsculas e acentos não fazem diferença.
+voz-fail|T|268.0|344.3|41.8|20.0|Frases
+voz-fail|T|268.0|383.8|70.8|20.0|Nova linha
+voz-fail|T|268.0|405.8|120.1|17.0|Uma quebra de linha
+voz-fail|T|567.0|394.8|63.5|19.0|nova linha
+voz-fail|T|701.5|394.2|33.0|19.0|Frase
+voz-fail|T|268.0|451.7|104.6|20.0|Novo parágrafo
+voz-fail|T|268.0|473.7|127.5|17.0|Duas quebras de linha
+voz-fail|T|567.0|462.6|95.0|19.0|novo parágrafo
+voz-fail|T|733.0|462.0|33.0|19.0|Frase
+voz-fail|T|268.0|519.5|72.5|20.0|Abre aspas
+voz-fail|T|268.0|541.5|214.1|17.0|Aspas encostadas na próxima palavra
+voz-fail|T|567.0|530.5|65.7|19.0|abre aspas
+voz-fail|T|703.7|529.9|33.0|19.0|Frase
+voz-fail|T|268.0|587.4|79.1|20.0|Fecha aspas
+voz-fail|T|268.0|609.4|212.4|17.0|Aspas encostadas na palavra anterior
+voz-fail|T|567.0|598.3|71.4|19.0|fecha aspas
+voz-fail|T|709.4|597.7|33.0|19.0|Frase
+voz-fail|T|268.0|655.2|69.6|20.0|Novo item
+voz-fail|T|268.0|677.2|191.8|17.0|Uma linha que começa com hífen
+voz-fail|T|567.0|666.1|62.4|19.0|novo item
+voz-fail|T|700.4|665.5|33.0|19.0|Frase
+voz-fail|T|268.0|723.1|83.7|20.0|Apagar frase
+voz-fail|T|268.0|745.1|260.6|17.0|Sai a frase antes do cursor. Só sozinho na fala
+voz-fail|T|567.0|734.0|76.2|19.0|apagar frase
+voz-fail|T|714.2|733.4|33.0|19.0|Frase
+voz-fail|T|268.0|790.9|56.9|20.0|Desfazer
+voz-fail|T|268.0|812.9|227.6|17.0|Volta o último passo. Só sozinho na fala
+voz-fail|T|567.0|801.8|51.5|19.0|desfazer
+voz-fail|T|689.5|801.2|33.0|19.0|Frase
+voz-fail|T|268.0|858.8|103.3|20.0|Selecionar tudo
+voz-fail|T|268.0|880.8|247.6|35.8|A próxima fala substitui o texto. Só sozinho na fala
+voz-fail|T|567.0|879.1|94.9|19.0|selecionar tudo
+voz-fail|T|732.9|878.5|33.0|19.0|Frase
+voz-fail|T|282.0|953.3|149.5|19.0|Restaurar frases padrão
+voz-fail|T|268.0|1021.4|274.2|20.0|Para escrever a frase em vez de executar
+voz-fail|T|268.0|1047.9|180.7|19.0|Diga literalmente logo antes.
+voz-fail|T|268.0|1085.9|51.7|17.0|Você fala
+voz-fail|T|657.1|1085.9|63.7|17.0|Fica escrito
+voz-fail|T|268.0|1120.4|282.5|19.0|O nome do capítulo é literalmente nova linha.
+voz-fail|T|657.1|1120.4|205.1|19.0|O nome do capítulo é nova linha.
+voz-fail|T|268.0|1156.4|178.1|19.0|Foi literalmente um desastre.
+voz-fail|T|657.1|1156.4|178.1|19.0|Foi literalmente um desastre.
+voz-fail|C|790.9|147.8|123.1|36.0|
+voz-fail|C|884.0|225.9|44.0|24.0|
+voz-fail|C|630.5|388.3|32.0|32.0|
+voz-fail|C|668.5|386.3|74.0|36.0|
+voz-fail|C|662.0|456.1|32.0|32.0|
+voz-fail|C|700.0|454.1|74.0|36.0|
+voz-fail|C|632.7|524.0|32.0|32.0|
+voz-fail|C|670.7|522.0|74.0|36.0|
+voz-fail|C|638.4|591.8|32.0|32.0|
+voz-fail|C|676.4|589.8|74.0|36.0|
+voz-fail|C|629.4|659.6|32.0|32.0|
+voz-fail|C|667.4|657.6|74.0|36.0|
+voz-fail|C|643.2|727.5|32.0|32.0|
+voz-fail|C|681.2|725.5|74.0|36.0|
+voz-fail|C|618.5|795.3|32.0|32.0|
+voz-fail|C|656.5|793.3|74.0|36.0|
+voz-fail|C|661.9|872.6|32.0|32.0|
+voz-fail|C|699.9|870.6|74.0|36.0|
+voz-fail|C|268.0|945.4|177.5|36.0|
+voz-ok-n|W|0|0|560|1197|
+voz-ok-n|T|32.0|66.5|110.8|19.0|Comandos de voz
+voz-ok-n|T|20.0|132.0|118.8|20.0|Comandos de voz
+voz-ok-n|T|157.9|134.0|71.2|16.0|Experimental
+voz-ok-n|T|20.0|154.0|322.9|17.0|A mesma chave do botão com ondas, no topo da janela.
+voz-ok-n|T|20.0|190.8|461.4|40.0|Faça uma pausa antes e depois do comando. Ele nunca confirma, insere ou envia. Maiúsculas e acentos não fazem diferença.
+voz-ok-n|T|20.0|258.8|41.8|20.0|Frases
+voz-ok-n|T|20.0|298.3|70.8|20.0|Nova linha
+voz-ok-n|T|20.0|320.3|120.1|17.0|Uma quebra de linha
+voz-ok-n|T|263.0|309.3|63.5|19.0|nova linha
+voz-ok-n|T|397.5|308.7|33.0|19.0|Frase
+voz-ok-n|T|20.0|366.2|104.6|20.0|Novo parágrafo
+voz-ok-n|T|20.0|388.2|127.5|17.0|Duas quebras de linha
+voz-ok-n|T|263.0|377.1|95.0|19.0|novo parágrafo
+voz-ok-n|T|429.0|376.5|33.0|19.0|Frase
+voz-ok-n|T|20.0|434.0|72.5|20.0|Abre aspas
+voz-ok-n|T|20.0|456.0|169.1|35.8|Aspas encostadas na próxima palavra
+voz-ok-n|T|263.0|454.4|65.7|19.0|abre aspas
+voz-ok-n|T|399.7|453.8|33.0|19.0|Frase
+voz-ok-n|T|20.0|520.7|79.1|20.0|Fecha aspas
+voz-ok-n|T|20.0|542.7|163.8|35.8|Aspas encostadas na palavra anterior
+voz-ok-n|T|263.0|541.1|71.4|19.0|fecha aspas
+voz-ok-n|T|405.4|540.5|33.0|19.0|Frase
+voz-ok-n|T|20.0|607.4|69.6|20.0|Novo item
+voz-ok-n|T|20.0|629.4|191.8|17.0|Uma linha que começa com hífen
+voz-ok-n|T|263.0|618.3|62.4|19.0|novo item
+voz-ok-n|T|396.4|617.7|33.0|19.0|Frase
+voz-ok-n|T|20.0|675.2|83.7|20.0|Apagar frase
+voz-ok-n|T|20.0|697.2|171.0|35.8|Sai a frase antes do cursor. Só sozinho na fala
+voz-ok-n|T|263.0|695.6|76.2|19.0|apagar frase
+voz-ok-n|T|410.2|695.0|33.0|19.0|Frase
+voz-ok-n|T|20.0|761.9|56.9|20.0|Desfazer
+voz-ok-n|T|20.0|783.9|203.6|35.8|Volta o último passo. Só sozinho na fala
+voz-ok-n|T|263.0|782.3|51.5|19.0|desfazer
+voz-ok-n|T|385.5|781.7|33.0|19.0|Frase
+voz-ok-n|T|20.0|848.6|103.3|20.0|Selecionar tudo
+voz-ok-n|T|20.0|870.6|199.6|35.8|A próxima fala substitui o texto. Só sozinho na fala
+voz-ok-n|T|263.0|869.0|94.9|19.0|selecionar tudo
+voz-ok-n|T|428.9|868.4|33.0|19.0|Frase
+voz-ok-n|T|34.0|943.2|149.5|19.0|Restaurar frases padrão
+voz-ok-n|T|20.0|1011.3|274.2|20.0|Para escrever a frase em vez de executar
+voz-ok-n|T|20.0|1037.8|180.7|19.0|Diga literalmente logo antes.
+voz-ok-n|T|20.0|1075.8|51.7|17.0|Você fala
+voz-ok-n|T|326.5|1075.8|63.7|17.0|Fica escrito
+voz-ok-n|T|20.0|1110.3|282.5|19.0|O nome do capítulo é literalmente nova linha.
+voz-ok-n|T|326.5|1110.3|205.1|19.0|O nome do capítulo é nova linha.
+voz-ok-n|T|20.0|1146.3|178.1|19.0|Foi literalmente um desastre.
+voz-ok-n|T|326.5|1146.3|178.1|19.0|Foi literalmente um desastre.
+voz-ok-n|C|496.0|140.4|44.0|24.0|
+voz-ok-n|C|326.5|302.8|32.0|32.0|
+voz-ok-n|C|364.5|300.8|74.0|36.0|
+voz-ok-n|C|358.0|370.6|32.0|32.0|
+voz-ok-n|C|396.0|368.6|74.0|36.0|
+voz-ok-n|C|328.7|447.9|32.0|32.0|
+voz-ok-n|C|366.7|445.9|74.0|36.0|
+voz-ok-n|C|334.4|534.6|32.0|32.0|
+voz-ok-n|C|372.4|532.6|74.0|36.0|
+voz-ok-n|C|325.4|611.8|32.0|32.0|
+voz-ok-n|C|363.4|609.8|74.0|36.0|
+voz-ok-n|C|339.2|689.1|32.0|32.0|
+voz-ok-n|C|377.2|687.1|74.0|36.0|
+voz-ok-n|C|314.5|775.8|32.0|32.0|
+voz-ok-n|C|352.5|773.8|74.0|36.0|
+voz-ok-n|C|357.9|862.5|32.0|32.0|
+voz-ok-n|C|395.9|860.5|74.0|36.0|
+voz-ok-n|C|20.0|935.3|177.5|36.0|
+voz-varias-n|W|0|0|560|1302|
+voz-varias-n|T|32.0|66.5|110.8|19.0|Comandos de voz
+voz-varias-n|T|20.0|132.0|118.8|20.0|Comandos de voz
+voz-varias-n|T|157.9|134.0|71.2|16.0|Experimental
+voz-varias-n|T|20.0|154.0|322.9|17.0|A mesma chave do botão com ondas, no topo da janela.
+voz-varias-n|T|20.0|190.8|461.4|40.0|Faça uma pausa antes e depois do comando. Ele nunca confirma, insere ou envia. Maiúsculas e acentos não fazem diferença.
+voz-varias-n|T|20.0|258.8|41.8|20.0|Frases
+voz-varias-n|T|20.0|333.9|70.8|20.0|Nova linha
+voz-varias-n|T|20.0|355.9|120.1|17.0|Uma quebra de linha
+voz-varias-n|T|263.0|304.8|63.5|19.0|nova linha
+voz-varias-n|T|375.5|304.8|60.3|19.0|pula linha
+voz-varias-n|T|263.0|342.8|96.7|19.0|quebra de linha
+voz-varias-n|T|408.7|342.8|83.9|19.0|próxima linha
+voz-varias-n|T|285.0|382.2|33.0|19.0|Frase
+voz-varias-n|T|20.0|437.3|104.6|20.0|Novo parágrafo
+voz-varias-n|T|20.0|459.3|127.5|17.0|Duas quebras de linha
+voz-varias-n|T|263.0|448.3|95.0|19.0|novo parágrafo
+voz-varias-n|T|429.0|447.7|33.0|19.0|Frase
+voz-varias-n|T|20.0|505.2|72.5|20.0|Abre aspas
+voz-varias-n|T|20.0|527.2|169.1|35.8|Aspas encostadas na próxima palavra
+voz-varias-n|T|263.0|525.5|65.7|19.0|abre aspas
+voz-varias-n|T|399.7|524.9|33.0|19.0|Frase
+voz-varias-n|T|20.0|591.9|79.1|20.0|Fecha aspas
+voz-varias-n|T|20.0|613.9|163.8|35.8|Aspas encostadas na palavra anterior
+voz-varias-n|T|263.0|612.2|71.4|19.0|fecha aspas
+voz-varias-n|T|405.4|611.6|33.0|19.0|Frase
+voz-varias-n|T|20.0|695.1|69.6|20.0|Novo item
+voz-varias-n|T|20.0|717.1|191.8|17.0|Uma linha que começa com hífen
+voz-varias-n|T|263.0|685.1|62.4|19.0|novo item
+voz-varias-n|T|374.4|685.1|83.7|19.0|mais um item
+voz-varias-n|T|285.0|724.5|33.0|19.0|Frase
+voz-varias-n|T|20.0|779.6|83.7|20.0|Apagar frase
+voz-varias-n|T|20.0|801.6|171.0|35.8|Sai a frase antes do cursor. Só sozinho na fala
+voz-varias-n|T|263.0|799.9|76.2|19.0|apagar frase
+voz-varias-n|T|410.2|799.3|33.0|19.0|Frase
+voz-varias-n|T|20.0|866.2|56.9|20.0|Desfazer
+voz-varias-n|T|20.0|888.2|203.6|35.8|Volta o último passo. Só sozinho na fala
+voz-varias-n|T|263.0|886.6|51.5|19.0|desfazer
+voz-varias-n|T|385.5|886.0|33.0|19.0|Frase
+voz-varias-n|T|20.0|952.9|103.3|20.0|Selecionar tudo
+voz-varias-n|T|20.0|974.9|199.6|35.8|A próxima fala substitui o texto. Só sozinho na fala
+voz-varias-n|T|263.0|973.3|94.9|19.0|selecionar tudo
+voz-varias-n|T|428.9|972.7|33.0|19.0|Frase
+voz-varias-n|T|34.0|1047.5|149.5|19.0|Restaurar frases padrão
+voz-varias-n|T|20.0|1115.6|274.2|20.0|Para escrever a frase em vez de executar
+voz-varias-n|T|20.0|1142.1|180.7|19.0|Diga literalmente logo antes.
+voz-varias-n|T|20.0|1180.1|51.7|17.0|Você fala
+voz-varias-n|T|326.5|1180.1|63.7|17.0|Fica escrito
+voz-varias-n|T|20.0|1214.6|282.5|19.0|O nome do capítulo é literalmente nova linha.
+voz-varias-n|T|326.5|1214.6|205.1|19.0|O nome do capítulo é nova linha.
+voz-varias-n|T|20.0|1250.6|178.1|19.0|Foi literalmente um desastre.
+voz-varias-n|T|326.5|1250.6|178.1|19.0|Foi literalmente um desastre.
+voz-varias-n|C|496.0|140.4|44.0|24.0|
+voz-varias-n|C|326.5|298.3|32.0|32.0|
+voz-varias-n|C|435.8|298.3|32.0|32.0|
+voz-varias-n|C|359.7|336.3|32.0|32.0|
+voz-varias-n|C|492.6|336.3|32.0|32.0|
+voz-varias-n|C|252.0|374.3|74.0|36.0|
+voz-varias-n|C|358.0|441.8|32.0|32.0|
+voz-varias-n|C|396.0|439.8|74.0|36.0|
+voz-varias-n|C|328.7|519.0|32.0|32.0|
+voz-varias-n|C|366.7|517.0|74.0|36.0|
+voz-varias-n|C|334.4|605.7|32.0|32.0|
+voz-varias-n|C|372.4|603.7|74.0|36.0|
+voz-varias-n|C|325.4|678.6|32.0|32.0|
+voz-varias-n|C|458.1|678.6|32.0|32.0|
+voz-varias-n|C|252.0|716.6|74.0|36.0|
+voz-varias-n|C|339.2|793.4|32.0|32.0|
+voz-varias-n|C|377.2|791.4|74.0|36.0|
+voz-varias-n|C|314.5|880.1|32.0|32.0|
+voz-varias-n|C|352.5|878.1|74.0|36.0|
+voz-varias-n|C|357.9|966.8|32.0|32.0|
+voz-varias-n|C|395.9|964.8|74.0|36.0|
+voz-varias-n|C|20.0|1039.6|177.5|36.0|
+dest-ok|W|0|0|960|728|
+dest-ok|T|268.0|62.0|92.0|32.0|Destinos
+dest-ok|T|268.0|133.0|458.7|40.0|O que o botão de confirmar faz em cada lugar. Quem não está na lista usa Inserir.
+dest-ok|T|268.0|198.0|41.6|20.0|Codex
+dest-ok|T|268.0|220.0|266.3|17.0|Programa. Insere, confere e aperta Ctrl + Enter
+dest-ok|T|307.0|254.8|22.6|19.0|Ctrl
+dest-ok|T|363.6|254.8|18.1|19.0|Alt
+dest-ok|T|415.7|254.8|29.3|19.0|Shift
+dest-ok|T|465.0|255.3|45.4|19.0|+ Enter
+dest-ok|T|761.6|230.9|90.4|19.0|Inserir e enviar
+dest-ok|T|268.0|309.8|84.6|20.0|Claude Code
+dest-ok|T|268.0|331.8|56.0|17.0|Programa
+dest-ok|T|814.0|320.8|38.0|19.0|Inserir
+dest-ok|T|268.0|377.7|113.8|20.0|keep.google.com
+dest-ok|T|268.0|399.7|21.3|17.0|Site
+dest-ok|T|811.5|388.6|40.5|19.0|Copiar
+dest-ok|T|268.0|445.5|71.2|20.0|OpenCode
+dest-ok|T|268.0|467.5|56.0|17.0|Programa
+dest-ok|T|292.0|492.4|367.3|17.0|Este programa não deixa conferir o texto. O envio fica desligado
+dest-ok|T|811.5|468.9|40.5|19.0|Copiar
+dest-ok|T|268.0|538.2|126.3|20.0|web.whatsapp.com
+dest-ok|T|268.0|560.2|195.4|17.0|Site. Insere, confere e aperta Enter
+dest-ok|T|282.0|595.0|22.6|19.0|Ctrl
+dest-ok|T|338.6|595.0|18.1|19.0|Alt
+dest-ok|T|390.7|595.0|29.3|19.0|Shift
+dest-ok|T|440.0|595.6|45.4|19.0|+ Enter
+dest-ok|T|761.6|571.1|90.4|19.0|Inserir e enviar
+dest-ok|T|268.0|649.1|484.5|40.0|Escolher o envio aqui não pula nenhuma conferência. A ação ainda aparece no botão antes de você confirmar.
+dest-ok|C|268.0|246.8|75.6|36.0|
+dest-ok|C|349.6|246.8|46.1|36.0|
+dest-ok|C|401.7|246.8|57.3|36.0|
+dest-ok|C|749.6|222.4|134.4|36.0|
+dest-ok|C|892.0|223.4|36.0|34.0|
+dest-ok|C|802.0|312.3|82.0|36.0|
+dest-ok|C|892.0|313.3|36.0|34.0|
+dest-ok|C|799.5|380.1|84.5|36.0|
+dest-ok|C|892.0|381.1|36.0|34.0|
+dest-ok|C|799.5|460.4|84.5|36.0|
+dest-ok|C|892.0|461.4|36.0|34.0|
+dest-ok|C|268.0|587.1|50.6|36.0|
+dest-ok|C|324.6|587.1|46.1|36.0|
+dest-ok|C|376.7|587.1|57.3|36.0|
+dest-ok|C|749.6|562.6|134.4|36.0|
+dest-ok|C|892.0|563.6|36.0|34.0|
+dest-zero|W|0|0|960|680|
+dest-zero|T|268.0|62.0|92.0|32.0|Destinos
+dest-zero|T|268.0|133.0|458.7|40.0|O que o botão de confirmar faz em cada lugar. Quem não está na lista usa Inserir.
+dest-zero|T|536.3|260.5|123.5|22.0|Tudo usa Inserir
+dest-zero|T|366.8|290.0|462.5|40.0|Para mudar um programa ou site, clique em Destino na janela do ditado. A escolha aparece aqui.
+dest-env|W|0|0|960|680|
+dest-env|T|268.0|62.0|92.0|32.0|Destinos
+dest-env|T|268.0|133.0|458.7|40.0|O que o botão de confirmar faz em cada lugar. Quem não está na lista usa Inserir.
+dest-env|T|268.0|198.0|41.6|20.0|Codex
+dest-env|T|268.0|220.0|308.2|17.0|Programa. Insere, confere e aperta Ctrl + Shift + Enter
+dest-env|T|307.0|254.8|22.6|19.0|Ctrl
+dest-env|T|363.6|254.8|18.1|19.0|Alt
+dest-env|T|440.7|254.8|29.3|19.0|Shift
+dest-env|T|490.0|255.3|45.4|19.0|+ Enter
+dest-env|T|761.6|230.9|90.4|19.0|Inserir e enviar
+dest-env|T|268.0|309.8|126.3|20.0|web.whatsapp.com
+dest-env|T|268.0|331.8|195.4|17.0|Site. Insere, confere e aperta Enter
+dest-env|T|282.0|366.6|22.6|19.0|Ctrl
+dest-env|T|338.6|366.6|18.1|19.0|Alt
+dest-env|T|390.7|366.6|29.3|19.0|Shift
+dest-env|T|440.0|367.2|45.4|19.0|+ Enter
+dest-env|T|761.6|342.8|90.4|19.0|Inserir e enviar
+dest-env|T|268.0|420.7|484.5|40.0|Escolher o envio aqui não pula nenhuma conferência. A ação ainda aparece no botão antes de você confirmar.
+dest-env|C|268.0|246.8|75.6|36.0|
+dest-env|C|349.6|246.8|46.1|36.0|
+dest-env|C|401.7|246.8|82.3|36.0|
+dest-env|C|749.6|222.4|134.4|36.0|
+dest-env|C|892.0|223.4|36.0|34.0|
+dest-env|C|268.0|358.7|50.6|36.0|
+dest-env|C|324.6|358.7|46.1|36.0|
+dest-env|C|376.7|358.7|57.3|36.0|
+dest-env|C|749.6|334.3|134.4|36.0|
+dest-env|C|892.0|335.3|36.0|34.0|
+dest-live|W|0|0|960|815|
+dest-live|T|268.0|62.0|92.0|32.0|Destinos
+dest-live|T|314.0|146.0|159.6|20.0|Há um ditado em curso
+dest-live|T|314.0|168.5|367.1|19.0|O que você mudar aqui já vale para a próxima confirmação.
+dest-live|T|268.0|219.5|458.7|40.0|O que o botão de confirmar faz em cada lugar. Quem não está na lista usa Inserir.
+dest-live|T|268.0|284.5|41.6|20.0|Codex
+dest-live|T|268.0|306.5|266.3|17.0|Programa. Insere, confere e aperta Ctrl + Enter
+dest-live|T|307.0|341.2|22.6|19.0|Ctrl
+dest-live|T|363.6|341.2|18.1|19.0|Alt
+dest-live|T|415.7|341.2|29.3|19.0|Shift
+dest-live|T|465.0|341.8|45.4|19.0|+ Enter
+dest-live|T|761.6|317.4|90.4|19.0|Inserir e enviar
+dest-live|T|268.0|396.3|84.6|20.0|Claude Code
+dest-live|T|268.0|418.3|56.0|17.0|Programa
+dest-live|T|814.0|407.3|38.0|19.0|Inserir
+dest-live|T|268.0|464.2|113.8|20.0|keep.google.com
+dest-live|T|268.0|486.2|21.3|17.0|Site
+dest-live|T|811.5|475.1|40.5|19.0|Copiar
+dest-live|T|268.0|532.0|71.2|20.0|OpenCode
+dest-live|T|268.0|554.0|56.0|17.0|Programa
+dest-live|T|292.0|578.9|367.3|17.0|Este programa não deixa conferir o texto. O envio fica desligado
+dest-live|T|811.5|555.4|40.5|19.0|Copiar
+dest-live|T|268.0|624.7|126.3|20.0|web.whatsapp.com
+dest-live|T|268.0|646.7|195.4|17.0|Site. Insere, confere e aperta Enter
+dest-live|T|282.0|681.5|22.6|19.0|Ctrl
+dest-live|T|338.6|681.5|18.1|19.0|Alt
+dest-live|T|390.7|681.5|29.3|19.0|Shift
+dest-live|T|440.0|682.1|45.4|19.0|+ Enter
+dest-live|T|761.6|657.6|90.4|19.0|Inserir e enviar
+dest-live|T|268.0|735.6|484.5|40.0|Escolher o envio aqui não pula nenhuma conferência. A ação ainda aparece no botão antes de você confirmar.
+dest-live|C|268.0|333.3|75.6|36.0|
+dest-live|C|349.6|333.3|46.1|36.0|
+dest-live|C|401.7|333.3|57.3|36.0|
+dest-live|C|749.6|308.9|134.4|36.0|
+dest-live|C|892.0|309.9|36.0|34.0|
+dest-live|C|802.0|398.8|82.0|36.0|
+dest-live|C|892.0|399.8|36.0|34.0|
+dest-live|C|799.5|466.6|84.5|36.0|
+dest-live|C|892.0|467.6|36.0|34.0|
+dest-live|C|799.5|546.9|84.5|36.0|
+dest-live|C|892.0|547.9|36.0|34.0|
+dest-live|C|268.0|673.6|50.6|36.0|
+dest-live|C|324.6|673.6|46.1|36.0|
+dest-live|C|376.7|673.6|57.3|36.0|
+dest-live|C|749.6|649.1|134.4|36.0|
+dest-live|C|892.0|650.1|36.0|34.0|
+dest-lock|W|0|0|960|680|
+dest-lock|T|268.0|62.0|92.0|32.0|Destinos
+dest-lock|T|314.0|145.0|249.4|20.0|O Enuncy não entendeu profiles.json
+dest-lock|T|314.0|167.5|344.7|40.0|Nada foi alterado nele. Esta página mostra os padrões e fica bloqueada até o arquivo ser corrigido.
+dest-lock|T|703.9|166.2|81.0|19.0|Abrir a pasta
+dest-lock|T|825.0|166.2|75.0|19.0|Ler de novo
+dest-lock|T|268.0|239.5|458.7|40.0|O que o botão de confirmar faz em cada lugar. Quem não está na lista usa Inserir.
+dest-lock|T|536.3|367.0|123.5|22.0|Tudo usa Inserir
+dest-lock|T|366.8|396.5|462.5|40.0|Para mudar um programa ou site, clique em Destino na janela do ditado. A escolha aparece aqui.
+dest-lock|C|689.9|158.2|109.0|36.0|
+dest-lock|C|811.0|158.2|103.0|36.0|
+dest-fail|W|0|0|960|814|
+dest-fail|T|268.0|62.0|92.0|32.0|Destinos
+dest-fail|T|314.0|145.0|150.3|20.0|Não deu para guardar
+dest-fail|T|314.0|167.5|402.7|19.0|O disco recusou a gravação. A mudança vale até o Enuncy fechar.
+dest-fail|T|804.9|155.7|95.1|19.0|Tentar de novo
+dest-fail|T|268.0|218.5|458.7|40.0|O que o botão de confirmar faz em cada lugar. Quem não está na lista usa Inserir.
+dest-fail|T|268.0|283.5|41.6|20.0|Codex
+dest-fail|T|268.0|305.5|266.3|17.0|Programa. Insere, confere e aperta Ctrl + Enter
+dest-fail|T|307.0|340.2|22.6|19.0|Ctrl
+dest-fail|T|363.6|340.2|18.1|19.0|Alt
+dest-fail|T|415.7|340.2|29.3|19.0|Shift
+dest-fail|T|465.0|340.8|45.4|19.0|+ Enter
+dest-fail|T|761.6|316.4|90.4|19.0|Inserir e enviar
+dest-fail|T|268.0|395.3|84.6|20.0|Claude Code
+dest-fail|T|268.0|417.3|56.0|17.0|Programa
+dest-fail|T|814.0|406.3|38.0|19.0|Inserir
+dest-fail|T|268.0|463.2|113.8|20.0|keep.google.com
+dest-fail|T|268.0|485.2|21.3|17.0|Site
+dest-fail|T|811.5|474.1|40.5|19.0|Copiar
+dest-fail|T|268.0|531.0|71.2|20.0|OpenCode
+dest-fail|T|268.0|553.0|56.0|17.0|Programa
+dest-fail|T|292.0|577.9|367.3|17.0|Este programa não deixa conferir o texto. O envio fica desligado
+dest-fail|T|811.5|554.4|40.5|19.0|Copiar
+dest-fail|T|268.0|623.7|126.3|20.0|web.whatsapp.com
+dest-fail|T|268.0|645.7|195.4|17.0|Site. Insere, confere e aperta Enter
+dest-fail|T|282.0|680.5|22.6|19.0|Ctrl
+dest-fail|T|338.6|680.5|18.1|19.0|Alt
+dest-fail|T|390.7|680.5|29.3|19.0|Shift
+dest-fail|T|440.0|681.1|45.4|19.0|+ Enter
+dest-fail|T|761.6|656.6|90.4|19.0|Inserir e enviar
+dest-fail|T|268.0|734.6|484.5|40.0|Escolher o envio aqui não pula nenhuma conferência. A ação ainda aparece no botão antes de você confirmar.
+dest-fail|C|790.9|147.8|123.1|36.0|
+dest-fail|C|268.0|332.3|75.6|36.0|
+dest-fail|C|349.6|332.3|46.1|36.0|
+dest-fail|C|401.7|332.3|57.3|36.0|
+dest-fail|C|749.6|307.9|134.4|36.0|
+dest-fail|C|892.0|308.9|36.0|34.0|
+dest-fail|C|802.0|397.8|82.0|36.0|
+dest-fail|C|892.0|398.8|36.0|34.0|
+dest-fail|C|799.5|465.6|84.5|36.0|
+dest-fail|C|892.0|466.6|36.0|34.0|
+dest-fail|C|799.5|545.9|84.5|36.0|
+dest-fail|C|892.0|546.9|36.0|34.0|
+dest-fail|C|268.0|672.6|50.6|36.0|
+dest-fail|C|324.6|672.6|46.1|36.0|
+dest-fail|C|376.7|672.6|57.3|36.0|
+dest-fail|C|749.6|648.1|134.4|36.0|
+dest-fail|C|892.0|649.1|36.0|34.0|
+dest-ok-n|W|0|0|560|944|
+dest-ok-n|T|32.0|66.5|53.3|19.0|Destinos
+dest-ok-n|T|20.0|133.0|458.7|40.0|O que o botão de confirmar faz em cada lugar. Quem não está na lista usa Inserir.
+dest-ok-n|T|20.0|198.0|41.6|20.0|Codex
+dest-ok-n|T|20.0|220.0|266.3|17.0|Programa. Insere, confere e aperta Ctrl + Enter
+dest-ok-n|T|59.0|254.8|22.6|19.0|Ctrl
+dest-ok-n|T|115.6|254.8|18.1|19.0|Alt
+dest-ok-n|T|167.7|254.8|29.3|19.0|Shift
+dest-ok-n|T|217.0|255.3|45.4|19.0|+ Enter
+dest-ok-n|T|32.0|299.3|90.4|19.0|Inserir e enviar
+dest-ok-n|T|20.0|353.8|84.6|20.0|Claude Code
+dest-ok-n|T|20.0|375.8|56.0|17.0|Programa
+dest-ok-n|T|32.0|411.2|38.0|19.0|Inserir
+dest-ok-n|T|20.0|465.7|113.8|20.0|keep.google.com
+dest-ok-n|T|20.0|487.7|21.3|17.0|Site
+dest-ok-n|T|32.0|523.0|40.5|19.0|Copiar
+dest-ok-n|T|20.0|577.5|71.2|20.0|OpenCode
+dest-ok-n|T|20.0|599.5|56.0|17.0|Programa
+dest-ok-n|T|44.0|624.4|367.3|17.0|Este programa não deixa conferir o texto. O envio fica desligado
+dest-ok-n|T|32.0|659.7|40.5|19.0|Copiar
+dest-ok-n|T|20.0|714.2|126.3|20.0|web.whatsapp.com
+dest-ok-n|T|20.0|736.2|195.4|17.0|Site. Insere, confere e aperta Enter
+dest-ok-n|T|34.0|771.0|22.6|19.0|Ctrl
+dest-ok-n|T|90.6|771.0|18.1|19.0|Alt
+dest-ok-n|T|142.7|771.0|29.3|19.0|Shift
+dest-ok-n|T|192.0|771.6|45.4|19.0|+ Enter
+dest-ok-n|T|32.0|815.6|90.4|19.0|Inserir e enviar
+dest-ok-n|T|20.0|869.1|484.5|40.0|Escolher o envio aqui não pula nenhuma conferência. A ação ainda aparece no botão antes de você confirmar.
+dest-ok-n|C|20.0|246.8|75.6|36.0|
+dest-ok-n|C|101.6|246.8|46.1|36.0|
+dest-ok-n|C|153.7|246.8|57.3|36.0|
+dest-ok-n|C|20.0|290.8|134.4|36.0|
+dest-ok-n|C|162.4|291.8|36.0|34.0|
+dest-ok-n|C|20.0|402.7|82.0|36.0|
+dest-ok-n|C|110.0|403.7|36.0|34.0|
+dest-ok-n|C|20.0|514.5|84.5|36.0|
+dest-ok-n|C|112.5|515.5|36.0|34.0|
+dest-ok-n|C|20.0|651.2|84.5|36.0|
+dest-ok-n|C|112.5|652.2|36.0|34.0|
+dest-ok-n|C|20.0|763.1|50.6|36.0|
+dest-ok-n|C|76.6|763.1|46.1|36.0|
+dest-ok-n|C|128.7|763.1|57.3|36.0|
+dest-ok-n|C|20.0|807.1|134.4|36.0|
+dest-ok-n|C|162.4|808.1|36.0|34.0|
+dest-zero-n|W|0|0|560|680|
+dest-zero-n|T|32.0|66.5|53.3|19.0|Destinos
+dest-zero-n|T|20.0|133.0|458.7|40.0|O que o botão de confirmar faz em cada lugar. Quem não está na lista usa Inserir.
+dest-zero-n|T|218.3|260.5|123.5|22.0|Tudo usa Inserir
+dest-zero-n|T|48.8|290.0|462.5|40.0|Para mudar um programa ou site, clique em Destino na janela do ditado. A escolha aparece aqui.

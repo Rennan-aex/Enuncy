@@ -63,7 +63,7 @@ struct Shell {
     std::filesystem::path look{};
     // Ação escolhida para cada programa. Vazio guarda só em memória.
     std::filesystem::path profiles{};
-    // Frases dos comandos de voz. Só é lido. Vazio ou ausente usa as do programa.
+    // Frases dos comandos de voz. Só os painéis gravam. Vazio ou ausente usa as do programa.
     std::filesystem::path phrases{};
     // Pasta de settings.json, para a pessoa abrir quando ele não for entendido.
     std::filesystem::path directory{};

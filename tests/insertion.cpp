@@ -334,12 +334,22 @@ UINT WINAPI press(UINT count, LPINPUT keys, int) {
         PostMessageW(facing, erase, 0, 0);
         return count;
     }
-    // O envio: Enter sozinho, ou com Ctrl ou Alt em volta. Uma tecla que ficou para trás pode ser solta sozinha.
+    // O envio: Enter sozinho, ou com Ctrl, Alt e Shift em volta, nessa ordem. Uma tecla que ficou para trás pode ser solta sozinha.
     const auto is = [&](UINT i, int code, bool up) { return keys[i].type == INPUT_KEYBOARD && keys[i].ki.wVk == code && keys[i].ki.dwFlags == (up ? KEYEVENTF_KEYUP : 0u); };
-    const int with = count == 4 ? keys[0].ki.wVk : 0;
+    int with = 0;
+    const bool sending = count % 2 == 0 && count >= 2 && count <= 8 && [&] {
+        const UINT half = count / 2;
+        int rank = -1;
+        for (UINT i = 0; i + 1 < half; ++i) {
+            const int code = keys[i].ki.wVk, at = code == VK_CONTROL ? 0 : code == VK_MENU ? 1 : code == VK_SHIFT ? 2 : -1;
+            if (at <= rank || !is(i, code, false) || !is(count - 1 - i, code, true)) return false;
+            rank = at;
+            with = with * 100 + code;
+        }
+        return is(half - 1, VK_RETURN, false) && is(half, VK_RETURN, true);
+    }();
     if (count == 1 && is(0, VK_CONTROL, true) && accepted >= 0) return 1;
-    if ((count == 2 && is(0, VK_RETURN, false) && is(1, VK_RETURN, true)) ||
-        (count == 4 && (with == VK_CONTROL || with == VK_MENU) && is(0, with, false) && is(1, VK_RETURN, false) && is(2, VK_RETURN, true) && is(3, with, true))) {
+    if (sending) {
         ++enters;
         if (!accepted) return 0;
         const auto stopped = choked.exchange(nullptr);
@@ -1089,13 +1099,16 @@ bool send() {
     CHECK(bench.child.ask(reveal) && copy_formats(contents()[0]));
     std::wstring all;
     int number = 0;
-    for (const int place : {single, multi, pasted}) for (const auto key : {SendKey::enter, SendKey::ctrl_enter, SendKey::alt_enter}) {
+    // Na ordem de SendKey. Cada tecla vale dois dígitos: Ctrl 17, Alt 18 e Shift 16.
+    constexpr int codes[]{0, 17, 18, 1718, 16, 1716, 1816, 171816};
+    for (const int place : {single, multi, pasted}) for (unsigned at = 0; at < send_key_count; ++at) {
+        const auto key = static_cast<SendKey>(at);
         const auto text = L"mensagem " + std::to_wstring(++number);
         bench.pledge.key = key;
         CHECK(bench.aim(place));
         bench.start(text, Act::send);
         for (int i = 0; i < 5; ++i) bench.session.confirm(GetTickCount64());
-        all += std::to_wstring(place) + L":" + std::to_wstring(key == SendKey::enter ? 0 : key == SendKey::ctrl_enter ? VK_CONTROL : VK_MENU) + L":" + text + L";";
+        all += std::to_wstring(place) + L":" + std::to_wstring(codes[at]) + L":" + text + L";";
         CHECK(bench.ends() && bench.returned() && bench.mailed_as(all, Sent::yes) && enters == number && bench.child.text(place).empty() && !bench.undoable());
     }
     // O que já estava no campo vai junto, como iria se a pessoa apertasse a tecla.
