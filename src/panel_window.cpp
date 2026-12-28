@@ -287,7 +287,7 @@ void looks(std::vector<Block>& page, const PanelFacts& all) {
         L"Ao lado do campo de texto, sem cobri-lo. Se ele não for encontrado, usa a posição fixa." : L"Ao lado do ponteiro do mouse, sem cobrir o campo de texto quando houver espaço.", PanelWindow::place_group,
         {{PanelAct::place_fixed, L"Fixa", look.placing == Placing::fixed}, {PanelAct::place_field, L"Perto do campo", look.placing == Placing::field}, {PanelAct::place_pointer, L"Perto do mouse", look.placing == Placing::pointer}});
     choice(L"Animações", L"Desligadas no Windows, continuam desligadas aqui.", PanelWindow::motion_group, {{PanelAct::follow_motion, L"Seguir o Windows", !look.still}, {PanelAct::no_motion, L"Desligadas", look.still}});
-    page.push_back(toggle(PanelAct::notes, L"Avisos de sucesso", L"Inserido e copiado. Sem eles, desfazer fica no menu da bandeja. Avisos de problema aparecem sempre.", look.notes));
+    page.push_back(toggle(PanelAct::notes, L"Avisos de sucesso", L"Inserido, copiado e palavra aprendida. Sem eles, desfazer fica no menu da bandeja. Avisos de problema aparecem sempre.", look.notes));
     page.push_back(heading(L"Sons"));
     page.push_back(paragraph(L"Curtos e baixos, no volume do Windows. Com o microfone aberto, só o Pode falar toca."));
     page.push_back(toggle(PanelAct::sounds, L"Tocar sons", L"A chave geral. Embaixo, escolha quais grupos tocam.", look.sounds));
@@ -295,10 +295,10 @@ void looks(std::vector<Block>& page, const PanelFacts& all) {
     // Na ordem de Cue.
     static constexpr Example examples[]{{L"Pode falar", L"Ouvir Pode falar"}, {L"Pausar", L"Ouvir Pausar"}, {L"Revisão terminada", L"Ouvir Revisão terminada"}, {L"Texto entregue", L"Ouvir Texto entregue"}, {L"Desfazer", L"Ouvir Desfazer"},
         {L"Abrir", L"Ouvir Abrir a janela"}, {L"Fechar", L"Ouvir Fechar a janela"}, {L"Modo pequeno", L"Ouvir Modo pequeno"}, {L"Modo grande", L"Ouvir Modo grande"}, {L"Precisa de atenção", L"Ouvir Precisa de atenção"},
-        {L"Abrir", L"Ouvir Abrir os painéis"}, {L"Fechar", L"Ouvir Fechar os painéis"}, {L"Ligar uma chave", L"Ouvir Ligar uma chave"}, {L"Desligar uma chave", L"Ouvir Desligar uma chave"}};
+        {L"Abrir", L"Ouvir Abrir os painéis"}, {L"Fechar", L"Ouvir Fechar os painéis"}, {L"Ligar uma chave", L"Ouvir Ligar uma chave"}, {L"Desligar uma chave", L"Ouvir Desligar uma chave"}, {L"Palavra aprendida", L"Ouvir Palavra aprendida"}};
     static_assert(std::size(examples) == offered_cues);
     constexpr const wchar_t* names[]{L"Ditado", L"Janela", L"Avisos", L"Painéis"};
-    constexpr const wchar_t* details[]{L"Com caixa de som, o Pode falar pode entrar na gravação. Prefira fone.", L"Abrir, fechar e mudar o tamanho da janela do ditado.", L"Algo não saiu como pedido.", L"Esta janela e as chaves dela."};
+    constexpr const wchar_t* details[]{L"Com caixa de som, o Pode falar pode entrar na gravação. Prefira fone.", L"Abrir, fechar e mudar o tamanho da janela do ditado.", L"Algo não saiu como pedido, ou uma palavra foi aprendida.", L"Esta janela e as chaves dela."};
     for (int i = 0; i < cue_groups; ++i) {
         Block block{.kind = Block::Kind::row, .act = static_cast<PanelAct>(static_cast<int>(PanelAct::sound_dictation) + i), .title = names[i], .detail = details[i], .on = look.groups[i], .folding = true, .enabled = look.sounds};
         for (int k = 0; k < offered_cues; ++k) if (group_of(static_cast<Cue>(k)) == static_cast<CueGroup>(i)) {
@@ -410,7 +410,11 @@ std::wstring clock_name(int minute) {
     return two(minute / 60) + L":" + two(minute % 60);
 }
 std::wstring term_name(int days) { return days ? std::to_wstring(days) + L" dias" : L"Até eu apagar"; }
-std::wstring items_name(Keep kind, std::size_t n) { return kind == Keep::drafts ? many(n, L" rascunho", L" rascunhos") : many(n, L" ditado", L" ditados"); }
+std::wstring items_name(Keep kind, std::size_t n) {
+    // Pode haver só a contagem, sem nenhum termo ainda.
+    if (kind == Keep::learning) return n ? many(n, L" termo aprendido", L" termos aprendidos") : L"Só a contagem das correções";
+    return kind == Keep::drafts ? many(n, L" rascunho", L" rascunhos") : many(n, L" ditado", L" ditados");
+}
 std::wstring amount(Keep kind, const Stock& stock) {
     return (stock.items || !stock.shut ? items_name(kind, stock.items) : many(stock.shut, L" arquivo que não abre", L" arquivos que não abrem")) + L", " + size_name(stock.bytes);
 }
@@ -422,6 +426,7 @@ std::wstring busy_name(const std::wstring& name) {
     const auto id = recognize(name);
     if (id == Store::drafts) return L"os rascunhos guardados";
     if (id == Store::recovery) return L"o ditado de recuperação";
+    if (id == Store::lessons) return L"a contagem das correções";
     int year = 0, month = 0, day = 0;
     if (id != Store::history || swscanf_s(name.c_str() + name.find(L'\\') + 1, L"%d-%d-%d", &year, &month, &day) != 3 || month < 1 || month > 12) return name;
     return L"o histórico de " + month_day({year, static_cast<unsigned>(month), static_cast<unsigned>(day), 0});
@@ -543,6 +548,16 @@ const std::vector<std::size_t>& sorted(const std::shared_ptr<const Words>& list,
     }
     return kept.order;
 }
+// Também com a lista vazia. A chave fica em Privacidade, com as outras escolhas do que vai para o disco.
+void learning_row(std::vector<Block>& page, const WordsFacts& facts) {
+    page.push_back({.kind = Block::Kind::row, .title = L"Aprender com as correções", .detail = facts.learning ? L"Ligado. Nomes corrigidos entram sozinhos, com aviso e desfazer." : L"Desligado. Só entra aqui o que você adicionar.",
+        .buttons = {{PanelAct::see_learning, L"Mudar em Privacidade", Button::Look::link}}, .folding = true});
+}
+std::wstring origin_of(const Term& term, int today) {
+    if (!term.learned) return L"Adicionado por você";
+    const auto date = date_of(term.learned);
+    return L"Aprendido em " + month_day(date) + (date.year == date_of(today).year ? L"" : L" de " + std::to_wstring(date.year));
+}
 void dictionary(std::vector<Block>& page, const PanelFacts& all, const WordsView& view) {
     const auto& facts = all.words;
     if (facts.locked) {
@@ -554,13 +569,14 @@ void dictionary(std::vector<Block>& page, const PanelFacts& all, const WordsView
     if (terms.empty() && !view.fresh) {
         page.push_back({.kind = Block::Kind::empty, .title = L"Nenhum termo ainda", .detail = L"Ensine nomes e siglas que o motor costuma errar. Eles saem com a sua grafia, sempre marcados e com volta.",
             .buttons = {{PanelAct::add_word, L"Adicionar termo", Button::Look::primary, Glyph::plus}}});
+        learning_row(page, facts);
         return;
     }
     const bool full = terms.size() >= term_limit;
     page.push_back({.kind = Block::Kind::word_tools, .buttons = {{PanelAct::add_word, L"Adicionar termo", Button::Look::primary, Glyph::plus, !full && !view.fresh}},
         .note = full ? thousands(term_limit) + L" de " + thousands(term_limit) + L" termos. Remova algum para adicionar outro." : L"", .alarm = true, .select = view.by_name ? L"De A a Z" : L"Mais usados"});
     if (view.fresh) page.push_back({.kind = Block::Kind::word_edit, .on = true, .refused = view.misspelled});
-    if (terms.empty()) return;
+    if (terms.empty()) return learning_row(page, facts);
     const auto& found = sorted(facts.list, view);
     const auto chosen = view.open.empty() ? std::nullopt : facts.list->find(view.open);
     auto order = found;
@@ -578,7 +594,7 @@ void dictionary(std::vector<Block>& page, const PanelFacts& all, const WordsView
         const bool open = chosen == order[i];
         page.push_back({.kind = Block::Kind::word, .title = one.spelling, .detail = heard.empty() ? L"Sem variantes" : heard, .on = open, .tag = one.paused ? L"Pausado" : one.uses == 1 ? L"1 uso" : thousands(one.uses) + L" usos",
             .bare = !i, .enabled = !one.paused});
-        if (open) page.push_back({.kind = Block::Kind::word_edit, .detail = L"Adicionado por você",
+        if (open) page.push_back({.kind = Block::Kind::word_edit, .detail = origin_of(one, facts.today),
             .buttons = {{PanelAct::pause_word, one.paused ? L"Voltar a usar" : L"Pausar"}, {PanelAct::remove_word, L"Remover", Button::Look::harsh}},
             .note = view.misheard, .select = one.program.empty() ? L"Todos os programas" : one.program, .list = PanelWindow::word_place, .phrases = one.heard, .refused = view.misspelled,
             .misplaced = view.misplaced, .contested = view.contested});
@@ -590,17 +606,19 @@ void dictionary(std::vector<Block>& page, const PanelFacts& all, const WordsView
     }
     page.push_back({.kind = Block::Kind::row, .detail = many(terms.size(), L" termo", L" termos") + L" em dictionary.json, um arquivo que você pode ler. Ele não é cifrado.",
         .buttons = {{PanelAct::clear_words, L"Limpar tudo", Button::Look::harsh}}, .after = true});
+    learning_row(page, facts);
 }
 
 void privacy(std::vector<Block>& page, const PanelFacts& all) {
     const auto& facts = all.privacy;
     page.push_back(paragraph(L"Com tudo desligado, nada do que você fala vai para o disco. Cada item é uma escolha sua."));
     left_behind(page, facts);
-    constexpr const wchar_t* titles[]{L"Histórico", L"Rascunhos", L"Recuperação"};
+    constexpr const wchar_t* titles[]{L"Histórico", L"Rascunhos", L"Recuperação", L"Aprendizado"};
     constexpr const wchar_t* details[]{L"O texto de cada ditado confirmado, a hora e o nome do programa. Cifrado.", L"O texto dos rascunhos abertos, para continuar depois de sair. Cifrado, por no máximo 7 dias.",
-        L"O ditado em curso, para voltar após uma queda. Cifrado e apagado quando o ditado termina."};
-    constexpr const wchar_t* whats[]{L"o histórico guardado", L"os rascunhos guardados", L"o ditado de recuperação"};
-    constexpr const wchar_t* folders[]{L"Abrir pasta do histórico", L"Abrir pasta dos rascunhos", L"Abrir pasta da recuperação"};
+        L"O ditado em curso, para voltar após uma queda. Cifrado e apagado quando o ditado termina.",
+        L"Nomes que você corrige entram no dicionário, com aviso e desfazer. Fica legível no arquivo."};
+    constexpr const wchar_t* whats[]{L"o histórico guardado", L"os rascunhos guardados", L"o ditado de recuperação", L"os nomes aprendidos"};
+    constexpr const wchar_t* folders[]{L"Abrir pasta do histórico", L"Abrir pasta dos rascunhos", L"Abrir pasta da recuperação", L"Abrir pasta do dicionário"};
     bool any = false;
     for (int i = 0; i < static_cast<int>(keep_count); ++i) {
         const auto kind = static_cast<Keep>(i);
@@ -644,18 +662,19 @@ std::wstring fold_text(std::wstring_view text) {
 PanelQuestion wipe_question(PanelAct act, const PrivacyFacts& facts) {
     const int which = static_cast<int>(act) - static_cast<int>(PanelAct::ask_history);
     if (which >= 0 && which < static_cast<int>(keep_count)) {
-        constexpr const wchar_t* titles[]{L"Apagar o histórico?", L"Apagar os rascunhos guardados?", L"Apagar o ditado guardado?"};
-        return {titles[which], {{L"Não há como desfazer."}}, L"Apagar", static_cast<PanelAct>(static_cast<int>(PanelAct::wipe_history) + which)};
+        constexpr const wchar_t* titles[]{L"Apagar o histórico?", L"Apagar os rascunhos guardados?", L"Apagar o ditado guardado?", L"Apagar os nomes aprendidos?"};
+        return {titles[which], {{static_cast<Keep>(which) == Keep::learning ? L"Os termos que você escreveu ficam. Não há como desfazer." : L"Não há como desfazer."}}, L"Apagar", static_cast<PanelAct>(static_cast<int>(PanelAct::wipe_history) + which)};
     }
     PanelQuestion all{L"Apagar tudo o que ficou no disco?", {{L"Não há como desfazer. Saem:"}}, L"Apagar tudo", PanelAct::wipe_all};
-    const auto& [past, drafts, recovery] = facts.stock;
+    const auto& [past, drafts, recovery, learning] = facts.stock;
     if (past.items) all.lines.push_back({L"o histórico, com " + items_name(Keep::history, past.items), true});
     std::wstring open;
     if (drafts.items) open = many(drafts.items, L" rascunho guardado", L" rascunhos guardados");
     if (recovery.items) open += (open.empty() ? L"" : L" e ") + many(recovery.items, L" ditado de recuperação", L" ditados de recuperação");
     if (!open.empty()) all.lines.push_back({open, true});
-    if (const auto shut = past.shut + drafts.shut + recovery.shut) all.lines.push_back({many(shut, L" arquivo que não abre nesta conta", L" arquivos que não abrem nesta conta"), true});
+    if (const auto shut = past.shut + drafts.shut + recovery.shut + learning.shut) all.lines.push_back({many(shut, L" arquivo que não abre nesta conta", L" arquivos que não abrem nesta conta"), true});
     if (facts.terms) all.lines.push_back({L"o dicionário inteiro, com " + many(facts.terms, L" termo", L" termos"), true});
+    if (facts.sizes.contains(Store::lessons)) all.lines.push_back({L"a contagem das suas correções", true});
     all.lines.push_back({L"As preferências, as frases de comando e os destinos ficam. As chaves desta página não mudam."});
     return all;
 }
@@ -2106,7 +2125,7 @@ void PanelWindow::lay_keep(const PanelBlock& block, float left, float wide, floa
         nodes_.push_back({.id = block.list, .kind = Kind::pages, .box = {x, line, list_w, item}, .flow = true, .name = L"Prazo do histórico", .enabled = !locked(), .shown = block.select});
         x += list_w + 8;
     }
-    nodes_.push_back({.id = static_cast<int>(block.act), .kind = Kind::toggle, .box = {x, line + (tall - 24) / 2, 44, 24}, .flow = true, .name = L"Guardar " + fold_text(block.title.substr(0, 1)) + block.title.substr(1), .help = block.detail,
+    nodes_.push_back({.id = static_cast<int>(block.act), .kind = Kind::toggle, .box = {x, line + (tall - 24) / 2, 44, 24}, .flow = true, .name = block.act == PanelAct::keep_learning ? std::wstring(L"Aprender com as correções") : L"Guardar " + fold_text(block.title.substr(0, 1)) + block.title.substr(1), .help = block.detail,
         .on = block.on, .enabled = !locked()});
     y = top + (folded ? text + 8 + tall : std::max(text, tall)) + 13;
 }
@@ -2289,7 +2308,7 @@ void PanelWindow::refocus() {
         next = {static_cast<PanelAct>(same ? slot_id({Slot::What::list, same->name, same->site}) : slot_id({Slot::What::remove, near_one.name, near_one.site}))};
     }
     // O que apagava ou mantinha some com a resposta. A chave do mesmo item continua lá.
-    if (const int which = static_cast<int>(act) - static_cast<int>(PanelAct::folder_history); which >= 0 && act <= PanelAct::leave_recovery) next = {static_cast<PanelAct>(static_cast<int>(PanelAct::keep_history) + which % static_cast<int>(keep_count))};
+    if (const int which = static_cast<int>(act) - static_cast<int>(PanelAct::folder_history); which >= 0 && act <= PanelAct::leave_learning) next = {static_cast<PanelAct>(static_cast<int>(PanelAct::keep_history) + which % static_cast<int>(keep_count))};
     if (within({PanelAct::wipe_again, PanelAct::keep_again, PanelAct::ask_all})) next = {PanelAct::ask_all, PanelAct::keep_history};
     if (within({PanelAct::history_on, PanelAct::clear_search, PanelAct::see_more})) next = {static_cast<PanelAct>(search_field)};
     if (page() == PanelPage::history && gone) {
@@ -2557,8 +2576,12 @@ void PanelWindow::act(int id) {
         const auto part = now.what == Slot::What::ctrl ? SendKey::ctrl_enter : now.what == Slot::What::alt ? SendKey::alt_enter : SendKey::shift_enter;
         return change_place(at, Wish{Act::send, static_cast<SendKey>(static_cast<unsigned>(at.wish.key) ^ static_cast<unsigned>(part))});
     }
-    if ((id >= static_cast<int>(PanelAct::ask_history) && id <= static_cast<int>(PanelAct::ask_recovery)) || id == static_cast<int>(PanelAct::ask_all)) return confirm(wipe_question(static_cast<PanelAct>(id), facts_.privacy));
+    if ((id >= static_cast<int>(PanelAct::ask_history) && id <= static_cast<int>(PanelAct::ask_learning)) || id == static_cast<int>(PanelAct::ask_all)) return confirm(wipe_question(static_cast<PanelAct>(id), facts_.privacy));
     if (id == static_cast<int>(PanelAct::see_privacy)) return go(PanelPage::privacy);
+    if (id == static_cast<int>(PanelAct::see_learning)) {
+        go(PanelPage::privacy);
+        return focus(static_cast<int>(PanelAct::keep_learning), keyed_);
+    }
     if (id == static_cast<int>(PanelAct::see_more)) { past_.most += 100; return sift(); }
     if (id == static_cast<int>(PanelAct::clear_search)) {
         write(search_field, {});

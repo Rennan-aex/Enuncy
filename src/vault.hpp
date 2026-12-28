@@ -16,11 +16,14 @@
 
 namespace enuncy {
 // O que pode ficar no disco com conteúdo da pessoa.
-enum class Keep { history, drafts, recovery };
-constexpr std::size_t keep_count = 3;
-constexpr Store store_of(Keep kind) { return kind == Keep::history ? Store::history : kind == Keep::drafts ? Store::drafts : Store::recovery; }
+enum class Keep { history, drafts, recovery, learning };
+constexpr std::size_t keep_count = 4;
+constexpr Keep keeps[]{Keep::history, Keep::drafts, Keep::recovery, Keep::learning};
+constexpr Store store_of(Keep kind) { return kind == Keep::history ? Store::history : kind == Keep::drafts ? Store::drafts : kind == Keep::recovery ? Store::recovery : Store::lessons; }
 // Um rascunho guardado dura no máximo isto, contado da última mudança do texto.
 constexpr Id draft_term = 7;
+// Uma contagem do aprendizado some depois destes dias sem se repetir. Um par recusado, que começa com x, não tem prazo.
+constexpr Id count_term = 30;
 
 // Um ditado confirmado. day conta desde 1970 e minute desde a meia-noite, no relógio deste computador.
 struct Entry {
@@ -132,7 +135,7 @@ private:
     std::atomic<int> days_ = 30;
     std::mutex lock_;
     // Como estava cada arquivo de rascunhos que passou por aqui. Mudou por fora, deixa de ser substituível.
-    std::array<std::map<std::wstring, std::string>, 2> mine_;
+    std::array<std::map<std::wstring, std::string>, keep_count> mine_;
     std::set<std::wstring> condemned_;
     // Dias contados sem confiar em um salto do relógio. Ver today.
     struct Terms { Id count = 1; int day = 0; Id doubt = 0; bool operator==(const Terms&) const = default; };

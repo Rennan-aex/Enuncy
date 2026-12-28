@@ -459,6 +459,9 @@ struct Host {
         facts.drafts = now.active ? 0 : input.drafts().size();
         facts.closed = input.closed() != 0;
         facts.undoable = input.undoable();
+        if (learned) facts.learned = learned->pairs.size() > 1 ? std::to_wstring(learned->pairs.size()) + L" palavras" : learned->pairs.front().fixed;
+        if (doubted) facts.asked = swap_name(doubted->pairs.front());
+        if (stopped) facts.paused = stopped->pairs.front().said;
         facts.loaded = input.loaded();
         facts.loadable = input.loadable();
         facts.review = reviewing();
@@ -805,11 +808,13 @@ struct Host {
         else if (input.reviewing()) cramped = false;
         follow();
         stow();
+        const bool learning = attend();
         if (shell.engine && warned && warned != shell.engine->state()) announce();
         const bool soon = input.busy() || (destinations && destinations->busy()) || (insertion && insertion->lending()) || input.held();
         // Com um ditado aberto, o destino continua sendo conferido.
         const bool later = monitor || (destinations && input.situation().active) || (keeper && keeper->pending());
-        if (!soon && !later) KillTimer(icon.hWnd, 1);
+        const bool waiting = later || learning;
+        if (!soon && !waiting) KillTimer(icon.hWnd, 1);
         else if (!SetTimer(icon.hWnd, 1, soon ? 20 : 500, nullptr)) close(1);
         if (!display() && shell.source) input.interrupt(CaptureError::indicator);
         if (muted && editor && input.situation().active && IsWindowVisible(editor->window())) editor->tell(std::exchange(muted, nullptr));
@@ -859,11 +864,11 @@ struct Host {
         if (phrases.current()) facts.voice.phrases = phrases.current()->written();
         facts.voice.adding = adding;
         facts.voice.refused = misfit;
-        facts.words = {!words.current(), words.current(), known_programs()};
+        facts.words = {!words.current(), words.current(), known_programs(), settings.learning, today()};
         facts.privacy.terms = words.current() ? words.current()->list().size() : 0;
         facts.places.locked = !profiles.readable();
         const Settings& kept = settings;
-        facts.privacy.on = {kept.history, kept.drafts, kept.recovery};
+        facts.privacy.on = {kept.history, kept.drafts, kept.recovery, kept.learning};
         facts.privacy.asking = asking;
         facts.privacy.days = facts.history.days = kept.history_days;
         facts.history.on = kept.history;
@@ -872,6 +877,10 @@ struct Host {
             const auto& shelf = keeper->shelf();
             facts.history.list = seen_history(shelf.history);
             facts.privacy.stock = shelf.stock;
+            // Os termos aprendidos ficam no dicionário, e a contagem, no arquivo dela.
+            auto& taught = facts.privacy.stock[static_cast<std::size_t>(Keep::learning)];
+            taught.items = lore().items;
+            taught.bytes += lore().bytes;
             facts.privacy.sizes = shelf.sizes;
             facts.privacy.busy = shelf.busy;
             facts.privacy.failed = shelf.failed;
@@ -909,12 +918,13 @@ struct Host {
     int today() const { return (shell.vault.clock ? shell.vault.clock() : local_moment()).day; }
     // Uma chave do que fica no disco. Desligar com algo guardado pergunta o que fazer com ele.
     void switch_keep(Keep kind) {
-        constexpr bool Settings::* fields[]{&Settings::history, &Settings::drafts, &Settings::recovery};
+        constexpr bool Settings::* fields[]{&Settings::history, &Settings::drafts, &Settings::recovery, &Settings::learning};
         const auto i = static_cast<std::size_t>(kind);
         const bool on = !(settings.*fields[i]);
         change(fields[i], on);
         if (keeper) keeper->apply(settings, input);
         asking[i] = !on;
+        if (kind == Keep::learning && !on) forget_lessons();
         if (keeper) keeper->look();
     }
     void use_term(int days) {
@@ -944,10 +954,12 @@ struct Host {
         else if (which(PanelAct::folder_history)) respond(PanelAct::open_folder);
         else if (const auto wiped = which(PanelAct::wipe_history)) {
             asking[static_cast<std::size_t>(*wiped)] = false;
+            if (*wiped == Keep::learning) wipe_learned();
             if (keeper) keeper->erase(*wiped);
         } else if (const auto left = which(PanelAct::leave_history)) asking[static_cast<std::size_t>(*left)] = false;
         else if (act == PanelAct::wipe_all) {
             asking = {};
+            forget_lessons();
             if (keeper) keeper->erase_all();
             wipe_words();
         } else if (act == PanelAct::wipe_again || act == PanelAct::keep_again) { if (keeper) keeper->retry(); }
@@ -1114,6 +1126,171 @@ struct Host {
         if (!words.current() && panel) panel->tell(L"O arquivo do dicionário mudou e não foi entendido. Nada foi alterado nele");
         return changed;
     }
+    // ---------- aprender com as correções ----------
+
+    // Um aviso que ainda pode ser respondido. Só o último de cada tipo.
+    struct Lesson {
+        Id id = 0;
+        std::vector<Pair> pairs{};
+        // Quais viraram um termo novo, e não uma variante de outro.
+        std::vector<bool> whole{};
+    };
+    std::optional<Lesson> learned, doubted, stopped;
+    Id lesson = 0;
+    // O ditado que acabou de sair e ainda não foi olhado, e até quando esperar pelo que se sabe do campo dele.
+    struct Class { Id serial = 0, closed = 0, limit = 0; };
+    std::optional<Class> class_;
+    Id attended = 0;
+
+    void forget_lessons() {
+        class_.reset();
+        for (auto* one : {&learned, &doubted, &stopped}) if (const auto was = std::exchange(*one, std::nullopt); was && editor) editor->answered(was->id);
+    }
+    // Só os termos aprendidos, e quanto do arquivo é deles.
+    const Stock& lore() {
+        if (const auto now = words.current(); now != weighed_words) {
+            weighed_words = now;
+            lore_ = {};
+            std::vector<Term> list;
+            if (now) std::ranges::copy_if(now->list(), std::back_inserter(list), [](const Term& t) { return t.learned != 0; });
+            lore_.items = list.size();
+            if (!list.empty()) if (const auto own = Words::of(std::move(list))) if (const auto text = encode_words(*own)) lore_.bytes = text->size();
+        }
+        return lore_;
+    }
+    std::shared_ptr<const Words> weighed_words{};
+    Stock lore_{};
+    void wipe_learned() {
+        forget_lessons();
+        if (!lore().items) return;
+        change_words([](Words& list) {
+            bool any = false;
+            for (std::size_t i = list.list().size(); i-- > 0;) if (list.list()[i].learned) list.remove(i), any = true;
+            return any;
+        });
+    }
+    // Depois da entrega, uma vez por ditado. Desligado, não há nada a olhar. Verdadeiro enquanto espera.
+    bool attend() {
+        if (const auto& done = input.conclusion(); done && done->closed != attended) {
+            attended = done->closed;
+            class_.reset();
+            if (settings.learning && keeper && editor) class_ = Class{done->serial, done->closed, GetTickCount64() + 10000};
+        }
+        if (!class_) return false;
+        if (!settings.learning || input.closed() != class_->closed) { class_.reset(); return false; }
+        const auto at = sight(class_->serial);
+        // Sem saber se o campo era de senha, nada se aprende.
+        if (!at.ready && !at.secret && GetTickCount64() < class_->limit) return true;
+        class_.reset();
+        if (at.ready && !at.secret) study(input.lessons());
+        return false;
+    }
+    void study(const Lessons& found) {
+        if (!words.current() || (found.corrections.empty() && found.restored.empty())) return;
+        const Phrases& commands = phrases.current() ? *phrases.current() : Phrases::standard();
+        auto ledger = keeper->ledger();
+        const auto day = keeper->day();
+        std::vector<Pair> sure, doubts, tired;
+        for (const auto& one : found.corrections) {
+            const Pair pair{one.said, one.fixed};
+            if (ledger.refused(pair) || commands.reserves(pair.said) || commands.reserves(pair.fixed)) continue;
+            const auto verdict = judge(found.text, one);
+            if (verdict == Verdict::none) continue;
+            // O que não caberia no dicionário não vira pergunta.
+            if (auto trial = *words.current(); admit(trial, pair, today()) == Admitted::no) continue;
+            if (verdict == Verdict::learn) { if (std::ranges::find(sure, pair) == sure.end()) sure.push_back(pair); }
+            else if (ledger.add(Ledger::What::corrected, pair, day) == enough_times) doubts.push_back(pair);
+        }
+        for (const auto& one : found.restored) {
+            const Pair pair{one.said, one.fixed};
+            if (auto trial = *words.current(); !expel(trial, pair, false)) continue;
+            if (ledger.add(Ledger::What::restored, pair, day) >= enough_times) tired.push_back(pair);
+        }
+        if (!sure.empty()) learn(std::move(sure));
+        for (const auto& pair : tired) {
+            if (!change_words([&](Words& list) { return expel(list, pair, false); })) continue;
+            ledger.forget(Ledger::What::restored, pair);
+            ledger.refuse(pair, day);
+            announce_lesson(stopped, {.pairs = {pair}}, {.glyph = Glyph::book, .title = pair.said + L" não será mais trocado", .detail = L"Você restaurou o original duas vezes", .button = L"Voltar a trocar", .command = Command::resume});
+        }
+        for (const auto& pair : doubts)
+            announce_lesson(doubted, {.pairs = {pair}}, {.glyph = Glyph::book, .title = L"Sempre trocar " + swap_name(pair) + L"?", .detail = L"Você já corrigiu isso duas vezes", .button = L"Trocar sempre", .command = Command::always, .other = L"Não", .second = Command::never});
+        keeper->teach(std::move(ledger));
+    }
+    static std::wstring swap_name(const Pair& pair) { return L"“" + pair.said + L"” por “" + pair.fixed + L"”"; }
+    void announce_lesson(std::optional<Lesson>& slot, Lesson next, Note note) {
+        next.id = ++lesson;
+        slot = std::move(next);
+        editor->after(note, lesson);
+    }
+    // Põe os pares no dicionário e avisa. Falso se nenhum coube.
+    bool learn(std::vector<Pair> pairs) {
+        Lesson next;
+        change_words([&](Words& list) {
+            next = {};
+            for (const auto& pair : pairs) if (const auto how = admit(list, pair, today()); how != Admitted::no) {
+                next.pairs.push_back(pair);
+                next.whole.push_back(how == Admitted::term);
+            }
+            return !next.pairs.empty();
+        });
+        if (next.pairs.empty()) return false;
+        const auto& first = next.pairs.front();
+        Note note{.glyph = Glyph::book, .detail = L"As próximas vezes já saem assim", .button = L"Desfazer", .command = Command::unlearn, .fine = true};
+        if (next.pairs.size() > 1) {
+            note.title = std::to_wstring(next.pairs.size()) + L" palavras adicionadas ao dicionário";
+            note.brief = std::to_wstring(next.pairs.size()) + L" palavras no dicionário";
+            note.detail = first.fixed;
+            for (std::size_t i = 1; i < std::min<std::size_t>(next.pairs.size(), 3); ++i) note.detail += L", " + next.pairs[i].fixed;
+            if (next.pairs.size() > 3) note.detail += L" e mais " + std::to_wstring(next.pairs.size() - 3);
+        } else if (next.whole.front()) {
+            note.title = first.fixed + L" adicionado ao dicionário";
+            note.brief = first.fixed + L" no dicionário";
+        } else note.title = L"“" + first.said + L"” agora sai como “" + first.fixed + L"”";
+        announce_lesson(learned, std::move(next), std::move(note));
+        return true;
+    }
+    void refuse_pairs(const std::vector<Pair>& pairs, bool on = true) {
+        if (!settings.learning || !keeper) return;
+        auto ledger = keeper->ledger();
+        for (const auto& pair : pairs) if (on) ledger.refuse(pair, keeper->day()); else ledger.forget(Ledger::What::refused, pair);
+        keeper->teach(std::move(ledger));
+    }
+    // A resposta a um aviso, pela nota ou pela bandeja.
+    void answer_lesson(Command command, Id id) {
+        auto& slot = command == Command::unlearn ? learned : command == Command::resume ? stopped : doubted;
+        if (closing || !slot || slot->id != id) return;
+        const auto was = *std::exchange(slot, std::nullopt);
+        editor->answered(id);
+        const auto& pair = was.pairs.front();
+        const auto reply = [&](std::wstring title, std::wstring detail) { editor->after({.glyph = Glyph::check, .title = std::move(title), .detail = std::move(detail)}, ++lesson); };
+        const auto stuck = [&] { editor->after({.glyph = Glyph::warn, .title = L"O dicionário não mudou", .detail = L"O arquivo ou o termo mudou. Veja a página Dicionário", .attention = true}, ++lesson); };
+        if (command == Command::unlearn) {
+            const bool changed = change_words([&](Words& list) {
+                bool any = false;
+                for (std::size_t i = 0; i < was.pairs.size(); ++i) any |= expel(list, was.pairs[i], was.whole[i]);
+                return any;
+            });
+            refuse_pairs(was.pairs);
+            if (!changed) return stuck();
+            reply(was.pairs.size() > 1 ? L"As palavras saíram do dicionário" : was.whole.front() ? pair.fixed + L" saiu do dicionário" : L"“" + pair.said + L"” não será mais trocado", L"Não volta sozinho");
+        } else if (command == Command::always) {
+            if (!learn({pair})) stuck();
+        } else if (command == Command::never) {
+            refuse_pairs({pair});
+            reply(L"Certo", L"Não pergunto de novo sobre este par");
+        } else {
+            if (!change_words([&](Words& list) { return readmit(list, pair); })) return stuck();
+            refuse_pairs({pair}, false);
+            reply(L"A troca voltou a valer", L"“" + pair.said + L"” sai como “" + pair.fixed + L"”");
+        }
+    }
+    // Os pares de um termo aprendido, ou de uma variante dele, que a pessoa tirou na página.
+    static std::vector<Pair> pairs_of(const Term& term) {
+        std::vector<Pair> list;
+        if (term.learned) for (const auto& heard : term.heard) list.push_back({heard, term.spelling});
+        return list;
+    }
     void wipe_words() {
         if (words.current() && !words.current()->list().empty()) words.change([](Words& list) { list.clear(); return true; });
         follow_words();
@@ -1164,9 +1341,12 @@ struct Host {
         });
         if (changed && !out.empty()) {
             const bool all = wish.what == What::clear;
+            // O que saiu de propósito não volta sozinho.
+            if (!all) refuse_pairs(pairs_of(out.front()));
             back = [this, out, place, all] {
                 // O que entrou depois continua lá.
                 bool whole = true;
+                if (!all) refuse_pairs(pairs_of(out.front()), false);
                 change_words([&](Words& list) {
                     std::size_t at = all ? 0 : (std::min)(place, list.list().size());
                     bool any = false;
@@ -1733,6 +1913,10 @@ struct Host {
         if (menu_open) return;
         if (command == Command::panels) return open_panels(PanelPage::review);
         if (command == Command::microphones) return open_panels(PanelPage::audio);
+        if (command >= Command::unlearn) {
+            answer_lesson(command, id);
+            return update_worker();
+        }
         if (command == Command::reopen) {
             if (id != input.closed()) return;
             input.reopen();
@@ -1905,6 +2089,10 @@ struct Host {
         case tray::discard: input.discard(); break;
         case tray::recover: input.recover(); break;
         case tray::erase: input.forget_closed(); break;
+        case tray::unlearn: if (learned) answer_lesson(Command::unlearn, learned->id); break;
+        case tray::always: if (doubted) answer_lesson(Command::always, doubted->id); break;
+        case tray::never: if (doubted) answer_lesson(Command::never, doubted->id); break;
+        case tray::resume: if (stopped) answer_lesson(Command::resume, stopped->id); break;
         case tray::reopen: case tray::withdraw: case tray::drafts:
             if (choice == tray::reopen) input.reopen();
             else if (choice == tray::withdraw) input.withdraw(input.closed());
@@ -2197,6 +2385,8 @@ int serve(Host& host, HINSTANCE module) {
             host.editor->manage = [window](Command command, Id id, unsigned generation) {
                 PostMessageW(window, request, static_cast<WPARAM>(command) | static_cast<WPARAM>(id) << 8, generation);
             };
+            // O som é só da palavra que entrou, e nunca com o microfone aberto.
+            host.editor->appeared = [&host](Id id) { if (host.learned && host.learned->id == id) host.click(Cue::learned); };
             host.destinations = std::make_unique<Destinations>(host.shell.foreground, host.shell.aiming);
             host.composer.picked = [&host] { return !host.settings.microphone.empty(); };
             host.composer.mode = [&host] { return host.settings.review; };

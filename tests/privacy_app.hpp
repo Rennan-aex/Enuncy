@@ -25,10 +25,11 @@ bool confirmed() {
 }
 std::set<Store> kept_kinds() {
     std::set<Store> all;
-    for (const auto& [name, bytes] : disk()) if (const auto id = recognize(name); id && *id >= Store::history && *id <= Store::recovery) all.insert(*id);
+    for (const auto& [name, bytes] : disk()) if (const auto id = recognize(name); id && *id >= Store::history && *id <= Store::lessons) all.insert(*id);
     return all;
 }
 
+namespace learning { bool fix(std::wstring_view said, std::wstring_view fixed); }
 // Tudo desligado, uma sessão inteira não grava conteúdo.
 bool untouched() {
     CHECK(ready());
@@ -53,22 +54,26 @@ bool untouched() {
     return true;
 }
 
-// As oito combinações gravam só o que está ligado, durante o uso e depois de sair.
+// As dezesseis combinações gravam só o que está ligado, durante o uso e depois de sair.
 bool each() {
     Outside outside;
     CHECK(outside.window);
-    for (int mix = 0; mix < 8; ++mix) {
-        const bool history = mix & 1, drafts = mix & 2, recovery = mix & 4;
+    for (int mix = 0; mix < 16; ++mix) {
+        const bool history = mix & 1, drafts = mix & 2, recovery = mix & 4, learning = mix & 8;
         fs::remove_all(home());
         fs::create_directories(home());
         std::map<std::string, std::string> chosen;
         if (history) chosen["history"] = "true";
         if (drafts) chosen["drafts"] = "true";
         if (recovery) chosen["recovery"] = "true";
+        if (learning) chosen["learning"] = "true";
         CHECK(ready(chosen) && outside.focus(101));
         facing = outside.window;
         Opened app;
-        CHECK(up() && say(L" jabuticaba") && confirmed());
+        CHECK(up() && say(L" jabuticaba"));
+        // Uma dúvida, que só pode ir para a contagem.
+        CHECK(learning::fix(L"ação", L"nação") && confirmed());
+        CHECK(!learning || until([] { return stowed(Keep::learning).size() == 1; }));
         CHECK(!history || until([] { return filed().size() == 1; }));
         // Um posto de lado, e outro em curso.
         CHECK(say(L" pitanga"));
@@ -84,12 +89,13 @@ bool each() {
         if (history) wanted.insert(Store::history);
         if (drafts) wanted.insert(Store::drafts);
         if (recovery) wanted.insert(Store::recovery);
+        if (learning) wanted.insert(Store::lessons);
         CHECK(kept_kinds() == wanted);
         CHECK(app.close());
         // Sair guarda os dois rascunhos, e a recuperação termina com o programa.
         wanted.erase(Store::recovery);
         CHECK(kept_kinds() == wanted && (!drafts || (has(Keep::drafts, L"pitanga") && has(Keep::drafts, L"carambola"))));
-        for (const auto* text : {L"jabuticaba", L"pitanga", L"carambola", L"destination_tests"}) CHECK(!legible(text));
+        for (const auto* text : {L"jabuticaba", L"pitanga", L"carambola", L"destination_tests", L"nação"}) CHECK(!legible(text));
         if (history) {
             Vault vault(home(), timed());
             const auto list = vault.list();
@@ -439,13 +445,13 @@ bool searched() {
 
 // Tudo o que o Enuncy põe na pasta tem uma linha na página, com nome, função e tamanho.
 bool listed_files() {
-    CHECK(ready({{"history", "true"}, {"drafts", "true"}, {"recovery", "true"}}));
+    CHECK(ready({{"history", "true"}, {"drafts", "true"}, {"recovery", "true"}, {"learning", "true"}}));
     write_bytes(file(Store::previous), "{}");
     Outside outside;
     CHECK(outside.window && outside.focus(101));
     facing = outside.window;
     Opened app;
-    CHECK(up() && say(L" jabuticaba") && confirmed() && say(L" pitanga"));
+    CHECK(up() && say(L" jabuticaba") && learning::fix(L"ação", L"nação") && confirmed() && say(L" pitanga"));
     ask_for(Command::add, 0);
     letters(L"carambola");
     CHECK(until([] { return stowed(Keep::recovery) == Texts{L"carambola"} && stowed(Keep::drafts).size() == 1 && filed().size() == 1; }));

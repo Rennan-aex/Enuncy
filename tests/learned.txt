@@ -1,0 +1,162 @@
+# Correções fictícias de learn_pairs, escritas antes do código. Entre colchetes, a palavra que veio da fala e a que a pessoa pôs no lugar.
+# nome: nome ou sigla que o motor errou. comum: palavra comum ou dúvida, que nunca entra sozinha. ideia: a pessoa mudou de ideia.
+nome	Falei com o [Renan>Rennan] ontem.
+nome	A [Tainá>Thayná] chega às dez.
+nome	Mandei o arquivo para o [Cauê>Kauê].
+nome	O contrato do [Wesley>Weslley] venceu.
+nome	A [Raissa>Raíssa] aprovou o texto.
+nome	Peça para a [Taís>Thaís] ligar.
+nome	O carro é da [Letícia>Lettícia].
+nome	Quem assina é a [Tiffany>Tifany].
+nome	A reunião com o [Felipe>Phelipe] foi boa.
+nome	O pedido do [Vítor>Victor] chegou.
+nome	O [Mateus>Matheus] ficou de confirmar.
+nome	A proposta da [Tereza>Theresa] é melhor.
+nome	Convide a [Natália>Nathalia] também.
+nome	O endereço do [Rafael>Raphael] mudou.
+nome	Fale com a [Sofia>Sophia] na recepção.
+nome	A irmã do [Artur>Arthur] vem junto.
+nome	Conheci a [Estefany>Stephany] na feira.
+nome	O laudo do [Luiz>Luís] está pronto.
+nome	A vaga ficou com a [Isabela>Izabella].
+nome	O projeto é da [Camila>Kamilla].
+nome	A chave está com o [Cristian>Christian].
+nome	O recibo é do [Tiago>Thiago].
+nome	Avise a [Eloá>Heloá] antes das seis.
+nome	O sobrenome dele é [Teixeira>Texeira] mesmo.
+nome	Dona [Lurdes>Lourdes] pediu para remarcar.
+nome	O senhor [Valter>Walter] já pagou.
+nome	A doutora [Elena>Helena] atende na terça.
+nome	Procure o [Jefferson>Jeferson] no balcão.
+nome	O time da [Micaela>Mikaela] ganhou.
+nome	Pergunte ao [Davi>Davih] se ele vai.
+nome	O estágio do [Kevin>Kelvin] começou.
+nome	A foto é da [Haíssa>Raíssa].
+nome	O caderno é do [Uesley>Wesley].
+nome	A sala da [Yasmin>Iasmim] é a dois.
+nome	O bolo é para a [Emanuele>Emanuelly].
+nome	Entregue para o [Gian>Jean] no portão.
+nome	Deixe com a [Ingrid>Ingryd] na portaria.
+nome	A prima da [Nicole>Nicolly] viajou.
+nome	Falta o crachá do [Maicon>Maykon].
+nome	O boleto da [Karina>Carina] atrasou.
+nome	O gerente é o [Edson>Édison].
+nome	A turma do [Rian>Ryan] saiu cedo.
+nome	[Renan>Rennan] mandou o relatório.
+nome	[Tainá>Thayná], pode vir?
+nome	Bom dia. [Cauê>Kauê] está aí?
+nome	A loja [Aquarela>Acquarella] abriu.
+nome	O sistema da [Enunci>Enuncy] caiu.
+nome	Publiquei no [Github>GitHub] agora.
+nome	O banco é o [Postgresql>PostgreSQL].
+nome	O vídeo está no [Youtube>YouTube].
+nome	Abra o projeto no [github>GitHub], por favor.
+nome	Emita a [NFE>NF-e] hoje.
+nome	O parecer da [Anviza>ANVISA] saiu.
+nome	O código usa [Typescript>TypeScript] em tudo.
+nome	O chamado está no [Gira>Jira].
+nome	A cidade é [Itaguassu>Itaguaçu].
+nome	Ele mora em [Moji>Mogi] desde maio.
+nome	A empresa é a [Marcatec>Markatek].
+nome	A planilha da [Solutec>Solutek] veio errada.
+nome	O curso é na [Fateque>FATEC].
+comum	Eu queria [mas>mais] um café.
+comum	Não fui, [mais>mas] liguei.
+comum	[Mais>Mas] ele não veio.
+comum	Ele [traz>trás] a cadeira.
+comum	A próxima [sessão>seção] do texto é curta.
+comum	Fui à [seção>sessão] das oito.
+comum	Vou [concertar>consertar] a porta.
+comum	Fomos ao [conserto>concerto] no teatro.
+comum	Ele [esta>está] em casa.
+comum	Pegue [está>esta] caixa.
+comum	Preciso [comprimentar>cumprimentar] a diretora.
+comum	O [cumprimento>comprimento] da mesa é maior.
+comum	Ela tem bom [censo>senso].
+comum	O [acento>assento] do carro rasgou.
+comum	Falta o [assento>acento] na palavra.
+comum	Vamos [caçar>cassar] a licença.
+comum	A [cesta>sesta] depois do almoço foi boa.
+comum	Pus o pão na [sexta>cesta].
+comum	Eles [comprarão>compraram] ontem.
+comum	Eles [viajaram>viajarão] amanhã.
+comum	O juiz [ratificou>retificou] o erro.
+comum	O [mandado>mandato] do prefeito acabou.
+comum	O oficial trouxe o [mandato>mandado].
+comum	Pediu [descrição>discrição] sobre o caso.
+comum	Foi pego em [fragrante>flagrante].
+comum	O [tráfico>tráfego] na avenida parou.
+comum	Ele vai [infringir>infligir] a regra.
+comum	A chuva é [eminente>iminente].
+comum	Lave o [coro>couro] com cuidado.
+comum	Apague a [vela>velha] da lista.
+comum	Coloque o [pau>pão] na mesa.
+comum	Trouxe a [mala>mola] do carro.
+comum	Use o serviço em [cloud>Claude] para isso.
+comum	Falei com a [clara>Clara] hoje.
+comum	A dona [Rosa>Roza] chegou.
+comum	Falei com a [Clara>Klara] na recepção.
+comum	A senhora [Vitória>Victória] ligou.
+comum	Mandei para a [Secretaria>Secretária] do colégio.
+comum	O ofício é da [Diretoria>Diretória] de ensino.
+comum	Fui atendido na [Recepção>Receção] do prédio.
+comum	Veja o [Anexo>Annexo] do contrato.
+comum	A sala da [diretora>Diretora] é ali.
+comum	O [senhor>Senhor] pode entrar.
+comum	Saí tarde. [hoje>Hoje] chego cedo.
+comum	Isso é [muito>MUITO] importante.
+comum	O prazo é [mas>MAS] ele não aceita.
+comum	A [Sessão>Seção] três trata disso.
+comum	Leia o [Conselho>Concelho] no mapa antigo.
+comum	Assinou o [Termo>Têrmo] de entrega.
+comum	Os dois [Cervos>Servos] estão no título.
+ideia	A entrega é [amanhã>segunda-feira].
+ideia	A reunião é na [terça>quarta].
+ideia	O almoço é na [segunda>sexta].
+ideia	Viajo em [junho>julho].
+ideia	Começa em [Março>Maio].
+ideia	Compre [três>seis] caixas.
+ideia	Compre [dois>doze] ovos.
+ideia	São [sessenta>setenta] reais.
+ideia	Custa [50>60] reais.
+ideia	O voo é às [14h30>15h30].
+ideia	O total é [R$120>R$130] por mês.
+ideia	Moro no número [102>120].
+ideia	Eu [vou>não] quero ir.
+ideia	Ele [nunca>sempre] atende.
+ideia	Vou [com>sem] açúcar.
+ideia	Ela [não>já] assinou.
+ideia	Falei com o [Marcos>Marcelo] ontem.
+ideia	Falei com a [Maria>Mariana] ontem.
+ideia	Chame o [Paulo>Pedro] agora.
+ideia	Chame o [Paulo>Paula] agora.
+ideia	O carro é da [Fernanda>Fernando].
+ideia	O carro é do [Daniel>Daniela].
+ideia	Convide a [Luísa>Luana] também.
+ideia	Convide o [Fábio>Flávio] também.
+ideia	Quem vem é o [Nilson>Nelson].
+ideia	Quem vem é o [João>José].
+ideia	Quem vem é a [Júlia>Juliana].
+ideia	Mande para a [Carla>Carol].
+ideia	Mande para a [Bruna>Bianca].
+ideia	Mande para o [Rafael>Gabriel].
+ideia	Mande para o [André>Andreia].
+ideia	O recibo é do [Marco>Márcio].
+ideia	O recibo é da [Lara>Laura].
+ideia	O recibo é da [Aline>Alice].
+ideia	Moro em [Santos>Campinas].
+ideia	Moro em [Recife>Fortaleza].
+ideia	Pague o [IPTU>IPVA] hoje.
+ideia	Preciso do [CPF>CNPJ] dele.
+ideia	Preciso da nota do [INSS>INPS] dele.
+ideia	O texto ficou [bom>ótimo].
+ideia	O texto ficou [longo>curto].
+ideia	Comprei um [carro>caminhão].
+ideia	Comprei uma [casa>cama].
+ideia	Quero o [azul>verde].
+ideia	Ela [comprou>vendeu] o terreno.
+ideia	Ela [gosta>gostava] de viajar.
+ideia	Preciso [enviar>receber] o pacote.
+ideia	O prato do dia é [peixe>frango].
+ideia	Abra a [porta>janela].
+ideia	O pagamento é por [Pix>boleto].

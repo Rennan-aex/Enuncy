@@ -1,8 +1,6 @@
 #include "document.hpp"
+#include "letters.hpp"
 
-#define NOMINMAX
-#define WIN32_LEAN_AND_MEAN
-#include <windows.h>
 
 #include <algorithm>
 #include <tuple>
@@ -127,10 +125,10 @@ std::vector<Highlight> Document::splice(Range range, const Side& next) {
     return lost;
 }
 
-void Document::commit(Range range, std::wstring text, std::string voice, Range selection, std::vector<Slot> slots,
+void Document::commit(Hand hand, Range range, std::wstring text, std::string voice, Range selection, std::vector<Slot> slots,
                       std::vector<Highlight> added) {
     Change change{range.begin, {text_.substr(range.begin, range.end - range.begin), voice_.substr(range.begin, range.end - range.begin), {}, slots_, selection_},
-                  {std::move(text), std::move(voice), std::move(added), {}, selection}};
+                  {std::move(text), std::move(voice), std::move(added), {}, selection}, hand};
     change.before.highlights = splice(range, change.after);
     highlights_.insert(highlights_.end(), change.after.highlights.begin(), change.after.highlights.end());
     arrange(highlights_);
@@ -199,7 +197,8 @@ bool Document::replace(Range range, std::wstring_view text, bool typed) {
     // Um caractere por vez, que pode ocupar duas posições. Colar ou apagar uma palavra é um passo próprio.
     const bool key = typed && (next->empty() ? range.end - range.begin : next->size()) <= 2;
     const bool follows = key && flowing_;
-    commit(range, std::move(*next), std::string(caret - range.begin, '\0'), {caret, caret}, std::move(slots));
+    const auto hand = key || next->empty() ? Hand::typed : Hand::pasted;
+    commit(hand, range, std::move(*next), std::string(caret - range.begin, '\0'), {caret, caret}, std::move(slots));
     if (follows) join();
     flowing_ = key;
     return true;
@@ -214,7 +213,7 @@ bool Document::rewrite(std::wstring_view text) {
         slot.range = end;
         slot.closed = true;
     }
-    commit({0, text_.size()}, std::move(*next), std::string(end.end, '\0'), end, std::move(slots));
+    commit(Hand::pasted, {0, text_.size()}, std::move(*next), std::string(end.end, '\0'), end, std::move(slots));
     return true;
 }
 
@@ -260,7 +259,7 @@ bool Document::fill(std::uint64_t slot, std::wstring_view text) {
     slots.erase(slots.begin() + order);
     const auto selection = kept(selection_, range, next->size());
     std::string voice(next->size(), '\1');
-    commit(range, std::move(*next), std::move(voice), selection, std::move(slots));
+    commit(Hand::speech, range, std::move(*next), std::move(voice), selection, std::move(slots));
     return true;
 }
 
@@ -281,7 +280,7 @@ std::optional<std::uint64_t> Document::suggest(Range range, std::wstring_view or
     Highlight added{id, {range.begin, range.begin + after->size()}, *before, *after, std::wstring(reason), attention};
     const auto selection = kept(selection_, range, after->size());
     std::string voice(after->size(), voiced(range) ? '\1' : '\0');
-    commit(range, std::move(*after), std::move(voice), selection, std::move(slots), {std::move(added)});
+    commit(Hand::program, range, std::move(*after), std::move(voice), selection, std::move(slots), {std::move(added)});
     return id;
 }
 
@@ -336,7 +335,7 @@ bool Document::revise(const std::vector<Revision>& list) {
         return now;
     };
     const Range selection{moved(selection_.begin), moved(selection_.end)};
-    commit(whole, std::move(text), std::move(voice), selection, std::move(slots), std::move(added));
+    commit(Hand::program, whole, std::move(text), std::move(voice), selection, std::move(slots), std::move(added));
     return true;
 }
 
@@ -350,7 +349,7 @@ bool Document::command(Range range, std::wstring_view text, std::optional<Range>
     }
     const auto place = selection.value_or(kept(selection_, range, next->size()));
     std::string voice(next->size(), voiced(range) ? '\1' : '\0');
-    commit(range, std::move(*next), std::move(voice), place, std::move(slots));
+    commit(Hand::program, range, std::move(*next), std::move(voice), place, std::move(slots));
     return true;
 }
 
@@ -367,7 +366,7 @@ bool Document::restore(std::uint64_t highlight) {
     auto slots = slots_;
     for (auto& slot : slots) slot.range = anchored(slot.range, range, size);
     const auto selection = kept(selection_, range, size);
-    commit(range, std::move(next), std::string(size, voiced(range) ? '\1' : '\0'), selection, std::move(slots), {std::move(other)});
+    commit(Hand::program, range, std::move(next), std::string(size, voiced(range) ? '\1' : '\0'), selection, std::move(slots), {std::move(other)});
     return true;
 }
 
@@ -379,6 +378,99 @@ std::vector<Range> Document::spoken() const {
         at = voice_.find('\1', end);
     }
     return list;
+}
+
+// Refaz os passos do primeiro ao último e guarda, de cada trecho que a pessoa escreveu, o que havia no lugar.
+std::vector<Correction> Document::corrections() const {
+    struct Patch { std::size_t begin, end; std::wstring was; std::string voice; bool dead; };
+    if (std::ranges::none_of(done_, [](const Change& c) { return c.hand == Hand::typed; })) return {};
+    auto text = text_;
+    auto voice = voice_;
+    for (auto it = done_.rbegin(); it != done_.rend(); ++it) {
+        text.replace(it->begin, it->after.text.size(), it->before.text);
+        voice.replace(it->begin, it->after.voice.size(), it->before.voice);
+    }
+    std::vector<Patch> list;
+    // Junta em um só trecho os que estão entre begin e end, com o que havia antes entre eles.
+    const auto gather = [&](std::vector<Patch>::iterator first, std::vector<Patch>::iterator last, std::size_t begin, std::size_t end) {
+        Patch whole{first == last ? begin : std::min(begin, first->begin), first == last ? end : std::max(end, std::prev(last)->end), {}, {}, false};
+        auto at = whole.begin;
+        for (auto it = first; it != last; at = (it++)->end) {
+            whole.was.append(text, at, it->begin - at).append(it->was);
+            whole.voice.append(voice, at, it->begin - at).append(it->voice);
+            whole.dead |= it->dead;
+        }
+        whole.was.append(text, at, whole.end - at);
+        whole.voice.append(voice, at, whole.end - at);
+        return whole;
+    };
+    const auto letter = [](wchar_t c) { return is_word(c); };
+    for (const auto& change : done_) {
+        const Range range{change.begin, change.begin + change.before.text.size()};
+        const auto& put = change.after.text;
+        const auto& out = change.before.text;
+        // Um passo encostado em um trecho só é do mesmo se os dois formam uma palavra.
+        const auto joined = [&](const Patch& p) {
+            if (p.begin < range.end && range.begin < p.end) return true;
+            if (p.begin == p.end) {
+                // Uma fala que começa depois de um espaço não é a palavra que estava ali.
+                if (change.hand == Hand::speech && !put.empty() && p.begin == range.begin) return letter(put.front()) || p.begin < range.end;
+                return range.begin <= p.begin && p.begin <= range.end;
+            }
+            if (p.end == range.begin) return letter(text[p.end - 1]) && (put.empty() || letter(put.front())) && (out.empty() || letter(out.front()));
+            return p.begin == range.end && letter(text[p.begin]) && (put.empty() || letter(put.back())) && (out.empty() || letter(out.back()));
+        };
+        const auto first = std::ranges::find_if(list, joined);
+        const auto last = std::find_if_not(first, list.end(), joined);
+        const bool person = change.hand == Hand::typed || change.hand == Hand::pasted;
+        std::optional<Patch> made;
+        if (person || first != last) {
+            made = gather(first, last, range.begin, range.end);
+            made->dead |= change.hand != Hand::typed;
+        }
+        list.erase(first, last);
+        const auto shift = [&](std::size_t p) { return p - out.size() + put.size(); };
+        for (auto& p : list) if (p.begin >= range.end && !(p.end == range.begin)) p.begin = shift(p.begin), p.end = shift(p.end);
+        if (made) {
+            made->end = shift(made->end);
+            list.insert(std::ranges::find_if(list, [&](const Patch& p) { return p.begin >= made->end && p.end > made->begin; }), std::move(*made));
+        }
+        text.replace(range.begin, out.size(), put);
+        auto mark = person ? std::string(put.size(), '\0') : change.after.voice;
+        // O que o programa pôs no lugar não é o que a pessoa disse.
+        for (const auto& h : change.after.highlights) if (!h.restored) for (auto i = h.range.begin; i < h.range.end; ++i) if (i >= change.begin && i - change.begin < mark.size()) mark[i - change.begin] = '\0';
+        voice.replace(range.begin, out.size(), mark);
+    }
+    std::vector<Correction> found;
+    // Hífen e apóstrofo entre letras são da palavra.
+    const auto inner = [](std::wstring_view t, std::size_t i) {
+        return is_word(t[i]) || ((t[i] == L'-' || t[i] == L'\'' || t[i] == L'\u2019') && i && i + 1 < t.size() && is_word(t[i - 1]) && is_word(t[i + 1]));
+    };
+    for (auto it = list.begin(); it != list.end();) {
+        auto begin = it->begin, end = it->end;
+        auto last = std::next(it);
+        for (bool more = true; std::exchange(more, false);) {
+            while (begin && inner(text, begin - 1) && (begin == text.size() || begin == end || inner(text, begin))) --begin;
+            while (end < text.size() && inner(text, end) && (!end || inner(text, end - 1))) ++end;
+            while (last != list.end() && last->begin < end) end = std::max(end, last->end), ++last, more = true;
+        }
+        const auto whole = gather(it, last, begin, end);
+        it = last;
+        if (whole.dead) continue;
+        // A única palavra de cada lado. Vazio se houver outra ou nenhuma.
+        const auto only = [&](std::wstring_view t) -> std::optional<Range> {
+            std::size_t from = 0, to = t.size();
+            while (from < to && !is_word(t[from])) ++from;
+            while (to > from && !is_word(t[to - 1])) --to;
+            for (auto i = from; i < to; ++i) if (!inner(t, i)) return {};
+            return from < to ? std::optional(Range{from, to}) : std::nullopt;
+        };
+        const auto was = only(whole.was), now = only(std::wstring_view(text).substr(whole.begin, whole.end - whole.begin));
+        if (!was || !now || whole.voice.find('\0', was->begin) < was->end) continue;
+        Correction one{whole.was.substr(was->begin, was->end - was->begin), text.substr(whole.begin + now->begin, now->end - now->begin), {whole.begin + now->begin, whole.begin + now->end}};
+        if (one.said != one.fixed) found.push_back(std::move(one));
+    }
+    return found;
 }
 
 // Troca um lado pelo outro. Um ditado que ainda espera volta ao lugar que tinha naquele texto.

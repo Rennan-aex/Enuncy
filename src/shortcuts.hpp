@@ -222,6 +222,8 @@ public:
     // Volta como estava, pausado, com o destino, o histórico e a fala sem texto.
     bool reopen();
     void forget_closed();
+    // O que a pessoa corrigiu no último ditado confirmado, uma vez só.
+    Lessons lessons() { return closed() ? session_.lessons() : Lessons{}; }
     // Reabre o ditado que acabou de ser inserido e tira o texto do destino. Se não der, nada muda lá, e o rascunho fica aberto com o motivo.
     bool withdraw(Id closed);
     // O último ditado inserido ainda pode ser desfeito.

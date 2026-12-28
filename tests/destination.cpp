@@ -102,6 +102,29 @@ LRESULT CALLBACK procedure(HWND window, UINT message, WPARAM w, LPARAM l) {
     }
     return DefWindowProcW(window, message, w, l);
 }
+// Uma janela comum, com título e um campo só, para os roteiros na tela em uso. Ela vai para a frente e devolve o foco ao campo, como a de qualquer programa.
+int stage() {
+    WNDCLASSW type{};
+    type.lpfnWndProc = [](HWND window, UINT message, WPARAM w, LPARAM l) -> LRESULT {
+        const auto item = GetDlgItem(window, first);
+        if (message == WM_SETFOCUS || message == focus) { SetFocus(item); return GetFocus() == item; }
+        if (message == WM_SIZE) { MoveWindow(item, 8, 8, LOWORD(l) - 16, HIWORD(l) - 16, TRUE); return 0; }
+        if (message == WM_DESTROY) { PostQuitMessage(0); return 0; }
+        return DefWindowProcW(window, message, w, l);
+    };
+    type.hInstance = GetModuleHandleW(nullptr);
+    type.hbrBackground = reinterpret_cast<HBRUSH>(COLOR_WINDOW + 1);
+    type.lpszClassName = L"Enuncy.Teste.Campo";
+    RegisterClassW(&type);
+    const auto window = CreateWindowExW(0, type.lpszClassName, L"Campo de teste", WS_OVERLAPPEDWINDOW, 40, 40, 560, 260, nullptr, nullptr, type.hInstance, nullptr);
+    field(window, L"EDIT", first, ES_MULTILINE | ES_AUTOVSCROLL, L"");
+    ShowWindow(window, SW_SHOWNOACTIVATE);
+    std::printf("%llu\n", static_cast<unsigned long long>(reinterpret_cast<ULONG_PTR>(window)));
+    std::fflush(stdout);
+    MSG message;
+    while (GetMessageW(&message, nullptr, 0, 0) > 0) { TranslateMessage(&message); DispatchMessageW(&message); }
+    return 0;
+}
 int fields() {
     WNDCLASSW type{};
     type.lpfnWndProc = procedure;
@@ -487,6 +510,7 @@ bool list() {
 
 int wmain(int argc, wchar_t** argv) {
     if (argc == 2 && std::wstring_view(argv[1]) == L"fields") return fields();
+    if (argc == 2 && std::wstring_view(argv[1]) == L"stage") return stage();
     if (argc == 2) {
         // Todas as threads precisam nascer na área separada, inclusive a da consulta. Por isso é outro processo.
         const auto name = L"Enuncy.Destino." + std::to_wstring(GetCurrentProcessId());

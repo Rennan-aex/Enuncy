@@ -42,6 +42,8 @@ struct Settings {
     bool preload = false, keep_reviewer = true;
     // O que fica cifrado no disco. Cada um só liga por escolha da pessoa.
     bool history = false, drafts = false, recovery = false;
+    // As correções da pessoa ensinam o dicionário. Também só por escolha dela.
+    bool learning = false;
     // Dias que o histórico dura. Zero é até a pessoa apagar.
     int history_days = 30;
     bool operator==(const Settings&) const = default;
@@ -177,7 +179,7 @@ struct Profile {
 Profile user_profile();
 
 // Tudo que o Enuncy guarda no computador, em uma lista só. Um arquivo novo entra aqui antes de existir.
-enum class Store { settings, previous, look, profiles, phrases, dictionary, history, drafts, recovery, terms };
+enum class Store { settings, previous, look, profiles, phrases, dictionary, history, drafts, recovery, lessons, terms };
 struct LocalFile {
     Store id;
     const wchar_t* name;

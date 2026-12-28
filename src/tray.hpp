@@ -21,7 +21,7 @@ bool dark_taskbar();
 // Itens do menu. Os números de antes continuam.
 namespace tray {
 enum : UINT { separator = 0, toggle = 1, quit = 2, startup = 3, pause = 4, unload = 5, discard = 6, recover = 7, preview = 8, reopen = 12, erase = 13, drafts = 14, withdraw = 15,
-    begin = 16, blank = 17, panels = 18, load = 19 };
+    begin = 16, blank = 17, panels = 18, load = 19, unlearn = 20, always = 21, never = 22, resume = 23 };
 }
 
 struct TrayFacts {
@@ -39,6 +39,8 @@ struct TrayFacts {
     bool conflicted = false;
     std::size_t drafts = 0;
     bool closed = false, undoable = false;
+    // O último aviso do dicionário que ainda pode ser respondido. A palavra que entrou, o par da pergunta e a palavra que deixou de ser trocada.
+    std::wstring learned{}, asked{}, paused{};
     // Há modelos na memória, e se dá para carregar agora.
     bool loaded = false, loadable = false;
     // O que vale na próxima fala.

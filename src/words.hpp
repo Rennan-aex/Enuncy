@@ -19,6 +19,8 @@ struct Term {
     bool paused = false;
     // Quantas trocas já fez.
     std::uint64_t uses = 0;
+    // O dia em que entrou por uma correção, contado desde 1970. Zero se a pessoa o escreveu.
+    int learned = 0;
     bool operator==(const Term&) const = default;
 };
 constexpr std::size_t term_limit = 5000, term_letters = 64, heard_limit = 10;

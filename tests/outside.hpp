@@ -9,10 +9,10 @@
 struct Outside {
     PROCESS_INFORMATION info{};
     HWND window{};
-    explicit Outside(const std::filesystem::path& program = L"destination_tests.exe") {
+    explicit Outside(const std::filesystem::path& program = L"destination_tests.exe", const wchar_t* kind = L"fields") {
         wchar_t self[32768], station[128]{}, desk[128]{};
         GetModuleFileNameW(nullptr, self, 32768);
-        auto line = L"\"" + (std::filesystem::path(self).parent_path() / program).wstring() + L"\" fields";
+        auto line = L"\"" + (std::filesystem::path(self).parent_path() / program).wstring() + L"\" " + kind;
         SECURITY_ATTRIBUTES shared{sizeof(shared), nullptr, TRUE};
         HANDLE read{}, write{};
         CreatePipe(&read, &write, &shared, 0);

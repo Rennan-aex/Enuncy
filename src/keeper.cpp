@@ -45,7 +45,7 @@ void Keeper::work() {
             Shelf shelf;
             if (job.history || !history) history = std::make_shared<const History>(vault_.list());
             shelf.history = history;
-            for (const auto kind : {Keep::history, Keep::drafts, Keep::recovery}) shelf.stock[static_cast<std::size_t>(kind)] = vault_.stock(kind);
+            for (const auto kind : keeps) shelf.stock[static_cast<std::size_t>(kind)] = vault_.stock(kind);
             shelf.sizes = vault_.weigh();
             done.shelf = std::move(shelf);
         } catch (const std::exception&) { done.failed = true; }
@@ -80,7 +80,11 @@ bool Keeper::poll() {
             shelf_.failed = !*one.wrote;
         }
         if (one.failed) shelf_.failed = *one.failed;
-        if (one.count) count_ = *one.count;
+        if (one.count) {
+            count_ = *one.count;
+            // No arquivo, elas já saíram.
+            ledger_.expire(count_);
+        }
         if (one.left) {
             erased_ = one.left->empty();
             shelf_.busy = std::move(*one.left);
@@ -96,9 +100,9 @@ bool Keeper::poll() {
 
 void Keeper::apply(const Settings& settings, Shortcuts& input) {
     vault_.allow(settings);
-    const std::array now{settings.history, settings.drafts, settings.recovery};
+    const std::array now{settings.history, settings.drafts, settings.recovery, settings.learning};
     const auto fresh = [&](Keep kind) { const auto i = static_cast<std::size_t>(kind); return now[i] && !on_[i]; };
-    const bool drafts = fresh(Keep::drafts), recovery = fresh(Keep::recovery);
+    const bool drafts = fresh(Keep::drafts), recovery = fresh(Keep::recovery), learning = fresh(Keep::learning);
     if (!day_) {
         // O prazo vale antes de qualquer coisa voltar para a tela.
         count_ = vault_.sweep();
@@ -108,10 +112,16 @@ void Keeper::apply(const Settings& settings, Shortcuts& input) {
     on_ = now;
     if (!drafts) { if (!now[1]) { have_.drafts.clear(); std::erase_if(waiting_, [](const auto& w) { return w.first == Keep::drafts; }); } }
     if (!recovery) { if (!now[2]) { have_.recovery.clear(); std::erase_if(waiting_, [](const auto& w) { return w.first == Keep::recovery; }); } }
-    if (!drafts && !recovery) return;
+    if (!now[3]) ledger_ = {};
+    if (!drafts && !recovery && !learning) return;
     // A fila ainda pode estar escrevendo os mesmos arquivos.
     settle();
     poll();
+    if (learning) {
+        ledger_ = Ledger(vault_.read(Keep::learning));
+        ledger_.expire(count_);
+    }
+    if (!drafts && !recovery) return;
     if (drafts) have_.drafts = vault_.read(Keep::drafts);
     if (recovery) have_.recovery = vault_.read(Keep::recovery);
     std::vector<std::pair<Keep, Stowed>> found;
@@ -240,6 +250,12 @@ void Keeper::leave(Shortcuts& input, const See& see, bool asked) {
     poll();
 }
 
+void Keeper::teach(Ledger next) {
+    if (!on_[3] || next == ledger_) return;
+    ledger_ = std::move(next);
+    push([this, list = ledger_.list()](Done& done) { done.failed = !vault_.write(Keep::learning, list); });
+}
+
 void Keeper::daily() {
     const auto day = clock_().day;
     if (!day_ || day == day_) return;
@@ -275,6 +291,7 @@ void Keeper::drop_day(int day, std::set<Id> seen) {
 }
 void Keeper::bar(Keep kind) {
     if (kind == Keep::history) { awaiting_.clear(); filed_.clear(); return; }
+    if (kind == Keep::learning) { ledger_ = {}; return; }
     // O texto continua na tela, mas não volta ao disco por causa disso.
     for (auto& [serial, note] : notes_) if (note.safe && (kind == Keep::drafts ? note.stored : !on_[1] || !note.stored)) note.barred = note.safe->text;
     std::erase_if(waiting_, [&](const auto& w) { return w.first == kind; });
@@ -290,12 +307,12 @@ void Keeper::erase(Keep kind) {
     }, kind == Keep::history);
 }
 void Keeper::erase_all() {
-    for (const auto kind : {Keep::history, Keep::drafts, Keep::recovery}) bar(kind);
+    for (const auto kind : keeps) bar(kind);
     push([this](Done& done) {
         owed_.clear();
         clear(done, true, [this] {
             Vault::Left left;
-            for (const auto kind : {Keep::history, Keep::drafts, Keep::recovery}) for (auto& name : vault_.erase(kind)) left.push_back(std::move(name));
+            for (const auto kind : keeps) for (auto& name : vault_.erase(kind)) left.push_back(std::move(name));
             return left;
         });
     }, true);
@@ -303,7 +320,7 @@ void Keeper::erase_all() {
 void Keeper::retry() {
     patience_ms_ = 0;
     dirty_ = true;
-    push([this](Done& done) {
+    push([this, lessons = ledger_.list()](Done& done) {
         done.left.emplace();
         std::erase_if(again_, [&](auto& one) {
             one.second = one.first();
@@ -311,7 +328,7 @@ void Keeper::retry() {
             return one.second.empty();
         });
         std::erase_if(owed_, [&](const Entry& e) { return vault_.add(e); });
-        done.failed = !owed_.empty();
+        done.failed = !vault_.write(Keep::learning, lessons) || !owed_.empty();
     }, true);
 }
 void Keeper::clear(Done& done, bool whole, std::function<Vault::Left()> job) {

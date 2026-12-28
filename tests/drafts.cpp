@@ -3,6 +3,8 @@
 #include "desk.hpp"
 
 #include <algorithm>
+#include <filesystem>
+#include <fstream>
 #include <string_view>
 
 using namespace enuncy;
@@ -1052,6 +1054,89 @@ bool sending() {
     }
     return true;
 }
+// As notas do dicionário: depois do resultado, uma de cada vez, nunca com a janela aberta, e com cada botão no lugar.
+bool after_notes(bool tiny, const wchar_t* pictures) {
+    const auto front = CreateWindowExW(0, L"EDIT", L"", WS_POPUP | WS_VISIBLE, 0, 0, 200, 40, nullptr, nullptr, nullptr, nullptr);
+    desk::raise(front);
+    for (const auto theme : {Theme::light, Theme::dark}) {
+        Look look;
+        look.compact = tiny, look.theme = theme;
+        Rig d(false, look, +[] { return false; });
+        std::vector<Id> seen;
+        d.editor.appeared = [&](Id id) { seen.push_back(id); };
+        std::vector<std::pair<Command, Id>> said;
+        const auto before = d.editor.manage;
+        d.editor.manage = [&](Command command, Id id, unsigned generation) { command >= Command::unlearn ? said.push_back({command, id}) : before(command, id, generation); };
+        const Note fresh{.glyph = Glyph::book, .title = L"Rennan adicionado ao dicionário", .detail = L"As próximas vezes já saem assim", .button = L"Desfazer", .brief = L"Rennan no dicionário", .command = Command::unlearn, .fine = true};
+        const Note doubt{.glyph = Glyph::book, .title = L"Sempre trocar “cloud” por “Claude”?", .detail = L"Você já corrigiu isso duas vezes", .button = L"Trocar sempre", .command = Command::always, .other = L"Não", .second = Command::never};
+        const Note tired{.glyph = Glyph::book, .title = L"Renan não será mais trocado", .detail = L"Você restaurou o original duas vezes", .button = L"Voltar a trocar", .command = Command::resume};
+        const auto title = [&] { wchar_t text[200]{}; if (const auto w = d.editor.farewell()) GetWindowTextW(w, text, 200); return std::wstring(text); };
+        const auto snap = [&](const char* name) {
+            if (!pictures) return true;
+            const auto shot = d.editor.farewell_still();
+            CHECK(shot);
+            const auto& i = shot->image;
+            const int size[]{static_cast<int>(i.width), static_cast<int>(i.height)};
+            std::ofstream file(std::filesystem::path(pictures) / (std::string(name) + (tiny ? "-mini" : "") + (theme == Theme::dark ? "-e" : "") + ".bgra"), std::ios::binary);
+            file.write(reinterpret_cast<const char*>(size), 8).write(reinterpret_cast<const char*>(i.data.data()), static_cast<std::streamsize>(i.data.size()));
+            return true;
+        };
+        CHECK(d.ready && d.begin(L"frase"));
+        // Com a janela aberta, nada aparece.
+        d.editor.after(fresh, 7);
+        d.editor.after({.glyph = Glyph::check, .title = L"Certo", .detail = L"Sem botão"}, 8);
+        d.editor.after(doubt, 9);
+        pump(900);
+        CHECK(seen.empty() && !d.editor.farewell());
+        d.press(Action::confirm);
+        CHECK(d.wait([&] { return !d.open() && d.editor.farewell(); }, 5000) && seen.empty());
+        // O resultado sai antes da primeira, e a resposta antiga, sem botão, já não interessa.
+        CHECK(d.wait([&] { return title() == fresh.title || title() == fresh.brief; }, 12000) && seen == std::vector<Id>{7} && snap("nome"));
+        CHECK(title() == (tiny ? fresh.brief : fresh.title));
+        const auto window = d.editor.farewell();
+        RECT r{};
+        GetClientRect(window, &r);
+        const POINT words{60, r.bottom / 2};
+        d.click(window, words);
+        CHECK(said.empty() && d.editor.farewell());
+        d.click(window, {r.right - 50, r.bottom / 2});
+        CHECK(said == std::vector{std::pair(Command::unlearn, Id{7})} && !d.editor.farewell() && GetFocus() == front);
+        CHECK(d.wait([&] { return title() == doubt.title; }, 4000) && (seen == std::vector<Id>{7, 9}) && snap("duvida"));
+        GetClientRect(window, &r);
+        // Apertar em um botão e soltar no outro não responde nada.
+        const POINT no{r.right - 40, r.bottom / 2}, yes{r.right - 110, r.bottom / 2};
+        SendMessageW(window, WM_LBUTTONDOWN, 0, MAKELPARAM(no.x, no.y));
+        SendMessageW(window, WM_LBUTTONUP, 0, MAKELPARAM(yes.x, yes.y));
+        CHECK(said.size() == 1 && d.editor.farewell());
+        d.click(window, no);
+        CHECK(said.size() == 2 && said.back() == std::pair(Command::never, Id{9}) && !d.editor.farewell());
+        d.editor.after(doubt, 10);
+        CHECK(d.wait([&] { return title() == doubt.title; }, 4000));
+        d.click(window, yes);
+        CHECK(said.size() == 3 && said.back() == std::pair(Command::always, Id{10}));
+        d.editor.after(tired, 11);
+        CHECK(d.wait([&] { return title() == tired.title; }, 4000) && snap("pausa"));
+        // Respondida pela bandeja, ela sai da tela. Um ditado novo também a tira, e ela não volta.
+        d.editor.answered(11);
+        CHECK(!d.editor.farewell());
+        d.editor.after(tired, 12);
+        CHECK(d.wait([&] { return title() == tired.title; }, 4000));
+        d.press(Action::start);
+        CHECK(d.wait([&] { return d.open() && !d.editor.farewell(); }, 3000));
+        d.press(Action::cancel);
+        // Um ditado vazio sai sem aviso.
+        CHECK(d.wait([&] { return !d.open(); }, 4000));
+        pump(1200);
+        CHECK(!d.editor.farewell() && seen.back() == 12);
+        // Sem os avisos de sucesso, a palavra entra calada, e a pergunta continua aparecendo.
+        look.notes = false;
+        d.editor.restyle(look);
+        d.editor.after(fresh, 13);
+        d.editor.after(doubt, 14);
+        CHECK(d.wait([&] { return title() == doubt.title; }, 4000) && seen.back() == 14 && std::ranges::find(seen, Id{13}) == seen.end());
+    }
+    return true;
+}
 } // namespace
 
 int wmain(int argc, wchar_t** argv) {
@@ -1065,6 +1150,6 @@ int wmain(int argc, wchar_t** argv) {
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     const bool passed = which == L"isolate" ? isolate() : which == L"queue" ? queue() : which == L"confirm" ? confirm() :
         which == L"review" ? review() : which == L"recover" ? recover() : which == L"memory" ? memory() :
-        which == L"limit" ? limit() : which == L"panel" ? panel() : which == L"offer" ? offer() : which == L"deliver" ? deliver(false, true) : which == L"deliver_still" ? deliver(false, false) : which == L"shrunk" ? deliver(true, true) : which == L"shrunk_still" ? deliver(true, false) : which == L"withdraw" ? withdraw(false) : which == L"withdraw_small" ? withdraw(true) : which == L"elsewhere" ? elsewhere() : which == L"narrow" ? widths() : which == L"choose" ? choose() : which == L"sending" ? sending() : which == L"access" && access();
+        which == L"limit" ? limit() : which == L"panel" ? panel() : which == L"offer" ? offer() : which == L"after" ? after_notes(false, argc > 2 ? argv[2] : nullptr) : which == L"after_small" ? after_notes(true, argc > 2 ? argv[2] : nullptr) : which == L"deliver" ? deliver(false, true) : which == L"deliver_still" ? deliver(false, false) : which == L"shrunk" ? deliver(true, true) : which == L"shrunk_still" ? deliver(true, false) : which == L"withdraw" ? withdraw(false) : which == L"withdraw_small" ? withdraw(true) : which == L"elsewhere" ? elsewhere() : which == L"narrow" ? widths() : which == L"choose" ? choose() : which == L"sending" ? sending() : which == L"access" && access();
     return passed ? 0 : 1;
 }

@@ -14,7 +14,7 @@
 namespace {
 constexpr auto general = L"Geral";
 constexpr const wchar_t* cue_names[]{L"Pode falar", L"Pausar", L"Revisão terminada", L"Texto entregue", L"Desfazer", L"Abrir a janela", L"Fechar a janela", L"Modo pequeno", L"Modo grande", L"Precisa de atenção",
-    L"Abrir os painéis", L"Fechar os painéis", L"Ligar uma chave", L"Desligar uma chave"};
+    L"Abrir os painéis", L"Fechar os painéis", L"Ligar uma chave", L"Desligar uma chave", L"Palavra aprendida"};
 constexpr const wchar_t* group_names[]{L"Ditado", L"Janela", L"Avisos", L"Painéis"};
 constexpr auto master = L"Tocar sons";
 // Uma letra por som, na ordem de Cue.

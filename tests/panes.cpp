@@ -95,12 +95,12 @@ PanelFacts facts_of(const std::string& scene) {
     if (has("dest-env")) facts.places.list.erase(facts.places.list.begin() + 1, facts.places.list.begin() + 4);
     // Dicionário.
     if (scene.starts_with("dic")) {
-        static const auto all = std::make_shared<const Words>(*Words::of({{L"Rennan", {L"Renan", L"Henan"}, {}, false, 41}, {L"Thayná", {L"Tainá", L"Tainara"}, {}, false, 23}, {L"Enuncy", {L"enunci", L"enúncio"}, {}, false, 19},
+        static const auto all = std::make_shared<const Words>(*Words::of({{L"Rennan", {L"Renan", L"Henan"}, {}, false, 41, 20799}, {L"Thayná", {L"Tainá", L"Tainara"}, {}, false, 23}, {L"Enuncy", {L"enunci", L"enúncio"}, {}, false, 19},
             {L"Claude Code", {L"cloud code", L"clod code"}, {}, false, 17}, {L"PostgreSQL", {L"postgre", L"post gre SQL"}, {}, false, 12}, {L"Kauê", {L"Cauê"}, {}, false, 9}, {L"Codex", {L"códex"}, {}, false, 8}, {L"Vila Aurora", {}, {}, false, 7},
             {L"TypeScript", {L"type script"}, {}, false, 7}, {L"Raíssa", {L"Raissa", L"Haíssa"}, {}, false, 6}, {L"NF-e", {L"nfe", L"ene efe e"}, L"Google Keep", false, 5}, {L"Marcenaria Teixeira", {L"marcenaria Texeira"}, {}, false, 4},
             {L"Wesley", {L"Uesley"}, {}, true, 3}, {L"GitHub", {L"guitar hub", L"git hub"}, {}, false, 3}, {L"Ibirapuera", {}, {}, false, 2}, {L"Qwen", {L"quem", L"kuen"}, L"Claude Code", false, 1}}));
         static const auto none = std::make_shared<const Words>();
-        facts.words = {has("-lock"), has("-lock") ? nullptr : has("-zero") ? none : all, {L"Bloco de Notas", L"Claude Code", L"Google Keep"}};
+        facts.words = {has("-lock"), has("-lock") ? nullptr : has("-zero") ? none : all, {L"Bloco de Notas", L"Claude Code", L"Google Keep"}, has("-edit"), 20813};
     }
     // Histórico e Privacidade.
     if (scene.starts_with("hist") || scene.starts_with("priv")) {
@@ -123,8 +123,8 @@ PanelFacts facts_of(const std::string& scene) {
         privacy.terms = 16;
         if (has("priv-on") || has("-deslig") || has("-tudo") || has("-preso")) {
             privacy.on.fill(true);
-            privacy.stock = {{{214, 0, 1258291}, {2, 0, 18432}, {1, 0, 6144}}};
-            privacy.sizes[Store::history] = 1258291, privacy.sizes[Store::drafts] = 18432, privacy.sizes[Store::recovery] = 6144, privacy.sizes[Store::terms] = 60;
+            privacy.stock = {{{214, 0, 1258291}, {2, 0, 18432}, {1, 0, 6144}, {6, 0, 900}}};
+            privacy.sizes[Store::history] = 1258291, privacy.sizes[Store::drafts] = 18432, privacy.sizes[Store::recovery] = 6144, privacy.sizes[Store::lessons] = 300, privacy.sizes[Store::terms] = 60;
         }
         if (has("-deslig")) privacy.on[0] = false, privacy.asking[0] = true;
         if (has("-preso")) privacy.busy = {L"historico\\2026-12-24"};

@@ -5,9 +5,10 @@
 #include "outside.hpp"
 #include "panel_window.hpp"
 #include "vault.hpp"
+#include "word_file.hpp"
 
 namespace {
-constexpr Keep kinds[]{Keep::history, Keep::drafts, Keep::recovery};
+constexpr Keep kinds[]{Keep::history, Keep::drafts, Keep::recovery, Keep::learning};
 fs::path file(Store id) { return folder->file(id); }
 const fs::path& home() { return folder->profile.directory; }
 // 24 de dezembro de 2026.
@@ -16,6 +17,8 @@ std::atomic<int> today = eve;
 VaultSetup timed(const char* key = "Enuncy") { return {[] { return Moment{today, 600}; }, key}; }
 Settings keeping(bool history, bool drafts, bool recovery, int days = 30) {
     Settings s;
+    // A contagem do aprendizado segue as outras, para os mesmos testes valerem para ela.
+    s.learning = drafts;
     s.history = history; s.drafts = drafts; s.recovery = recovery; s.history_days = days;
     return s;
 }
@@ -148,7 +151,7 @@ bool erased() {
     vault.allow(keeping(true, true, true));
     const auto fill = [&] {
         for (const int day : {eve - 1, eve}) for (int i = 0; i < 3; ++i) if (!vault.add(entry(day, 600 + i, (std::to_wstring(day) + L" " + std::to_wstring(i)).c_str()))) return false;
-        return vault.write(Keep::drafts, {{1, 1, L"um"}, {2, 1, L"dois"}}) && vault.write(Keep::recovery, {{3, 1, L"três"}});
+        return vault.write(Keep::drafts, {{1, 1, L"um"}, {2, 1, L"dois"}}) && vault.write(Keep::recovery, {{3, 1, L"três"}}) && vault.write(Keep::learning, {{4, 1, L"c\t1\tmas\tmais"}});
     };
     const auto day_file = [](int day) { return home() / (L"historico\\" + std::format(L"2026-12-{}", 24 + day - eve)); };
     CHECK(fill() && vault.list().size() == 6);
@@ -170,7 +173,7 @@ bool erased() {
         for (const auto& one : day) if (one.day == eve - 1 && known.size() < 2) known.insert(one.id);
         CHECK(vault.drop_day(eve - 1, &known).empty() && vault.list().size() == day.size() - 2);
     }
-    CHECK(vault.drop_day(eve - 1).empty() && texts(vault.list()) == Texts{L"de hoje"} && disk().size() == 5 && read_bytes(locked_file) == "de outra conta");
+    CHECK(vault.drop_day(eve - 1).empty() && texts(vault.list()) == Texts{L"de hoje"} && disk().size() == 6 && read_bytes(locked_file) == "de outra conta");
     fs::remove(locked_file);
     // Um tipo, e os outros ficam. Uma cópia temporária e um arquivo que não abre saem junto. O que não é do Enuncy, não.
     for (const auto kind : kinds) {
@@ -373,7 +376,9 @@ bool falls() {
     return true;
 }
 #include "privacy_app.hpp"
+#include "learn_app.hpp"
 #include "privacy_live.hpp"
+#include "learn_live.hpp"
 } // namespace
 
 int wmain(int argc, wchar_t** argv) {
@@ -382,14 +387,15 @@ int wmain(int argc, wchar_t** argv) {
     const std::wstring_view first = argv[1];
     if (first == L"fall") return fall(argc, argv);
     // Na tela em uso, só com autorização. "rehearse" é o ensaio, em uma área criada por quem chama.
-    if (argc == 3 && (first == L"live" || first == L"rehearse")) {
+    if (argc == 3 && (first == L"live" || first == L"rehearse" || first == L"learn-live" || first == L"learn-rehearse")) {
+        const bool rehearsing = first.ends_with(L"rehearse");
         wchar_t desk[128]{};
         const bool in_use = !GetUserObjectInformationW(GetThreadDesktop(GetCurrentThreadId()), UOI_NAME, desk, sizeof(desk), nullptr) || !_wcsicmp(desk, L"Default");
-        if (in_use != (first == L"live")) return 3;
+        if (in_use == rehearsing) return 3;
         SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
         Folder mine;
         folder = &mine;
-        const int result = live::play(argv[2], first == L"rehearse");
+        const int result = first.starts_with(L"learn") ? live::learning::play(argv[2], rehearsing) : live::play(argv[2], rehearsing);
         return until(exited) ? result : 1;
     }
     if (first != L"run" && first != L"direct") return aside(L"\""s + argv[1] + L"\" ");
@@ -397,7 +403,8 @@ int wmain(int argc, wchar_t** argv) {
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     const std::pair<std::wstring_view, bool (*)()> scenarios[] = {{L"privacy_sealed", sealed}, {L"privacy_erase_files", erased}, {L"privacy_expire", expire}, {L"privacy_crash_files", falls},
         {L"privacy_default", untouched}, {L"privacy_each", each}, {L"privacy_secret", secrets}, {L"privacy_crash", crashed},
-        {L"privacy_switches", switches}, {L"privacy_erase", wiped}, {L"history_use", searched}, {L"privacy_list", listed_files}, {L"privacy_foreign", foreign}, {L"privacy_locked", locked_out}};
+        {L"privacy_switches", switches}, {L"privacy_erase", wiped}, {L"history_use", searched}, {L"privacy_list", listed_files}, {L"privacy_foreign", foreign}, {L"privacy_locked", locked_out},
+        {L"learn_off", learning::off}, {L"learn_note", learning::note}, {L"learn_doubt", learning::doubt}, {L"learn_secret", learning::secret}, {L"learn_tired", learning::tired}, {L"learn_page", learning::page}, {L"learn_late", learning::late}};
     for (const auto& [key, scenario] : scenarios) if (key == argv[2]) {
         Folder mine;
         folder = &mine;
