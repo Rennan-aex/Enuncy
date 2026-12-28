@@ -298,6 +298,21 @@ bool expire() {
     // O programa aberto por dias aplica o prazo em cada data nova, sem reescrever o que não mudou.
     for (int i = 8; i <= 10; ++i) open(eve + i);
     CHECK(!on_paper(Store::drafts) && stowed(Keep::recovery) == Texts{L"em curso"});
+    // A contagem das correções dura 30 dias desde a última. O par que a pessoa recusou fica, para não perguntar de novo.
+    clear();
+    today = eve;
+    {
+        Vault vault(home(), timed());
+        vault.allow(keeping(false, true, true));
+        const auto count = vault.sweep();
+        CHECK(vault.write(Keep::learning, {{1, count, L"c\t1\tmas\tmais"}, {2, count + 3, L"r\t1\tcloud\tClaude"}, {3, count, L"x\t1\tRenan\tRennan"}}));
+    }
+    for (int i = 1; i <= 29; ++i) open(eve + i);
+    CHECK(stowed(Keep::learning).size() == 3);
+    open(eve + 30);
+    CHECK((stowed(Keep::learning) == Texts{L"r\t1\tcloud\tClaude", L"x\t1\tRenan\tRennan"}));
+    for (int i = 31; i <= 33; ++i) open(eve + i);
+    CHECK(stowed(Keep::learning) == Texts{L"x\t1\tRenan\tRennan"});
     // Uma sobra de um processo que caiu sai ao abrir.
     write_bytes(home() / L"rascunhos.99999999.tmp", "metade");
     open(eve + 10);

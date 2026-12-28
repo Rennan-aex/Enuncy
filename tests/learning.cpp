@@ -99,6 +99,8 @@ bool pairs(const fs::path& path) {
     const auto alone = [](const wchar_t* said, const wchar_t* fixed) { const std::wstring text = std::wstring(L"Falei com ") + fixed + L" hoje"; return judge(text, {said, fixed, {10, 10 + wcslen(fixed)}}); };
     CHECK(alone(L"Renan", L"Rennan") == Verdict::learn && alone(L"cloud", L"Claude") == Verdict::ask && alone(L"renan", L"Rennan") == Verdict::ask);
     CHECK(alone(L"Rennan", L"Rennan") == Verdict::none && alone(L"Sexta", L"Cesta") == Verdict::none && alone(L"Rosa", L"Roza") == Verdict::ask);
+    // A maiúscula do começo da frase não diz que é um nome.
+    CHECK(judge(L"Kelvyn chegou", {L"Quelvin", L"Kelvyn", {0, 6}}) == Verdict::ask && judge(L"Com Kelvyn chegou", {L"Quelvin", L"Kelvyn", {4, 10}}) == Verdict::learn);
     const std::wstring mail = L"Escreva para Rennan@exemplo hoje";
     CHECK(judge(mail, {L"Renan", L"Rennan", {13, 19}}) == Verdict::none);
     return true;
@@ -334,6 +336,13 @@ bool count() {
 // ---------- o arquivo ----------
 
 bool file() {
+    // Pausar a única variante deixa o termo. Só Desfazer o que acabou de entrar o tira.
+    {
+        Words list;
+        const Pair pair{L"Renan", L"Rennan"};
+        CHECK(admit(list, pair, 5) == Admitted::term && expel(list, pair, false) && list.list().size() == 1 && list.list()[0].heard.empty());
+        CHECK(readmit(list, pair) && list.list()[0].heard == std::vector<std::wstring>{L"Renan"} && expel(list, pair, true) && list.list().empty());
+    }
     const std::string today = R"({"version":1,"terms":[
 {"term":"Rennan","heard":["Renan"],"uses":3},
 {"term":"Enuncy","paused":true}
