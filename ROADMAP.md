@@ -25,7 +25,7 @@ Cada bloco começa por uma etapa de planejamento. Em X0, leia os requisitos, def
 | [x] C0 | [Captura e ditado local](docs/plans/c0.md) | Áudio desde o primeiro instante, detecção de fala, transcrição progressiva, pausa, retomada e descarregamento |
 | [x] D0 | [Revisão e editor flutuante](docs/plans/d0.md) | Visual aprovado em protótipo, revisão fiel, edição protegida, seleção, rascunhos, posição persistente, confirmação direta e [destaques reversíveis](README.md#conferir-e-restaurar-uma-correção) por mouse e teclado |
 | [x] E0 | [Destinos e perfis](docs/plans/e0.md) | Inserção verificada, envio por perfil, recuperação, proteção da área de transferência e comandos de voz |
-| [x] F0 | [Personalização e aprendizado](docs/plans/f0.md), em andamento até F6 | Visual dos painéis [aprovado em protótipo](docs/plans/f0.md#f1--protótipos-dos-painéis-para-aprovação), painéis completos, dicionário adaptativo, controles de privacidade, importação e exportação |
+| [x] F0 | [Personalização e aprendizado](docs/plans/f0.md), em andamento até F8 | Visual dos painéis [aprovado em protótipo](docs/plans/f0.md#f1--protótipos-dos-painéis-para-aprovação), painéis completos, dicionário adaptativo, controles de privacidade, importação e exportação |
 | [ ] G0 | Estatísticas e conquistas | Contadores sem duplicação, marcos, teste de digitação e estimativas locais |
 | [ ] H0 | Estabilização e distribuição | Testes de acessibilidade, desempenho, privacidade, instalação offline, atualização e documentação de compilação |
 
@@ -53,7 +53,7 @@ As outras pendências de E10 têm [lugar proposto](docs/plans/r0.md#pendências-
 
 ## Bloco F · Personalização e aprendizado
 
-O [plano de F0](docs/plans/f0.md) define catorze etapas, seis autorizações e dez decisões do titular, cada uma com recomendação. O titular aprovou os protótipos no visual Fio e aceitou as dez recomendações. Sete páginas dos painéis e a bandeja já existem no programa. Tudo que grava conteúdo no disco começa desligado. O filtro do revisor não muda.
+O [plano de F0](docs/plans/f0.md) define catorze etapas, seis autorizações e dez decisões do titular, cada uma com recomendação. O titular aprovou os protótipos no visual Fio e aceitou as dez recomendações. Nove páginas dos painéis e a bandeja já existem no programa. Tudo que grava conteúdo no disco começa desligado. O filtro do revisor não muda.
 
 - [x] F1 — [Protótipos dos painéis](docs/plans/f0.md#resultado-de-f1), do menu e do ícone da bandeja e de três sons, aprovados pelo titular. Só protótipo
 - [x] F2 — [Prova técnica da janela](docs/plans/f0.md#resultado-de-f2), fora do produto. Leitor de tela, teclado, tempo, escalas, custo e convivência com um ditado passaram, e os painéis terão desenho próprio
@@ -63,7 +63,7 @@ O [plano de F0](docs/plans/f0.md) define catorze etapas, seis autorizações e d
 - [x] F6 — [Aparência, sons e desempenho](docs/plans/f0.md#resultado-de-f6): opacidade, posição perto do campo ou do mouse, três sons desligados no começo e dois perfis. O perfil Desempenho saiu, porque não ganhou tempo no uso normal
 - [x] F6B — [Sons no programa inteiro](docs/plans/f0.md#resultado-de-f6b), a pedido do titular: 14 sons em quatro grupos, com uma chave geral, todos ouvidos e aprovados por ele e desligados no começo. Os de palavra aprendida e de conquista estão aprovados e esperam F10 e G
 - [x] F7 — [Comandos de voz e destinos](docs/plans/f0.md#resultado-de-f7) nos painéis: criar, trocar e remover frases e escolhas por programa e site, envio com Ctrl, Alt e Shift, e "literalmente" no meio da frase
-- [ ] F8 — Privacidade, histórico e rascunhos em disco
+- [x] F8 — [Privacidade, histórico e rascunhos em disco](docs/plans/f0.md#resultado-de-f8), cifrados pela conta do Windows e desligados no começo, com prazo, busca, exclusão e a lista de tudo o que o Enuncy guarda
 - [ ] F9 — Dicionário
 - [ ] F10 — Aprender com as correções
 - [ ] F11 — Vocabulário no motor de fala, só se a medida aprovar

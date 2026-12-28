@@ -21,8 +21,8 @@ constexpr DWORD naming = 2000;
 } // namespace
 
 struct Destinations::Desk {
-    struct Job { Destination at; Barrier verdict; bool away; };
-    struct Reply { Destination at; Barrier verdict; bool away; bool done; };
+    struct Job { Destination at; Barrier verdict; };
+    struct Reply { Destination at; Barrier verdict; bool done; };
     std::mutex lock;
     std::condition_variable ready;
     std::optional<Job> job;
@@ -62,7 +62,7 @@ void Destinations::work(std::shared_ptr<Desk> desk, decltype(&GetForegroundWindo
             if (desk->places == place->number) desk->spot = spot.value_or(RECT{});
             continue;
         }
-        auto [at, verdict, away] = *std::exchange(desk->job, std::nullopt);
+        auto [at, verdict] = *std::exchange(desk->job, std::nullopt);
         desk->working = true;
         guard.unlock();
 
@@ -75,7 +75,7 @@ void Destinations::work(std::shared_ptr<Desk> desk, decltype(&GetForegroundWindo
         if (first) {
             // O nome aparece logo, mesmo que o programa não responda.
             const std::lock_guard again(desk->lock);
-            desk->replies.push_back({at, verdict, away, false});
+            desk->replies.push_back({at, verdict, false});
         }
         if (window == Barrier::none && !responds(IsWindow(at.focus) ? at.focus : at.window, respond)) window = Barrier::unresponsive;
         // O próprio Enuncy não é consultado, porque a resposta dependeria da thread da janela dele.
@@ -86,14 +86,15 @@ void Destinations::work(std::shared_ptr<Desk> desk, decltype(&GetForegroundWindo
             // Só no começo do ditado, ou na primeira vez na frente, o campo pode ser escolhido.
             // Depois disso, um campo reconhecido tarde pode já não ser o do ditado.
             // A exceção é o navegador que ainda não sabia responder: basta sair do campo e voltar.
-            if (away || at.dozing) at.focus = target;
-            const bool choose = away || at.dozing || (first && at.focus == target);
+            if (at.away || at.dozing) at.focus = target;
+            const bool choose = at.away || at.dozing || (first && at.focus == target);
             auto seen = look(api.Get(), at.window, target, at.field);
             const bool dozing = at.dozing || seen.dozing;
-            for (const auto end = GetTickCount64() + limits.settle; (first || away) && choose && seen.ok && !seen.secret && !seen.editable && still() && GetTickCount64() < end;) {
+            for (const auto end = GetTickCount64() + limits.settle; (first || at.away) && choose && seen.ok && !seen.secret && !seen.editable && still() && GetTickCount64() < end;) {
                 Sleep(25);
                 seen = look(api.Get(), at.window, target, at.field);
             }
+            at.secret = at.secret || seen.secret;
             // Trocar de janela no meio da consulta invalida o que ela viu.
             if (still()) {
                 at.terminal = at.terminal || seen.terminal;
@@ -103,7 +104,8 @@ void Destinations::work(std::shared_ptr<Desk> desk, decltype(&GetForegroundWindo
                 if (seen.editable && seen.id == at.field && at.site.name.empty()) at.site = page_of(api.Get(), seen.element.Get());
                 verdict = seen.secret ? Barrier::secret : at.field.empty() || !seen.ok ? Barrier::unsupported :
                     seen.id != at.field ? Barrier::changed : seen.editable ? Barrier::none : Barrier::unsupported;
-                away = false;
+                at.away = false;
+                at.plain = at.plain || (seen.ok && !seen.secret && !seen.dozing);
             }
         }
         at.barrier = window == Barrier::none ? verdict : window;
@@ -111,7 +113,7 @@ void Destinations::work(std::shared_ptr<Desk> desk, decltype(&GetForegroundWindo
 
         guard.lock();
         desk->due = 0;
-        desk->replies.push_back({std::move(at), verdict, away, true});
+        desk->replies.push_back({std::move(at), verdict, true});
     }
     --*desk->threads;
     api.Reset();
@@ -153,7 +155,7 @@ void Destinations::follow(Id serial, HWND window, bool fresh) {
         // O editor está na frente. Um rascunho novo segue para onde o anterior ia.
         const auto from = records_.find(before);
         if (from != records_.end() && from->second.at.window == window) record = from->second;
-        else record.away = true;
+        else record.at.away = true;
     }
     record.ticket = ++tickets_;
     record.next_ms = 0;
@@ -214,7 +216,6 @@ void Destinations::poll(Id current, Id now) {
                 auto& record = asked->second;
                 record.at = std::move(reply.at);
                 record.verdict = reply.verdict;
-                record.away = reply.away;
                 record.next_ms = now + limits_.again;
             }
             if (reply.done) asked_ = 0;
@@ -241,7 +242,7 @@ void Destinations::poll(Id current, Id now) {
             !next && serial == current && record.next_ms <= now) next = &record;
     if (!next) return;
     asked_ = next->ticket;
-    { const std::lock_guard guard(desk_->lock); desk_->job = Desk::Job{next->at, next->verdict, next->away}; }
+    { const std::lock_guard guard(desk_->lock); desk_->job = Desk::Job{next->at, next->verdict}; }
     desk_->ready.notify_all();
 }
 } // namespace enuncy
