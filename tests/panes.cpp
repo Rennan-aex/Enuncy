@@ -75,12 +75,35 @@ PanelFacts facts_of(const std::string& scene) {
     if (has("-pers")) chosen.idle_seconds = 3600, chosen.preload = true, power.power = Power::custom;
     power.preload = chosen.preload, power.keep_reviewer = chosen.keep_reviewer, power.idle_seconds = chosen.idle_seconds;
     if (scene.starts_with("power")) facts.preview = chosen.preview;
+    // Comandos de voz e Destinos.
+    auto& voice = facts.voice;
+    voice.locked = has("-lock");
+    voice.on = has("voz-") && !has("-ok") && !has("-live") && !has("-lock") && !has("-fail");
+    if (has("voz-varias")) {
+        Phrases list = Phrases::standard();
+        for (const auto* more : {L"pula linha", L"quebra de linha", L"próxima linha"}) list.add(more, Say::line);
+        list.add(L"mais um item", Say::item);
+        voice.phrases = list.written();
+    }
+    if (has("voz-vazia")) voice.adding = 0, voice.refused = L"A frase está vazia.";
+    if (has("voz-nada")) std::erase_if(voice.phrases, [](const auto& one) { return one.say == Say::line; });
+    if (has("voz-rep")) voice.adding = 1, voice.refused = L"“nova linha” já é de Nova linha.";
+    if (has("voz-pont")) voice.adding = 1, voice.refused = L"Só letras, números e espaços. A pontuação vem do motor de fala.";
+    facts.places.locked = has("-lock");
+    if (has("dest-") && !has("-zero")) facts.places.list = {{L"Codex", false, {Act::send, has("-env") ? SendKey::ctrl_shift_enter : SendKey::ctrl_enter}}, {L"Claude Code", false, Act::insert},
+        {L"keep.google.com", true, Act::copy}, {L"OpenCode", false, Act::copy, L"Este programa não deixa conferir o texto"}, {L"web.whatsapp.com", true, {Act::send, SendKey::enter}}};
+    if (has("dest-env")) facts.places.list.erase(facts.places.list.begin() + 1, facts.places.list.begin() + 4);
     power.loaded = !has("-frio"), power.loadable = true;
     const auto gigabytes = [](double n) { return static_cast<Id>(std::lround(n * 1024)); };
     power.memory = {Burden::Part{gigabytes(16), gigabytes(power.loaded ? 8.7 : 7.8), gigabytes(power.loaded ? 1.1 : .2)}, Burden::Part{gigabytes(8), gigabytes(power.loaded ? 3.2 : 1.3), gigabytes(power.loaded ? 1.9 : 0)}};
     return facts;
 }
-PanelPage page_of(const std::string& scene) { return scene.starts_with("geral") ? PanelPage::general : scene.starts_with("audio") ? PanelPage::audio : scene.starts_with("visual") ? PanelPage::look : scene.starts_with("power") ? PanelPage::power : PanelPage::review; }
+// O que está escrito no campo da frase nova.
+void write_draft(PanelWindow& panel, const std::string& scene) {
+    if (scene.starts_with("voz-rep")) panel.type(L"nova linha");
+    if (scene.starts_with("voz-pont")) panel.type(L"outro parágrafo!");
+}
+PanelPage page_of(const std::string& scene) { return scene.starts_with("geral") ? PanelPage::general : scene.starts_with("audio") ? PanelPage::audio : scene.starts_with("visual") ? PanelPage::look : scene.starts_with("power") ? PanelPage::power : scene.starts_with("voz") ? PanelPage::voice : scene.starts_with("dest") ? PanelPage::places : PanelPage::review; }
 struct Measure { char kind; float x, y, w, h; std::wstring text; };
 std::map<std::string, std::vector<Measure>> prototype(const wchar_t* path) {
     std::map<std::string, std::vector<Measure>> scenes;
@@ -115,7 +138,7 @@ bool pages(const wchar_t* path) {
     Kit kit;
     CHECK(kit.create());
     const auto scenes = prototype(path);
-    CHECK(scenes.size() == 43);
+    CHECK(scenes.size() == 63);
     // Sem a fonte do protótipo, como em um Windows Server, os textos têm outra largura. As frases e a ordem continuam conferidas.
     const bool same_font = has_font(L"Segoe UI Variable Text");
     {
@@ -158,10 +181,10 @@ bool pages(const wchar_t* path) {
             said.erase(found);
         }
         // Nada a mais, fora do título da janela e dos nomes das páginas.
-        for (const auto& s : said) if (s.text != L"Enuncy" && s.text != general && s.text != speaking && s.text != sounds && s.text != visuals && s.text != powers) { wrong({'T', 0, 0, 0, 0, s.text}, L"frase a mais", s.box); same = false; }
+        for (const auto& s : said) if (s.text != L"Enuncy" && s.text != general && s.text != speaking && s.text != sounds && s.text != visuals && s.text != powers && s.text != voicing && s.text != destinies) { wrong({'T', 0, 0, 0, 0, s.text}, L"frase a mais", s.box); same = false; }
         std::vector<Box> made;
         for (const auto& n : panel.nodes()) {
-            if (n.kind == PanelWindow::Kind::radio || n.kind == PanelWindow::Kind::toggle || n.kind == PanelWindow::Kind::button || n.kind == PanelWindow::Kind::progress || n.kind == PanelWindow::Kind::image || n.kind == PanelWindow::Kind::slider || (n.kind == PanelWindow::Kind::pages && n.flow)) made.push_back(panel.view(n.id));
+            if (n.kind == PanelWindow::Kind::radio || n.kind == PanelWindow::Kind::toggle || n.kind == PanelWindow::Kind::button || n.kind == PanelWindow::Kind::progress || n.kind == PanelWindow::Kind::image || n.kind == PanelWindow::Kind::slider || n.kind == PanelWindow::Kind::press || n.kind == PanelWindow::Kind::field || (n.kind == PanelWindow::Kind::pages && n.flow)) made.push_back(panel.view(n.id));
         }
         CHECK(made.size() == controls.size());
         const auto order = [](const auto& a, const auto& b) { return std::abs(a.y - b.y) > 4 ? a.y < b.y : a.x < b.x; };
@@ -178,7 +201,7 @@ bool pages(const wchar_t* path) {
         CHECK(near_to(pixel(image, frame.w - 14, frame.h - 4), dark ? RGB(0x14, 0x15, 0x17) : RGB(255, 255, 255)));
         CHECK(near_to(pixel(image, 300, 4), dark ? RGB(0x1a, 0x1c, 0x1f) : RGB(0xf5, 0xf6, 0xf8)));
         const auto live = (dark ? dark_palette() : light_palette()).live;
-        CHECK(thin || (near_to(pixel(image, 100, frame.h - 4), dark ? RGB(0x1a, 0x1c, 0x1f) : RGB(0xf5, 0xf6, 0xf8)) && near_to(pixel(image, 29, 67.f + 38 * static_cast<float>(page_of(scene))), live)));
+        CHECK(thin || (near_to(pixel(image, 100, frame.h - 4), dark ? RGB(0x1a, 0x1c, 0x1f) : RGB(0xf5, 0xf6, 0xf8)) && near_to(pixel(image, 29, 67.f + 38 * static_cast<float>(page_of(scene)) + (page_of(scene) >= PanelPage::voice ? 12 : 0)), live)));
     }
     CHECK(good);
     // Nada é cortado em outra escala, em janela estreita ou em alto contraste.
@@ -186,6 +209,7 @@ bool pages(const wchar_t* path) {
         if (contrast && dpi != 96) continue;
         PanelWindow panel(kit);
         CHECK(panel.open(page_of(scene), facts_of(scene), Theme::light, {false, dpi, still_motion, SetForegroundWindow, contrast ? contrast_palette() : light_palette(), {wide, 1700}}));
+        write_draft(panel, scene);
         Image image;
         std::vector<PanelWindow::Said> said;
         CHECK(panel.still(image, &said));
@@ -196,7 +220,7 @@ bool pages(const wchar_t* path) {
         }
         for (const auto& n : panel.nodes()) for (const auto& m : panel.nodes()) {
             using K = PanelWindow::Kind;
-            const auto act = [](K k) { return k == K::button || k == K::toggle || k == K::radio || k == K::pages || k == K::slider; };
+            const auto act = [](K k) { return k == K::button || k == K::toggle || k == K::radio || k == K::pages || k == K::slider || k == K::press || k == K::field; };
             if (&n == &m || !act(n.kind) || !act(m.kind)) continue;
             const auto a = panel.view(n.id), b = panel.view(m.id);
             CHECK(a.x + a.w <= b.x + .5f || b.x + b.w <= a.x + .5f || a.y + a.h <= b.y + .5f || b.y + b.h <= a.y + .5f);

@@ -35,6 +35,12 @@ std::vector<Word> split(View text, Range part) {
     }
     return words;
 }
+// Uma frase como ela é comparada.
+std::wstring key_of(View phrase) {
+    std::wstring key;
+    for (const auto& word : split(phrase, {0, phrase.size()})) key += (key.empty() ? L"" : L" ") + word.key;
+    return key;
+}
 // Só espaços entre as duas posições.
 bool joined(View text, std::size_t from, std::size_t to) {
     return from < to && std::all_of(text.begin() + from, text.begin() + to, blank);
@@ -76,7 +82,16 @@ Edge after(View text, std::size_t from, std::size_t end) {
 bool quoted(View text) { return std::count(text.begin(), text.end(), L'"') % 2 != 0; }
 
 // Uma frase da lista em qualquer lugar da fala. phrase é onde ela começa, depois de "literalmente".
-struct Match { Range range; std::size_t phrase = 0; Say say{}; bool literal = false; Edge left, right; };
+// inside: pedida sem pausa antes, no meio da frase.
+struct Match { Range range; std::size_t phrase = 0; Say say{}; bool literal = false, inside = false; Edge left, right; };
+// "O capítulo é literalmente nova linha." A pausa depois da frase mostra que ela acabou ali. Um ponto depois de
+// "literalmente" fecha a frase de antes, e entre duas vírgulas a palavra é só um comentário.
+bool asks_inside(View text, Range part, const Match& m) {
+    const auto next = m.range.end < part.end ? text[m.range.end] : L'\n';
+    if (m.say >= Say::erase || m.right.gap == Gap::none || !(any(L".,;…\n", next) || (blank(next) && m.right.gap == Gap::strong))) return false;
+    const auto gap = text.substr(m.range.begin + literal.size(), m.phrase - m.range.begin - literal.size());
+    return std::ranges::all_of(gap, [](wchar_t c) { return blank(c) || c == L','; }) && !(any(gap, L',') && m.left.gap == Gap::weak);
+}
 std::vector<Match> matches(View text, Range part, const std::vector<Word>& words, const Phrases& phrases) {
     std::vector<Match> list;
     for (std::size_t i = 0; i < words.size(); ++i) {
@@ -98,13 +113,16 @@ std::vector<Match> matches(View text, Range part, const std::vector<Word>& words
             if (!joined(text, at, words[first].range.begin)) continue;
         }
         const Range range{words[i].range.begin, words[last].range.end};
-        list.push_back({range, words[first].range.begin, *say, asked, before(text, part.begin, range.begin), after(text, range.end, part.end)});
+        Match m{range, words[first].range.begin, *say, asked, false, before(text, part.begin, range.begin), after(text, range.end, part.end)};
+        m.inside = asked && asks_inside(text, part, m);
+        list.push_back(m);
         i = last;
     }
     return list;
 }
 // Separado do resto por uma pausa, que o motor escreve como pontuação.
 bool separate(View text, std::vector<Match>::const_iterator it, std::vector<Match>::const_iterator end) {
+    if (it->inside) return true;
     if (it->left.gap == Gap::none || it->right.gap == Gap::none) return false;
     const bool strong = it->left.gap == Gap::strong && it->right.gap == Gap::strong;
     if (it->literal) return strong;
@@ -131,16 +149,29 @@ Phrases Phrases::standard() {
     return phrases;
 }
 
-Phrases::Flaw Phrases::add(View phrase, Say say) {
-    std::wstring key;
+Phrases::Flaw Phrases::add(View phrase, Say say, std::size_t at) {
     if (std::ranges::any_of(phrase, [](wchar_t c) { return !blank(c) && !is_word(c); })) return Flaw::unreadable;
-    for (const auto& word : split(phrase, {0, phrase.size()})) key += (key.empty() ? L"" : L" ") + word.key;
+    auto key = key_of(phrase);
     if (key.empty()) return Flaw::empty;
-    if (key == literal || key.starts_with(std::wstring(literal) + L' ')) return Flaw::unreadable;
+    if (key == literal || key.starts_with(std::wstring(literal) + L' ')) return Flaw::reserved;
     if (!list_.emplace(std::move(key), say).second) return Flaw::repeated;
-    if (example_.empty() || (say == Say::paragraph && !taught_)) example_ = phrase;
-    taught_ |= say == Say::paragraph;
+    written_.insert(written_.begin() + static_cast<std::ptrdiff_t>(std::min(at, written_.size())), {std::wstring(phrase), say});
     return Flaw::none;
+}
+std::optional<std::size_t> Phrases::remove(View phrase) {
+    const auto key = key_of(phrase);
+    if (!list_.erase(key)) return {};
+    const auto at = std::ranges::find_if(written_, [&](const Written& one) { return key_of(one.text) == key; }) - written_.begin();
+    written_.erase(written_.begin() + at);
+    return static_cast<std::size_t>(at);
+}
+std::optional<Say> Phrases::owner(View phrase) const {
+    const auto it = list_.find(key_of(phrase));
+    return it == list_.end() ? std::nullopt : std::optional(it->second);
+}
+std::wstring Phrases::example() const {
+    const auto it = std::ranges::find(written_, Say::paragraph, &Written::say);
+    return it != written_.end() ? it->text : written_.empty() ? L"" : written_.front().text;
 }
 
 std::optional<Heard> next_command(View text, Range part, const Phrases& phrases, bool tight) {

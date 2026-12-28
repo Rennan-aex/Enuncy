@@ -63,6 +63,8 @@ public:
     float width(const std::wstring& text, Type type);
     // Altura com a entrelinha pedida.
     float height(const std::wstring& text, Type type, float width);
+    // A linha mais larga, depois de quebrar.
+    float widest(const std::wstring& text, Type type, float width);
     ID2D1Geometry* glyph(Glyph glyph);
     ID2D1StrokeStyle* round() const { return round_.Get(); }
     // Um dispositivo só para todas as janelas. Criar outro espera threads do driver, que com o processador cheio podem

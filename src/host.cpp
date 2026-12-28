@@ -57,6 +57,20 @@ const wchar_t* explain(Phrases::Flaw flaw) {
     default: return L"Comandos de voz desligados. A lista de frases não foi entendida";
     }
 }
+// Como a frase fica guardada: letras compostas, minúsculas e um espaço só entre as palavras.
+std::wstring tidy(const std::wstring& typed) {
+    std::wstring text(typed.size() * 3 + 1, L'\0');
+    const int size = typed.empty() ? 0 : NormalizeString(NormalizationC, typed.data(), static_cast<int>(typed.size()), text.data(), static_cast<int>(text.size()));
+    text = size > 0 ? text.substr(0, static_cast<std::size_t>(size)) : typed;
+    std::wstring clean;
+    for (const auto c : text) {
+        if (!iswspace(c)) clean += c;
+        else if (!clean.empty() && clean.back() != L' ') clean += L' ';
+    }
+    while (!clean.empty() && clean.back() == L' ') clean.pop_back();
+    if (!clean.empty()) LCMapStringEx(LOCALE_NAME_INVARIANT, LCMAP_LOWERCASE, clean.c_str(), static_cast<int>(clean.size()), clean.data(), static_cast<int>(clean.size()), nullptr, nullptr, 0);
+    return clean;
+}
 const wchar_t* explain(Refusal refusal) {
     switch (refusal) {
     case Refusal::recording: return L"Pause antes de trocar de rascunho";
@@ -275,6 +289,14 @@ struct Host {
     Composer composer{};
     LookFile look{};
     Profiles profiles{};
+    PhraseFile phrases{};
+    // A ação que ganha uma frase nos painéis, e por que a que a pessoa escreveu não serviu.
+    int adding = -1;
+    std::wstring misfit{};
+    // Desfaz a última frase ou o último destino que saiu.
+    std::function<void()> back{};
+    // Se cada programa era um terminal na última vez em que foi conferido.
+    std::vector<std::pair<std::wstring, bool>> grids{};
     // Por que os comandos de voz não ligaram ao abrir o programa. Dito quando a janela aparecer.
     const wchar_t* muted = nullptr;
     // Depois de confirmar, a escolha daquele ditado não muda mais. O que a pessoa escolher vale na próxima.
@@ -663,6 +685,7 @@ struct Host {
     void stop_capturing() {
         capturing = -1;
         refused.clear();
+        stop_adding();
         push();
     }
     // A combinação que a pessoa apertou para uma das teclas.
@@ -759,6 +782,7 @@ struct Host {
         if (muted && editor && input.situation().active && IsWindowVisible(editor->window())) editor->tell(std::exchange(muted, nullptr));
         cues();
         badging();
+        recall_grid();
         push();
     }
 
@@ -787,12 +811,113 @@ struct Host {
         facts.cramped = cramped;
         facts.visible = input.situation().active || input.enabled();
         facts.locked = unread;
-        facts.failed = failed || unkept;
+        facts.failed = failed || unkept || !phrases.lasting() || (profiles.readable() && !profiles.lasting());
         facts.dictating = input.situation().active;
         facts.audio = audio_facts();
         facts.look = {!look.writable(), editor->look(), open_microphone()};
         facts.power = {settings.power, settings.preload, settings.keep_reviewer, settings.idle_seconds, input.loaded(), input.loadable() && (!shell.engine || shell.engine->state() == FolderState::ready), burden};
+        facts.voice.locked = !phrases.current();
+        facts.voice.on = input.commands().value_or(false);
+        if (phrases.current()) facts.voice.phrases = phrases.current()->written();
+        facts.voice.adding = adding;
+        facts.voice.refused = misfit;
+        facts.places.locked = !profiles.readable();
+        if (profiles.readable()) for (const auto& one : profiles.places()) facts.places.list.push_back({one.name, one.site, one.wish, unsendable_there(one.name, one.site)});
         return facts;
+    }
+    // O mesmo motivo que a janela do ditado dá, com o que já se sabe do lugar.
+    std::wstring unsendable_there(const std::wstring& name, bool site) const {
+        if (site) return {};
+        Aim at;
+        at.program = name;
+        const auto seen = std::ranges::find_if(grids, [&](const auto& one) { return !_wcsicmp(one.first.c_str(), name.c_str()); });
+        at.terminal = seen != grids.end() && seen->second;
+        const auto* why = unsendable(at);
+        return why ? why : L"";
+    }
+    void recall_grid() {
+        if (!input.situation().active) return;
+        const auto at = aim(input.draft().serial);
+        if (!at.checked || at.program.empty()) return;
+        const auto seen = std::ranges::find_if(grids, [&](const auto& one) { return !_wcsicmp(one.first.c_str(), at.program.c_str()); });
+        if (seen == grids.end()) grids.push_back({at.program, at.terminal});
+        else seen->second = at.terminal;
+    }
+    void stop_adding() {
+        adding = -1;
+        misfit.clear();
+    }
+    // A pessoa pode ter mudado os arquivos com o programa aberto.
+    void look_again() {
+        const auto was = phrases.current();
+        if (phrases.reload() && phrases.current() != was) follow_phrases();
+        profiles.reload();
+    }
+    // Com os comandos ligados, a lista nova vale para o texto que ainda não chegou.
+    void follow_phrases() { if (input.commands().value_or(false) && phrases.current()) input.use_commands(phrases.current()); }
+    // Falso se o arquivo não se entende mais, ou se não havia o que mudar.
+    bool change_phrases(const std::function<bool(Phrases&)>& edit) {
+        const bool changed = phrases.change(edit);
+        if (changed) {
+            follow_phrases();
+            if (phrases.lasting() && panel) panel->saved();
+        } else if (!phrases.current() && panel) panel->tell(L"O arquivo de frases mudou e não foi entendido. Nada foi alterado nele");
+        return changed;
+    }
+    void add_phrase(std::wstring typed) {
+        if (adding < 0 || !phrases.current()) return;
+        const auto say = static_cast<Say>(adding);
+        const auto text = tidy(typed);
+        auto flaw = Phrases::Flaw::none;
+        std::optional<Say> owner;
+        const bool added = change_phrases([&](Phrases& list) {
+            owner = list.owner(text);
+            return (flaw = list.add(text, say)) == Phrases::Flaw::none;
+        });
+        if (added) stop_adding();
+        else switch (flaw) {
+        case Phrases::Flaw::none: break;
+        case Phrases::Flaw::empty: misfit = L"A frase está vazia."; break;
+        case Phrases::Flaw::repeated: misfit = L"“" + text + L"” já é de " + (owner ? say_name(*owner) : L"outro comando") + L"."; break;
+        case Phrases::Flaw::reserved: misfit = L"“Literalmente” pede para escrever a frase, então não pode começar um comando."; break;
+        default: misfit = L"Só letras, números e espaços. A pontuação vem do motor de fala.";
+        }
+        update_worker();
+        if (!added && !misfit.empty() && panel) panel->tell(misfit);
+    }
+    void remove_phrase(std::wstring text) {
+        std::optional<std::size_t> at;
+        std::optional<Say> say;
+        if (change_phrases([&](Phrases& list) { say = list.owner(text); return (at = list.remove(text)).has_value(); })) {
+            back = [this, text, say = *say, at = *at] { change_phrases([&](Phrases& list) { return list.add(text, say, at) == Phrases::Flaw::none; }); };
+            panel->toast(L"“" + text + L"” removida", PanelAct::undo_change);
+        }
+        update_worker();
+    }
+    void usual_phrases() {
+        std::optional<Phrases> was;
+        stop_adding();
+        if (change_phrases([&](Phrases& list) {
+                if (list == Phrases::standard()) return false;
+                was = std::exchange(list, Phrases::standard());
+                return true;
+            })) {
+            back = [this, was = *was] { change_phrases([&](Phrases& list) { list = was; return true; }); };
+            panel->toast(L"Frases padrão de volta", PanelAct::undo_change);
+        } else if (phrases.current()) panel->tell(L"As frases já são as padrão");
+    }
+    // Um destino mudou nos painéis. Vazio o tira da lista.
+    void change_place(PlaceFacts at, std::optional<Wish> wish) {
+        if (!profiles.readable() || (wish && wish->act == Act::send && !at.unsendable.empty())) return;
+        const bool kept = settle(at.site ? std::wstring() : at.name, at.site ? at.name : std::wstring(), wish);
+        if (kept) panel->saved();
+        else if (!profiles.readable()) panel->tell(L"O arquivo de destinos mudou e não foi entendido. Nada foi alterado nele");
+        if (!wish && profiles.readable()) {
+            back = [this, at] { settle(at.site ? std::wstring() : at.name, at.site ? at.name : std::wstring(), at.wish); };
+            // Um site fora da lista segue a escolha do navegador, se houver uma.
+            const bool led = at.site && std::ranges::any_of(profiles.places(), [](const Profiles::Place& one) { return !one.site && browses(one.name) && one.wish.act != Act::insert; });
+            panel->toast(at.name + (led ? L" volta a seguir o navegador" : L" volta a usar Inserir"), PanelAct::undo_change);
+        }
     }
     AudioFacts audio_facts() const {
         AudioFacts facts;
@@ -857,6 +982,9 @@ struct Host {
             panel = std::make_unique<PanelWindow>(editor->kit());
             panel->ask = [window = icon.hWnd](PanelAct act) { PostMessageW(window, panel_request, static_cast<WPARAM>(act), 0); };
             panel->pick = [this](const std::string& chosen) { use_microphone(chosen); };
+            panel->add_phrase = [this](const std::wstring& text) { add_phrase(text); };
+            panel->drop_phrase = [this](const std::wstring& text) { remove_phrase(text); };
+            panel->change_place = [this](const PlaceFacts& at, std::optional<Wish> wish) { change_place(at, wish); };
             panel->set = [this](int id, int value, bool settled) {
                 if (id == PanelWindow::opacity) restyle(&Look::opacity, value, settled);
                 else if (id == PanelWindow::idle && !unread) {
@@ -870,6 +998,8 @@ struct Host {
                 hush();
                 capturing = -1;
                 refused.clear();
+                stop_adding();
+                look_again();
                 trouble = CaptureError::none;
                 PostMessageW(window, WM_TIMER, progress_timer, 0);
             };
@@ -877,6 +1007,8 @@ struct Host {
                 hush();
                 capturing = -1;
                 refused.clear();
+                stop_adding();
+                back = {};
                 trouble = CaptureError::none;
                 looked = false;
                 weighted = false;
@@ -889,6 +1021,7 @@ struct Host {
         }
         KillTimer(icon.hWnd, spare_timer);
         const bool there = panel->window() != nullptr;
+        if (!there) look_again();
         const bool open = panel->open(page, panel_facts(), editor->look().theme);
         if (!there && panel->window()) click(Cue::panel_opened);
         if (!open && !panel->window()) balloon(L"Os painéis não abriram", L"Feche outros programas e tente de novo.");
@@ -1061,12 +1194,50 @@ struct Host {
         case PanelAct::require_pause: return settings.require_pause;
         case PanelAct::preload: return settings.preload;
         case PanelAct::keep_reviewer: return settings.keep_reviewer;
+        case PanelAct::voice: return input.commands();
         case PanelAct::notes: return now.notes;
         case PanelAct::sounds: return now.sounds;
         case PanelAct::sound_dictation: case PanelAct::sound_window: case PanelAct::sound_warnings: case PanelAct::sound_panels:
             return now.groups[static_cast<int>(act) - static_cast<int>(PanelAct::sound_dictation)];
         default: return {};
         }
+    }
+    // Comandos de voz e Destinos. Cada um tem o próprio arquivo, então não dependem de settings.json. Falso se act é de outra página.
+    bool choose_list(PanelAct act) {
+        const int which = static_cast<int>(act) - static_cast<int>(PanelAct::add_phrase);
+        if (act == PanelAct::voice) {
+            if (phrases.current() && input.commands()) if (const auto* wrong = switch_voice()) panel->tell(wrong);
+        } else if (which >= 0 && which < say_count) {
+            // Escolher de novo a mesma não apaga o motivo que está à vista.
+            if (phrases.current() && adding != which) {
+                adding = which;
+                misfit.clear();
+            }
+        } else if (act == PanelAct::default_phrases) {
+            if (phrases.current()) usual_phrases();
+        } else if (act == PanelAct::undo_change) {
+            if (const auto undo = std::exchange(back, {})) undo();
+            panel->untoast();
+        } else if (act == PanelAct::save_again) {
+            if (!phrases.lasting()) phrases.save();
+            if (profiles.readable() && !profiles.lasting()) unlisted = !profiles.save();
+            // O resto é das preferências e da aparência.
+            if (unread && unkept) remember(editor->look());
+            if (!unread) return false;
+            if (phrases.lasting() && profiles.lasting() && !unkept) panel->saved();
+        } else return false;
+        update_worker();
+        return true;
+    }
+    // O arquivo de frases ou o de destinos, corrigido ou não.
+    void read_lists() {
+        const bool voice = panel->page() == PanelPage::voice;
+        if (!(voice ? phrases.reload() : profiles.reload())) return panel->tell(L"O arquivo ainda não foi entendido");
+        // Os comandos que não ligaram por causa do arquivo ligam agora.
+        if (voice && editor->look().voice) listen();
+        if (!voice) unlisted = false;
+        panel->tell(L"Arquivo lido");
+        update_worker();
     }
     void answer(PanelAct act) {
         const auto before = switched(act);
@@ -1075,13 +1246,17 @@ struct Host {
     }
     void respond(PanelAct act) {
         if (!panel || !panel->window() || menu_open) return;
-        if (act == PanelAct::read_again) return panel->page() == PanelPage::look ? read_look() : read_again();
+        if (act == PanelAct::read_again) switch (panel->page()) {
+        case PanelPage::look: return read_look();
+        case PanelPage::voice: case PanelPage::places: return read_lists();
+        default: return read_again();
+        }
         if (act == PanelAct::open_folder) {
             if (shell.browse) shell.browse(shell.directory);
             else ShellExecuteW(panel->window(), L"open", shell.directory.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
             return;
         }
-        if (choose_look(act)) return;
+        if (choose_look(act) || choose_list(act)) return;
         if (unread) return;
         switch (act) {
         case PanelAct::power_economy: choose_power(Power::economy); break;
@@ -1181,22 +1356,39 @@ struct Host {
 
     // Lê a lista de novo a cada vez, porque a pessoa pode ter mudado o arquivo. Nulo se ligou.
     const wchar_t* listen() {
-        auto flaw = Phrases::Flaw::none;
-        auto phrases = read_phrases(shell.phrases, flaw);
-        const bool on = phrases.has_value();
-        input.use_commands(std::move(phrases));
-        return on ? nullptr : explain(flaw);
+        const bool on = phrases.reload();
+        input.use_commands(phrases.current());
+        return on ? nullptr : explain(phrases.flaw());
+    }
+    // A chave dos comandos, na janela e nos painéis. Diz por que não ligou.
+    const wchar_t* switch_voice() {
+        const bool on = !input.commands().value_or(false);
+        const wchar_t* wrong = nullptr;
+        if (on) wrong = listen();
+        else input.use_commands({});
+        if (wrong) return wrong;
+        muted = nullptr;
+        editor->voice(on);
+        remember(editor->look());
+        if (!unkept && panel) panel->saved();
+        return nullptr;
     }
     // A ação que a pessoa escolheu para um site ou um programa. Vale da próxima confirmação em diante.
     void choose(const Aim& at, Wish wish) {
         // O campo pode ter mudado com a escolha aberta.
         if (wish.act == Act::send && unsendable(at)) return;
-        const bool kept = profiles.choose(at.program, at.site.name, wish);
+        const bool kept = settle(at.program, at.site.name, wish);
+        if (!kept && editor) editor->tell(L"Escolha não guardada. Vale até o Enuncy fechar");
+    }
+
+    // Guarda ou tira a ação de um lugar. Falso se não ficou no arquivo.
+    bool settle(const std::wstring& program, const std::wstring& site, std::optional<Wish> wish) {
+        const bool kept = wish ? profiles.choose(program, site, *wish) : profiles.remove(program, site);
         // O motivo da última recusa era da outra ação.
-        if (const auto now = aim(input.draft().serial); !input.delivering() && input.situation().active && now.program == at.program && now.site == at.site) input.excuse();
+        if (const auto now = aim(input.draft().serial); !input.delivering() && input.situation().active && now.site.name == site && (!site.empty() || !_wcsicmp(now.program.c_str(), program.c_str()))) input.excuse();
         unlisted = !kept;
         update_worker();
-        if (!kept && editor) editor->tell(L"Escolha não guardada. Vale até o Enuncy fechar");
+        return kept;
     }
 
     // Diz por que o último comando não teve efeito.
@@ -1265,14 +1457,8 @@ struct Host {
         }
         if (command == Command::voice) {
             if (!editor || !input.commands()) return;
-            const wchar_t* wrong = nullptr;
             const bool on = !*input.commands();
-            if (on) wrong = listen();
-            else input.use_commands({});
-            if (!wrong) {
-                editor->voice(on);
-                remember(editor->look());
-            }
+            const auto* wrong = switch_voice();
             update_worker();
             if (wrong) editor->tell(wrong);
             else if (on) editor->notice({Glyph::voice, L"Comandos de voz ligados", L"Faça uma pausa e diga \"" + input.example() + L"\"", L""});
@@ -1659,6 +1845,7 @@ int serve(Host& host, HINSTANCE module) {
         if (host.local()) {
             host.look = LookFile(host.shell.look);
             host.profiles = Profiles(host.shell.profiles);
+            host.phrases = PhraseFile(host.shell.phrases);
             host.editor = std::make_unique<EditorWindow>();
             host.editor->ask = [window](Command command, unsigned generation) { PostMessageW(window, request, static_cast<WPARAM>(command), generation); };
             host.editor->manage = [window](Command command, Id id, unsigned generation) {

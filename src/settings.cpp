@@ -283,8 +283,12 @@ std::optional<std::string> packed(std::wstring_view text) {
     return bytes;
 }
 
-constexpr Wish wish_list[]{Act::copy, Act::insert, {Act::send, SendKey::enter}, {Act::send, SendKey::ctrl_enter}, {Act::send, SendKey::alt_enter}};
-constexpr View wish_names[]{"\"copy\"", "\"insert\"", "\"send:enter\"", "\"send:ctrl+enter\"", "\"send:alt+enter\""};
+// Copiar, inserir e enviar com cada junção de SendKey, na ordem dela.
+constexpr Wish wish_list[]{Act::copy, Act::insert, {Act::send, SendKey::enter}, {Act::send, SendKey::ctrl_enter}, {Act::send, SendKey::alt_enter}, {Act::send, SendKey::ctrl_alt_enter},
+    {Act::send, SendKey::shift_enter}, {Act::send, SendKey::ctrl_shift_enter}, {Act::send, SendKey::alt_shift_enter}, {Act::send, SendKey::ctrl_alt_shift_enter}};
+constexpr View wish_names[]{"\"copy\"", "\"insert\"", "\"send:enter\"", "\"send:ctrl+enter\"", "\"send:alt+enter\"", "\"send:ctrl+alt+enter\"",
+    "\"send:shift+enter\"", "\"send:ctrl+shift+enter\"", "\"send:alt+shift+enter\"", "\"send:ctrl+alt+shift+enter\""};
+static_assert(std::size(wish_list) == send_key_count + 2 && std::size(wish_names) == std::size(wish_list));
 
 constexpr DWORD phrases_limit = 64 * 1024;
 // Na ordem de Say.
@@ -394,7 +398,7 @@ constexpr LocalFile files[]{
     {Store::previous, L"settings.v2.json", L"Cópia das preferências antes da mudança de formato"},
     {Store::look, L"editor.json", L"Aparência, posição e tamanho da janela, sons, estrela e comandos de voz"},
     {Store::profiles, L"profiles.json", L"O que confirmar faz em cada programa e site"},
-    {Store::phrases, L"commands.json", L"Frases dos comandos de voz, escritas por você"},
+    {Store::phrases, L"commands.json", L"Frases dos comandos de voz, se você mudou alguma"},
 };
 } // namespace
 
@@ -439,7 +443,10 @@ std::optional<Phrases> read_phrases(const fs::path& path, Phrases::Flaw& flaw) {
     if (!take(input, '{') || token(input) != "\"version\"" || !take(input, ':') || token(input) != "1" || !take(input, ',') ||
         token(input) != "\"commands\"" || !take(input, ':') || !take(input, '{')) return {};
     Phrases phrases;
-    do {
+    // Quem tirou todas as frases nos painéis fica com a lista vazia.
+    auto rest = input;
+    const bool none = take(rest, '}');
+    if (!none) do {
         const auto name = token(input);
         if (name.size() < 2 || name.front() != '"' || !take(input, ':')) return {};
         const auto say = std::ranges::find(say_names, token(input));
@@ -448,13 +455,41 @@ std::optional<Phrases> read_phrases(const fs::path& path, Phrases::Flaw& flaw) {
         const auto phrase = unpacked(key);
         if (!phrase && !key.empty()) return {};
         if (const auto wrong = phrases.add(phrase.value_or(L""), static_cast<Say>(say - say_names)); wrong != Phrases::Flaw::none) {
-            flaw = wrong;
+            flaw = wrong == Phrases::Flaw::reserved ? Phrases::Flaw::unreadable : wrong;
             return {};
         }
     } while (take(input, ','));
     if (!take(input, '}') || !take(input, '}') || !finished(input)) return {};
     flaw = Phrases::Flaw::none;
     return phrases;
+}
+
+PhraseFile::PhraseFile(fs::path path) : path_(std::move(path)) { reload(); }
+bool PhraseFile::reload() {
+    auto read = read_phrases(path_, flaw_);
+    auto there = read ? std::optional(read->written()) : std::nullopt;
+    // O que o disco recusou continua valendo, menos se a pessoa mudou o arquivo depois.
+    if (read && !lasting_ && list_ && there == there_) return true;
+    there_ = std::move(there);
+    list_ = std::move(read);
+    lasting_ = true;
+    return list_.has_value();
+}
+bool PhraseFile::change(const std::function<bool(Phrases&)>& edit) {
+    if (!path_.empty() && !reload()) return false;
+    auto next = *list_;
+    if (!edit(next)) return false;
+    list_ = std::move(next);
+    if (path_.empty()) return true;
+    std::string text;
+    for (const auto& [phrase, say] : list_->written()) {
+        const auto name = packed(phrase);
+        if (!name) return lasting_ = false;
+        text += std::format(R"({}"{}":{})", text.empty() ? "" : ",", *name, say_names[static_cast<int>(say)]);
+    }
+    text = std::format(R"({{"version":1,"commands":{{{}}}}})" "\n", text);
+    lasting_ = text.size() <= phrases_limit && replace_file(path_, text);
+    return true;
 }
 
 Profile user_profile() {
@@ -562,13 +597,21 @@ std::string Profiles::encode(const List& list) {
     return std::format(R"({{"version":2,"programs":{{{}}},"sites":{{{}}}}})" "\n", part(list.programs), part(list.sites));
 }
 
-Profiles::Profiles(fs::path path) : path_(std::move(path)) {
-    if (path_.empty()) return;
+Profiles::Profiles(fs::path path) : path_(std::move(path)) { reload(); }
+
+bool Profiles::reload() {
+    if (path_.empty()) return true;
     std::optional<std::string> bytes;
-    lasting_ = read_file(path_, bytes, profiles_limit);
-    if (!bytes) return;
-    if (auto list = decode(*bytes)) list_ = std::move(*list);
-    else lasting_ = false;
+    const bool open = read_file(path_, bytes, profiles_limit);
+    auto list = !open ? std::nullopt : bytes ? decode(*bytes) : std::optional<List>(std::in_place);
+    // O que foi escolhido com o arquivo bloqueado vale até o programa fechar.
+    if (list && !readable_) list_.programs.insert(list->programs.begin(), list->programs.end()), list_.sites.insert(list->sites.begin(), list->sites.end());
+    else if (list) {
+        list_ = std::move(*list);
+        for (const auto& change : owed_) put(list_, change);
+    }
+    readable_ = list.has_value();
+    return lasting_ = readable_ && owed_.empty();
 }
 
 Wish Profiles::action(std::wstring_view program, std::wstring_view site) const {
@@ -578,28 +621,55 @@ Wish Profiles::action(std::wstring_view program, std::wstring_view site) const {
     return it->second;
 }
 
+void Profiles::put(List& list, const Change& change) {
+    const auto set = [&](auto& wishes) {
+        if (change.wish) wishes.insert_or_assign(change.name, *change.wish);
+        else wishes.erase(change.name);
+    };
+    if (change.site) set(list.sites);
+    else set(list.programs);
+}
+bool Profiles::apply(const Change* change) {
+    if (path_.empty()) {
+        if (change) put(list_, *change);
+        return true;
+    }
+    std::optional<std::string> bytes;
+    readable_ = read_file(path_, bytes, profiles_limit);
+    auto kept = !readable_ ? std::nullopt : bytes ? decode(*bytes) : std::optional<List>(std::in_place);
+    lasting_ = readable_ = kept.has_value();
+    if (!kept) return false;
+    for (const auto& late : owed_) put(*kept, late);
+    if (change) put(*kept, *change);
+    // Quem chama já mudou list_. O resto da sessão vence o que está no arquivo.
+    list_.programs.insert(kept->programs.begin(), kept->programs.end());
+    list_.sites.insert(kept->sites.begin(), kept->sites.end());
+    const auto data = encode(*kept);
+    lasting_ = data.size() <= profiles_limit && replace_file(path_, data);
+    if (lasting_) owed_.clear();
+    else if (change) owed_.push_back(*change);
+    return lasting_;
+}
+bool Profiles::save() { return apply(nullptr); }
+
 bool Profiles::choose(std::wstring_view program, std::wstring_view site, Wish wish) {
     if (std::ranges::find(wish_list, wish) == std::end(wish_list)) return false;
     const std::wstring name(site.empty() ? program : site);
     if (site.empty() ? !plain(name) || !packed(name) || (wish.act == Act::send && browses(name)) : !is_site(name)) return false;
-    const auto put = [&](List& list) {
-        if (site.empty()) list.programs.insert_or_assign(name, wish);
-        else list.sites.insert_or_assign(name, wish);
-    };
-    put(list_);
-    if (path_.empty()) return true;
-    // A pessoa pode ter mexido no arquivo com o programa aberto. Só esta escolha muda.
-    std::optional<std::string> bytes;
-    lasting_ = read_file(path_, bytes, profiles_limit);
-    auto kept = !lasting_ ? std::nullopt : bytes ? decode(*bytes) : std::optional<List>(std::in_place);
-    lasting_ = kept.has_value();
-    if (!kept) return false;
-    list_.programs.insert(kept->programs.begin(), kept->programs.end());
-    list_.sites.insert(kept->sites.begin(), kept->sites.end());
-    put(*kept);
-    const auto data = encode(*kept);
-    lasting_ = data.size() <= profiles_limit && replace_file(path_, data);
-    return lasting_;
+    const Change change{name, !site.empty(), wish};
+    put(list_, change);
+    return apply(&change);
+}
+bool Profiles::remove(std::wstring_view program, std::wstring_view site) {
+    const Change change{std::wstring(site.empty() ? program : site), !site.empty(), {}};
+    put(list_, change);
+    return apply(&change);
+}
+std::vector<Profiles::Place> Profiles::places() const {
+    std::vector<Place> all;
+    for (const auto& [name, wish] : list_.programs) all.push_back({name, false, wish});
+    for (const auto& [name, wish] : list_.sites) all.push_back({name, true, wish});
+    return all;
 }
 
 Preferences::Preferences(Profile profile) : profile_(std::move(profile)) { reload(); }

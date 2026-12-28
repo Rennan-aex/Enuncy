@@ -53,7 +53,7 @@ As outras pendências de E10 têm [lugar proposto](docs/plans/r0.md#pendências-
 
 ## Bloco F · Personalização e aprendizado
 
-O [plano de F0](docs/plans/f0.md) define catorze etapas, seis autorizações e dez decisões do titular, cada uma com recomendação. O titular aprovou os protótipos no visual Fio e aceitou as dez recomendações. As cinco primeiras páginas dos painéis e a bandeja já existem no programa. Tudo que grava conteúdo no disco começa desligado. O filtro do revisor não muda.
+O [plano de F0](docs/plans/f0.md) define catorze etapas, seis autorizações e dez decisões do titular, cada uma com recomendação. O titular aprovou os protótipos no visual Fio e aceitou as dez recomendações. Sete páginas dos painéis e a bandeja já existem no programa. Tudo que grava conteúdo no disco começa desligado. O filtro do revisor não muda.
 
 - [x] F1 — [Protótipos dos painéis](docs/plans/f0.md#resultado-de-f1), do menu e do ícone da bandeja e de três sons, aprovados pelo titular. Só protótipo
 - [x] F2 — [Prova técnica da janela](docs/plans/f0.md#resultado-de-f2), fora do produto. Leitor de tela, teclado, tempo, escalas, custo e convivência com um ditado passaram, e os painéis terão desenho próprio
@@ -62,7 +62,7 @@ O [plano de F0](docs/plans/f0.md) define catorze etapas, seis autorizações e d
 - [x] F5 — [Áudio e atalhos](docs/plans/f0.md#resultado-de-f5): escolher o microfone, testar o nível, trocar as teclas, segurar para falar e toque duplo, sem gancho de teclado
 - [x] F6 — [Aparência, sons e desempenho](docs/plans/f0.md#resultado-de-f6): opacidade, posição perto do campo ou do mouse, três sons desligados no começo e dois perfis. O perfil Desempenho saiu, porque não ganhou tempo no uso normal
 - [x] F6B — [Sons no programa inteiro](docs/plans/f0.md#resultado-de-f6b), a pedido do titular: 14 sons em quatro grupos, com uma chave geral, todos ouvidos e aprovados por ele e desligados no começo. Os de palavra aprendida e de conquista estão aprovados e esperam F10 e G
-- [ ] F7 — Comandos de voz, "literalmente" no meio da frase e destinos
+- [x] F7 — [Comandos de voz e destinos](docs/plans/f0.md#resultado-de-f7) nos painéis: criar, trocar e remover frases e escolhas por programa e site, envio com Ctrl, Alt e Shift, e "literalmente" no meio da frase
 - [ ] F8 — Privacidade, histórico e rascunhos em disco
 - [ ] F9 — Dicionário
 - [ ] F10 — Aprender com as correções

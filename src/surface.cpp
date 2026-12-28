@@ -248,6 +248,11 @@ float Kit::height(const std::wstring& text, Type type, float width) {
     const auto made = layout(text, type, width, true);
     return made && SUCCEEDED(made->GetMetrics(&metrics)) ? metrics.height : 0;
 }
+float Kit::widest(const std::wstring& text, Type type, float width) {
+    DWRITE_TEXT_METRICS metrics{};
+    const auto made = layout(text, type, width, true);
+    return made && SUCCEEDED(made->GetMetrics(&metrics)) ? metrics.width : 0;
+}
 
 ComPtr<ID2D1SolidColorBrush> Pen::brush(const D2D1_COLOR_F& color) {
     ComPtr<ID2D1SolidColorBrush> made;

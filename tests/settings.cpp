@@ -97,7 +97,7 @@ bool verify(std::string_view scenario, const Profile& profile, HKEY key) {
         // A mesma frase com outra maiúscula, outro acento ou outro espaço, mesmo para o mesmo comando.
         for (const auto* again : {R"("nova linha":"line","nova linha":"undo")", R"("nova linha":"line","NOVA  linha":"line")", R"("novo parágrafo":"paragraph","novo paragrafo":"item")"})
             CHECK(refused(R"({"version":1,"commands":{)"s + again + "}}", Phrases::Flaw::repeated));
-        for (const auto& bad : {""s, "{}"s, full + "!", full.substr(0, full.size() - 1), R"({"version":2,"commands":{"nova linha":"line"}})"s, R"({"version":1,"commands":{}})"s, R"({"version":1})"s,
+        for (const auto& bad : {""s, "{}"s, full + "!", full.substr(0, full.size() - 1), R"({"version":2,"commands":{"nova linha":"line"}})"s, R"({"version":1,"commands":{,}})"s, R"({"version":1,"commands":{"nova linha":"line",}})"s, R"({"version":1})"s,
                                 R"({"version":1,"commands":{"enviar":"send"}})"s, R"({"version":1,"commands":{"confirmar":"confirm"}})"s, R"({"version":1,"commands":{"nova linha":line}})"s, R"({"version":1,"commands":{"nova, linha":"line"}})"s,
                                 R"({"version":1,"commands":{"literalmente":"line"}})"s, R"({"version":1,"commands":{"nova \xC3":"line"}})"s, std::string(64 * 1024 + 1, ' ') + full}) CHECK(refused(bad, Phrases::Flaw::unreadable));
         // Preso por outro programa, os comandos não ligam com uma lista adivinhada.
@@ -199,7 +199,7 @@ bool verify(std::string_view scenario, const Profile& profile, HKEY key) {
         CHECK(!kept.choose(L"chrome", L"exemplo.com", Act::undo) && read_bytes(file) == good);
         // Nada que não se entenda por inteiro vale, nem o envio escrito em um arquivo da primeira versão.
         const auto with = [&](std::string_view from, std::string_view to) { return std::string(good).replace(good.find(from), from.size(), to); };
-        for (const auto& bad : {with("2", "1"), with("2", "3"), with("send:ctrl+enter", "send"), with("send:ctrl+enter", "send:shift+enter"), with("send:ctrl+enter", "Send:enter"), with("send:alt+enter", "undo"),
+        for (const auto& bad : {with("2", "1"), with("2", "3"), with("send:ctrl+enter", "send"), with("send:ctrl+enter", "send:enter+ctrl"), with("send:ctrl+enter", "send:shift+ctrl+enter"), with("send:ctrl+enter", "send:win+enter"), with("send:ctrl+enter", "Send:enter"), with("send:alt+enter", "undo"),
                                 with("\"exemplo.com\"", "\"Exemplo.com\""), with("\"exemplo.com\"", "\"127.0.0.1:8080\""), with("\"exemplo.com\"", "\"https://exemplo.com\""), with("exemplo", "exempl\xD0\xBE"),
                                 R"({"version":2,"programs":{"notepad":"copy"}})"s, R"({"version":2,"sites":{}})"s, R"({"version":2,"programs":{},"sites":{},"sites":{}})"s,
                                 R"({"version":1,"programs":{},"sites":{}})"s, R"({"version":1,"programs":{"slack":"send:enter"}})"s, R"({"programs":{"slack":"send:enter"},"sites":{}})"s}) {

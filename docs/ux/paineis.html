@@ -386,7 +386,7 @@ function draw(go){
  if(p!=='inicio'||S.com!=='lock'){
   if(S.com==='lock'&&FILE[p])h+=ban('lock','O Enuncy não entendeu '+FILE[p],'Nada foi alterado nele. Esta página mostra os padrões e fica bloqueada até o arquivo ser corrigido.',btn('abrepasta','Abrir a pasta')+btn('reler','Ler de novo'));
   if(S.com==='fail')h+=ban('warn','Não deu para guardar','O disco recusou a gravação. A mudança vale até o Enuncy fechar.',btn('regrava','Tentar de novo'));
-  if(S.com==='live')h+=ban('mic','Há um ditado em curso','O que você mudar aqui vale a partir da próxima fala.','','li')}
+  if(S.com==='live')h+=ban('mic','Há um ditado em curso',p==='dest'?'O que você mudar aqui já vale para a próxima confirmação.':'O que você mudar aqui vale a partir da próxima fala.','','li')}
  h+=`<fieldset data-key="fs-${p}" ${S.com==='lock'&&FILE[p]?'disabled':''}>${P[p]()}</fieldset>`;T.innerHTML=h;
  if(go||lastPage!==p){b.replaceChildren(T.content);b.scrollTop=0;b.classList.remove('go');void b.offsetWidth;b.classList.add('go');lastPage=p}else kids(b,T.content);
  root.dataset.page=p;root.dataset.org=S.org;$('#h1').textContent=p==='inicio'?'Início':PAG[p];
