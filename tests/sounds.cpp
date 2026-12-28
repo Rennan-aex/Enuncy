@@ -15,7 +15,7 @@ std::string with(std::map<std::string, std::string> changed = {}) {
     changed.try_emplace("idleSeconds", "-1");
     return third(changed);
 }
-Settings kept() { return Preferences(folder->profile).current(); }
+Settings kept() { return on_disk(); }
 // O motor conferido na primeira abertura guarda a própria conferência, e depois disso o arquivo fica parado.
 // O microfone abre antes de o título mudar. Sem esperar pelos dois, o teste leria o Repouso de antes.
 bool listening(int opens) { return until([&] { return device.opens == opens; }) && until([] { return !shows(L"| Repouso |"); }); }

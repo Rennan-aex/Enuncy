@@ -38,6 +38,10 @@ POINTS = [
     # A janela dos painéis já está à vista, mas ainda não responde a quem lê a tela.
     ("SLOW_PAINT", 2500, "src/panel_window.cpp", "        ShowWindow(window_, SW_SHOWNORMAL);",
      '        ShowWindow(window_, SW_SHOWNORMAL); slow("SLOW_PAINT");'),
+    # settings.json não pode ser lido enquanto é trocado. O teste não pode tomar o padrão pelo que está lá.
+    ("SLOW_SWAP", 120, "src/settings.cpp", "    bool changed = false;\n    if (ok && next.startup",
+     '    const auto held = std::getenv("SLOW_SWAP") ? CreateFileW(path.c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr) : INVALID_HANDLE_VALUE;\n'
+     '    slow("SLOW_SWAP");\n    if (held != INVALID_HANDLE_VALUE) CloseHandle(held);\n    bool changed = false;\n    if (ok && next.startup'),
 ]
 # Os que não abrem microfone falso, auxiliar nem janela do programa inteiro. Uma parada não muda nada neles.
 UNTOUCHED = "^(changes|document|delivery|insertion|targets|destination|shortcuts|settings|audio_converter|audio_queue|measure|setup|session|core|window)_|_parity$"

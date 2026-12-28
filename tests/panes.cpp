@@ -273,7 +273,7 @@ std::string with(std::map<std::string, std::string> changed = {}) {
     changed.try_emplace("idleSeconds", "-1");
     return third(changed);
 }
-Settings kept() { return Preferences(folder->profile).current(); }
+Settings kept() { return on_disk(); }
 bool ready() { return until([] { return shows(L"| Turbo |"); }) && resting(); }
 bool text(const std::wstring& expected) { return until([&] { const auto now = scene(); return now.editable && now.text.starts_with(expected); }); }
 bool gone() { return until([] { return !panes::window(); }); }
@@ -439,12 +439,14 @@ bool applied() {
         CHECK(until([] { return shows(L"Motor de fala ausente"); }) && device.attempts == attempts);
         press(cancel);
         picked = folder->root / L"motor";
-        CHECK(resting() && panes::press(L"Escolher outra") && until([] { return panes::says(L"Conferida hoje às"); }) && until([] { return !kept().engine.seal.empty(); }));
+        CHECK(resting() && panes::press(L"Escolher outra") && until([] { return panes::says(L"Conferida hoje às"); }));
+        // A pasta de volta e já conferida. Antes disso, uma gravação ainda pode estar no meio.
+        CHECK(until([] { const auto now = kept(); return now.engine.path == folder->root / L"motor" && !now.engine.seal.empty(); }));
         // Outro programa segura o arquivo: a mudança vale, a página diz que não foi guardada e tenta de novo a pedido.
         CHECK(panel(speaking));
         const auto before = read_bytes(file);
         const auto held = CreateFileW(file.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
-        CHECK(flip(pausing) && until([] { return panes::says(unsaved); }) && !panes::on(pausing) && read_bytes(file) == before && panes::enabled(L"Tentar de novo"));
+        CHECK(held != INVALID_HANDLE_VALUE && flip(pausing) && until([] { return panes::says(unsaved); }) && !panes::on(pausing) && read_bytes(file) == before && panes::enabled(L"Tentar de novo"));
         CloseHandle(held);
         CHECK(panes::press(L"Tentar de novo") && until([] { return !panes::says(unsaved); }) && until([] { return !kept().require_pause; }) && app.close());
     }
