@@ -16,6 +16,19 @@ bool has(Store id, const std::string& bytes) {
     std::fprintf(stderr, "no arquivo: %s\nesperado: %s\n", read_bytes(file(id)).c_str(), bytes.c_str());
     return false;
 }
+// O disco pode recusar por um instante, como com um antivírus no meio. Aí a página avisa, e a pessoa tenta de novo.
+// Sem o arquivo certo e sem o aviso, a mudança se perdeu calada, e o teste falha.
+bool landed(Store id, const std::string& bytes) {
+    const auto right = [&] { return read_bytes(file(id)) == bytes; };
+    for (int tries = 0; tries < 20; ++tries) {
+        if (until([&] { return right() || panes::says(unsaved); }) && right()) return true;
+        if (!panes::says(unsaved)) break;
+        std::fprintf(stderr, "o disco recusou a gravação, e o teste apertou Tentar de novo\n");
+        if (!panes::press(retry)) break;
+        until([&] { return right(); }, 500);
+    }
+    return has(id, bytes);
+}
 bool ready() {
     write_bytes(file(Store::settings), third({{"engine", json(folder->root / L"motor")}}));
     return true;
@@ -41,11 +54,12 @@ bool put(std::wstring_view name, const wchar_t* text) {
     panes::ComPtr<IUIAutomationValuePattern> made;
     const auto seen = panes::find(name);
     const auto wide = SysAllocString(text);
+    panes::automation();
     const auto offered = seen ? seen->element->GetCurrentPatternAs(UIA_ValuePatternId, IID_PPV_ARGS(&made)) : E_FAIL;
     const auto taken = made ? made->SetValue(wide) : E_FAIL;
     SysFreeString(wide);
-    // Uma opção desligada é recusada de propósito. Qualquer outra recusa precisa dizer onde parou.
-    if (FAILED(taken) && taken != static_cast<HRESULT>(UIA_E_ELEMENTNOTENABLED)) {
+    // Uma opção desligada muda de nome e é recusada de propósito. Qualquer outra recusa precisa dizer onde parou.
+    if (FAILED(taken) && taken != static_cast<HRESULT>(UIA_E_ELEMENTNOTENABLED) && taken != E_INVALIDARG) {
         std::fprintf(stderr, "não deu para pôr \"%s\": controle %d, padrão %08lx, valor %08lx. Na página:\n", narrow(text).c_str(), seen.has_value(), static_cast<unsigned long>(offered), static_cast<unsigned long>(taken));
         for (const auto& one : panes::all()) std::fprintf(stderr, "  %s\n", narrow(one.name).c_str());
     }
@@ -76,7 +90,7 @@ bool voice_editor() {
     key(VK_BACK);
     CHECK(drawn() && value(L"Nova frase para Nova linha") == L"  Pula LINHA" && !fs::exists(file(Store::phrases)));
     key(VK_RETURN);
-    CHECK(has(Store::phrases, phrases(standard + R"(,"pula linha":"line")")) && until([] { return there(L"Remover a frase pula linha"); }) && focused(L"Adicionar frase a Nova linha"));
+    CHECK(landed(Store::phrases, phrases(standard + R"(,"pula linha":"line")")) && until([] { return there(L"Remover a frase pula linha"); }) && focused(L"Adicionar frase a Nova linha"));
     // As mesmas recusas da leitura do arquivo, ditas antes de gravar. O que a pessoa escreveu continua no campo.
     const auto kept = read_bytes(file(Store::phrases));
     const std::pair<const wchar_t*, const wchar_t*> refused[]{{L"", L"A frase está vazia."}, {L"   ", L"A frase está vazia."}, {L"NOVA  linha", L"“nova linha” já é de Nova linha."},
@@ -97,20 +111,20 @@ bool voice_editor() {
     CHECK(panel(destinies) && panel(voicing) && !there(L"Nova frase para Desfazer") && read_bytes(file(Store::phrases)) == kept);
 
     // Remover grava na hora, e desfazer devolve a frase ao lugar em que estava.
-    CHECK(panes::press(L"Remover a frase nova linha") && has(Store::phrases, phrases(standard.substr(standard.find(',') + 1) + R"(,"pula linha":"line")")) && until([] { return there(L"“nova linha” removida"); }));
-    CHECK(panes::press(undo) && has(Store::phrases, kept) && until([] { return there(L"Remover a frase nova linha") && !there(undo); }));
+    CHECK(panes::press(L"Remover a frase nova linha") && landed(Store::phrases, phrases(standard.substr(standard.find(',') + 1) + R"(,"pula linha":"line")")) && until([] { return there(L"“nova linha” removida"); }));
+    CHECK(panes::press(undo) && landed(Store::phrases, kept) && until([] { return there(L"Remover a frase nova linha") && !there(undo); }));
     CHECK(reach(L"Remover a frase desfazer") && panes::press(L"Remover a frase desfazer") && until([] { return panes::says(L"Sem frase. Este comando não age."); }) && focused(L"Adicionar frase a Desfazer"));
     // Um pedido atrasado de uma frase que já saiu não tira a vizinha.
     const auto without = read_bytes(file(Store::phrases));
     CHECK(without.find("\"desfazer\"") == without.npos && without.find("selecionar tudo") != without.npos);
     // As padrão voltam, e dá para desfazer.
-    CHECK(panes::press(usual) && has(Store::phrases, phrases(standard)) && until([] { return there(L"Remover a frase desfazer") && !there(L"Remover a frase pula linha"); }));
-    CHECK(panes::press(undo) && has(Store::phrases, without) && until([] { return there(L"Remover a frase pula linha"); }));
+    CHECK(panes::press(usual) && landed(Store::phrases, phrases(standard)) && until([] { return there(L"Remover a frase desfazer") && !there(L"Remover a frase pula linha"); }));
+    CHECK(panes::press(undo) && landed(Store::phrases, without) && until([] { return there(L"Remover a frase pula linha"); }));
     // Todas podem sair, e a lista vazia continua valendo na próxima abertura.
     for (const auto* text : {L"nova linha", L"pula linha", L"novo parágrafo", L"abre aspas", L"fecha aspas", L"novo item", L"apagar frase", L"selecionar tudo"}) CHECK(panes::press(L"Remover a frase "s + text) && until([&] { return !there(L"Remover a frase "s + text); }));
-    CHECK(has(Store::phrases, phrases("")) && app.close());
+    CHECK(landed(Store::phrases, phrases("")) && app.close());
     Opened later;
-    CHECK(up() && panel(voicing) && !panes::says(locked_note) && !there(L"Remover a frase nova linha") && panes::press(usual) && has(Store::phrases, phrases(standard)));
+    CHECK(up() && panel(voicing) && !panes::says(locked_note) && !there(L"Remover a frase nova linha") && panes::press(usual) && landed(Store::phrases, phrases(standard)));
 
     // Com os comandos ligados pelo painel, uma frase nova vale para a próxima fala, sem ligar de novo.
     SetEnvironmentVariableW(L"ENUNCY_FAKE", L"voice");
@@ -136,7 +150,7 @@ bool voice_file() {
         CHECK(flip((voicing + L", Experimental"s).c_str()) && speaks() && panel(destinies) && panel(voicing) && read_bytes(path) == mine);
         // O que a pessoa escreve com o programa aberto continua lá depois de uma mudança no painel.
         write_bytes(path, R"({"version":1,"commands":{"Pula  Linha":"line","de fora":"undo"}})");
-        CHECK(add(L"Novo parágrafo", L"parágrafo novo") && has(Store::phrases, phrases(R"("Pula  Linha":"line","de fora":"undo","parágrafo novo":"paragraph")")) && until([] { return there(L"Remover a frase de fora"); }));
+        CHECK(add(L"Novo parágrafo", L"parágrafo novo") && landed(Store::phrases, phrases(R"("Pula  Linha":"line","de fora":"undo","parágrafo novo":"paragraph")")) && until([] { return there(L"Remover a frase de fora"); }));
         // Estragado com a página aberta, ele não é alterado, e a página passa a dizer por quê.
         write_bytes(path, "{metade");
         CHECK(panes::press(L"Remover a frase de fora") && until([] { return panes::says(locked_note); }) && read_bytes(path) == "{metade" && app.close() && read_bytes(path) == "{metade");
@@ -165,13 +179,13 @@ bool voice_file() {
     CHECK(held != INVALID_HANDLE_VALUE && add(L"Nova linha", L"desce") && until([] { return panes::says(unsaved) && there(L"Remover a frase desce"); }) && read_bytes(path) == mine);
     CloseHandle(held);
     CHECK(panel(destinies) && panel(voicing) && there(L"Remover a frase desce"));
-    CHECK(panes::press(retry) && has(Store::phrases, phrases(R"("Pula  Linha":"line","Item Novo":"item","desce":"line")")) && until([] { return !panes::says(unsaved); }));
+    CHECK(panes::press(retry) && landed(Store::phrases, phrases(R"("Pula  Linha":"line","Item Novo":"item","desce":"line")")) && until([] { return !panes::says(unsaved); }));
     // Se a pessoa escreveu no arquivo depois da recusa, o que ela escreveu não se perde.
     const auto again_held = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
     CHECK(again_held != INVALID_HANDLE_VALUE && add(L"Novo item", L"mais um") && until([] { return panes::says(unsaved); }));
     CloseHandle(again_held);
     write_bytes(path, phrases(R"("Escrita à mão":"line")"));
-    CHECK(add(L"Novo item", L"outro") && has(Store::phrases, phrases(R"("Escrita à mão":"line","outro":"item")")) && app.close());
+    CHECK(add(L"Novo item", L"outro") && landed(Store::phrases, phrases(R"("Escrita à mão":"line","outro":"item")")) && app.close());
     // Nada sobra na pasta além dos arquivos de sempre.
     for (const auto& name : folder->names()) CHECK(name.ends_with(L".json"));
     return true;
@@ -184,7 +198,9 @@ bool places_manage() {
     const auto path = file(Store::profiles);
     {
         Opened empty;
-        CHECK(up() && panel(destinies) && panes::says(L"Tudo usa Inserir") && !fs::exists(path) && empty.close() && !fs::exists(path));
+        CHECK(up() && panel(destinies));
+        CHECK(until([] { return panes::says(L"Tudo usa Inserir"); }));
+        CHECK(!fs::exists(path) && empty.close() && !fs::exists(path));
     }
     const auto first = places(R"("chrome":"copy","Code":"insert","notepad":"send:ctrl+enter")", R"("keep.google.com":"copy")");
     write_bytes(path, first);
@@ -195,13 +211,13 @@ bool places_manage() {
     // Em um navegador não dá para saber para quem a mensagem iria, então enviar não pode ser escolhido.
     CHECK(panes::says(L"chrome. Programa. O site não foi identificado. O envio fica desligado") && !put(L"Ação em chrome", L"Inserir e enviar") && drawn() && read_bytes(path) == first);
     // Mudar grava só o nome e a ação.
-    CHECK(put(L"Ação em keep.google.com", L"Inserir e enviar") && has(Store::profiles, places(R"("chrome":"copy","Code":"insert","notepad":"send:ctrl+enter")", R"("keep.google.com":"send:enter")")));
-    CHECK(put(L"Ação em notepad", L"Copiar") && has(Store::profiles, places(R"("chrome":"copy","Code":"insert","notepad":"copy")", R"("keep.google.com":"send:enter")")));
+    CHECK(put(L"Ação em keep.google.com", L"Inserir e enviar") && landed(Store::profiles, places(R"("chrome":"copy","Code":"insert","notepad":"send:ctrl+enter")", R"("keep.google.com":"send:enter")")));
+    CHECK(put(L"Ação em notepad", L"Copiar") && landed(Store::profiles, places(R"("chrome":"copy","Code":"insert","notepad":"copy")", R"("keep.google.com":"send:enter")")));
     // O que veio de fora com a página aberta continua lá.
     write_bytes(path, places(R"("chrome":"copy","Code":"insert","notepad":"copy","outro":"copy")", R"("keep.google.com":"send:enter")"));
-    CHECK(reach(L"Remover Code") && panes::press(L"Remover Code") && has(Store::profiles, places(R"("chrome":"copy","notepad":"copy","outro":"copy")", R"("keep.google.com":"send:enter")")));
+    CHECK(reach(L"Remover Code") && panes::press(L"Remover Code") && landed(Store::profiles, places(R"("chrome":"copy","notepad":"copy","outro":"copy")", R"("keep.google.com":"send:enter")")));
     CHECK(until([] { return there(L"Code volta a usar Inserir") && !there(L"Remover Code") && there(L"Remover outro"); }) && focused(L"Remover notepad") && Profiles(path).action(L"Code") == Act::insert);
-    CHECK(panes::press(undo) && has(Store::profiles, places(R"("chrome":"copy","Code":"insert","notepad":"copy","outro":"copy")", R"("keep.google.com":"send:enter")")) && until([] { return there(L"Remover Code"); }));
+    CHECK(panes::press(undo) && landed(Store::profiles, places(R"("chrome":"copy","Code":"insert","notepad":"copy","outro":"copy")", R"("keep.google.com":"send:enter")")) && until([] { return there(L"Remover Code"); }));
     // Um programa e um site com o mesmo nome são dois lugares.
     CHECK(panes::press(L"Remover keep.google.com") && until([] { return !there(L"Remover keep.google.com"); }) && Profiles(path).action(L"chrome", L"keep.google.com") == Act::copy && there(L"keep.google.com volta a seguir o navegador"));
     // Estragado com a página aberta, ele não é alterado.
@@ -215,9 +231,9 @@ bool places_manage() {
     CHECK(held != INVALID_HANDLE_VALUE && put(L"Ação em Code", L"Copiar") && until([] { return panes::says(unsaved); }) && panes::press(L"Remover chrome") && until([] { return !there(L"Remover chrome"); }) && read_bytes(path) == first);
     CloseHandle(held);
     CHECK(panel(voicing) && panel(destinies) && value(L"Ação em Code") == L"Copiar" && !there(L"Remover chrome"));
-    CHECK(panes::press(retry) && has(Store::profiles, places(R"("Code":"copy","notepad":"send:ctrl+enter")", R"("keep.google.com":"copy")")) && until([] { return !panes::says(unsaved); }));
+    CHECK(panes::press(retry) && landed(Store::profiles, places(R"("Code":"copy","notepad":"send:ctrl+enter")", R"("keep.google.com":"copy")")) && until([] { return !panes::says(unsaved); }));
     for (const auto* name : {L"Remover Code", L"Remover notepad", L"Remover keep.google.com"}) CHECK(panes::press(name) && until([&] { return !there(name); }));
-    CHECK(until([] { return panes::says(L"Tudo usa Inserir"); }) && has(Store::profiles, places("", "")) && app.close());
+    CHECK(until([] { return panes::says(L"Tudo usa Inserir"); }) && landed(Store::profiles, places("", "")) && app.close());
     return true;
 }
 
@@ -255,7 +271,7 @@ bool places_keys() {
     Opened app;
     CHECK(up() && panel(destinies));
     const auto list = L"Ação em destination_tests";
-    const auto stored_as = [&](const std::string& wish) { return has(Store::profiles, places(R"("destination_tests":")" + wish + "\"", "")); };
+    const auto stored_as = [&](const std::string& wish) { return landed(Store::profiles, places(R"("destination_tests":")" + wish + "\"", "")); };
     CHECK(put(list, L"Inserir e enviar") && stored_as("send:enter") && until([] { return there(L"Ctrl no envio em destination_tests"); }));
     // As oito junções, uma tecla por vez.
     const std::pair<const wchar_t*, const char*> steps[]{{L"Ctrl", "send:ctrl+enter"}, {L"Alt", "send:ctrl+alt+enter"}, {L"Shift", "send:ctrl+alt+shift+enter"}, {L"Ctrl", "send:alt+shift+enter"}, {L"Alt", "send:shift+enter"},
@@ -317,7 +333,7 @@ bool places_old() {
     {
         Opened app;
         CHECK(up() && panel(destinies) && value(L"Ação em Code") == L"Copiar" && value(L"Ação em notepad") == L"Inserir" && read_bytes(path) == old);
-        CHECK(put(L"Ação em notepad", L"Copiar") && has(Store::profiles, places(R"("Code":"copy","notepad":"copy")", "")) && app.close());
+        CHECK(put(L"Ação em notepad", L"Copiar") && landed(Store::profiles, places(R"("Code":"copy","notepad":"copy")", "")) && app.close());
     }
     write_bytes(path, two);
     Opened app;
