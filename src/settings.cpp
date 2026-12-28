@@ -467,8 +467,10 @@ std::optional<Phrases> read_phrases(const fs::path& path, Phrases::Flaw& flaw) {
 PhraseFile::PhraseFile(fs::path path) : path_(std::move(path)) { reload(); }
 bool PhraseFile::reload() {
     auto read = read_phrases(path_, flaw_);
-    // O que o disco recusou continua valendo.
-    if (read && !lasting_ && list_) return true;
+    auto there = read ? std::optional(read->written()) : std::nullopt;
+    // O que o disco recusou continua valendo, menos se a pessoa mudou o arquivo depois.
+    if (read && !lasting_ && list_ && there == there_) return true;
+    there_ = std::move(there);
     list_ = std::move(read);
     lasting_ = true;
     return list_.has_value();

@@ -4,6 +4,8 @@
 #include "document.hpp"
 #include "insertion.hpp"
 
+#include <span>
+#include <set>
 #include <algorithm>
 #include <atomic>
 #include <cstdio>
@@ -307,6 +309,8 @@ std::atomic<HWND> facing = nullptr;
 std::atomic<int> key_down = 0, sends = 0, raises = 0, enters = 0;
 // Quantas teclas do envio o Windows aceita. Menos uma vale todas.
 std::atomic<int> accepted = -1;
+// As que desceram e ainda não subiram.
+std::set<int> stuck_keys;
 // Trava o destino junto com o Enter.
 std::atomic<HANDLE> choked = nullptr;
 std::atomic<bool> obeys = true;
@@ -348,10 +352,15 @@ UINT WINAPI press(UINT count, LPINPUT keys, int) {
         }
         return is(half - 1, VK_RETURN, false) && is(half, VK_RETURN, true);
     }();
-    if (count == 1 && is(0, VK_CONTROL, true) && accepted >= 0) return 1;
+    const auto passes = [&](UINT n) { for (UINT i = 0; i < n; ++i) if (keys[i].ki.dwFlags & KEYEVENTF_KEYUP) stuck_keys.erase(keys[i].ki.wVk); else stuck_keys.insert(keys[i].ki.wVk); };
+    if (accepted > 0 && std::ranges::all_of(std::span(keys, count), [](const INPUT& one) { return one.ki.dwFlags == KEYEVENTF_KEYUP; })) {
+        passes(count);
+        return count;
+    }
     if (sending) {
         ++enters;
         if (!accepted) return 0;
+        passes(accepted < 0 ? count : accepted.load());
         const auto stopped = choked.exchange(nullptr);
         if (stopped) SuspendThread(stopped);
         // Vale o foco do instante da tecla, mesmo que ele mude logo depois.
@@ -1276,6 +1285,15 @@ bool send_lost() {
         if (way == 2) ResumeThread(bench.child.info.hThread);
         for (int i = 0; i < 60; ++i) { bench.step(); Sleep(5); }
         CHECK(enters == 1 && bench.child.text(mailed) == (way ? L"105:17:um texto;" : L"") && bench.child.text(pasted) == (way ? L"" : L"um texto"));
+    }
+    // Aceita só uma parte de Ctrl, Alt, Shift e Enter: nenhuma tecla fica presa, qualquer que seja a parte.
+    for (int part = 1; part < 8; ++part) {
+        Bench bench({3000, 3000, 3000, 5000, 5000, 3000, 5000, 100, 400});
+        accepted = part;
+        stuck_keys.clear();
+        bench.pledge.key = SendKey::ctrl_alt_shift_enter;
+        CHECK(bench.child.ask(reveal) && copy_formats(contents()[0]) && bench.aim(pasted) && bench.insert(L"um texto", Act::send));
+        CHECK(bench.delivery.last()->sent == Sent::unsure && stuck_keys.empty());
     }
     accepted = -1;
     return true;

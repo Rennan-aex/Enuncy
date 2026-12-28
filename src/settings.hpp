@@ -159,6 +159,8 @@ public:
 private:
     std::filesystem::path path_;
     std::optional<Phrases> list_;
+    // Como o arquivo estava na última leitura.
+    std::optional<std::vector<Phrases::Written>> there_;
     Phrases::Flaw flaw_ = Phrases::Flaw::none;
     bool lasting_ = true;
 };

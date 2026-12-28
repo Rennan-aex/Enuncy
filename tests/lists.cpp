@@ -59,7 +59,7 @@ bool add(const std::wstring& say, const wchar_t* text) {
 bool voice_editor() {
     CHECK(ready());
     Opened app;
-    CHECK(up() && panel(voices) && !panes::on(voices + L", Experimental"s) && !fs::exists(file(Store::phrases)));
+    CHECK(up() && panel(voicing) && !panes::on(voicing + L", Experimental"s) && !fs::exists(file(Store::phrases)));
     // Só olhar não cria arquivo. As oito ações estão lá, cada uma com a sua frase.
     for (const auto& one : Phrases::standard().written()) CHECK(there(L"Remover a frase " + one.text) && there(L"Adicionar frase a "s + say_name(one.say)));
     // Uma frase nova, digitada tecla por tecla, com correções no meio.
@@ -88,7 +88,7 @@ bool voice_editor() {
     letters(std::wstring(45, L'b'));
     CHECK(drawn() && value(L"Nova frase para Desfazer") == std::wstring(40, L'b'));
     // Sair da página desiste também.
-    CHECK(panel(destinies) && panel(voices) && !there(L"Nova frase para Desfazer") && read_bytes(file(Store::phrases)) == kept);
+    CHECK(panel(destinies) && panel(voicing) && !there(L"Nova frase para Desfazer") && read_bytes(file(Store::phrases)) == kept);
 
     // Remover grava na hora, e desfazer devolve a frase ao lugar em que estava.
     CHECK(panes::press(L"Remover a frase nova linha") && has(Store::phrases, phrases(standard.substr(standard.find(',') + 1) + R"(,"pula linha":"line")")) && until([] { return there(L"“nova linha” removida"); }));
@@ -104,17 +104,17 @@ bool voice_editor() {
     for (const auto* text : {L"nova linha", L"pula linha", L"novo parágrafo", L"abre aspas", L"fecha aspas", L"novo item", L"apagar frase", L"selecionar tudo"}) CHECK(panes::press(L"Remover a frase "s + text) && until([&] { return !there(L"Remover a frase "s + text); }));
     CHECK(has(Store::phrases, phrases("")) && app.close());
     Opened later;
-    CHECK(up() && panel(voices) && !panes::says(locked_note) && !there(L"Remover a frase nova linha") && panes::press(usual) && has(Store::phrases, phrases(standard)));
+    CHECK(up() && panel(voicing) && !panes::says(locked_note) && !there(L"Remover a frase nova linha") && panes::press(usual) && has(Store::phrases, phrases(standard)));
 
     // Com os comandos ligados pelo painel, uma frase nova vale para a próxima fala, sem ligar de novo.
     SetEnvironmentVariableW(L"ENUNCY_FAKE", L"voice");
-    CHECK(flip((voices + L", Experimental"s).c_str()) && until([] { return LookFile(file(Store::look)).current().voice; }));
+    CHECK(flip((voicing + L", Experimental"s).c_str()) && until([] { return LookFile(file(Store::look)).current().voice; }));
     CHECK(add(L"Novo item", L"Comprei Feijão") && until([] { return there(L"Remover a frase comprei feijão"); }));
     CHECK(dictate() && scene().voice);
     press(pause);
     CHECK(paused() && until([] { return scene().editable && scene().text.starts_with(L"Comprei arroz.\n- "); }) && scene().heard);
     press(cancel);
-    CHECK(resting() && flip((voices + L", Experimental"s).c_str()) && until([] { return !LookFile(file(Store::look)).current().voice; }) && later.close());
+    CHECK(resting() && flip((voicing + L", Experimental"s).c_str()) && until([] { return !LookFile(file(Store::look)).current().voice; }) && later.close());
     return true;
 }
 
@@ -126,8 +126,8 @@ bool voice_file() {
     write_bytes(path, mine);
     {
         Opened app;
-        CHECK(up() && panel(voices) && there(L"Remover a frase Pula  Linha") && there(L"Remover a frase Item Novo") && !there(L"Remover a frase nova linha"));
-        CHECK(flip((voices + L", Experimental"s).c_str()) && speaks() && panel(destinies) && panel(voices) && read_bytes(path) == mine);
+        CHECK(up() && panel(voicing) && there(L"Remover a frase Pula  Linha") && there(L"Remover a frase Item Novo") && !there(L"Remover a frase nova linha"));
+        CHECK(flip((voicing + L", Experimental"s).c_str()) && speaks() && panel(destinies) && panel(voicing) && read_bytes(path) == mine);
         // O que a pessoa escreve com o programa aberto continua lá depois de uma mudança no painel.
         write_bytes(path, R"({"version":1,"commands":{"Pula  Linha":"line","de fora":"undo"}})");
         CHECK(add(L"Novo parágrafo", L"parágrafo novo") && has(Store::phrases, phrases(R"("Pula  Linha":"line","de fora":"undo","parágrafo novo":"paragraph")")) && until([] { return there(L"Remover a frase de fora"); }));
@@ -139,7 +139,7 @@ bool voice_file() {
     for (const std::string bad : {R"({"version":1,"commands":{"nova linha":"line","Nova linha":"undo"}})", R"({"version":2,"commands":{"nova linha":"line"}})", ""}) {
         write_bytes(path, bad);
         Opened app;
-        CHECK(up() && panel(voices) && panes::says(locked_note + L"commands.json"s) && !panes::enabled(voices + L", Experimental"s) && !panes::enabled(usual) && !panes::enabled(L"Remover a frase nova linha") && !panes::enabled(L"Adicionar frase a Nova linha"));
+        CHECK(up() && panel(voicing) && panes::says(locked_note + L"commands.json"s) && !panes::enabled(voicing + L", Experimental"s) && !panes::enabled(usual) && !panes::enabled(L"Remover a frase nova linha") && !panes::enabled(L"Adicionar frase a Nova linha"));
         act(PanelAct::voice);
         act(PanelAct::add_phrase, 2);
         act(PanelAct::default_phrases);
@@ -148,18 +148,24 @@ bool voice_file() {
         CHECK(drawn() && read_bytes(path) == bad && !there(L"Nova frase para Abre aspas"));
         CHECK(panes::press(again) && drawn() && panes::says(locked_note) && read_bytes(path) == bad);
         // As outras páginas são de outros arquivos.
-        CHECK(panel(destinies) && !panes::says(locked_note) && panel(voices));
+        CHECK(panel(destinies) && !panes::says(locked_note) && panel(voicing));
         write_bytes(path, mine);
         CHECK(panes::press(again) && until([] { return !panes::says(locked_note) && panes::enabled(L"Remover a frase Item Novo"); }) && read_bytes(path) == mine && app.close());
     }
     // O disco recusa a gravação: a mudança vale até fechar, e tentar de novo grava.
     Opened app;
-    CHECK(up() && panel(voices));
+    CHECK(up() && panel(voicing));
     const auto held = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
     CHECK(held != INVALID_HANDLE_VALUE && add(L"Nova linha", L"desce") && until([] { return panes::says(unsaved) && there(L"Remover a frase desce"); }) && read_bytes(path) == mine);
     CloseHandle(held);
-    CHECK(panel(destinies) && panel(voices) && there(L"Remover a frase desce"));
-    CHECK(panes::press(retry) && has(Store::phrases, phrases(R"("Pula  Linha":"line","Item Novo":"item","desce":"line")")) && until([] { return !panes::says(unsaved); }) && app.close());
+    CHECK(panel(destinies) && panel(voicing) && there(L"Remover a frase desce"));
+    CHECK(panes::press(retry) && has(Store::phrases, phrases(R"("Pula  Linha":"line","Item Novo":"item","desce":"line")")) && until([] { return !panes::says(unsaved); }));
+    // Se a pessoa escreveu no arquivo depois da recusa, o que ela escreveu não se perde.
+    const auto again_held = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+    CHECK(again_held != INVALID_HANDLE_VALUE && add(L"Novo item", L"mais um") && until([] { return panes::says(unsaved); }));
+    CloseHandle(again_held);
+    write_bytes(path, phrases(R"("Escrita à mão":"line")"));
+    CHECK(add(L"Novo item", L"outro") && has(Store::phrases, phrases(R"("Escrita à mão":"line","outro":"item")")) && app.close());
     // Nada sobra na pasta além dos arquivos de sempre.
     for (const auto& name : folder->names()) CHECK(name.ends_with(L".json"));
     return true;
@@ -202,7 +208,7 @@ bool places_manage() {
     const auto held = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
     CHECK(held != INVALID_HANDLE_VALUE && put(L"Ação em Code", L"Copiar") && until([] { return panes::says(unsaved); }) && panes::press(L"Remover chrome") && until([] { return !there(L"Remover chrome"); }) && read_bytes(path) == first);
     CloseHandle(held);
-    CHECK(panel(voices) && panel(destinies) && value(L"Ação em Code") == L"Copiar" && !there(L"Remover chrome"));
+    CHECK(panel(voicing) && panel(destinies) && value(L"Ação em Code") == L"Copiar" && !there(L"Remover chrome"));
     CHECK(panes::press(retry) && has(Store::profiles, places(R"("Code":"copy","notepad":"send:ctrl+enter")", R"("keep.google.com":"copy")")) && until([] { return !panes::says(unsaved); }));
     for (const auto* name : {L"Remover Code", L"Remover notepad", L"Remover keep.google.com"}) CHECK(panes::press(name) && until([&] { return !there(name); }));
     CHECK(until([] { return panes::says(L"Tudo usa Inserir"); }) && has(Store::profiles, places("", "")) && app.close());
@@ -255,6 +261,23 @@ bool places_keys() {
         CHECK(sent == before && scene().note->title == L"Inserido, mas não enviado");
     }
     CHECK(hasty);
+    // Com Enter já visto, trocar para Ctrl + Enter e confirmar logo também não envia.
+    hasty = false;
+    for (int turn = 0; turn < 6 && !hasty; ++turn) {
+        CHECK(put(list, L"Inserir") && stored_as("insert") && put(list, L"Inserir e enviar") && stored_as("send:enter") && dictated() && until([] { return scene().act == Act::send; }));
+        Sleep(400);
+        const int before = sent;
+        const auto chosen = GetTickCount64();
+        CHECK(flip(L"Ctrl no envio em destination_tests"));
+        press(confirm);
+        CHECK(until([] { return scene().mood == Mood::delivering || scene().note; }));
+        const bool quick = GetTickCount64() - chosen < 200;
+        CHECK(until([] { return scene().note.has_value(); }) && resting());
+        if (!quick) continue;
+        hasty = true;
+        CHECK(sent == before && scene().note->title == L"Inserido, mas não enviado");
+    }
+    CHECK(hasty && put(list, L"Inserir") && stored_as("insert") && put(list, L"Inserir e enviar") && stored_as("send:enter"));
     // Depois de ficar à vista na janela do ditado, envia com as teclas escolhidas, uma vez.
     CHECK(dictated() && until([] { return scene().act == Act::send; }));
     for (const auto* name : {L"Ctrl", L"Alt", L"Shift"}) CHECK(flip((name + L" no envio em destination_tests"s).c_str()));
@@ -288,12 +311,26 @@ bool places_old() {
     CHECK(read_bytes(path) == two);
     return true;
 }
+#include "lists_live.hpp"
 } // namespace
 
 int wmain(int argc, wchar_t** argv) {
     setvbuf(stdout, nullptr, _IONBF, 0);
     if (argc < 2) return 1;
-    if (argv[1] != L"run"sv) return aside(L"\""s + argv[1] + L"\" ");
+    const std::wstring_view first = argv[1];
+    if (first == L"fields") return live::box();
+    // Na tela em uso, só com autorização. "rehearse" é o ensaio, em uma área criada por quem chama.
+    if (argc == 3 && (first == L"live" || first == L"rehearse")) {
+        wchar_t desk[128]{};
+        const bool in_use = !GetUserObjectInformationW(GetThreadDesktop(GetCurrentThreadId()), UOI_NAME, desk, sizeof(desk), nullptr) || !_wcsicmp(desk, L"Default");
+        if (in_use != (first == L"live")) return 3;
+        SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+        Folder mine;
+        folder = &mine;
+        const int result = live::play(argv[2], first == L"rehearse");
+        return until(exited) ? result : 1;
+    }
+    if (first != L"run") return aside(L"\""s + argv[1] + L"\" ");
     if (argc < 3) return 1;
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     const std::pair<std::wstring_view, bool (*)()> scenarios[] = {{L"voice_editor", voice_editor}, {L"voice_file", voice_file}, {L"places_manage", places_manage}, {L"places_keys", places_keys}, {L"places_old", places_old}};

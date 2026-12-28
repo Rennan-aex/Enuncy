@@ -43,7 +43,7 @@ void before_payload() {}
 namespace fs = std::filesystem;
 using Kind = Request::Kind;
 constexpr UINT toggle = 1, startup = 3;
-constexpr auto pausing = L"Exigir pausa para confirmar", glimpse = L"Mostrar prévia", starting_up = L"Iniciar com o Windows", speaking = L"Transcrição e revisão", sounds = L"Áudio e atalhos", visuals = L"Aparência e sons", powers = L"Desempenho", voices = L"Comandos de voz", destinies = L"Destinos", unsaved = L"Não deu para guardar";
+constexpr auto pausing = L"Exigir pausa para confirmar", glimpse = L"Mostrar prévia", starting_up = L"Iniciar com o Windows", speaking = L"Transcrição e revisão", sounds = L"Áudio e atalhos", visuals = L"Aparência e sons", powers = L"Desempenho", voicing = L"Comandos de voz", destinies = L"Destinos", unsaved = L"Não deu para guardar";
 #ifdef REAL_ENGINES
 constexpr auto speech_exe = L"enuncy_whisper.exe", review_exe = L"enuncy_llama.exe";
 #else
