@@ -41,9 +41,15 @@ bool put(std::wstring_view name, const wchar_t* text) {
     panes::ComPtr<IUIAutomationValuePattern> made;
     const auto seen = panes::find(name);
     const auto wide = SysAllocString(text);
-    const bool ok = seen && SUCCEEDED(seen->element->GetCurrentPatternAs(UIA_ValuePatternId, IID_PPV_ARGS(&made))) && made && SUCCEEDED(made->SetValue(wide));
+    const auto offered = seen ? seen->element->GetCurrentPatternAs(UIA_ValuePatternId, IID_PPV_ARGS(&made)) : E_FAIL;
+    const auto taken = made ? made->SetValue(wide) : E_FAIL;
     SysFreeString(wide);
-    return ok;
+    // Uma opção desligada é recusada de propósito. Qualquer outra recusa precisa dizer onde parou.
+    if (FAILED(taken) && taken != static_cast<HRESULT>(UIA_E_ELEMENTNOTENABLED)) {
+        std::fprintf(stderr, "não deu para pôr \"%s\": controle %d, padrão %08lx, valor %08lx. Na página:\n", narrow(text).c_str(), seen.has_value(), static_cast<unsigned long>(offered), static_cast<unsigned long>(taken));
+        for (const auto& one : panes::all()) std::fprintf(stderr, "  %s\n", narrow(one.name).c_str());
+    }
+    return SUCCEEDED(taken);
 }
 // Abre o campo da ação, escreve e aperta Enter.
 bool add(const std::wstring& say, const wchar_t* text) {
