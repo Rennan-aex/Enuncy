@@ -195,7 +195,7 @@ std::vector<Spotted> Speller::spot(View text, Range part, View program, const st
         if (is_space(low[i]) || !opens(low, i)) { ++i; continue; }
         // Quem começa com o que já foi lido fica entre first e last, porque a lista está em ordem.
         matches.clear();
-        auto first = entries_.begin(), last = entries_.end();
+        const Entry *first = entries_.data(), *last = first + entries_.size();
         std::size_t depth = 0;
         for (auto at = i; at < part.end && first != last; ++depth) {
             auto c = low[at];
@@ -208,7 +208,7 @@ std::vector<Spotted> Speller::spot(View text, Range part, View program, const st
             last = std::partition_point(first, last, [&](const Entry& e) { return letter(e) <= c; });
             for (auto it = first; it != last && it->key.size() == depth + 1; ++it) {
                 const auto& only = goals_[it->term].program;
-                if (only.empty() || same(only, program)) matches.push_back({at, &*it});
+                if (only.empty() || same(only, program)) matches.push_back({at, it});
             }
         }
         // Entre os que começam igual, vale o mais longo que serve.

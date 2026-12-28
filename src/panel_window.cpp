@@ -691,7 +691,7 @@ std::vector<PanelBlock> compose_page(PanelPage page, const PanelFacts& facts, co
         list.push_back({.kind = Block::Kind::banner, .title = L"Há um ditado em curso", .detail = page == PanelPage::general ?
             L"O que você mudar aqui vale a partir da próxima fala. Só suspender os atalhos fecha este ditado, que fica guardado nos rascunhos." :
             page == PanelPage::places ? L"O que você mudar aqui já vale para a próxima confirmação." :
-            page == PanelPage::history || page == PanelPage::privacy ? L"O que você mudar aqui já vale para este ditado." : L"O que você mudar aqui vale a partir da próxima fala.", .glyph = Glyph::mic});
+            page == PanelPage::words || page == PanelPage::history || page == PanelPage::privacy ? L"O que você mudar aqui já vale para este ditado." : L"O que você mudar aqui vale a partir da próxima fala.", .glyph = Glyph::mic});
     constexpr void (*compose[])(std::vector<Block>&, const PanelFacts&){general, review, audio, looks, power, voice, nullptr, places, nullptr, privacy};
     static_assert(std::size(compose) == panel_pages);
     if (page == PanelPage::history) past(list, facts, view);
