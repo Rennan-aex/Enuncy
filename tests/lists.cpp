@@ -1,8 +1,9 @@
-// Páginas Comandos de voz e Destinos de F7. As janelas ficam em uma área de trabalho própria, com pasta e registro do teste.
+// Páginas Comandos de voz e Destinos, de F7, e Dicionário, de F9. As janelas ficam em uma área de trabalho própria, com pasta e registro do teste.
 #include "aside.hpp"
 #include "opened.hpp"
 #include "outside.hpp"
 #include "panel_window.hpp"
+#include "word_file.hpp"
 
 namespace {
 constexpr auto locked_note = L"O Enuncy não entendeu ", again = L"Ler de novo", retry = L"Tentar de novo", undo = L"Desfazer", usual = L"Restaurar frases padrão";
@@ -319,7 +320,9 @@ bool places_old() {
     CHECK(read_bytes(path) == two);
     return true;
 }
+#include "words_page.hpp"
 #include "lists_live.hpp"
+#include "words_live.hpp"
 } // namespace
 
 int wmain(int argc, wchar_t** argv) {
@@ -328,20 +331,21 @@ int wmain(int argc, wchar_t** argv) {
     const std::wstring_view first = argv[1];
     if (first == L"fields") return live::box();
     // Na tela em uso, só com autorização. "rehearse" é o ensaio, em uma área criada por quem chama.
-    if (argc == 3 && (first == L"live" || first == L"rehearse")) {
+    const bool lexical = first.starts_with(L"words-");
+    if (const auto how = lexical ? first.substr(6) : first; argc == 3 && (how == L"live" || how == L"rehearse")) {
         wchar_t desk[128]{};
         const bool in_use = !GetUserObjectInformationW(GetThreadDesktop(GetCurrentThreadId()), UOI_NAME, desk, sizeof(desk), nullptr) || !_wcsicmp(desk, L"Default");
-        if (in_use != (first == L"live")) return 3;
+        if (in_use != (how == L"live")) return 3;
         SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
         Folder mine;
         folder = &mine;
-        const int result = live::play(argv[2], first == L"rehearse");
+        const int result = (lexical ? live::words::play : live::play)(argv[2], how == L"rehearse");
         return until(exited) ? result : 1;
     }
     if (first != L"run") return aside(L"\""s + argv[1] + L"\" ");
     if (argc < 3) return 1;
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-    const std::pair<std::wstring_view, bool (*)()> scenarios[] = {{L"voice_editor", voice_editor}, {L"voice_file", voice_file}, {L"places_manage", places_manage}, {L"places_keys", places_keys}, {L"places_old", places_old}};
+    const std::pair<std::wstring_view, bool (*)()> scenarios[] = {{L"voice_editor", voice_editor}, {L"voice_file", voice_file}, {L"places_manage", places_manage}, {L"places_keys", places_keys}, {L"places_old", places_old}, {L"words_page", words_page}, {L"words_page_list", words_page_list}, {L"words_page_file", words_page_file}};
     for (const auto& [key, scenario] : scenarios) if (key == argv[2]) {
         Folder mine;
         folder = &mine;

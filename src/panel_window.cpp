@@ -1942,7 +1942,8 @@ void PanelWindow::lay_word_edit(const PanelBlock& block, float left, float wide,
         for (auto i = first; i < marks_.size(); ++i) marks_[i].box.y += (inner - text) / 2;
         std::wstring all;
         for (const auto* part : {&title, &detail, &refused}) if (!part->empty()) all += (all.empty() ? L"" : all.ends_with(L'.') ? L" " : L". ") + *part;
-        nodes_.push_back({.id = text0 + static_cast<int>(nodes_.size()), .kind = Kind::text, .box = {left, top + (inner - text) / 2, room, text}, .flow = true, .name = all});
+        // Só o título já é o nome do controle.
+        if (all != title) nodes_.push_back({.id = text0 + static_cast<int>(nodes_.size()), .kind = Kind::text, .box = {left, top + (inner - text) / 2, room, text}, .flow = true, .name = all});
         control(folded ? left : left + wide - w, folded ? top + text + 8 : top + (inner - item) / 2);
         y = top + inner + (folded ? 8 + item : 0) + 9;
     };
@@ -1964,7 +1965,7 @@ void PanelWindow::lay_word_edit(const PanelBlock& block, float left, float wide,
     lay_phrases(heard, left, wide, y);
     const float list_w = std::min(wide * .7f, kit_.width(block.select, control_type) + 44);
     line(L"Vale em", facts_.words.programs.empty() ? L"Outros programas aparecem aqui depois de um ditado neles." : L"", block.misplaced, list_w, false, true, [&](float x, float at) {
-        nodes_.push_back({.id = word_place, .kind = Kind::pages, .box = {x, at, list_w, item}, .flow = true, .name = L"Vale em", .enabled = !locked(), .shown = block.select});
+        nodes_.push_back({.id = word_place, .kind = Kind::pages, .box = {x, at, list_w, item}, .flow = true, .name = L"Vale em", .help = block.misplaced, .enabled = !locked(), .shown = block.select});
     });
     const float acts = button_width(block.buttons[0]) + 8 + button_width(block.buttons[1]);
     line(L"", block.detail, block.contested, acts, true, true, [&](float x, float at) { lay_buttons(block.buttons, x, at, acts + 1, false); });
