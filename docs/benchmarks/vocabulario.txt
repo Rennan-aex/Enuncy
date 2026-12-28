@@ -1,0 +1,153 @@
+# Falas fictícias de F11, escritas antes de qualquer rodada. Critérios em vocabulario.md. Não mudar depois de ver um resultado.
+# termo, grafia certa, variantes. Os ímpares vêm de tests/words.txt, com as variantes de F9. Os pares vêm de tests/learned.txt, só com a grafia certa.
+# nome, termo dito, texto certo, como a voz sintética lê. comum, texto certo, como lê (= é o próprio texto). ruido, descrição.
+termo	Thayná	Tainá|Tainara
+termo	Rennan
+termo	Kauê	Cauê
+termo	Thaís
+termo	Raíssa	Raissa|Haíssa
+termo	Lettícia
+termo	GitHub	guitar hub|git hub
+termo	Tifany
+termo	PostgreSQL	postgre|post gre SQL
+termo	Phelipe
+termo	Enuncy	enunci|enúncio
+termo	Victor
+termo	Weslley	Wesley|Uesley
+termo	Matheus
+termo	Weslley Prado	Wesley Prato|Uesley Prado
+termo	Theresa
+termo	Vila Aurora
+termo	Nathalia
+termo	Pará
+termo	Raphael
+termo	NF-e	nfe|ene efe e
+termo	Sophia
+termo	C++	cê mais mais|c mais mais
+termo	Arthur
+termo	Node.js	node js|nodi jota esse
+termo	Stephany
+termo	Marcenaria Teixeira	marcenaria Texeira
+termo	Luís
+termo	notebook	nôti buque
+termo	Izabella
+termo	Claude Code	cloud code|clod code
+termo	Kamilla
+termo	iPhone	ai fone
+termo	Christian
+termo	Bia	Béa
+termo	Thiago
+termo	ANVISA
+termo	Heloá
+termo	TypeScript	type script
+termo	Lourdes
+nome	Thayná	A Thayná chega amanhã às dez.	A Tainá chega amanhã às dez.
+nome	Rennan	Pede para o Rennan revisar o contrato.	Pede para o Renan revisar o contrato.
+nome	Kauê	O Kauê esqueceu a chave na portaria.	O Cauê esqueceu a chave na portaria.
+nome	Thaís	A Thaís mandou o orçamento ontem.	A Taís mandou o orçamento ontem.
+nome	Raíssa	Marquei com a Raíssa na quinta.	=
+nome	Lettícia	O carro da Lettícia ficou na oficina.	O carro da Letícia ficou na oficina.
+nome	GitHub	Publiquei o código no GitHub hoje cedo.	Publiquei o código no guíti râbi hoje cedo.
+nome	Tifany	A Tifany não respondeu a mensagem.	A Tífani não respondeu a mensagem.
+nome	PostgreSQL	O banco de dados é o PostgreSQL.	O banco de dados é o pôustgre ésse quê éle.
+nome	Phelipe	O Phelipe pediu duas cópias do laudo.	O Felipe pediu duas cópias do laudo.
+nome	Enuncy	Abri o Enuncy para ditar esta nota.	Abri o Enúnci para ditar esta nota.
+nome	Victor	Avisa o Victor que a reunião mudou.	Avisa o Vítor que a reunião mudou.
+nome	Weslley	O Weslley pagou a conta de luz.	O Uésli pagou a conta de luz.
+nome	Matheus	O Matheus vai trazer as cadeiras.	O Mateus vai trazer as cadeiras.
+nome	Weslley Prado	O parecer é do Weslley Prado.	O parecer é do Uésli Prado.
+nome	Theresa	Dona Theresa fez o bolo de milho.	Dona Tereza fez o bolo de milho.
+nome	Vila Aurora	A obra fica na Vila Aurora.	=
+nome	Nathalia	A Nathalia não gostou da cor da parede.	A Natália não gostou da cor da parede.
+nome	Pará	A carga saiu do Pará na segunda.	=
+nome	Raphael	Liga para o Raphael depois do almoço.	Liga para o Rafael depois do almoço.
+nome	NF-e	Falta emitir a NF-e do mês passado.	Falta emitir a ene éfe é do mês passado.
+nome	Sophia	A Sophia terminou a planilha.	A Sofia terminou a planilha.
+nome	C++	O programa foi escrito em C++.	O programa foi escrito em cê mais mais.
+nome	Arthur	O Arthur corre no parque aos domingos.	O Artur corre no parque aos domingos.
+nome	Node.js	O servidor usa Node.js desde março.	O servidor usa nôudi jóta ésse desde março.
+nome	Stephany	A Stephany escolheu a mesa perto da janela.	A Estéfani escolheu a mesa perto da janela.
+nome	Marcenaria Teixeira	Encomendei a porta na Marcenaria Teixeira.	=
+nome	Luís	O Luís perdeu o ônibus das sete.	=
+nome	notebook	Meu notebook ficou sem bateria.	Meu nôti búqui ficou sem bateria.
+nome	Izabella	A Izabella volta de férias na sexta.	A Isabela volta de férias na sexta.
+nome	Claude Code	Usei o Claude Code para revisar os testes.	Usei o clôud côudi para revisar os testes.
+nome	Kamilla	A senha nova está com a Kamilla.	A senha nova está com a Camila.
+nome	iPhone	O iPhone dela caiu na piscina.	O ái fôuni dela caiu na piscina.
+nome	Christian	O Christian não vem mais hoje.	O Cristian não vem mais hoje.
+nome	Bia	A Bia comprou três cadernos.	=
+nome	Thiago	O Thiago achou o recibo na gaveta.	O Tiago achou o recibo na gaveta.
+nome	ANVISA	O registro na ANVISA vence em maio.	O registro na Anvisa vence em maio.
+nome	Heloá	A Heloá dormiu cedo ontem.	A Eloá dormiu cedo ontem.
+nome	TypeScript	Prefiro escrever em TypeScript.	Prefiro escrever em táipi iscrípti.
+nome	Lourdes	A Lourdes cuida do jardim da escola.	A Lurdes cuida do jardim da escola.
+comum	Sim.	=
+comum	Obrigado.	=
+comum	Pode ser.	=
+comum	Até amanhã.	=
+comum	Bom dia, tudo bem?	=
+comum	Não, ainda não.	=
+comum	Espera um pouco.	=
+comum	Muito obrigado pela ajuda.	=
+comum	A Rafaela mora perto da praia.	=
+comum	A Vitória passou na prova.	=
+comum	O Cristiano consertou o portão.	=
+comum	A Luísa pintou o quarto de azul.	=
+comum	O Renato chega às oito.	=
+comum	A Teresinha vende doces na feira.	=
+comum	A Beatriz faltou à aula de música.	=
+comum	O Filipe Augusto mora em Recife.	=
+comum	A Sônia e o Marcos viajaram juntos.	=
+comum	A empresa abriu uma loja em Curitiba.	=
+comum	Baixei o arquivo do Google Drive.	=
+comum	O relatório está em uma planilha do Excel.	=
+comum	Compra leite, pão e café, por favor.	=
+comum	A reunião foi adiada para quarta-feira.	=
+comum	Não apague os arquivos antigos.	=
+comum	O pagamento não caiu na conta.	=
+comum	Preciso de quarenta e dois parafusos.	=
+comum	O aluguel subiu para mil e oitocentos reais.	=
+comum	O ônibus sai às seis e quarenta.	=
+comum	A temperatura caiu para doze graus.	=
+comum	Nunca tranque a porta dos fundos.	=
+comum	Se chover, a gente cancela o passeio.	=
+comum	O enunciado da prova estava confuso.	=
+comum	Ele vai enunciar as regras do jogo.	=
+comum	A bateria do violão desafinou o ensaio.	=
+comum	O computador precisa de mais memória.	=
+comum	O telefone tocou a manhã inteira.	=
+comum	A nota fiscal chegou com o valor errado.	=
+comum	Tire a carne do congelador antes do meio-dia.	=
+comum	O médico pediu um exame de sangue.	=
+comum	A criança dormiu no banco de trás.	=
+comum	Fecha a janela, que está ventando muito.	=
+comum	Quero trocar a lâmpada da cozinha.	=
+comum	A chuva alagou a rua da escola.	=
+comum	O prazo termina no dia quinze de março.	=
+comum	Falta assinar a última página do contrato.	=
+comum	A senha tem oito letras e dois números.	=
+comum	O vizinho reclamou do barulho de novo.	=
+comum	Coloca mais sal na comida, está sem gosto.	=
+comum	O filme começa às nove e termina às onze.	=
+comum	A mesa nova não passou pela porta.	=
+comum	Ele prefere trabalhar de madrugada.	=
+comum	Anota aí: três caixas de azulejo branco.	=
+comum	A biblioteca fecha mais cedo aos sábados.	=
+comum	O cachorro fugiu pelo portão aberto.	=
+comum	Qual é a diferença entre os dois planos?	=
+comum	Me explica de novo a segunda parte.	=
+comum	O texto ficou longo demais, corta o último parágrafo.	=
+comum	A impressora parou de funcionar depois da atualização, e ninguém achou o manual.	=
+comum	Primeiro lave as folhas, depois seque bem e só então guarde na geladeira.	=
+comum	O cliente aceitou a proposta, mas pediu desconto de dez por cento no frete.	=
+comum	Eu achei que ia dar tempo, só que o trânsito parou e cheguei meia hora atrasado.	=
+ruido	silêncio digital, 5 s
+ruido	ruído branco muito baixo, 10 s
+ruido	ruído branco médio, 10 s
+ruido	ruído branco alto, 10 s
+ruido	zumbido de rede elétrica, 8 s
+ruido	teclado, 8 s
+ruido	ventilador, 10 s
+ruido	respiração perto do microfone, 6 s
+ruido	música sem voz, 8 s
+ruido	fala ao contrário e baixa, como uma televisão ao fundo
