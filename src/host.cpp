@@ -710,21 +710,25 @@ struct Host {
 
     // Um microfone está ou pode estar aberto. Nenhum som toca, para não entrar na gravação.
     bool open_microphone() const { return testing || (input.capture() && input.capture()->engaged()); }
+    bool wants(Cue cue) const { return editor && editor->look().sounds && editor->look().groups[static_cast<std::size_t>(group_of(cue))]; }
     void sound(Cue cue) { if (shell.sound) speaker.play(cue); }
-    // Os três sons saem do que a janela mostra, um por acontecimento, e só se a pessoa ligou.
+    // Um acontecimento dos painéis. Com o microfone aberto, fica em silêncio.
+    void click(Cue cue) { if (!closing && wants(cue) && !open_microphone()) sound(cue); }
+    // Os sons do ditado e da janela saem do que ela mostra, um por acontecimento, e só se a pessoa ligou.
     void cues() {
         const auto* capture = input.capture();
         if (!editor || !capture) return;
         const auto now = input.situation();
         const auto& view = capture->view();
-        CueMoment moment{.run = capture->runs(), .heard = view.state == CaptureState::recording && view.latency.has_value(), .open = open_microphone(), .draft = input.draft().serial};
+        CueMoment moment{.run = capture->runs(), .heard = view.state == CaptureState::recording && view.latency.has_value(), .open = open_microphone(), .undone = input.undone(), .reviewed = input.reviewed(), .active = now.active, .compact = editor->look().compact, .leaving = input.confirming()};
+        moment.draft = input.draft().serial;
         if (const auto& done = input.conclusion()) {
             moment.ended = done->closed;
             moment.fine = outcome_note(*done, aim(done->serial), {}).fine;
         }
         if (now.active) moment.trouble = static_cast<std::uint64_t>(now.capture) | static_cast<std::uint64_t>(now.failure) << 8 | static_cast<std::uint64_t>(now.refused) << 16 |
             static_cast<std::uint64_t>(now.unsure) << 24 | static_cast<std::uint64_t>(now.silent) << 25;
-        if (const auto cue = watch.next(moment); cue && editor->look().sounds[static_cast<std::size_t>(*cue)]) sound(*cue);
+        if (const auto cue = watch.next(moment, [this](Cue one) { return wants(one); })) sound(*cue);
     }
     // O modelo da primeira fala, se o perfil pede. Sem memória ou sem motor conferido, a fala carrega como sempre.
     void warm() {
@@ -878,12 +882,16 @@ struct Host {
                 weighted = false;
                 KillTimer(icon.hWnd, list_timer);
                 KillTimer(icon.hWnd, burden_timer);
+                click(Cue::panel_closed);
                 spares = 2;
                 SetTimer(icon.hWnd, spare_timer, 1000, nullptr);
             };
         }
         KillTimer(icon.hWnd, spare_timer);
-        if (!panel->open(page, panel_facts(), editor->look().theme) && !panel->window()) balloon(L"Os painéis não abriram", L"Feche outros programas e tente de novo.");
+        const bool there = panel->window() != nullptr;
+        const bool open = panel->open(page, panel_facts(), editor->look().theme);
+        if (!there && panel->window()) click(Cue::panel_opened);
+        if (!open && !panel->window()) balloon(L"Os painéis não abriram", L"Feche outros programas e tente de novo.");
         push();
     }
     // Duas vezes, porque parte da memória do desenho só se solta depois. Um ditado aberto vem antes.
@@ -1015,25 +1023,57 @@ struct Host {
         case PanelAct::follow_motion: restyle(&Look::still, false); break;
         case PanelAct::no_motion: restyle(&Look::still, true); break;
         case PanelAct::notes: restyle(&Look::notes, !editor->look().notes); break;
-        case PanelAct::sound_ready: case PanelAct::sound_delivered: case PanelAct::sound_attention: {
-            auto sounds = editor->look().sounds;
-            auto& one = sounds[static_cast<int>(act) - static_cast<int>(PanelAct::sound_ready)];
+        case PanelAct::sounds: {
+            // Ligar sem nenhum grupo escolhido não mudaria nada. Então liga todos.
+            auto groups = editor->look().groups;
+            const bool on = !editor->look().sounds;
+            if (on && std::ranges::count(groups, true) == 0) groups.fill(true);
+            restyle(&Look::sounds, on, false);
+            restyle(&Look::groups, groups);
+            break;
+        }
+        case PanelAct::sound_dictation: case PanelAct::sound_window: case PanelAct::sound_warnings: case PanelAct::sound_panels: {
+            if (!editor->look().sounds) break;
+            auto groups = editor->look().groups;
+            auto& one = groups[static_cast<int>(act) - static_cast<int>(PanelAct::sound_dictation)];
             one = !one;
-            restyle(&Look::sounds, sounds);
+            restyle(&Look::groups, groups);
             break;
         }
-        case PanelAct::hear_ready: case PanelAct::hear_delivered: case PanelAct::hear_attention: {
-            const auto cue = static_cast<Cue>(static_cast<int>(act) - static_cast<int>(PanelAct::hear_ready));
+        default: {
+            const int which = static_cast<int>(act) - static_cast<int>(PanelAct::hear);
+            if (which < 0 || which >= offered_cues) return false;
             if (open_microphone()) break;
-            sound(cue);
+            const auto cue = static_cast<Cue>(which);
+            if (shell.sound) speaker.play(cue, true);
             panel->sounding(cue);
-            break;
         }
-        default: return false;
         }
         return true;
     }
+    // Como está a chave que act muda. Vazio se act não é uma chave.
+    std::optional<bool> switched(PanelAct act) const {
+        const auto& now = editor->look();
+        switch (act) {
+        case PanelAct::startup: return settings.startup;
+        case PanelAct::suspend: return settings.suspended;
+        case PanelAct::preview: return settings.preview;
+        case PanelAct::require_pause: return settings.require_pause;
+        case PanelAct::preload: return settings.preload;
+        case PanelAct::keep_reviewer: return settings.keep_reviewer;
+        case PanelAct::notes: return now.notes;
+        case PanelAct::sounds: return now.sounds;
+        case PanelAct::sound_dictation: case PanelAct::sound_window: case PanelAct::sound_warnings: case PanelAct::sound_panels:
+            return now.groups[static_cast<int>(act) - static_cast<int>(PanelAct::sound_dictation)];
+        default: return {};
+        }
+    }
     void answer(PanelAct act) {
+        const auto before = switched(act);
+        respond(act);
+        if (const auto after = switched(act); after != before) click(*after ? Cue::switched_on : Cue::switched_off);
+    }
+    void respond(PanelAct act) {
         if (!panel || !panel->window() || menu_open) return;
         if (act == PanelAct::read_again) return panel->page() == PanelPage::look ? read_look() : read_again();
         if (act == PanelAct::open_folder) {
@@ -1659,6 +1699,8 @@ int serve(Host& host, HINSTANCE module) {
             host.editor->choose = [&host](const Aim& at, Wish wish) { host.choose(at, wish); };
             host.input.use_summon(true);
             host.editor->keep = [&host](const Look& look) {
+                // Antes de gravar, para o som sair junto com a mudança. A próxima volta do relógio pode demorar meio segundo.
+                host.cues();
                 host.remember(look);
                 host.push();
             };

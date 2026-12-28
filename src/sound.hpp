@@ -1,5 +1,5 @@
 #pragma once
-// Os três sons do ditado, feitos aqui mesmo. Nenhum arquivo é lido, e nada toca na thread da janela.
+// Os sons do programa, feitos aqui mesmo. Nenhum arquivo é lido, e nada toca na thread da janela.
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
@@ -13,9 +13,15 @@
 #include <vector>
 
 namespace enuncy {
-// O microfone já recebe som. O texto saiu como pedido. Algo precisa de atenção.
-enum class Cue { ready, delivered, attention };
-constexpr int cue_count = 3;
+// Na ordem em que a página mostra. learned e achieved já têm som, e nada no programa os toca ainda.
+enum class Cue { ready, paused, reviewed, delivered, undone, opened, closed, smaller, larger, attention, panel_opened, panel_closed, switched_on, switched_off, learned, achieved };
+constexpr int cue_count = 16, offered_cues = 14;
+// Cada grupo tem a sua chave.
+enum class CueGroup { dictation, window, warnings, panels };
+constexpr int cue_groups = 4;
+CueGroup group_of(Cue cue);
+// Quando dois acontecimentos caem juntos, toca o de maior número.
+int weight_of(Cue cue);
 // Amostras de -1 a 1, e a duração em segundos.
 std::vector<float> synthesize(Cue cue, int rate = 44100);
 double cue_length(Cue cue);
@@ -35,17 +41,25 @@ struct CueMoment {
     // Número da última entrega que terminou, e se ela saiu como a pessoa pediu.
     std::uint64_t ended = 0;
     bool fine = false;
+    // Quantas inserções já foram desfeitas, e quantas revisões chegaram ao rascunho à vista.
+    std::uint64_t undone = 0, reviewed = 0;
+    // Há um ditado aberto, e a janela dele está no modo pequeno.
+    bool active = false, compact = false;
+    // A confirmação já foi pedida, ou o texto está saindo do destino.
+    bool leaving = false;
     // O que impede o ditado agora, zero se nada, e de qual rascunho isso é.
     std::uint64_t trouble = 0, draft = 0;
 };
-// Um som por acontecimento, no máximo.
+using CueFilter = std::function<bool(Cue)>;
+// Um som por acontecimento, no máximo. Um que a pessoa desligou não tira a vez de outro.
 class CueWatch {
 public:
-    std::optional<Cue> next(const CueMoment& now);
+    std::optional<Cue> next(const CueMoment& now, const CueFilter& wanted);
 
 private:
-    CueMoment last_{};
-    bool awaited_ = false;
+    std::optional<CueMoment> last_;
+    // Falta o aviso desta fala, e o microfone dela já foi ouvido.
+    bool awaited_ = false, speaking_ = false;
     std::optional<Cue> after_;
 };
 
@@ -60,8 +74,8 @@ public:
     ~CuePlayer();
     CuePlayer(const CuePlayer&) = delete;
     CuePlayer& operator=(const CuePlayer&) = delete;
-    // Toma o lugar do que ainda não tocou.
-    void play(Cue cue);
+    // Toma o lugar do que ainda não tocou. Um som menos importante não interrompe outro, a não ser que a pessoa tenha pedido para ouvir.
+    void play(Cue cue, bool asked = false);
     // O microfone vai abrir. Sem nada tocando, não chama ninguém.
     void hush();
 
@@ -72,7 +86,8 @@ private:
 
     SoundOutput output_;
     std::shared_ptr<Desk> desk_;
-    // Até quando o último som pode estar tocando.
-    ULONGLONG until_ = 0;
+    // Até quando o último som pode estar tocando, qual é ele e quando acaba.
+    ULONGLONG until_ = 0, end_ = 0;
+    Cue current_ = Cue::ready;
 };
 } // namespace enuncy

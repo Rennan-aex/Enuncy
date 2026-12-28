@@ -292,8 +292,10 @@ constexpr View say_names[]{"\"line\"", "\"paragraph\"", "\"open\"", "\"close\"",
 
 constexpr View theme_names[]{"\"system\"", "\"light\"", "\"dark\""};
 constexpr View placing_names[]{"\"fixed\"", "\"field\"", "\"pointer\""};
-// Na ordem de Cue.
-constexpr View sound_names[]{"soundReady", "soundDelivered", "soundAttention"};
+// Na ordem de CueGroup.
+constexpr View group_names[]{"soundDictation", "soundWindow", "soundWarnings", "soundPanels"};
+// Antes dos grupos, cada um dos três primeiros sons tinha a sua chave.
+constexpr std::pair<View, std::size_t> older_sounds[]{{"soundReady", 0}, {"soundDelivered", 0}, {"soundAttention", 2}};
 
 std::optional<Look> decode_look(View input) {
     auto parsed = parse(input);
@@ -316,7 +318,13 @@ std::optional<Look> decode_look(View input) {
     bool moving = true;
     if (!chosen("review", look.review) || !chosen("voice", look.voice) || !chosen("animations", moving) || !chosen("successNotes", look.notes)) return {};
     look.still = !moving;
-    for (std::size_t i = 0; i < look.sounds.size(); ++i) if (!chosen(sound_names[i], look.sounds[i])) return {};
+    if (!chosen("sounds", look.sounds)) return {};
+    for (std::size_t i = 0; i < look.groups.size(); ++i) if (!chosen(group_names[i], look.groups[i])) return {};
+    for (const auto& [name, group] : older_sounds) {
+        bool on = false;
+        if (!chosen(name, on)) return {};
+        if (on) look.sounds = look.groups[group] = true;
+    }
     if (fields.contains("opacity") && (++extra, !integer(fields["opacity"], look.opacity))) return {};
     if (fields.contains("placing")) {
         ++extra;
@@ -338,7 +346,8 @@ std::string encode(const Look& look) {
     if (look.placing != Placing::fixed) text += std::format(R"(,"placing":{})", placing_names[static_cast<int>(look.placing)]);
     if (look.still) text += R"(,"animations":false)";
     if (!look.notes) text += R"(,"successNotes":false)";
-    for (std::size_t i = 0; i < look.sounds.size(); ++i) if (look.sounds[i]) text += std::format(R"(,"{}":true)", sound_names[i]);
+    if (look.sounds) text += R"(,"sounds":true)";
+    for (std::size_t i = 0; i < look.groups.size(); ++i) if (look.groups[i]) text += std::format(R"(,"{}":true)", group_names[i]);
     return text + "}\n";
 }
 

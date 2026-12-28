@@ -285,14 +285,23 @@ void looks(std::vector<Block>& page, const PanelFacts& all) {
     choice(L"Animações", L"Desligadas no Windows, continuam desligadas aqui.", PanelWindow::motion_group, {{PanelAct::follow_motion, L"Seguir o Windows", !look.still}, {PanelAct::no_motion, L"Desligadas", look.still}});
     page.push_back(toggle(PanelAct::notes, L"Avisos de sucesso", L"Inserido e copiado. Sem eles, desfazer fica no menu da bandeja. Avisos de problema aparecem sempre.", look.notes));
     page.push_back(heading(L"Sons"));
-    page.push_back(paragraph(L"Curtos e baixos, no volume do Windows. Todos começam desligados."));
-    constexpr const wchar_t* names[]{L"Pode falar", L"Texto entregue", L"Precisa de atenção"};
-    constexpr const wchar_t* details[]{L"Uma nota aguda, quando o microfone já está ouvindo. Com caixa de som, ela pode entrar na gravação. Prefira fone.",
-        L"Duas notas que sobem, depois de inserir, copiar ou enviar.", L"Três notas graves que descem. Algo não saiu como pedido."};
-    for (int i = 0; i < cue_count; ++i) {
-        const auto after = [&](PanelAct first) { return static_cast<PanelAct>(static_cast<int>(first) + i); };
-        page.push_back({.kind = Block::Kind::row, .act = after(PanelAct::sound_ready), .title = names[i], .detail = details[i],
-            .buttons = {{after(PanelAct::hear_ready), L"Ouvir", Button::Look::normal, Glyph::play, !all.look.listening, std::wstring(L"Ouvir ") + names[i]}}, .on = look.sounds[i], .cue = static_cast<Cue>(i), .folding = true});
+    page.push_back(paragraph(L"Curtos e baixos, no volume do Windows. Com o microfone aberto, só o Pode falar toca."));
+    page.push_back(toggle(PanelAct::sounds, L"Tocar sons", L"A chave geral. Embaixo, escolha quais grupos tocam.", look.sounds));
+    struct Example { const wchar_t* text; const wchar_t* name; };
+    // Na ordem de Cue.
+    static constexpr Example examples[]{{L"Pode falar", L"Ouvir Pode falar"}, {L"Pausar", L"Ouvir Pausar"}, {L"Revisão terminada", L"Ouvir Revisão terminada"}, {L"Texto entregue", L"Ouvir Texto entregue"}, {L"Desfazer", L"Ouvir Desfazer"},
+        {L"Abrir", L"Ouvir Abrir a janela"}, {L"Fechar", L"Ouvir Fechar a janela"}, {L"Modo pequeno", L"Ouvir Modo pequeno"}, {L"Modo grande", L"Ouvir Modo grande"}, {L"Precisa de atenção", L"Ouvir Precisa de atenção"},
+        {L"Abrir", L"Ouvir Abrir os painéis"}, {L"Fechar", L"Ouvir Fechar os painéis"}, {L"Ligar uma chave", L"Ouvir Ligar uma chave"}, {L"Desligar uma chave", L"Ouvir Desligar uma chave"}};
+    static_assert(std::size(examples) == offered_cues);
+    constexpr const wchar_t* names[]{L"Ditado", L"Janela", L"Avisos", L"Painéis"};
+    constexpr const wchar_t* details[]{L"Com caixa de som, o Pode falar pode entrar na gravação. Prefira fone.", L"Abrir, fechar e mudar o tamanho da janela do ditado.", L"Algo não saiu como pedido.", L"Esta janela e as chaves dela."};
+    for (int i = 0; i < cue_groups; ++i) {
+        Block block{.kind = Block::Kind::row, .act = static_cast<PanelAct>(static_cast<int>(PanelAct::sound_dictation) + i), .title = names[i], .detail = details[i], .on = look.groups[i], .folding = true, .enabled = look.sounds};
+        for (int k = 0; k < offered_cues; ++k) if (group_of(static_cast<Cue>(k)) == static_cast<CueGroup>(i)) {
+            if (!block.cue) block.cue = static_cast<Cue>(k);
+            block.buttons.push_back({static_cast<PanelAct>(static_cast<int>(PanelAct::hear) + k), examples[k].text, Button::Look::normal, Glyph::play, !all.look.listening, examples[k].name});
+        }
+        page.push_back(std::move(block));
     }
 }
 
@@ -1137,10 +1146,10 @@ void PanelWindow::lay(const PanelBlock& block, float left, float wide, float& y,
     const bool stacked = block.kind == K::column;
     float control = 0;
     if (block.kind == K::toggle) control = 44;
-    else if (!stacked) for (const auto& b : block.buttons) control += button_width(b) + (&b == block.buttons.data() ? 0 : 8);
+    else if (!stacked && !block.cue) for (const auto& b : block.buttons) control += button_width(b) + (&b == block.buttons.data() ? 0 : 8);
     if (!block.select.empty()) control = std::min(wide, kit_.width(block.select, control_type) + 44);
     if (block.percentage) control = slider_width + 8 + output_width;
-    if (block.cue) control += cue_width + 8 + 8 + 44;
+    if (block.cue) control = cue_width + 12 + 44;
     const auto segment_width = [&](const PanelSegment& s) { return kit_.width(s.text, s.on ? button_type : control_type) + 28; };
     if (!block.segments.empty()) {
         control = 6 + 2.f * (block.segments.size() - 1);
@@ -1193,7 +1202,7 @@ void PanelWindow::lay(const PanelBlock& block, float left, float wide, float& y,
             inner = text + 2;
         }
     } else {
-        const float control_h = block.kind == K::toggle ? 24.f : !block.segments.empty() ? 38.f : block.percentage ? 28.f : block.buttons.empty() && block.select.empty() ? 0.f : item;
+        const float control_h = block.kind == K::toggle ? 24.f : !block.segments.empty() ? 38.f : block.percentage || block.cue ? 28.f : block.buttons.empty() && block.select.empty() ? 0.f : item;
         inner = folded ? text : std::max(text, control_h);
         for (auto i = first_mark; i < marks_.size(); ++i) marks_[i].box.y += (inner - text) / 2;
         float x = folded ? left : left + wide - control;
@@ -1225,15 +1234,14 @@ void PanelWindow::lay(const PanelBlock& block, float left, float wide, float& y,
                 lay_text(number, {x + control - w, at + 3.5f, w + 1, 0}, body_type, &Palette::ink);
             }
             if (block.cue) {
-                marks_.push_back({.what = Mark::What::cue, .box = {x, at + 4, cue_width, 28}, .cue = *block.cue});
-                x += cue_width + 8;
-            }
-            for (const auto& b : block.buttons)
+                marks_.push_back({.what = Mark::What::cue, .box = {x, at, cue_width, 28}, .cue = *block.cue});
+                nodes_.push_back({.id = static_cast<int>(block.act), .kind = Kind::toggle, .box = {x + cue_width + 12, at + 2, 44, 24}, .flow = true, .name = block.title, .help = block.detail, .on = block.on, .enabled = block.enabled && !locked()});
+            } else for (const auto& b : block.buttons)
                 place({.id = static_cast<int>(b.act), .kind = Kind::button, .flow = true, .name = b.name.empty() ? b.text : b.name, .enabled = b.enabled && !locked(),
                     .shown = b.name.empty() ? L"" : b.text, .look = b.look, .glyph = b.glyph}, button_width(b));
-            if (block.cue) nodes_.push_back({.id = static_cast<int>(block.act), .kind = Kind::toggle, .box = {x, at + 6, 44, 24}, .flow = true, .name = block.title, .help = block.detail, .on = block.on, .enabled = !locked()});
         }
         if (folded) inner += 8 + control_h;
+        if (block.cue) inner += 8 + lay_buttons(block.buttons, left, top + inner + 8, wide, false);
     }
     y = top + inner + 13;
 }
@@ -1899,6 +1907,8 @@ void PanelWindow::paint_node(Pen& pen, const Node& n) {
         outline(pen, dot, n.on ? 6.25f : 8.25f, tint(n.on ? active : edge_), n.on ? 5.5f : 1.5f);
     }
     if (n.kind == Kind::toggle) {
+        const bool faded = !n.enabled && !locked();
+        if (faded) pen.fade({box.x - 1, box.y - 1, box.w + 2, box.h + 2}, .45f);
         const float part = switched_id_ == n.id ? static_cast<float>(curve(progress(switched_, .3))) : 1, on = n.on ? part : 1 - part;
         const auto active = palette_.contrast ? palette_.selection : palette_.blue;
         if (on > 0) pen.fill(box, tint(active, on), 12);
@@ -1906,6 +1916,7 @@ void PanelWindow::paint_node(Pen& pen, const Node& n) {
         const auto dot = palette_.contrast ? blend(edge_, palette_.selected, on) : blend(edge_, palette_.back, on);
         const float size = over ? 14 * 1.12f : 14;
         pen.fill({box.x + 12 + 20 * on - size / 2, box.y + 12 - size / 2, size, size}, dot, size / 2);
+        if (faded) pen.solid();
     }
     if (n.kind == Kind::button) {
         using Look = Button::Look;
@@ -1992,11 +2003,15 @@ void PanelWindow::paint_slider(Pen& pen, const Node& n) {
     outline(pen, {x - 10.5f, middle - 10.5f, 21, 21}, 10.5f, tint(palette_.ink), 1.5f);
 }
 void PanelWindow::paint_cue(Pen& pen, const Box& box, Cue cue) {
-    static const std::array<std::array<float, cue_bars>, cue_count> shapes{cue_shape(Cue::ready), cue_shape(Cue::delivered), cue_shape(Cue::attention)};
+    // O exemplo que a pessoa ouviu por último neste grupo toma o lugar do primeiro.
+    if (cue_ && group_of(*cue_) == group_of(cue)) cue = *cue_;
+    static std::array<std::optional<std::array<float, cue_bars>>, cue_count> shapes;
+    auto& shape = shapes[static_cast<std::size_t>(cue)];
+    if (!shape) shape = cue_shape(cue);
     const bool playing = motion_ && cue_ == cue;
     const double at = playing ? (now() - cued_) / cue_length(cue) : -1;
     for (int k = 0; k < cue_bars; ++k) {
-        const float x = box.x + 2 + k * 4, half = std::max(.8f, shapes[static_cast<std::size_t>(cue)][k] * 12), middle = box.y + 14;
+        const float x = box.x + 2 + k * 4, half = std::max(.8f, (*shape)[k] * 12), middle = box.y + 14;
         const double here = static_cast<double>(k) / (cue_bars - 1);
         pen.fill({x - 1, middle - half - 1, 2, 2 * half + 2}, tint(playing && std::abs(at - here) < .09 ? palette_.live : palette_.dim), 1);
     }

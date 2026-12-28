@@ -716,6 +716,7 @@ void Shortcuts::conclude() {
     }
     if (receipt.act == Act::undo) {
         if (receipt.outcome != Outcome::undone) refuse(receipt);
+        else ++undone_;
         return;
     }
     gone();
@@ -747,6 +748,7 @@ void Shortcuts::settle(const Scheduler::Completion& done) {
     signs.waived = Failure::none;
     if (done.task.engine == Engine::review) {
         signs.waived = done.response.failure;
+        if (done.response.failure == Failure::none && done.task.draft == session_.draft()) ++reviewed_;
         return;
     }
     if (done.response.failure != Failure::none) signs.failure = done.response.failure;

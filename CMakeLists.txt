@@ -567,6 +567,12 @@ add_test(NAME cue_rules COMMAND looks_tests cues)
 add_test(NAME power_table COMMAND looks_tests table)
 add_test(NAME destination_spot COMMAND destination_tests spot)
 set_tests_properties(look_opacity look_place look_motion sound_off sound_events sound_absent power_profiles panel_look berth_sweep cue_rules power_table destination_spot PROPERTIES LABELS F6 TIMEOUT 120)
+foreach(scenario IN ITEMS sound_all sound_groups sound_mic sound_priority sound_delay)
+    add_test(NAME ${scenario} COMMAND looks_tests ${scenario})
+endforeach()
+add_test(NAME sound_undo COMMAND local_tests sound_undo)
+set_tests_properties(sound_all sound_groups sound_mic sound_priority sound_delay sound_undo PROPERTIES LABELS F6B TIMEOUT 120)
+set_property(TEST sound_off sound_events sound_absent cue_rules panel_look panel_pages APPEND PROPERTY LABELS F6B)
 # Ditados, com erro, acertos e correções pela metade de cada grupo de ajuste.
 function(add_adjust_test scenario group)
     add_test(NAME ${scenario} COMMAND changes_tests adjust "${CMAKE_CURRENT_SOURCE_DIR}/docs/benchmarks/triagem/respostas_${group}.tsv"
@@ -654,7 +660,7 @@ set_tests_properties(local_destination PROPERTIES LABELS E4 TIMEOUT 60)
 # Um teste novo barra, a não ser que o nome dele entre aqui.
 get_directory_property(every_test TESTS)
 set(paced budget capture destination drafts edit editor engine host insertion keys llama local measure panel prefs preview resources resume scene
-    targets transport tray whisper window worker look_opacity look_place look_motion sound_off sound_events sound_absent power_profiles audio_devices audio_missing audio_test detection_helper detection_fault detection_verdict detection_drafts
+    targets transport tray whisper window worker look_opacity look_place look_motion sound power_profiles audio_devices audio_missing audio_test detection_helper detection_fault detection_verdict detection_drafts
     detection_capture priority_partial priority_ignore priority_timing rules_session rules_mouse rules_keys rules_option rules_access
     voice_session voice_lone voice_list voice_window voice_notes voice_tools)
 list(JOIN paced "|" paced)
@@ -677,6 +683,6 @@ function(add_cost seconds)
 endfunction()
 add_cost(120 changes_random)
 add_cost(55 edit_told document_random)
-add_cost(25 drafts_shrunk drafts_shrunk_still drafts_deliver drafts_deliver_still drafts_sending panel_proof_access edit_random)
-add_cost(14 keys_hold drafts_choose scene_limit changes_protected editor_layout voice_notes preview_slow preview_live)
+add_cost(25 sound_groups sound_mic drafts_shrunk drafts_shrunk_still drafts_deliver drafts_deliver_still drafts_sending panel_proof_access edit_random)
+add_cost(14 sound_all sound_events keys_hold drafts_choose scene_limit changes_protected editor_layout voice_notes preview_slow preview_live)
 add_cost(8 drafts_offer panel_apply panel_quiet panel_pages edit_reader keys_rescue keys_double drafts_narrow local_destination destination_hung host_direct drafts_panel editor_place edit_hushed)
