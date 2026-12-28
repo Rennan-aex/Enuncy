@@ -13,13 +13,13 @@
 namespace enuncy {
 namespace {
 constexpr wchar_t window_class[] = L"Enuncy.Editor", bubble_class[] = L"Enuncy.Aviso";
-constexpr UINT_PTR frame_timer = 0xE001, offer_timer = 0xE002, consult_timer = 0xE003, read_timer = 0xE004, menu_timer = 0xE005, after_timer = 0xE006;
+constexpr UINT_PTR frame_timer = 0xE001, offer_timer = 0xE002, consult_timer = 0xE003, read_timer = 0xE004, menu_timer = 0xE005, after_timer = 0xE006, aside_timer = 0xE007;
 // O texto mudou fora das teclas. E o pedido de um leitor de tela, com a chave do botão.
 constexpr UINT synced = WM_APP + 1, invoked = WM_APP + 2;
 // Aviso curto do protótipo: entra e sai em 0,35 s e fica 2,4 s. O ícone volta antes.
 constexpr double toast_move = .35, toast_stay = 2.4, tick_stay = 1.3, remark_stay = 7;
 // O aviso com Reabrir fica 6 s. A lista se abre em 0,4 s e a troca de rascunho leva 0,34 s, como no protótipo.
-constexpr double offer_stay = 6, note_stay = 7, alert_stay = 10, after_wait = .4, fold_time = .4, turn_time = .34;
+constexpr double offer_stay = 6, note_stay = 7, alert_stay = 10, after_wait = .5, after_next = .25, aside_move = .5, fold_time = .4, turn_time = .34;
 // O mouse tem 0,32 s para ir do destaque ao balão, como no protótipo.
 constexpr UINT consult_stay = 320;
 // O Narrador descarta o aviso que chega junto com o foco. Depois desta espera, ele fala o texto em seguida ao nome da janela.
@@ -448,6 +448,15 @@ struct EditorWindow::Bubble {
     std::function<void(ID2D1DeviceContext*)> paint;
 };
 
+struct EditorWindow::Aside {
+    std::unique_ptr<Bubble> bubble;
+    std::optional<Note> note;
+    Id id = 0;
+    double since = 0;
+    float room = 0;
+    bool pressed = false, second = false;
+};
+
 HRESULT EditorButton::get_BoundingRectangle(UiaRect* value) {
     *value = {};
     if (const auto* found = hit()) {
@@ -483,6 +492,7 @@ EditorWindow::~EditorWindow() {
     heard_.reset();
     menu_.reset();
     offer_.reset();
+    for (auto& one : asides_) one.reset();
     if (window_) DestroyWindow(window_);
     if (root_) { root_->detach(); root_->Release(); }
 }
@@ -1001,6 +1011,7 @@ bool EditorWindow::show(const Scene& given) {
     const bool visible = IsWindowVisible(window_) != FALSE;
     // O ditado acabou. As teclas voltam ao programa de antes, mesmo com a despedida na tela.
     if (scene.rest || scene.fleeting) leave();
+    if (visible) yard_ = work();
     if (scene.rest) {
         // A despedida termina sozinha.
         if (visible && !leave_) hide();
@@ -2518,16 +2529,23 @@ void EditorWindow::paint_word(Pen& pen, double time) {
     }
 }
 
+static double stay_of(const Note& note) { return note.attention || !note.other.empty() ? alert_stay : note_stay; }
 HWND EditorWindow::farewell() const { return offer_ && IsWindowVisible(offer_->window) ? offer_->window : nullptr; }
-std::optional<EditorWindow::Shot> EditorWindow::farewell_still() {
-    if (!farewell()) return {};
-    const auto& r = offer_->rect;
-    Shot shot{{}, {r.left, r.top}};
-    if (!offer_->surface.picture(r.right - r.left, r.bottom - r.top, shot.image, offer_->paint)) return {};
-    return shot;
+std::vector<HWND> EditorWindow::beside() const {
+    std::vector<HWND> list;
+    for (const auto& one : asides_) if (one && one->note) list.push_back(one->bubble->window);
+    std::ranges::sort(list, {}, [](HWND window) { RECT r{}; GetWindowRect(window, &r); return r.top; });
+    return list;
+}
+std::optional<EditorWindow::Shot> EditorWindow::aside_still(HWND window) {
+    for (const auto& one : asides_) if (one && one->note && one->bubble->window == window) {
+        const auto& r = one->bubble->rect;
+        Shot shot{{}, {r.left, r.top}};
+        if (one->bubble->surface.picture(r.right - r.left, r.bottom - r.top, shot.image, one->bubble->paint)) return shot;
+    }
+    return {};
 }
 void EditorWindow::end_offer() {
-    aside_.reset();
     if (!offered_at_) return;
     offered_at_.reset();
     pressed_ = false;
@@ -2535,38 +2553,152 @@ void EditorWindow::end_offer() {
     if (offer_) ShowWindow(offer_->window, SW_HIDE);
 }
 void EditorWindow::after(const Note& note, Id id) {
+    if (after_.empty()) after_at_ = std::max(after_at_, now() + after_wait);
     after_.emplace_back(note, id);
     // Sem espaço para a frase inteira ao lado do ditado, o modo pequeno usa a curta.
     if (compact() && !note.brief.empty()) after_.back().first.title = note.brief;
-    SetTimer(window_, after_timer, 50, nullptr);
+    SetTimer(window_, after_timer, 30, nullptr);
 }
 void EditorWindow::answered(Id id) {
     std::erase_if(after_, [&](const auto& one) { return one.second == id; });
-    if (aside_ == id) end_offer();
+    for (auto& one : asides_) if (one && one->note && one->id == id) end_aside(*one);
 }
-// A próxima nota só entra com a tela livre por um instante. Um ditado novo vem antes dela.
+// As notas do dicionário vêm logo depois do resultado, que continua à vista. Durante um ditado, nenhuma.
 void EditorWindow::follow_on() {
-    if (after_.empty()) { KillTimer(window_, after_timer); idle_since_.reset(); return; }
-    if (offered_at_ || later_ || IsWindowVisible(window_)) {
+    if (after_.empty()) { KillTimer(window_, after_timer); return; }
+    const bool open = IsWindowVisible(window_) && !(parked_ && scene_.mood == Mood::done);
+    if (open || later_) {
         // Uma resposta a um botão só interessa na hora. Depois de outro ditado, ela não diz mais do que se trata.
-        if (IsWindowVisible(window_)) std::erase_if(after_, [](const auto& one) { return one.first.button.empty(); });
-        idle_since_.reset();
+        if (open) std::erase_if(after_, [](const auto& one) { return one.first.button.empty(); });
+        after_at_ = now() + after_wait;
         return;
     }
-    if (!idle_since_) idle_since_ = now();
-    if (now() < *idle_since_ + after_wait) return;
-    idle_since_.reset();
+    if (now() < after_at_) return;
+    const auto place = std::ranges::find_if(asides_, [](const auto& one) { return !one || !one->note; });
+    if (place == asides_.end()) return;
     auto [note, id] = std::move(after_.front());
     after_.pop_front();
     // Quem não quer ver o aviso ainda ouve pelo leitor de tela.
     if (note.fine && !look_.notes) return root_->tell((note.title + L". " + note.detail).c_str());
-    notice_ = std::move(note);
-    aside_ = id;
-    raise_offer();
-    if (offered_at_ && appeared) appeared(id);
+    if (!*place) *place = std::make_unique<Aside>();
+    if (!raise_aside(**place, std::move(note), id)) return;
+    after_at_ = now() + after_next;
+    if (appeared) appeared(id);
+}
+// Logo abaixo do que já está à vista. Sem espaço, ou com o campo ali, a pilha sobe.
+LONG EditorWindow::aside_top(LONG height) const {
+    const float s = unit();
+    const LONG gap = std::lround(8 * s), away = std::lround(12 * s);
+    std::vector<RECT> taken;
+    const auto body = [](const Bubble& bubble) { auto r = bubble.solid; OffsetRect(&r, bubble.rect.left, bubble.rect.top); return r; };
+    if (IsWindowVisible(window_)) taken.push_back(to_);
+    const auto windows = taken.size();
+    if (offered_at_) taken.push_back(body(*offer_));
+    for (const auto& one : asides_) if (one && one->note) taken.push_back(body(*one->bubble));
+    const auto slide = [&](LONG y, bool down) {
+        for (bool moved = true; std::exchange(moved, false);)
+            for (const auto& r : taken) if (y < r.bottom + gap && r.top < y + height + gap) y = down ? r.bottom + gap : r.top - gap - height, moved = true;
+        return y;
+    };
+    const auto fits = [&](LONG y) { return y >= yard_.top && y + height <= yard_.bottom; };
+    const LONG below = slide(to_.bottom + away, true), above = slide(to_.top - away - height, false);
+    if (raised_ ? !fits(above) && fits(below) : fits(below)) return below;
+    // Com a janela do ditado já fora da tela, a pilha sobe encostada no resultado.
+    if (!raised_ && !windows && !taken.empty()) if (const LONG y = slide(std::ranges::min(taken, {}, &RECT::top).top - gap - height, false); fits(y)) return y;
+    return std::max(yard_.top, above);
+}
+bool EditorWindow::raise_aside(Aside& at, Note note, Id id) {
+    if (!at.bubble) {
+        auto made = std::make_unique<Bubble>(kit_);
+        made->button = [this, &at](bool down, bool over) {
+            if (down) { at.pressed = over; at.second = at.bubble->second; return; }
+            if (!std::exchange(at.pressed, false) || !over || at.second != at.bubble->second || !manage || !at.note) return;
+            const auto command = at.second ? at.note->second : at.note->command;
+            const auto id = at.id;
+            end_aside(at);
+            manage(command, id, 0);
+        };
+        if (!made->create(window_, options_.screen)) return false;
+        at.bubble = std::move(made);
+    }
+    const float s = unit();
+    if (IsRectEmpty(&yard_)) yard_ = work();
+    const float room = note_room(note);
+    const LONG w = std::lround(room * s), x = std::max(yard_.left, std::min(to_.left, yard_.right - w)), y = aside_top(std::lround(66 * s));
+    // Ela sai de trás da que está acima.
+    HWND behind = HWND_TOPMOST;
+    LONG nearest = LONG_MIN;
+    const auto over = [&](const Bubble& one) { if (one.rect.top < y && one.rect.top > nearest) nearest = one.rect.top, behind = one.window; };
+    if (offered_at_) over(*offer_);
+    for (const auto& one : asides_) if (one && one->note) over(*one->bubble);
+    at.note = std::move(note);
+    at.id = id;
+    at.room = room;
+    at.since = now();
+    at.pressed = at.second = false;
+    shape_note(*at.bubble, *at.note, room, x, y);
+    SetWindowTextW(at.bubble->window, at.note->title.c_str());
+    root_->tell((at.note->title + L". " + at.note->detail + (at.note->button.empty() ? L"" : at.note->other.empty() ? L". " + at.note->button + L" também fica na bandeja" : L". Responda também pela bandeja")).c_str());
+    paint_aside(at);
+    SetWindowPos(at.bubble->window, behind, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    SetTimer(window_, aside_timer, 15, nullptr);
+    return true;
+}
+// Desce de trás do aviso de cima enquanto surge. Quem prefere menos movimento a vê já no lugar.
+void EditorWindow::paint_aside(Aside& at) {
+    const double age = now() - at.since;
+    const double come = motion_ ? spring(age / aside_move) : 1, gone = motion_ ? spring((age - stay_of(*at.note)) / toast_move) : 0;
+    const float s = unit(), in = static_cast<float>(come * (1 - gone)), drawn = static_cast<float>(motion_ ? spring((age - .15) / 1.1) : 1);
+    at.bubble->paint = [this, &at, in, s, drawn](ID2D1DeviceContext* target) {
+        target->Clear(D2D1_COLOR_F{});
+        if (!at.note) return;
+        target->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
+        target->SetTransform(D2D1::Matrix3x2F(s, 0, 0, s, 14 * s, 14 * s));
+        Pen pen(kit_, target);
+        pen.fade({0, 0, at.room, 66}, in);
+        paint_note(pen, *at.note, at.room, drawn);
+        pen.solid();
+    };
+    const auto& r = at.bubble->rect;
+    const LONG rise = std::lround((34 * (1 - come) + 12 * gone) * s);
+    if (options_.screen) at.bubble->surface.present(r.right - r.left, r.bottom - r.top, at.bubble->paint);
+    SetWindowPos(at.bubble->window, nullptr, r.left, r.top - rise, r.right - r.left, r.bottom - r.top, SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+}
+// A janela fica para a próxima: quem termina a nota pode ser o próprio clique nela.
+void EditorWindow::end_aside(Aside& at) {
+    at.note.reset();
+    at.pressed = false;
+    ShowWindow(at.bubble->window, SW_HIDE);
+}
+void EditorWindow::shelve_asides() {
+    std::vector<Aside*> list;
+    for (auto& one : asides_) if (one && one->note) list.push_back(one.get());
+    std::ranges::sort(list, std::greater{}, &Aside::since);
+    for (auto* one : list) {
+        if (!one->note->fine && !one->note->button.empty() && now() - one->since < stay_of(*one->note)) {
+            after_.emplace_front(*one->note, one->id);
+            SetTimer(window_, after_timer, 30, nullptr);
+        }
+        end_aside(*one);
+    }
+}
+void EditorWindow::tick_asides() {
+    bool any = false, moving = false;
+    POINT p{};
+    GetCursorPos(&p);
+    for (auto& one : asides_) if (one && one->note) {
+        const double age = now() - one->since, stay = stay_of(*one->note);
+        // Com o mouse por cima, ela espera. Com outra na fila, não: um mouse esquecido ali a seguraria para sempre.
+        if (after_.empty() && age > stay - .1 && age < stay + .05 && WindowFromPoint(p) == one->bubble->window) one->since = now() - stay + .1;
+        else if (age > stay + toast_move) { end_aside(*one); continue; }
+        any = true;
+        if (age < 1.3 || age > stay - .1) paint_aside(*one), moving = true;
+    }
+    if (any) SetTimer(window_, aside_timer, moving ? 15 : 60, nullptr);
+    else KillTimer(window_, aside_timer);
 }
 void EditorWindow::offer(const Scene& scene) {
-    if (!scene.closed) return end_offer();
+    if (!scene.closed) { shelve_asides(); return end_offer(); }
     if (scene.closed == offered_) return;
     end_offer();
     offered_ = scene.closed;
@@ -2582,11 +2714,6 @@ void EditorWindow::raise_offer() {
         offer_->button = [this](bool down, bool over) {
             if (down) { pressed_ = over; second_ = offer_->second; return; }
             if (!std::exchange(pressed_, false) || !over || second_ != offer_->second || !manage) return;
-            if (aside_ && notice_) {
-                const auto id = *aside_;
-                manage(second_ ? notice_->second : notice_->command, id, 0);
-                return end_offer();
-            }
             manage(notice_ ? notice_->command : Command::reopen, offered_, 0);
         };
         if (!offer_->create(window_, options_.screen)) { offer_.reset(); return; }
@@ -2597,8 +2724,7 @@ void EditorWindow::raise_offer() {
     room_ = 16 + told + 14 + again + 16;
     float tall = 42;
     if (notice_) {
-        room_ = 68 + std::max(kit_.width(notice_->title, button_type), kit_.width(notice_->detail, hint_type)) +
-            (notice_->button.empty() ? 0 : 22 + kit_.width(notice_->button, button_type)) + (notice_->other.empty() ? 0 : 22 + kit_.width(notice_->other, button_type));
+        room_ = note_room(*notice_);
         tall = 66;
     }
     SetWindowTextW(offer_->window, (notice_ ? notice_->title : farewell_).c_str());
@@ -2609,23 +2735,32 @@ void EditorWindow::raise_offer() {
     // Com o campo logo abaixo, o aviso sobe.
     const bool under = to_.bottom + g + h <= area.bottom, high = to_.top - g - h >= area.top;
     const LONG y = under && !(high && raised_) ? to_.bottom + g : std::max(area.top, to_.top - g - h);
-    offer_->rect = {x - m, y - m, x + w + m, y + h + m};
-    offer_->solid = {m, m, m + w, m + h};
-    offer_->press = {m + std::lround((16 + told + 7) * s), m, m + w, m + h};
-    offer_->other = {};
-    if (notice_) {
-        const float far_one = notice_->other.empty() ? 0 : 18 + kit_.width(notice_->other, button_type) + 11;
-        if (far_one) offer_->other = {m + w - std::lround(far_one * s), m, m + w, m + h};
-        const LONG right = m + w - std::lround(far_one * s);
-        offer_->press = notice_->button.empty() ? RECT{} : RECT{right - std::lround(((far_one ? 11 : 18) + kit_.width(notice_->button, button_type) + 11) * s), m, right, m + h};
+    if (notice_) shape_note(*offer_, *notice_, room_, x, y);
+    else {
+        offer_->rect = {x - m, y - m, x + w + m, y + h + m};
+        offer_->solid = {m, m, m + w, m + h};
+        offer_->press = {m + std::lround((16 + told + 7) * s), m, m + w, m + h};
+        offer_->other = {};
     }
     offered_at_ = now();
-    root_->tell(notice_ ? (notice_->title + L". " + notice_->detail + (!aside_ || notice_->button.empty() ? L"" : notice_->other.empty() ? L". " + notice_->button + L" também fica na bandeja" : L". Responda também pela bandeja")).c_str() : (farewell_ + L". Dá para reabrir pela bandeja").c_str());
+    root_->tell(notice_ ? (notice_->title + L". " + notice_->detail).c_str() : (farewell_ + L". Dá para reabrir pela bandeja").c_str());
     paint_offer();
     SetTimer(window_, offer_timer, 15, nullptr);
 }
 // O que pede para olhar o destino fica um pouco mais.
-double EditorWindow::staying() const { return !notice_ ? offer_stay : notice_->attention || !notice_->other.empty() ? alert_stay : note_stay; }
+double EditorWindow::staying() const { return notice_ ? stay_of(*notice_) : offer_stay; }
+float EditorWindow::note_room(const Note& note) {
+    return 68 + std::max(kit_.width(note.title, button_type), kit_.width(note.detail, hint_type)) +
+        (note.button.empty() ? 0 : 22 + kit_.width(note.button, button_type)) + (note.other.empty() ? 0 : 22 + kit_.width(note.other, button_type));
+}
+void EditorWindow::shape_note(Bubble& bubble, const Note& note, float room, LONG x, LONG y) {
+    const float s = unit(), far_one = note.other.empty() ? 0 : 18 + kit_.width(note.other, button_type) + 11;
+    const LONG m = std::lround(14 * s), w = std::lround(room * s), h = std::lround(66 * s), right = m + w - std::lround(far_one * s);
+    bubble.rect = {x - m, y - m, x + w + m, y + h + m};
+    bubble.solid = {m, m, m + w, m + h};
+    bubble.other = far_one ? RECT{right, m, m + w, m + h} : RECT{};
+    bubble.press = note.button.empty() ? RECT{} : RECT{right - std::lround(((far_one ? 11 : 18) + kit_.width(note.button, button_type) + 11) * s), m, right, m + h};
+}
 void EditorWindow::paint_offer() {
     const double age = now() - *offered_at_;
     const auto in = static_cast<float>(!motion_ ? 1 : spring(age / toast_move) * (1 - spring((age - staying()) / toast_move)));
@@ -3084,14 +3219,18 @@ LRESULT EditorWindow::handle(UINT message, WPARAM w, LPARAM l) {
             follow_on();
             return 0;
         }
+        if (w == aside_timer) {
+            tick_asides();
+            return 0;
+        }
         if (w == offer_timer) {
             if (!offered_at_) return 0;
             const double age = now() - *offered_at_;
             POINT p{};
             GetCursorPos(&p);
-            // Com o mouse por cima, o aviso espera. Com outra nota na fila, não: um mouse esquecido ali a seguraria para sempre.
+            // Com o mouse por cima, o aviso espera.
             const double stay = staying();
-            if (after_.empty() && age > stay - .1 && age < stay + .05 && WindowFromPoint(p) == offer_->window) offered_at_ = now() - stay + .1;
+            if (age > stay - .1 && age < stay + .05 && WindowFromPoint(p) == offer_->window) offered_at_ = now() - stay + .1;
             else if (age > stay + toast_move) {
                 end_offer();
                 return 0;

@@ -532,7 +532,7 @@ Execute `ctest --preset win-x64-debug -L "^F9$" --no-tests=error --output-on-fai
 
 Começa **desligado**. A chave **Aprendizado** fica em **Privacidade**, e a página **Dicionário** diz se está ligada. Desligado, nada é observado, contado ou gravado.
 
-- **Nomes entram na primeira vez.** Se o motor escreveu "Cauê" e você corrigiu para "Kauê" antes de confirmar, o termo entra no dicionário. Uma nota aparece depois da entrega, com **Desfazer**, e a página diz **Aprendido em** e a data.
+- **Nomes entram na primeira vez.** Se o motor escreveu "Cauê" e você corrigiu para "Kauê" antes de confirmar, o termo entra no dicionário. Uma nota aparece logo abaixo do aviso da entrega, com **Desfazer**, e a página diz **Aprendido em** e a data.
 - **Palavras comuns nunca entram sozinhas.** Depois da segunda correção igual, o Enuncy pergunta uma vez: **Sempre trocar "mas" por "mais"?**
 - **O que não ensina.** O que você ditou de novo, colou inteiro ou escreveu do zero, números, datas, valores e negações, um ditado cancelado e um campo de senha.
 - **Desfazer.** Vale na nota e no menu da bandeja. O mesmo par não volta sozinho.

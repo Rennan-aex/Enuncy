@@ -58,6 +58,7 @@ Reservar 10 abaixo da última linha do texto, para o ondulado não ser cortado.
 | Correção | Surge borrada e vermelha e assenta no lugar, sem seleção azul | 0,9 s |
 | Restaurar e desfazer | Troca com um desfoque curto | 0,28 s |
 | Abrir, mudar de tamanho | Movimento rápido que desacelera, curva `(0.2, 1, 0.3, 1)` | 0,5 a 0,6 s |
+| Nota do dicionário | Desce de trás do aviso da entrega enquanto surge, com opacidade e posição | 0,5 s, meio segundo depois do aviso |
 
 Com as animações desligadas no Windows, tudo aparece direto no estado final.
 
@@ -225,7 +226,7 @@ Os estados são **Pronto**, com ou sem rascunhos, **Gravando**, **Atalhos suspen
 
 | Situação | O que aparece |
 | --- | --- |
-| Palavra aprendida | Nota com um livro, **Rennan adicionado ao dicionário** e **Desfazer**. Vem depois do aviso da entrega, nunca junto nem durante a gravação. No modo pequeno, **Rennan no dicionário**, na mesma nota, porque a janela já saiu da tela |
+| Palavra aprendida | Nota com um livro, **Rennan adicionado ao dicionário** e **Desfazer**. Aparece logo abaixo do aviso da entrega, com ele ainda à vista, e nunca durante a gravação. No modo pequeno, **Rennan no dicionário**, na mesma nota, abaixo da janela |
 | Dúvida | **Sempre trocar “cloud” por “Claude”?**, com **Trocar sempre** e **Não** |
 | Troca pausada | **Renan não será mais trocado**, com **Voltar a trocar**, depois de restaurar duas vezes |
 | Mais de uma palavra | **3 palavras adicionadas ao dicionário**, com os nomes embaixo e um **Desfazer** só |

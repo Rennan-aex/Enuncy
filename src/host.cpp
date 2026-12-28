@@ -1136,6 +1136,8 @@ struct Host {
         std::vector<bool> whole{};
     };
     std::optional<Lesson> learned, doubted, stopped;
+    // As que uma mais nova tirou da bandeja, e cuja nota ainda pode estar à vista.
+    std::vector<Lesson> earlier;
     Id lesson = 0;
     // O ditado que acabou de sair e ainda não foi olhado, e até quando esperar pelo que se sabe do campo dele.
     struct Class { Id serial = 0, closed = 0, limit = 0; };
@@ -1144,6 +1146,7 @@ struct Host {
 
     void forget_lessons() {
         class_.reset();
+        for (const auto& one : std::exchange(earlier, {})) if (editor) editor->answered(one.id);
         for (auto* one : {&learned, &doubted, &stopped}) if (const auto was = std::exchange(*one, std::nullopt); was && editor) editor->answered(was->id);
     }
     // Só os termos aprendidos, e quanto do arquivo é deles.
@@ -1220,6 +1223,8 @@ struct Host {
     static std::wstring swap_name(const Pair& pair) { return L"“" + pair.said + L"” por “" + pair.fixed + L"”"; }
     void announce_lesson(std::optional<Lesson>& slot, Lesson next, Note note) {
         next.id = ++lesson;
+        if (slot) earlier.push_back(std::move(*slot));
+        if (earlier.size() > 16) earlier.erase(earlier.begin());
         slot = std::move(next);
         editor->after(note, lesson);
     }
@@ -1259,8 +1264,11 @@ struct Host {
     // A resposta a um aviso, pela nota ou pela bandeja.
     void answer_lesson(Command command, Id id) {
         auto& slot = command == Command::unlearn ? learned : command == Command::resume ? stopped : doubted;
-        if (closing || !slot || slot->id != id) return;
-        const auto was = *std::exchange(slot, std::nullopt);
+        if (closing) return;
+        Lesson was;
+        if (slot && slot->id == id) was = *std::exchange(slot, std::nullopt);
+        else if (const auto old = std::ranges::find(earlier, id, &Lesson::id); old != earlier.end()) was = std::move(*old), earlier.erase(old);
+        else return;
         editor->answered(id);
         const auto& pair = was.pairs.front();
         const auto reply = [&](std::wstring title, std::wstring detail) { editor->after({.glyph = Glyph::check, .title = std::move(title), .detail = std::move(detail)}, ++lesson); };

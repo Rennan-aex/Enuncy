@@ -58,28 +58,29 @@ bool counts(Texts wanted) {
     return false;
 }
 bool offers(std::wstring_view item) { return look_at_menu().has(item); }
-// O balão à vista, que é uma janela sem texto próprio.
-HWND bubble() {
-    HWND found = nullptr;
+// O aviso à vista que começa assim. Pode haver mais de um ao mesmo tempo.
+HWND bubble(std::wstring_view title = {}, std::set<std::wstring>* seen = nullptr) {
+    struct Hunt { std::wstring_view title; std::set<std::wstring>* seen; HWND found; } hunt{title, seen, nullptr};
     EnumWindows([](HWND window, LPARAM out) -> BOOL {
         wchar_t name[32]{};
         DWORD owner = 0;
         GetWindowThreadProcessId(window, &owner);
         GetClassNameW(window, name, 32);
-        if (owner == GetCurrentProcessId() && IsWindowVisible(window) && !std::wcscmp(name, L"Enuncy.Aviso")) *reinterpret_cast<HWND*>(out) = window;
+        if (owner == GetCurrentProcessId() && IsWindowVisible(window) && !std::wcscmp(name, L"Enuncy.Aviso")) {
+            auto& want = *reinterpret_cast<Hunt*>(out);
+            wchar_t text[200]{};
+            GetWindowTextW(window, text, 200);
+            if (want.seen) want.seen->insert(text);
+            if (std::wstring_view(text).starts_with(want.title)) want.found = window;
+        }
         return TRUE;
-    }, reinterpret_cast<LPARAM>(&found));
-    return found;
+    }, reinterpret_cast<LPARAM>(&hunt));
+    return hunt.found;
 }
-// Espera a nota com este começo, depois das que vierem antes dela.
+// Espera a nota com este começo.
 bool noted(std::wstring_view title, ULONGLONG limit = 20000) {
     std::set<std::wstring> seen;
-    const bool found = until([&] {
-        wchar_t text[200]{};
-        const auto window = bubble();
-        if (window && GetWindowTextW(window, text, 200)) seen.insert(text);
-        return window && std::wstring_view(text).starts_with(title);
-    }, limit);
+    const bool found = until([&] { return bubble(title, &seen) != nullptr; }, limit);
     if (!found && limit > 1000) {
         for (const auto& one : seen) std::fprintf(stderr, "outra nota: %s\n", narrow(one).c_str());
         for (const auto& one : counted()) std::fprintf(stderr, "na contagem: %s\n", narrow(one).c_str());
@@ -151,11 +152,12 @@ bool note() {
     CHECK(up() && lesson(L"Cauê", L"Kauê") && holds({learned(L"Kauê", L"Cauê")}));
     // O texto entregue é o que a pessoa escreveu.
     CHECK(until([&] { return place.outside.text(101).find(L"Falei com o Kauê sobre o git hub.") != std::wstring::npos; }));
-    CHECK(until([] { return bubble() != nullptr; }) && !noted(L"Kauê", 1) && !chimes);
-    // O resultado sai, a tela fica livre por um instante, e só então vem a do dicionário.
-    CHECK(until([] { return !bubble(); }, 12000) && !chimes && noted(L"Kauê adicionado ao dicionário") && until([] { return chimes == 1; }));
-    const auto first = bubble();
-    Sleep(500);
+    // O resultado vem primeiro. A do dicionário aparece logo abaixo dele, com ele ainda à vista.
+    CHECK(noted(L"Kauê adicionado ao dicionário", 6000) && bubble(L"Inserido") && until([] { return chimes == 1; }));
+    const auto first = bubble(L"Kauê adicionado");
+    Sleep(700);
+    RECT above{}, below{};
+    CHECK(GetWindowRect(bubble(L"Inserido"), &above) && GetWindowRect(first, &below) && below.top > above.top && below.left == above.left);
     CHECK(offers(L"Tirar Kauê do dicionário"));
     click_note(first, 50);
     CHECK(holds({}) && counts({L"x\t1\tCauê\tKauê"}) && !offers(L"Tirar Kauê"));
@@ -188,7 +190,7 @@ bool doubt() {
     // Não, pela nota. Trocar sempre fica ao lado.
     CHECK(noted(L"Sempre trocar “sobre” por “sobra”?"));
     Sleep(400);
-    click_note(bubble(), 40);
+    click_note(bubble(L"Sempre trocar"), 40);
     CHECK(counts({L"x\t1\tsobre\tsobra"}) && !offers(L"rocar"));
     for (int i = 0; i < 2; ++i) CHECK(lesson(L"sobre", L"sobra"));
     Sleep(500);
@@ -198,8 +200,17 @@ bool doubt() {
     CHECK(offers(L"Sempre trocar “ligou” por “legou”"));
     CHECK(noted(L"Sempre trocar “ligou” por “legou”?"));
     Sleep(400);
-    click_note(bubble(), 110);
+    click_note(bubble(L"Sempre trocar"), 110);
     CHECK(holds({learned(L"legou", L"ligou")}) && !offers(L"Sempre trocar") && offers(L"Tirar legou do dicionário"));
+    // Duas perguntas no mesmo ditado aparecem juntas, e cada uma responde por si.
+    constexpr auto after = L"A Raissa legou";
+    for (int i = 0; i < 2; ++i) CHECK(talk(after) && fix(L"Falei", L"Falou") && fix(L"Cauê", L"cauda") && confirmed());
+    CHECK(noted(L"Sempre trocar “Falei” por “Falou”?") && noted(L"Sempre trocar “Cauê” por “cauda”?"));
+    Sleep(400);
+    click_note(bubble(L"Sempre trocar “Falei”"), 110);
+    CHECK(holds({learned(L"legou", L"ligou"), learned(L"Falou", L"Falei")}) && bubble(L"Sempre trocar “Cauê”"));
+    click_note(bubble(L"Sempre trocar “Cauê”"), 40);
+    CHECK(until([] { return !bubble(L"Sempre trocar"); }) && counts({L"c\t2\tFalei\tFalou", L"c\t2\tligou\tlegou", L"x\t1\tsobre\tsobra", L"x\t1\tCauê\tcauda"}));
     return app.close();
 }
 
@@ -247,7 +258,7 @@ bool tired() {
     return resting() && app.close();
 }
 
-// Com outro ditado logo em seguida, a nota espera. Durante a gravação não há nota nem som.
+// Com outro ditado logo em seguida, a nota espera a vez. Durante a gravação não há nota nem som.
 bool late() {
     CHECK(begin());
     write_bytes(file(Store::look), R"({"version":1,"theme":"system","compact":false,"width":660,"height":0,"sounds":true,"soundDictation":true,"soundWindow":true,"soundWarnings":true,"soundPanels":true})");

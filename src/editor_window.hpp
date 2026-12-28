@@ -136,8 +136,10 @@ public:
     Kit& kit() { return kit_; }
     // Aviso com Reabrir. Nulo quando não está à vista.
     HWND farewell() const;
-    // O aviso que está à vista, desenhado em memória.
-    std::optional<Shot> farewell_still();
+    // As notas do dicionário à vista, na ordem dos lugares.
+    std::vector<HWND> beside() const;
+    // Um desses avisos, desenhado em memória.
+    std::optional<Shot> aside_still(HWND window);
     const std::vector<float>& history() const { return history_; }
 
     void scale(UINT dpi);
@@ -223,6 +225,17 @@ private:
     void raise_offer();
     void end_offer();
     void follow_on();
+    // Uma nota do dicionário, em janela própria, ao lado do resultado da entrega. Livre quando não há nota.
+    struct Aside;
+    bool raise_aside(Aside& at, Note note, Id id);
+    void paint_aside(Aside& at);
+    void end_aside(Aside& at);
+    // Um ditado novo as tira da tela. O que ainda pede resposta volta depois do próximo resultado.
+    void shelve_asides();
+    void tick_asides();
+    LONG aside_top(LONG height) const;
+    float note_room(const Note& note);
+    void shape_note(Bubble& bubble, const Note& note, float room, LONG x, LONG y);
     // Quanto do fio a entrega já levou, de 0 a 1, e quando o aviso dela pode aparecer.
     double eaten(double time) const;
     double parting() const;
@@ -299,10 +312,12 @@ private:
     std::unique_ptr<Bubble> offer_;
     Id offered_ = 0;
     std::optional<Note> notice_;
-    // As notas que esperam a vez, a que está à vista, e desde quando não há nada na tela.
+    // As notas que esperam a vez, as que estão à vista, e a partir de quando a próxima pode entrar.
     std::deque<std::pair<Note, Id>> after_;
-    std::optional<Id> aside_;
-    std::optional<double> idle_since_;
+    std::array<std::unique_ptr<Aside>, 2> asides_;
+    double after_at_ = 0;
+    // A área útil do monitor do último ditado, que continua valendo depois que a janela sai.
+    RECT yard_{};
     // Início da animação da entrega, e a cena que espera por ela.
     double put_ = 0;
     // Quando a saída de um envio começa. Só existe depois de a tecla ter saído.

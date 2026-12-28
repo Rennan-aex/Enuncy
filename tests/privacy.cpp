@@ -387,7 +387,7 @@ int wmain(int argc, wchar_t** argv) {
     const std::wstring_view first = argv[1];
     if (first == L"fall") return fall(argc, argv);
     // Na tela em uso, só com autorização. "rehearse" é o ensaio, em uma área criada por quem chama.
-    if (argc == 3 && (first == L"live" || first == L"rehearse" || first == L"learn-live" || first == L"learn-rehearse")) {
+    if (argc == 3 && (first == L"live" || first == L"rehearse" || first == L"learn-live" || first == L"learn-rehearse" || first == L"learn-notes-live" || first == L"learn-notes-rehearse")) {
         const bool rehearsing = first.ends_with(L"rehearse");
         wchar_t desk[128]{};
         const bool in_use = !GetUserObjectInformationW(GetThreadDesktop(GetCurrentThreadId()), UOI_NAME, desk, sizeof(desk), nullptr) || !_wcsicmp(desk, L"Default");
@@ -395,7 +395,7 @@ int wmain(int argc, wchar_t** argv) {
         SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
         Folder mine;
         folder = &mine;
-        const int result = first.starts_with(L"learn") ? live::learning::play(argv[2], rehearsing) : live::play(argv[2], rehearsing);
+        const int result = first.starts_with(L"learn") ? live::learning::play(argv[2], rehearsing, !first.starts_with(L"learn-notes")) : live::play(argv[2], rehearsing);
         return until(exited) ? result : 1;
     }
     if (first != L"run" && first != L"direct") return aside(L"\""s + argv[1] + L"\" ");
