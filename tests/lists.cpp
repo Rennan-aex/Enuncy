@@ -229,7 +229,20 @@ bool places_keys() {
     CHECK(ready());
     const auto path = file(Store::profiles);
     write_bytes(path, places(R"("destination_tests":"insert")", ""));
-    adjust = [](Shell& shell) { shell.hands.send = take_keys; };
+    // Quando a escolha mudou na janela e quando a confirmação foi aceita. O prazo do programa corre entre os dois,
+    // e contar daqui as esperas do próprio teste falharia em um computador lento.
+    static std::atomic<ULONGLONG> wished, accepted;
+    adjust = [](Shell& shell) {
+        shell.hands.send = take_keys;
+        shell.staged = [](Scene& now) {
+            std::lock_guard lock(text_mutex);
+            // Só com o texto à espera. Depois da entrega, o destino volta ao começo.
+            if (now.mood == Mood::paused && now.aim.wanted != staged.aim.wanted) wished = GetTickCount64();
+            if (now.mood == Mood::delivering && staged.mood != Mood::delivering) accepted = GetTickCount64();
+            staged = now;
+        };
+    };
+    const auto quick = [] { return accepted >= wished && accepted - wished < 200; };
     Outside outside;
     CHECK(outside.window && outside.focus(101));
     facing = outside.window;
@@ -250,13 +263,10 @@ bool places_keys() {
     for (int turn = 0; turn < 6 && !hasty; ++turn) {
         CHECK(put(list, L"Inserir") && stored_as("insert") && dictated() && scene().act == Act::insert);
         const int before = sent;
-        const auto chosen = GetTickCount64();
         CHECK(put(list, L"Inserir e enviar"));
         press(confirm);
-        CHECK(until([] { return scene().mood == Mood::delivering || scene().note; }));
-        const bool quick = GetTickCount64() - chosen < 200;
         CHECK(until([] { return scene().note.has_value(); }) && resting());
-        if (!quick) continue;
+        if (!quick()) continue;
         hasty = true;
         CHECK(sent == before && scene().note->title == L"Inserido, mas não enviado");
     }
@@ -267,13 +277,11 @@ bool places_keys() {
         CHECK(put(list, L"Inserir") && stored_as("insert") && put(list, L"Inserir e enviar") && stored_as("send:enter") && dictated() && until([] { return scene().act == Act::send; }));
         Sleep(400);
         const int before = sent;
-        const auto chosen = GetTickCount64();
-        CHECK(flip(L"Ctrl no envio em destination_tests"));
+        // Sem esperar a chave mudar: em um computador lento, a espera sozinha já passaria do prazo.
+        CHECK(panes::press(L"Ctrl no envio em destination_tests"));
         press(confirm);
-        CHECK(until([] { return scene().mood == Mood::delivering || scene().note; }));
-        const bool quick = GetTickCount64() - chosen < 200;
         CHECK(until([] { return scene().note.has_value(); }) && resting());
-        if (!quick) continue;
+        if (!quick()) continue;
         hasty = true;
         CHECK(sent == before && scene().note->title == L"Inserido, mas não enviado");
     }
