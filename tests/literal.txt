@@ -1,0 +1,60 @@
+quer	O nome do capítulo é literalmente nova linha.	O nome do capítulo é nova linha.	-
+quer	O botão se chama literalmente novo item, e fica no topo.	O botão se chama novo item, e fica no topo.	-
+quer	O título da música é literalmente novo parágrafo.	O título da música é novo parágrafo.	-
+quer	Na tela aparece literalmente abre aspas.	Na tela aparece abre aspas.	-
+quer	A última palavra do cartaz era literalmente fecha aspas.	A última palavra do cartaz era fecha aspas.	-
+quer	Escreva na lousa literalmente nova linha, sem mais nada.	Escreva na lousa nova linha, sem mais nada.	-
+quer	O menu tem uma opção chamada literalmente novo parágrafo, logo abaixo de copiar.	O menu tem uma opção chamada novo parágrafo, logo abaixo de copiar.	-
+quer	Para citar alguém, diga literalmente abre aspas, depois leia o trecho.	Para citar alguém, diga abre aspas, depois leia o trecho.	-
+quer	No fim da leitura, diga literalmente fecha aspas, e pare de falar.	No fim da leitura, diga fecha aspas, e pare de falar.	-
+quer	O comando que falhou foi literalmente novo item.	O comando que falhou foi novo item.	-
+quer	Meu blog se chama literalmente nova linha; o seu eu não sei.	Meu blog se chama nova linha; o seu eu não sei.	-
+quer	Ela escreveu no quadro literalmente novo parágrafo; todos copiaram.	Ela escreveu no quadro novo parágrafo; todos copiaram.	-
+quer	O professor falou literalmente abre aspas; a turma riu.	O professor falou abre aspas; a turma riu.	-
+quer	A legenda dizia literalmente fecha aspas; ninguém entendeu.	A legenda dizia fecha aspas; ninguém entendeu.	-
+quer	Na lista estava escrito literalmente novo item; faltou o nome do produto.	Na lista estava escrito novo item; faltou o nome do produto.	-
+quer	A senha do jogo era literalmente nova linha…	A senha do jogo era nova linha…	-
+quer	O nome da banda é literalmente novo item… Achei curioso.	O nome da banda é novo item… Achei curioso.	-
+quer	O manual manda falar literalmente novo parágrafo. Depois é só continuar.	O manual manda falar novo parágrafo. Depois é só continuar.	-
+quer	O aluno copiou literalmente abre aspas. Era para usar o sinal.	O aluno copiou abre aspas. Era para usar o sinal.	-
+quer	O locutor leu literalmente fecha aspas. Foi engraçado.	O locutor leu fecha aspas. Foi engraçado.	-
+quer	O nome da loja é literalmente, nova linha.	O nome da loja é nova linha.	-
+quer	O apelido do projeto virou literalmente, novo item.	O apelido do projeto virou novo item.	-
+quer	Clique onde está escrito literalmente nova linha	Clique onde está escrito nova linha	-
+quer	O robô respondeu literalmente novo parágrafo	O robô respondeu novo parágrafo	-
+quer	O primeiro botão é literalmente nova linha, o segundo é literalmente novo item.	O primeiro botão é nova linha, o segundo é novo item.	-
+quer	Diga literalmente abre aspas, leia a frase e diga literalmente fecha aspas.	Diga abre aspas, leia a frase e diga fecha aspas.	-
+quer	Comprei o livro ontem. O título é literalmente novo parágrafo, e a capa é azul.	Comprei o livro ontem. O título é novo parágrafo, e a capa é azul.	-
+quer	A placa da estação mostra literalmente Nova Linha.	A placa da estação mostra Nova Linha.	-
+quer	Quando o texto pedir, fale literalmente novo item, espere um pouco e siga.	Quando o texto pedir, fale novo item, espere um pouco e siga.	-
+quer	O exemplo do curso usa literalmente fecha aspas, não o símbolo.	O exemplo do curso usa fecha aspas, não o símbolo.	-
+comum	Foi literalmente um desastre.	=	-
+comum	Foi literalmente nova linha de produtos.	=	-
+comum	Ele quer literalmente desfazer.	=	-
+comum	Ela pediu literalmente para apagar frase por frase.	=	-
+comum	O time literalmente parou no segundo tempo.	=	-
+comum	Choveu tanto que a rua literalmente virou um rio.	=	-
+comum	Eu li o contrato literalmente palavra por palavra.	=	-
+comum	A loja abriu literalmente uma nova linha de roupas.	=	-
+comum	A empresa lançou literalmente nova linha de crédito.	=	-
+comum	O editor pediu literalmente novo parágrafo por página.	=	-
+comum	O garçom trouxe literalmente novo item do cardápio.	=	-
+comum	Meu professor literalmente abre aspas com os dedos quando cita alguém.	=	-
+comum	Ele literalmente fecha aspas que ninguém abriu.	=	-
+comum	Isso é literalmente tudo o que eu tenho.	=	-
+comum	Quero literalmente selecionar tudo e começar de novo.	=	-
+comum	O computador literalmente não quis desfazer.	=	-
+comum	Traduziu o ditado literalmente, sem pensar no sentido.	=	-
+comum	Não leve isso literalmente.	=	-
+comum	Ele disse que ia voar, literalmente.	=	-
+comum	Literalmente ninguém apareceu na reunião.	=	-
+comum	Literalmente, foi a pior viagem da minha vida.	=	-
+comum	A frase não deve ser lida literalmente, e sim como piada.	=	-
+comum	O muro caiu literalmente em cima do carro.	=	-
+comum	Estou literalmente na porta da sua casa.	=	-
+comum	Ela literalmente desenhou uma linha nova no chão.	=	-
+comum	O texto tem literalmente um parágrafo novo e duas correções.	=	-
+comum	Minha irmã literalmente dormiu em pé.	=	-
+comum	O jogo acabou literalmente no último segundo.	=	-
+comum	O autor usa literalmente aspas demais.	=	-
+comum	Ele quer literalmente apagar frase.	=	-
