@@ -8,6 +8,7 @@
 #include "destination.hpp"
 #include "insertion.hpp"
 #include "resources.hpp"
+#include "sound.hpp"
 
 #include <filesystem>
 #include <functional>
@@ -50,6 +51,9 @@ struct Shell {
     std::shared_ptr<FolderCheck> engine{}, reviewer{};
     // O revisor foi pedido por argumento. Vence o modo de revisão guardado.
     bool insist = false;
+    // Por onde saem os três sons, e quem mede a memória do computador. Vazios, nada toca e a página não mostra barras.
+    SoundOutput sound = {};
+    std::function<Burden()> burden = {};
     // Prazos da consulta ao destino. Os testes dão folga, para um computador ocupado não parecer um programa travado.
     DestinationLimits aiming = {};
     // Janela da frente, teclas e prazos de quem escreve no destino. A janela da frente é a de foreground.

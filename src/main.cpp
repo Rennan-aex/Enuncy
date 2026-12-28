@@ -22,9 +22,11 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         return started && !core.running() ? 0 : 1;
     }
     // O microfone só abre com o atalho, o botão ou o menu, em qualquer modo.
-    const Machine machine{[](const std::string& microphone) -> SourceFactory {
+    Machine machine{[](const std::string& microphone) -> SourceFactory {
         return [id = std::wstring(microphone.begin(), microphone.end())] { return wasapi_source(id); };
     }, wasapi_warm, wasapi_microphones};
+    machine.sound = windows_sound;
+    machine.burden = current_burden;
     if (request.kind != Request::Kind::local) return run_host(make_shell(request, {}, {}, machine));
     // Uma falha não pode levar áudio ou texto da memória para um relatório do Windows.
     SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX);

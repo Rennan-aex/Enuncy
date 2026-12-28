@@ -20,7 +20,11 @@ constexpr DWORD settings_limit = 16 * 1024;
 constexpr View review_names[]{"\"direct\"", "\"rules\"", "\"model\""};
 // Ausente no arquivo de quem usa um toque, para as versões anteriores continuarem lendo.
 constexpr View starting_names[]{"\"tap\"", "\"hold\"", "\"double\""};
-constexpr View power_names[]{"\"economy\"", "\"balanced\"", "\"performance\"", "\"custom\""};
+// Na ordem de Power, sem custom.
+struct PowerValues { bool preload; int idle_seconds; bool preview, keep_reviewer; };
+constexpr PowerValues power_values[]{{false, 0, false, false}, {false, 300, true, true}};
+// O último existiu só no formato, sem nunca aparecer nos painéis. É lido como Personalizado, com os valores escritos.
+constexpr View power_names[]{"\"economy\"", "\"balanced\"", "\"custom\"", "\"performance\""};
 
 std::optional<std::wstring> unpacked(View bytes);
 std::optional<std::string> packed(std::wstring_view text);
@@ -142,8 +146,9 @@ std::optional<Decoded> decode(View input) {
     if (!boolean(fields, "suspended", s.suspended)) return {};
     if (fields["version"] == "1" && fields.size() == 2) return Decoded{s, 1};
     const bool older = fields["version"] == "2";
-    const bool chosen = !older && fields.contains("starting");
-    if ((!older && fields["version"] != "3") || fields.size() != (older ? 9u : 17u) + chosen ||
+    // Os três só aparecem no arquivo de quem mudou.
+    const bool chosen = !older && fields.contains("starting"), early = !older && fields.contains("preload"), resident = !older && fields.contains("keepReviewer");
+    if ((!older && fields["version"] != "3") || fields.size() != (older ? 9u : 17u) + chosen + early + resident ||
         !boolean(fields, "startup", s.startup) || !boolean(fields, "requirePause", s.require_pause)) return {};
 
     if (!integer(fields["idleSeconds"], s.idle_seconds)) return {};
@@ -165,12 +170,16 @@ std::optional<Decoded> decode(View input) {
             !folder(fields, "engine", "engineSeal", s.engine) || !folder(fields, "reviewer", "reviewerSeal", s.reviewer)) return {};
         s.microphone = *microphone;
         s.review = static_cast<Reviewing>(review - review_names);
-        s.power = static_cast<Power>(power - power_names);
+        s.power = static_cast<Power>(std::min<std::ptrdiff_t>(power - power_names, static_cast<int>(Power::custom)));
         if (chosen) {
             const auto starting = std::ranges::find(starting_names, fields["starting"]);
             if (starting == std::end(starting_names)) return {};
             s.starting = static_cast<Starting>(starting - starting_names);
         }
+        if (early && !boolean(fields, "preload", s.preload)) return {};
+        if (resident && !boolean(fields, "keepReviewer", s.keep_reviewer)) return {};
+        // Escrito à mão, o nome pode não combinar com os valores. Valem os valores.
+        if (s.power != Power::custom && s.power != power_of(s)) s.power = Power::custom;
     }
     if (!valid(s)) return {};
     return Decoded{s, older ? 2 : 3};
@@ -180,12 +189,13 @@ std::string encode(const Settings& s) {
     return std::format(
         R"({{"version":3,"start":"{}","pause":"{}","confirm":"{}","cancel":"{}",)"
         R"("suspended":{},"requirePause":{},"idleSeconds":{},"startup":{},)"
-        R"("microphone":"{}","review":{},"preview":{},"power":{},"engine":"{}","engineSeal":"{}","reviewer":"{}","reviewerSeal":"{}"{}}})" "\n",
+        R"("microphone":"{}","review":{},"preview":{},"power":{},"engine":"{}","engineSeal":"{}","reviewer":"{}","reviewerSeal":"{}"{}{}{}}})" "\n",
         s.shortcuts[0], s.shortcuts[1], s.shortcuts[2], s.shortcuts[3],
         s.suspended, s.require_pause, s.idle_seconds, s.startup,
         s.microphone, review_names[static_cast<int>(s.review)], s.preview, power_names[static_cast<int>(s.power)],
         escaped(s.engine.path), s.engine.seal, escaped(s.reviewer.path), s.reviewer.seal,
-        s.starting == Starting::tap ? "" : std::format(R"(,"starting":{})", starting_names[static_cast<int>(s.starting)]));
+        s.starting == Starting::tap ? "" : std::format(R"(,"starting":{})", starting_names[static_cast<int>(s.starting)]),
+        s.preload ? R"(,"preload":true)" : "", s.keep_reviewer ? "" : R"(,"keepReviewer":false)");
 }
 
 bool read_file(const fs::path& path, std::optional<std::string>& bytes, DWORD limit = 4096) {
@@ -281,6 +291,9 @@ constexpr DWORD phrases_limit = 64 * 1024;
 constexpr View say_names[]{"\"line\"", "\"paragraph\"", "\"open\"", "\"close\"", "\"item\"", "\"erase\"", "\"undo\"", "\"all\""};
 
 constexpr View theme_names[]{"\"system\"", "\"light\"", "\"dark\""};
+constexpr View placing_names[]{"\"fixed\"", "\"field\"", "\"pointer\""};
+// Na ordem de Cue.
+constexpr View sound_names[]{"soundReady", "soundDelivered", "soundAttention"};
 
 std::optional<Look> decode_look(View input) {
     auto parsed = parse(input);
@@ -288,23 +301,30 @@ std::optional<Look> decode_look(View input) {
     auto& fields = *parsed;
     Look look;
     if (fields["version"] != "1" || !boolean(fields, "compact", look.compact) ||
-        !integer(fields["width"], look.width) || !integer(fields["height"], look.height) ||
-        look.width < 380 || look.width > 900 || (look.height && (look.height < 72 || look.height > 560))) return {};
+        !integer(fields["width"], look.width) || !integer(fields["height"], look.height)) return {};
     const auto theme = std::ranges::find(theme_names, fields["theme"]);
     if (theme == std::end(theme_names)) return {};
     look.theme = static_cast<Theme>(theme - theme_names);
     if (fields.contains("x") || fields.contains("y")) {
         std::array<int, 2> at{};
         if (!integer(fields["x"], at[0]) || !integer(fields["y"], at[1])) return {};
-        if (std::ranges::any_of(at, [](int v) { return v < -100000 || v > 100000; })) return {};
         look.anchor = at;
     }
-    // Ausente nos arquivos anteriores e em quem nunca ligou.
-    const bool review = fields.contains("review");
-    if (review && !boolean(fields, "review", look.review)) return {};
-    const bool voice = fields.contains("voice");
-    if (voice && !boolean(fields, "voice", look.voice)) return {};
-    if (fields.size() != (look.anchor ? 7u : 5u) + review + voice) return {};
+    // Ausentes nos arquivos anteriores e em quem nunca mudou.
+    std::size_t extra = 0;
+    const auto chosen = [&](View name, bool& out) { return !fields.contains(name) || (++extra, boolean(fields, name, out)); };
+    bool moving = true;
+    if (!chosen("review", look.review) || !chosen("voice", look.voice) || !chosen("animations", moving) || !chosen("successNotes", look.notes)) return {};
+    look.still = !moving;
+    for (std::size_t i = 0; i < look.sounds.size(); ++i) if (!chosen(sound_names[i], look.sounds[i])) return {};
+    if (fields.contains("opacity") && (++extra, !integer(fields["opacity"], look.opacity))) return {};
+    if (fields.contains("placing")) {
+        ++extra;
+        const auto placing = std::ranges::find(placing_names, fields["placing"]);
+        if (placing == std::end(placing_names)) return {};
+        look.placing = static_cast<Placing>(placing - placing_names);
+    }
+    if (fields.size() != (look.anchor ? 7u : 5u) + extra || !valid(look)) return {};
     return look;
 }
 
@@ -314,6 +334,11 @@ std::string encode(const Look& look) {
     if (look.anchor) text += std::format(R"(,"x":{},"y":{})", (*look.anchor)[0], (*look.anchor)[1]);
     if (look.review) text += R"(,"review":true)";
     if (look.voice) text += R"(,"voice":true)";
+    if (look.opacity != Look{}.opacity) text += std::format(R"(,"opacity":{})", look.opacity);
+    if (look.placing != Placing::fixed) text += std::format(R"(,"placing":{})", placing_names[static_cast<int>(look.placing)]);
+    if (look.still) text += R"(,"animations":false)";
+    if (!look.notes) text += R"(,"successNotes":false)";
+    for (std::size_t i = 0; i < look.sounds.size(); ++i) if (look.sounds[i]) text += std::format(R"(,"{}":true)", sound_names[i]);
     return text + "}\n";
 }
 
@@ -358,7 +383,7 @@ bool set_startup(const Profile& profile, bool enable, bool& changed) {
 constexpr LocalFile files[]{
     {Store::settings, L"settings.json", L"Atalhos, revisão, prévia, desempenho, microfone e pastas dos motores"},
     {Store::previous, L"settings.v2.json", L"Cópia das preferências antes da mudança de formato"},
-    {Store::look, L"editor.json", L"Tema, posição e tamanho da janela, estrela e comandos de voz"},
+    {Store::look, L"editor.json", L"Aparência, posição e tamanho da janela, sons, estrela e comandos de voz"},
     {Store::profiles, L"profiles.json", L"O que confirmar faz em cada programa e site"},
     {Store::phrases, L"commands.json", L"Frases dos comandos de voz, escritas por você"},
 };
@@ -432,17 +457,43 @@ Profile user_profile() {
     return profile;
 }
 
-LookFile::LookFile(fs::path path) : path_(std::move(path)) {
-    if (path_.empty()) return;
+Power power_of(const Settings& s) {
+    for (int i = 0; i < static_cast<int>(std::size(power_values)); ++i)
+        if (const auto& v = power_values[i]; v.preload == s.preload && v.idle_seconds == s.idle_seconds && v.preview == s.preview && v.keep_reviewer == s.keep_reviewer)
+            return static_cast<Power>(i);
+    return Power::custom;
+}
+
+void use_power(Settings& s, Power power) {
+    s.power = power;
+    if (power == Power::custom) return;
+    const auto& v = power_values[static_cast<int>(power)];
+    s.preload = v.preload;
+    s.idle_seconds = v.idle_seconds;
+    s.preview = v.preview;
+    s.keep_reviewer = v.keep_reviewer;
+}
+
+bool valid(const Look& look) {
+    const auto far_off = [](int v) { return v < -100000 || v > 100000; };
+    return look.width >= 380 && look.width <= 900 && (!look.height || (look.height >= 72 && look.height <= 560)) && look.opacity >= 50 && look.opacity <= 100 &&
+        !(look.anchor && std::ranges::any_of(*look.anchor, far_off));
+}
+
+LookFile::LookFile(fs::path path) : path_(std::move(path)) { reload(); }
+
+bool LookFile::reload() {
+    if (path_.empty()) return true;
     std::optional<std::string> bytes;
     writable_ = read_file(path_, bytes);
-    if (!bytes) return;
+    if (!bytes) return writable_;
     if (const auto look = decode_look(*bytes)) look_ = *look;
     else writable_ = false;
+    return writable_;
 }
 
 bool LookFile::save(const Look& next) {
-    if (next.width < 380 || next.width > 900 || (next.height && (next.height < 72 || next.height > 560))) return false;
+    if (!valid(next)) return false;
     look_ = next;
     if (path_.empty()) return true;
     if (!writable_) return false;

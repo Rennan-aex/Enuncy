@@ -30,6 +30,8 @@ Shell make_shell(const Request& request, const Profile& profile, const Settings&
         }
     }
     if (!local) return shell;
+    shell.sound = machine.sound;
+    shell.burden = machine.burden;
     if (request.engine.empty()) {
         shell.engine = engine_check(settings.engine.path, settings.engine.seal);
         shell.speech = local_setup(shell.engine, machine.speech);

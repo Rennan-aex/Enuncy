@@ -298,6 +298,19 @@ Seen look(IUIAutomation* api, HWND window, HWND focus, const std::vector<int>& k
     return seen;
 }
 
+std::optional<RECT> spot_of(IUIAutomation* api, HWND window) {
+    DWORD process = 0;
+    const auto thread = GetWindowThreadProcessId(window, &process);
+    // Perguntar ao próprio Enuncy esperaria a thread que espera esta resposta.
+    if (!thread || process == GetCurrentProcessId()) return {};
+    GUITHREADINFO info{sizeof(info)};
+    GetGUIThreadInfo(thread, &info);
+    const auto seen = look(api, window, info.hwndFocus ? info.hwndFocus : window, {});
+    RECT box{};
+    if (seen.secret || !seen.editable || FAILED(seen.element->get_CurrentBoundingRectangle(&box)) || IsRectEmpty(&box)) return {};
+    return box;
+}
+
 Site page_of(IUIAutomation* api, IUIAutomationElement* element) {
     // Fora de um navegador, o valor de um documento é o texto da pessoa. Ali nada é perguntado.
     if (!api || !element || !web(element)) return {};

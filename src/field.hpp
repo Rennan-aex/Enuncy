@@ -31,6 +31,9 @@ struct Seen {
 // O campo com foco. Só a identidade e o tipo: o conteúdo nunca é pedido. known evita subir a árvore de um campo conhecido.
 Seen look(IUIAutomation* api, HWND window, HWND focus, const std::vector<int>& known);
 
+// Onde estão o campo com foco e o cursor dele. Só as posições. Vazio para uma senha ou sem campo de texto.
+std::optional<RECT> spot_of(IUIAutomation* api, HWND window);
+
 // O site em volta de um campo. Só os documentos de um navegador dizem o endereço, e dele fica só o nome do site.
 Site page_of(IUIAutomation* api, IUIAutomationElement* element);
 

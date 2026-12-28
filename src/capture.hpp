@@ -103,6 +103,8 @@ public:
     bool active() const { return run_ != nullptr; }
     // Verdadeiro também enquanto uma captura cancelada ainda fecha a fonte.
     bool engaged() const { return active() || booth_->busy; }
+    // Quantas vezes o microfone foi pedido.
+    std::uint64_t runs() const { return runs_; }
 
 private:
     struct Run;
@@ -128,6 +130,7 @@ private:
     std::shared_ptr<Run> run_;
     Audio audio_;
     CaptureView view_;
+    std::uint64_t runs_ = 0;
 };
 
 // O teste de nível. Abre a fonte, olha cada pacote e guarda só o maior valor dele. Nenhuma amostra fica em lugar nenhum.

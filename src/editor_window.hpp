@@ -8,8 +8,26 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <optional>
 
 namespace enuncy {
+// Onde a janela fica ao lado de um campo, em pixels. Escolhido ao abrir, e vale até ela sair.
+struct Berth {
+    // Ao crescer, a janela sobe se está acima do campo, e desce nos outros casos. O lado do campo não se move.
+    enum class Side { above, below, beside } side = Side::above;
+    // x é a esquerda da janela. edge é a base dela quando está acima, e o topo nos outros casos.
+    LONG x = 0, edge = 0;
+    // Até onde ela pode crescer.
+    LONG room = 0;
+    RECT work{};
+    bool operator==(const Berth&) const = default;
+};
+// Ao lado do campo ou, com pointer, do ponteiro do mouse. O campo vem vazio se ninguém sabe onde ele está.
+// wanted é o maior tamanho que a janela teria, e least, a menor altura que serve. Vazio quer dizer posição fixa.
+std::optional<Berth> find_berth(const RECT& work, const RECT& field, std::optional<POINT> pointer, SIZE wanted, LONG least, LONG gap);
+// O mesmo lugar em outro monitor, na mesma proporção.
+std::array<int, 2> transposed(const std::array<int, 2>& at, const RECT& from, const RECT& to);
+
 class EditorRoot;
 
 class EditorWindow {
@@ -24,6 +42,9 @@ public:
         decltype(&SetForegroundWindow) raise = SetForegroundWindow;
         // A pessoa pode desligar as animações do Windows. Aí o aviso vem na hora.
         decltype(&windows_motion) motion = windows_motion;
+        // O alto contraste é do Windows inteiro, e um teste não pode ligá-lo.
+        decltype(&choose_palette) colors = choose_palette;
+        decltype(&GetCursorPos) pointer = GetCursorPos;
     };
     struct Shot { Image image; POINT at{}; };
 
@@ -50,11 +71,15 @@ public:
     std::function<void(const Aim& aim, Wish)> choose;
     // A pessoa mudou posição, tamanho ou modo.
     std::function<void(const Look&)> keep;
+    // Onde está o campo do destino, perguntado quando a janela vai abrir perto dele ou do mouse.
+    std::function<std::optional<RECT>()> locate;
     // Falso se a pessoa pode não estar vendo a janela.
     bool show(const Scene& scene);
     // Esconde e apaga o texto da tela e da memória da janela.
     void hide();
-    void theme(Theme value);
+    // Muda a aparência na hora, também com a janela aberta. O lugar escolhido vale na próxima vez.
+    void restyle(const Look& next);
+    void theme(Theme value) { auto next = look_; next.theme = value; restyle(next); }
     // Lembra se as regras locais estão ligadas. Quem liga é o host.
     void review(bool value) { look_.review = value; }
     // O mesmo para os comandos de voz.
@@ -140,6 +165,8 @@ private:
     // Os ícones do topo acendem com o mouse ou com o foco do teclado.
     bool awake() const { return inside_ || GetFocus() == window_; }
     bool compact() const { return look_.compact; }
+    std::optional<Berth> moor();
+    std::optional<std::array<int, 2>> nearby() const;
     bool live() const { return scene_.mood == Mood::recording || scene_.mood == Mood::opening; }
 
     void adopt(const Scene& scene, bool moving);
@@ -276,6 +303,11 @@ private:
     std::vector<Arrival> arrivals_;
 
     RECT from_{}, to_{};
+    std::optional<Berth> berth_;
+    // Ela abriu acima do campo. Vale também para o aviso que fica depois que ela sai.
+    bool raised_ = false;
+    // Para onde a pessoa arrastou a janela que abriu perto do campo. Vale só até ela sair.
+    std::optional<std::array<int, 2>> here_;
     std::optional<double> sliding_;
     double pace_ = .5;
     LONG shift_ = 0;

@@ -3,6 +3,8 @@
 #include <wrl/client.h>
 #include <pdh.h>
 #include <pdhmsg.h>
+#include <psapi.h>
+#include <tlhelp32.h>
 #include <algorithm>
 #include <vector>
 
@@ -44,26 +46,63 @@ std::optional<Id> dedicated_usage(unsigned long pid) {
     return *bytes / mib;
 }
 
-Memory available_memory() {
-    Memory result;
-    MEMORYSTATUSEX status{};
-    status.dwLength = sizeof status;
-    if (GlobalMemoryStatusEx(&status)) result.ram = status.ullAvailPhys / mib;
+// A primeira placa de verdade: quanta memória própria tem, e quanta está em uso.
+static std::optional<Burden::Part> video() {
     Microsoft::WRL::ComPtr<IDXGIFactory1> factory;
-    if (FAILED(CreateDXGIFactory1(IID_PPV_ARGS(&factory)))) return result;
+    if (FAILED(CreateDXGIFactory1(IID_PPV_ARGS(&factory)))) return {};
     for (UINT i = 0;; ++i) {
         Microsoft::WRL::ComPtr<IDXGIAdapter1> adapter;
-        if (FAILED(factory->EnumAdapters1(i, &adapter))) return result;
+        if (FAILED(factory->EnumAdapters1(i, &adapter))) return {};
         DXGI_ADAPTER_DESC1 desc{};
         if (FAILED(adapter->GetDesc1(&desc)) || (desc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE)) continue;
         wchar_t prefix[64]{};
         swprintf_s(prefix, L"luid_0x%08x_0x%08x_", unsigned(desc.AdapterLuid.HighPart),
                    unsigned(desc.AdapterLuid.LowPart));
-        auto used = usage(L"\\GPU Adapter Memory(*)\\Dedicated Usage", prefix);
-        if (used && *used <= desc.DedicatedVideoMemory)
-            result.vram = (desc.DedicatedVideoMemory - *used) / mib;
-        return result;
+        const auto used = usage(L"\\GPU Adapter Memory(*)\\Dedicated Usage", prefix);
+        if (!used || *used > desc.DedicatedVideoMemory) return {};
+        return Burden::Part{desc.DedicatedVideoMemory / mib, *used / mib};
     }
+}
+
+Memory available_memory() {
+    Memory result;
+    MEMORYSTATUSEX status{};
+    status.dwLength = sizeof status;
+    if (GlobalMemoryStatusEx(&status)) result.ram = status.ullAvailPhys / mib;
+    if (const auto card = video()) result.vram = card->total - card->used;
+    return result;
+}
+
+Burden current_burden() {
+    Burden result;
+    // O próprio programa e os auxiliares que ele abriu.
+    std::vector<DWORD> ours{GetCurrentProcessId()};
+    if (const auto all = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0); all != INVALID_HANDLE_VALUE) {
+        PROCESSENTRY32W entry{sizeof(entry)};
+        for (bool more = Process32FirstW(all, &entry); more; more = Process32NextW(all, &entry))
+            if (entry.th32ParentProcessID == ours.front()) ours.push_back(entry.th32ProcessID);
+        CloseHandle(all);
+    }
+    MEMORYSTATUSEX status{};
+    status.dwLength = sizeof status;
+    if (GlobalMemoryStatusEx(&status)) {
+        Burden::Part part{status.ullTotalPhys / mib, (status.ullTotalPhys - status.ullAvailPhys) / mib};
+        Id bytes = 0;
+        for (const auto pid : ours) {
+            const auto process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+            PROCESS_MEMORY_COUNTERS memory{sizeof(memory)};
+            if (process && GetProcessMemoryInfo(process, &memory, sizeof(memory))) bytes += memory.WorkingSetSize;
+            if (process) CloseHandle(process);
+        }
+        part.ours = (std::min)(bytes / mib, part.used);
+        result.ram = part;
+    }
+    if (auto card = video()) {
+        for (const auto pid : ours) card->ours += dedicated_usage(pid).value_or(0);
+        card->ours = (std::min)(card->ours, card->used);
+        result.vram = card;
+    }
+    return result;
 }
 
 Margin margin(Memory available, std::optional<Id> ram_mib, std::optional<Id> vram_mib) {
@@ -133,8 +172,17 @@ void Resources::load(bool previews) {
     failed_ = false;
     drop();
     start(previews);
-    kept_ = prepared_.valid();
+    kept_ = asked_ = prepared_.valid();
     failed_ = !kept_;
+}
+
+void Resources::keep(bool previews) {
+    std::lock_guard lock(mutex_);
+    if (kept_) return;
+    drop();
+    start(previews);
+    kept_ = prepared_.valid();
+    asked_ = false;
 }
 
 Resources::Held Resources::held() {
@@ -144,7 +192,7 @@ Resources::Held Resources::held() {
     if (now != Held::failed) return now;
     drop();
     kept_ = false;
-    failed_ = true;
+    failed_ = asked_;
     return Held::none;
 }
 
@@ -245,6 +293,11 @@ Response Resources::run(Task task, const std::string& text, std::stop_token stop
         resident_ = reviewer_.pid() != 0;
         return response;
     }
+    // Só o que deu certo faz valer a pena deixar outro pronto.
+    const auto served = [&](Response response) {
+        if (response.failure == Failure::none) spent_ = true;
+        return response;
+    };
     std::future<Prepared> prepared;
     std::shared_future<void> closing;
     {
@@ -256,7 +309,7 @@ Response Resources::run(Task task, const std::string& text, std::stop_token stop
     }
     // O auxiliar preparado já ocupa a memória que a consulta mediria.
     if (prepared.valid())
-        if (auto ready = prepared.get(); ready.speech) return ready.speech.run(task, stop, timeout, audio);
+        if (auto ready = prepared.get(); ready.speech) return served(ready.speech.run(task, stop, timeout, audio));
     // Um auxiliar descartado ainda pode ocupar a memória.
     if (closing.valid()) closing.wait();
     const auto helper = located(setup_.helper, setup_.folder);
@@ -265,10 +318,27 @@ Response Resources::run(Task task, const std::string& text, std::stop_token stop
     if (!held) return {Failure::resources};
     Transcriber speech;
     if (!speech.launch(*helper)) return {Failure::launch};
-    return speech.run(task, stop, timeout, audio);
+    return served(speech.run(task, stop, timeout, audio));
 }
 
-bool Resources::maintain(Id now, int seconds, bool busy) {
+// Fora da thread do host. Uma revisão em curso segura a liberação até terminar.
+bool Resources::dismiss() {
+    try {
+        releasing_ = std::async(std::launch::async, [this] {
+            std::lock_guard guard(reviewer_mutex_);
+            resident_ = false;
+            return reviewer_.release();
+        });
+        return true;
+    } catch (const std::system_error&) {
+        // Sem thread disponível, a liberação ocorre aqui.
+        reviewer_.release();
+        resident_ = false;
+        return false;
+    }
+}
+
+bool Resources::maintain(Id now, int seconds, bool busy, bool keep_reviewer) {
     if (releasing_.valid()) {
         if (releasing_.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return true;
         releasing_.get();
@@ -278,28 +348,17 @@ bool Resources::maintain(Id now, int seconds, bool busy) {
     if (!busy && !lock.try_lock()) return true;
     const auto held = this->held();
     if (!busy) resident_ = reviewer_.pid() != 0;
+    if (!busy && resident_ && !keep_reviewer) return dismiss();
     const bool loaded = !busy && (resident_ || held != Held::none);
     // Um pedido da pessoa não some na mesma hora, mesmo com "liberar logo".
-    if (held != Held::none && seconds >= 0) seconds = (std::max)(seconds, 60);
+    if (held != Held::none && asked_ && seconds >= 0) seconds = (std::max)(seconds, 60);
     if (idle_.release(now, seconds, busy, loaded)) {
         {
             std::lock_guard guard(mutex_);
             if (kept_) drop();
             kept_ = false;
         }
-        try {
-            releasing_ = std::async(std::launch::async, [this] {
-                std::lock_guard guard(reviewer_mutex_);
-                resident_ = false;
-                return reviewer_.release();
-            });
-            return true;
-        } catch (const std::system_error&) {
-            // Sem thread disponível, a liberação ocorre aqui.
-            reviewer_.release();
-            resident_ = false;
-            return false;
-        }
+        return dismiss();
     }
     return (loaded && seconds > 0) || held == Held::starting;
 }

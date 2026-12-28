@@ -52,6 +52,8 @@ struct Note {
     // Título do modo pequeno, quando o outro não cabe.
     std::wstring brief{};
     Command command = Command::reopen;
+    // Saiu como a pessoa pediu. Ela pode preferir não ver.
+    bool fine = false;
     bool operator==(const Note&) const = default;
 };
 struct Consult {
@@ -192,6 +194,8 @@ std::wstring stitch(const std::wstring& shown, const std::wstring& next);
 Note heard_note(const std::vector<Say>& said);
 // O que aparece entre o botão e a abertura da fonte.
 Scene opening_scene();
+// O aviso de como a entrega terminou. confirm é a tecla de confirmar, como a pessoa a vê.
+Note outcome_note(const Conclusion& done, const Aim& aim, const std::wstring& confirm);
 
 // Lembra só o que a sessão não guarda: as prévias dos trechos que ainda esperam texto.
 class Composer {

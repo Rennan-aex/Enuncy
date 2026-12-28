@@ -237,10 +237,9 @@ inline bool use(const Desk& desk) {
     CHECK(until([&] { return IsIconic(window) != FALSE; }) && pick('P') && until([&] { return !IsIconic(window) && GetForegroundWindow() == window; }) && panes::window() == window);
     std::printf("mouse e segunda abertura: a mesma janela\n");
     CHECK(tap({VK_ESCAPE}) && until([] { return !panes::window(); }) && desk.front());
-    // O tema escuro, pelo menu.
-    CHECK(open_menu() && tap({'T'}));
-    Sleep(300);
-    CHECK(tap({'E'}) && until([] { return LookFile(folder->file(Store::look)).current().theme == Theme::dark; }));
+    // O tema escuro, pela página.
+    CHECK(pick('P') && until([] { return panes::window() && GetForegroundWindow() == panes::window(); }) && click(visuals) && click(L"Escuro") && until([] { return LookFile(folder->file(Store::look)).current().theme == Theme::dark; }));
+    CHECK(click(general) && tap({VK_ESCAPE}) && until([] { return !panes::window(); }));
     CHECK(desk.front() && open_menu());
     CHECK(drawn(shown_menu()));
     capture(shown_menu(), "tela-menu-e");

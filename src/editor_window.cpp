@@ -1,4 +1,5 @@
 #include "editor_window.hpp"
+#include "destination.hpp"
 #include "clipboard.hpp"
 
 #include <algorithm>
@@ -501,7 +502,7 @@ bool EditorWindow::create(const Look& look, Options options) {
     if (!window_ || !kit_.create() || !box_.create(window_, kit_.writing(), synced)) return false;
     root_ = new EditorRoot(this);
     root_->child(box_.provider(root_));
-    motion_ = options_.motion();
+    motion_ = options_.motion() && !look_.still;
     recolor();
     // O primeiro ditado não pode esperar a placa de vídeo, então tudo fica pronto aqui.
     return !options.screen || surface_.create(window_);
@@ -522,19 +523,23 @@ void EditorWindow::backdrop() {
     translucent_ = SUCCEEDED(DwmSetWindowAttribute(window_, DWMWA_SYSTEMBACKDROP_TYPE, &type, sizeof(type))) && wanted;
 }
 void EditorWindow::recolor() {
-    palette_ = choose_palette(look_.theme);
+    // O alto contraste não deixa ver através.
+    palette_ = veil(options_.colors(look_.theme), look_.opacity);
     box_.colors({palette_.back, palette_.ink, palette_.dim, palette_.selection, palette_.selected, palette_.live});
     backdrop();
     stale_ = true;
     words_.clear();
 }
-void EditorWindow::theme(Theme value) {
-    look_.theme = value;
+void EditorWindow::restyle(const Look& next) {
+    if (look_ == next) return;
+    look_ = next;
     refresh();
+    bubbles(IsWindowVisible(window_) != FALSE);
+    InvalidateRect(window_, nullptr, FALSE);
 }
 // Escala, cores ou monitores mudaram.
 void EditorWindow::refresh() {
-    motion_ = options_.motion();
+    motion_ = options_.motion() && !look_.still;
     recolor();
     adopt(scene_, false);
 }
@@ -544,8 +549,10 @@ void EditorWindow::scale(UINT dpi) {
 }
 
 RECT EditorWindow::work() const {
+    if (berth_) return berth_->work;
     HMONITOR monitor{};
-    if (look_.anchor) monitor = MonitorFromPoint({(*look_.anchor)[0], (*look_.anchor)[1]}, MONITOR_DEFAULTTONEAREST);
+    if (here_) monitor = MonitorFromPoint({(*here_)[0], (*here_)[1]}, MONITOR_DEFAULTTONEAREST);
+    else if (look_.anchor) monitor = MonitorFromPoint({(*look_.anchor)[0], (*look_.anchor)[1]}, MONITOR_DEFAULTTONEAREST);
     // Sem posição lembrada, vale o monitor em que a pessoa está trabalhando.
     else if (IsWindowVisible(window_)) monitor = MonitorFromWindow(window_, MONITOR_DEFAULTTONEAREST);
     else if (const auto front = GetForegroundWindow()) monitor = MonitorFromWindow(front, MONITOR_DEFAULTTOPRIMARY);
@@ -567,6 +574,8 @@ void EditorWindow::measure() {
         stale_ = true;
     }
     const float s = unit(), room = (area.right - area.left) / s - 24;
+    // Perto de um campo, a altura vai só até ele.
+    const float tall = (berth_ ? berth_->room : area.bottom - area.top) / s - (berth_ ? 0 : 16);
     Layout made;
     auto& hits = made.hits;
     const bool error = scene_.mood == Mood::error, card = scene_.card.has_value();
@@ -641,11 +650,11 @@ void EditorWindow::measure() {
     const bool counted = corrected(scene_.marks) > 0;
     made.rest = top + (counted ? 34 : 0) + (card ? card_height + 12 : 0) + wave_height + bottom_height;
     // Sem altura para mais uma linha, a dica sai. O botão já diz o que vai acontecer.
-    const bool lined = made.narrow && made.rest + hint_height + 42 + 16 <= (area.bottom - area.top) / s;
+    const bool lined = made.narrow && made.rest + hint_height + 42 <= tall;
     const float line = lined ? hint_height : 0, bottom_space = bottom_height + line;
     made.rest += line;
     // Em tela pequena com escala alta, sobra ao menos uma linha de texto e os botões continuam à vista.
-    const float cap = std::max(42.f, std::min(look_.height ? static_cast<float>(look_.height) : 250.f, (area.bottom - area.top) / s - 16 - made.rest));
+    const float cap = std::max(42.f, std::min(look_.height ? static_cast<float>(look_.height) : 250.f, tall - made.rest));
     // O controle desenha a linha 2 px abaixo do meio da entrelinha.
     RECT inner{std::lround(side * s), std::lround((top - 2) * s), std::lround((made.width - 50) * s), 0};
     inner.bottom = inner.top + std::lround(view_ * s);
@@ -723,12 +732,76 @@ RECT EditorWindow::destined() const {
     const auto area = work();
     const float s = unit();
     const LONG width = std::lround(layout_.width * s), height = std::lround(layout_.height * s);
-    const LONG centre = look_.anchor ? (*look_.anchor)[0] : (area.left + area.right) / 2;
-    const LONG high = look_.anchor ? (*look_.anchor)[1] : area.top + std::lround((area.bottom - area.top) * .09);
+    const auto& anchor = here_ ? here_ : look_.anchor;
+    const LONG centre = berth_ ? berth_->x + width / 2 : anchor ? (*anchor)[0] : (area.left + area.right) / 2;
+    const LONG high = berth_ ? (berth_->side == Berth::Side::above ? berth_->edge - height : berth_->edge) : anchor ? (*anchor)[1] : area.top + std::lround((area.bottom - area.top) * .09);
     // Sempre inteira na área de trabalho. A posição lembrada continua guardada, para quando o monitor voltar.
     const LONG x = std::max(area.left, std::min(centre - width / 2, area.right - width));
     const LONG y = std::max(area.top, std::min(high, area.bottom - height));
     return {x, y, x + width, y + height};
+}
+std::optional<Berth> find_berth(const RECT& work, const RECT& field, std::optional<POINT> pointer, SIZE wanted, LONG least, LONG gap) {
+    // room é a parte da tela em que a janela pode crescer.
+    const auto fits = [&](RECT around, LONG x, const RECT& room) -> std::optional<Berth> {
+        if (!IntersectRect(&around, &around, &room)) return {};
+        const LONG above = around.top - gap - room.top, below = room.bottom - around.bottom - gap;
+        x = std::max(room.left, std::min(x, room.right - wanted.cx));
+        const bool up = above >= wanted.cy || (below < wanted.cy && above >= below);
+        if (std::max(above, below) >= std::min(least, wanted.cy))
+            return up ? Berth{Berth::Side::above, x, around.top - gap, above, work} : Berth{Berth::Side::below, x, around.bottom + gap, below, work};
+        const bool right = room.right - around.right - gap >= wanted.cx;
+        if (room.bottom - room.top < std::min(least, wanted.cy)) return {};
+        if (!right && around.left - gap - room.left < wanted.cx) return {};
+        const LONG high = std::max(room.top, std::min(around.top, room.bottom - wanted.cy));
+        return Berth{Berth::Side::beside, right ? around.right + gap : around.left - gap - wanted.cx, high, room.bottom - high, work};
+    };
+    if (!pointer) return fits(field, field.left, work);
+    // O ponteiro pode estar na barra de tarefas. O desenho dele vai para baixo e para a direita.
+    const LONG x = std::clamp(pointer->x, work.left, work.right - 1), y = std::clamp(pointer->y, work.top, work.bottom - 1);
+    const RECT arrow{x, y, x + 2 * gap, y + 2 * gap};
+    // Com o campo acima ou abaixo do ponteiro, a janela cresce só até ele. Assim ela não precisa ir para longe.
+    RECT room = work, shown{};
+    if (IntersectRect(&shown, &field, &work)) {
+        if (shown.bottom <= arrow.top) room.top = shown.bottom + gap;
+        else if (shown.top >= arrow.bottom) room.bottom = shown.top - gap;
+        // O ponteiro está na altura do campo.
+        else if (const auto beside = fits(field, x, work)) return beside;
+    }
+    if (room.bottom > room.top) if (const auto found = fits(arrow, x, room)) return found;
+    // Sem espaço entre os dois, ela abre do outro lado do campo. Se nem ali couber, fica junto do ponteiro.
+    if (const auto beside = fits(field, x, work)) return beside;
+    return fits(arrow, x, work);
+}
+std::array<int, 2> transposed(const std::array<int, 2>& at, const RECT& from, const RECT& to) {
+    return {static_cast<int>(to.left + MulDiv(at[0] - from.left, to.right - to.left, from.right - from.left)),
+        static_cast<int>(to.top + MulDiv(at[1] - from.top, to.bottom - to.top, from.bottom - from.top))};
+}
+std::optional<Berth> EditorWindow::moor() {
+    if (look_.placing == Placing::fixed) return {};
+    std::optional<POINT> pointer;
+    if (POINT at{}; look_.placing == Placing::pointer && options_.pointer(&at)) pointer = at;
+    const auto field = locate ? locate().value_or(RECT{}) : RECT{};
+    if (!pointer && IsRectEmpty(&field)) return {};
+    MONITORINFO info{sizeof(info), {}, {}, 0};
+    const auto monitor = pointer ? MonitorFromPoint(*pointer, MONITOR_DEFAULTTONEAREST) : MonitorFromRect(&field, MONITOR_DEFAULTTONULL);
+    if (!monitor || !GetMonitorInfoW(monitor, &info)) return {};
+    UINT x = 96, y = 96;
+    if (options_.dpi) x = options_.dpi;
+    else GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &x, &y);
+    const float s = x / 96.f, width = std::min(static_cast<float>(look_.width), (info.rcWork.right - info.rcWork.left) / s - 24);
+    // Tudo o que pode aparecer em volta do texto: o aviso, a contagem e a dica em linha própria.
+    const float around = top + wave_height + bottom_height + hint_height + 34 + 100;
+    const float text = look_.height ? static_cast<float>(look_.height) : 250.f;
+    return find_berth(info.rcWork, field, pointer, {std::lround(std::max(380.f, width) * s), std::lround((around + text) * s)}, std::lround((around + 42) * s), std::lround(12 * s));
+}
+// A posição guardada, no monitor do programa em uso. Vazio se ela já está nele.
+std::optional<std::array<int, 2>> EditorWindow::nearby() const {
+    const auto front = options_.front();
+    if (!front || !look_.anchor) return {};
+    const auto there = MonitorFromWindow(front, MONITOR_DEFAULTTONULL), usual = MonitorFromPoint({(*look_.anchor)[0], (*look_.anchor)[1]}, MONITOR_DEFAULTTONEAREST);
+    MONITORINFO from{sizeof(from), {}, {}, 0}, to{sizeof(to), {}, {}, 0};
+    if (!there || there == usual || !GetMonitorInfoW(usual, &from) || !GetMonitorInfoW(there, &to)) return {};
+    return transposed(*look_.anchor, from.rcWork, to.rcWork);
 }
 void EditorWindow::place(const RECT& r) {
     // O conteúdo fica parado enquanto a borda de cima se move.
@@ -898,7 +971,8 @@ bool EditorWindow::show(const Scene& given) {
         return true;
     }
     later_.reset();
-    if (scene.rest && scene.note && compact()) {
+    const bool unwanted = scene.note && scene.note->fine && !look_.notes;
+    if (scene.rest && scene.note && compact() && !unwanted) {
         if (parked_ == scene.closed) return true;
         // Sem espaço para o balão, o resultado toma o lugar do fio.
         parked_ = scene.closed;
@@ -946,12 +1020,20 @@ bool EditorWindow::show(const Scene& given) {
         settle_ = swing_ = level_ = warm_ = stroke_ = lift_ = 0;
         ticked_ = sampled_ = now();
     }
+    if (!visible) {
+        here_.reset();
+        berth_ = moor();
+        if (!berth_ && look_.placing != Placing::fixed) here_ = nearby();
+        raised_ = berth_ && berth_->side == Berth::Side::above;
+    }
     if (!same) {
         if (!scene.fleeting) leave_.reset();
         else if (!visible || scene.fleeting != scene_.fleeting) leave_ = now() + scene.fleeting / 1000.;
         adopt(scene, true);
         if (!visible) {
             ShowWindow(window_, SW_SHOWNOACTIVATE);
+            // Quem nunca foi ativada é inativa para o Windows, que pinta cor sólida no lugar do fundo translúcido.
+            SendMessageW(window_, WM_NCACTIVATE, TRUE, 0);
             SetWindowPos(window_, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
         }
         bubbles(true);
@@ -970,6 +1052,8 @@ void EditorWindow::hide() {
     if (!window_) return;
     leave_.reset();
     later_.reset();
+    berth_.reset();
+    here_.reset();
     sliding_.reset();
     arrivals_.clear();
     over_.reset();
@@ -1709,6 +1793,7 @@ void EditorWindow::bubbles(bool visible) {
             if (!bubble->create(window_, options_.screen)) { bubble.reset(); return; }
         }
         const LONG w = std::lround(width * s), h = std::lround(height * s), m = std::lround(margin * s), g = std::lround(gap * s);
+        up = up || raised_;
         x = std::max(area.left, std::min(x, area.right - w));
         // Sem espaço embaixo, vai para cima.
         const bool under = below + g + h <= area.bottom, high = above - g - h >= area.top;
@@ -2440,6 +2525,8 @@ void EditorWindow::offer(const Scene& scene) {
     if (scene.closed == offered_) return;
     end();
     offered_ = scene.closed;
+    // Quem não quer ver o aviso ainda ouve o resultado pelo leitor de tela.
+    if (scene.note && scene.note->fine && !look_.notes) return root_->tell((scene.note->title + L". " + scene.note->detail).c_str());
     farewell_ = scene.farewell;
     notice_ = scene.note;
     if (!offer_) {
@@ -2465,7 +2552,9 @@ void EditorWindow::offer(const Scene& scene) {
     const auto area = work();
     // O resultado de uma entrega fica à esquerda, como as outras notas.
     const LONG x = std::max(area.left, std::min(notice_ ? to_.left : to_.right - std::lround(16 * s) - w, area.right - w));
-    const LONG y = to_.bottom + g + h <= area.bottom ? to_.bottom + g : std::max(area.top, to_.top - g - h);
+    // Com o campo logo abaixo, o aviso sobe.
+    const bool under = to_.bottom + g + h <= area.bottom, high = to_.top - g - h >= area.top;
+    const LONG y = under && !(high && raised_) ? to_.bottom + g : std::max(area.top, to_.top - g - h);
     offer_->rect = {x - m, y - m, x + w + m, y + h + m};
     offer_->solid = {m, m, m + w, m + h};
     offer_->press = {m + std::lround((16 + told + 7) * s), m, m + w, m + h};
@@ -2657,20 +2746,27 @@ bool EditorWindow::command(WPARAM key) {
 void EditorWindow::pull(int x, int y) {
     const float s = unit();
     const LONG middle = (start_.left + start_.right) / 2;
+    // Quem abre perto do campo não tem a posição fixa mudada por um arraste.
+    if (berth_) {
+        berth_.reset();
+        raised_ = false;
+        here_ = std::array<int, 2>{middle, start_.top};
+    }
+    auto& anchor = here_ ? here_ : look_.anchor;
     if (grip_ == HTCAPTION) {
-        look_.anchor = std::array<int, 2>{middle + x, start_.top + y};
+        anchor = std::array<int, 2>{middle + x, start_.top + y};
     } else {
         const float width = (start_.right - start_.left) / s;
         const bool left = grip_ == HTLEFT || grip_ == HTBOTTOMLEFT, right = grip_ == HTRIGHT || grip_ == HTBOTTOMRIGHT;
         if (left || right) {
             look_.width = std::clamp(static_cast<int>(std::lround(width + (left ? -x : x) / s)), 380, 900);
             const auto grown = std::lround((look_.width - width) * s / 2);
-            look_.anchor = std::array<int, 2>{middle + (left ? -grown : grown), start_.top};
+            anchor = std::array<int, 2>{middle + (left ? -grown : grown), start_.top};
         }
         if (grip_ != HTLEFT && grip_ != HTRIGHT) {
             const float text = (start_.bottom - start_.top) / s - layout_.rest;
             look_.height = std::clamp(static_cast<int>(std::lround(text + y / s)), 72, 560);
-            if (!look_.anchor) look_.anchor = std::array<int, 2>{middle, start_.top};
+            if (!anchor) anchor = std::array<int, 2>{middle, start_.top};
         }
     }
     stale_ = true;
@@ -2791,7 +2887,7 @@ LRESULT EditorWindow::handle(UINT message, WPARAM w, LPARAM l) {
         if (grip_) {
             POINT p{};
             GetCursorPos(&p);
-            if (p.x != grab_.x || p.y != grab_.y || !(look_ == before_)) pull(p.x - grab_.x, p.y - grab_.y);
+            if (p.x != grab_.x || p.y != grab_.y || here_ || !(look_ == before_)) pull(p.x - grab_.x, p.y - grab_.y);
             return 0;
         }
         track(0);

@@ -20,8 +20,8 @@ bool dark_taskbar();
 
 // Itens do menu. Os números de antes continuam.
 namespace tray {
-enum : UINT { separator = 0, toggle = 1, quit = 2, startup = 3, pause = 4, unload = 5, discard = 6, recover = 7, preview = 8, themes = 9, reopen = 12, erase = 13, drafts = 14, withdraw = 15,
-    begin = 16, blank = 17, panels = 18, load = 19, theme = 20 };
+enum : UINT { separator = 0, toggle = 1, quit = 2, startup = 3, pause = 4, unload = 5, discard = 6, recover = 7, preview = 8, reopen = 12, erase = 13, drafts = 14, withdraw = 15,
+    begin = 16, blank = 17, panels = 18, load = 19 };
 }
 
 struct TrayFacts {
@@ -45,7 +45,6 @@ struct TrayFacts {
     Reviewing review = Reviewing::direct;
     // Tecla de iniciar, como a pessoa a vê.
     std::wstring key{};
-    Theme theme = Theme::system;
     bool failed = false, unread = false;
 };
 struct TrayItem {
@@ -55,8 +54,6 @@ struct TrayItem {
     wchar_t letter = 0;
     Glyph glyph = Glyph::none;
     std::wstring key{};
-    bool checked = false;
-    std::vector<TrayItem> more{};
     bool operator==(const TrayItem&) const = default;
 };
 struct TrayContent {
@@ -92,7 +89,7 @@ private:
     // O Windows entrega isto ao leitor de tela, então vem primeiro.
     struct Entry { MSAAMENUINFO said{}; const TrayItem* item = nullptr; std::wstring name{}; };
     bool fill(HMENU menu, const std::vector<TrayItem>& items);
-    bool append(HMENU menu, const TrayItem* item, HMENU below);
+    bool append(HMENU menu, const TrayItem* item);
     SIZE size(const Entry& entry) const;
     void paint(Pen& pen, const Entry& entry, float width, float height, bool hot, bool lined);
 

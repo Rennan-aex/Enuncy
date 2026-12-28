@@ -14,6 +14,14 @@ struct Memory {
 enum class Margin { sufficient, insufficient, unknown };
 Memory available_memory();
 std::optional<Id> dedicated_usage(unsigned long pid);
+// A memória do computador agora, em MiB. ours é o Enuncy com os auxiliares dele. Sem leitura da placa, não há vram.
+struct Burden {
+    struct Part { Id total = 0, used = 0, ours = 0; bool operator==(const Part&) const = default; };
+    std::optional<Part> ram, vram;
+    bool operator==(const Burden&) const = default;
+};
+// Pode demorar. Chamar fora da thread da janela.
+Burden current_burden();
 // Folga mínima, em MiB, que deve restar depois da carga.
 constexpr Id ram_floor = 2048, vram_floor = 1024;
 // Uma falta conhecida prevalece. Sem algum dos valores, a margem fica indeterminada.
@@ -66,6 +74,7 @@ class Idle {
     bool manual_ = false;
 public:
     void request() { manual_ = true; }
+    bool pending() const { return manual_; }
     bool release(Id now_ms, int seconds, bool busy, bool loaded) {
         if (busy) {
             since_.reset();
@@ -105,6 +114,10 @@ public:
     void discard();
     // Deixa a fala pronta a pedido da pessoa, sem microfone. O próximo prepare aproveita, e maintain libera como o revisor.
     void load(bool previews);
+    // O mesmo depois de uma fala, para a próxima não esperar. Se não couber, ninguém é avisado, e o próximo prepare tenta.
+    void keep(bool previews);
+    // Verdadeiro uma vez depois de o auxiliar atender uma fala, que é quando ele sai. Um pedido para liberar vence.
+    bool spent() { return spent_.exchange(false) && !idle_.pending(); }
     // O que foi pedido com load e nenhuma fala usou ainda. failed só existe até a próxima consulta.
     enum class Held { none, starting, ready, failed };
     Held held();
@@ -113,7 +126,8 @@ public:
     // Algum modelo espera a próxima fala.
     bool loaded() { return held() != Held::none || resident_; }
     void request() { idle_.request(); }
-    bool maintain(Id now, int seconds, bool busy);
+    // keep_reviewer falso tira o revisor da memória assim que ele termina.
+    bool maintain(Id now, int seconds, bool busy, bool keep_reviewer = true);
 private:
     // Memória prometida a um processo que ainda pode não aparecer na consulta.
     using Claim = std::shared_ptr<Estimate>;
@@ -154,8 +168,10 @@ private:
     std::future<Prepared> prepared_;
     std::shared_ptr<PreviewFeed> feed_;
     std::shared_future<void> closing_;
-    // O auxiliar preparado é o que a pessoa pediu, e nenhuma fala o usou ainda.
-    bool kept_ = false, failed_ = false;
+    bool dismiss();
+    // O auxiliar preparado espera a próxima fala, e nenhuma o usou ainda. asked_ diz que foi a pessoa que pediu.
+    bool kept_ = false, asked_ = false, failed_ = false;
+    std::atomic<bool> spent_ = false;
     std::shared_ptr<std::atomic<Held>> state_;
     std::wstring prepared_folder_;
     Idle idle_;
