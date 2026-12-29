@@ -380,6 +380,8 @@ bool hostile() {
     Home home;
     const Files start{{Store::settings, write_settings(*lived().settings)}, {Store::dictionary, *encode_words(*lived().words)}};
     home.fill(start);
+    // Também no nome de um programa, onde a página o mostraria.
+    for (const auto* bad : {"\x7f", "\xC2\x85", "\xE2\x80\xAE", "\xE2\x81\xA6", "\xE2\x80\xA8", "\xEF\xBB\xBF"}) CHECK(refused(with("\"programs\":{\"", "\"programs\":{\""s + bad)));
     constexpr unsigned seed = 20261228;
     std::mt19937 dice(seed);
     const auto roll = [&](std::size_t n) { return static_cast<std::size_t>(dice() % n); };

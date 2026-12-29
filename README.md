@@ -568,7 +568,7 @@ O limite de cada job é de 25 minutos, porque a mesma compilação já levou de 
 
 Quando a janela dos painéis não responde, o teste imprime onde a thread dela está parada.
 
-Um teste que só passa em um computador rápido falha no CI de vez em quando. Para achar esses casos antes da PR, execute `python scripts/slow_tests.py` na raiz, no terminal x64. Ele [copia o código](scripts/slow_tests.py) para `out/build/slow`, põe paradas curtas ao abrir e fechar o microfone falso, ao iniciar, contar e encerrar auxiliares, ao mudar o título, ao abrir os painéis e ao gravar as preferências, e roda os testes uma vez com cada parada. Aceita argumentos do CTest, como `-L "^F5$"`.
+Um teste que só passa em um computador rápido falha no CI de vez em quando. Para achar esses casos antes da PR, execute `python scripts/slow_tests.py` na raiz, no terminal x64. Ele [copia o código](scripts/slow_tests.py) para `out/build/slow`, põe paradas curtas ao abrir e fechar o microfone falso, ao iniciar, contar e encerrar auxiliares, ao mudar o título, ao abrir os painéis, ao gravar as preferências e ao importar, e roda os testes uma vez com cada parada. Aceita argumentos do CTest, como `-L "^F5$"`.
 
 Na [validação de B2](https://github.com/Rennan-aex/Enuncy/actions/runs/50892672100), os dois presets aprovaram os três testes e reprovaram separadamente erro de compilação, teste com falha e suíte vazia. Na entrega, apenas `Docs and skills` era obrigatório na proteção da `main`.
 
