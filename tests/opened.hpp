@@ -158,7 +158,7 @@ inline std::string third(const std::map<std::string, std::string>& changed = {})
         {"suspended", "false"}, {"requirePause", "false"}, {"idleSeconds", "300"}, {"startup", "false"}, {"microphone", "\"\""}, {"review", "\"direct\""}, {"preview", "true"},
         {"power", "\"balanced\""}, {"engine", "\"\""}, {"engineSeal", "\"\""}, {"reviewer", "\"\""}, {"reviewerSeal", "\"\""}};
     // Só aparecem no arquivo quando a pessoa muda o padrão.
-    for (const auto* rare : {"preload", "keepReviewer", "history", "historyDays", "drafts", "recovery"}) if (changed.contains(rare)) fields.push_back({rare, ""});
+    for (const auto* rare : {"preload", "keepReviewer", "history", "historyDays", "drafts", "recovery", "learning"}) if (changed.contains(rare)) fields.push_back({rare, ""});
     std::string text;
     for (auto& [name, value] : fields) text += (text.empty() ? "{\"" : ",\"") + name + "\":" + (changed.contains(name) ? changed.at(name) : value);
     return text + "}\n";
@@ -296,6 +296,18 @@ inline const Machine machine{[](const std::string& microphone) -> SourceFactory 
 // Última mudança na montagem antes de abrir.
 inline std::function<void(Shell&)> adjust;
 
+// Fora da tela em uso, o teste não pode ver o teclado de verdade: com Shift baixado, a seta que ele manda vira seleção,
+// e com AltGr o Backspace não apaga nada. Cada tecla do teste chega como se nenhuma outra estivesse baixada.
+inline void own_keyboard() {
+    wchar_t desk[64]{};
+    if (!GetUserObjectInformationW(GetThreadDesktop(GetCurrentThreadId()), UOI_NAME, desk, sizeof(desk), nullptr) || !_wcsicmp(desk, L"Default")) return;
+    SetWindowsHookExW(WH_GETMESSAGE, [](int code, WPARAM w, LPARAM l) -> LRESULT {
+        const auto message = reinterpret_cast<const MSG*>(l)->message;
+        if (code == HC_ACTION && message >= WM_KEYFIRST && message <= WM_KEYLAST) { BYTE none[256]{}; SetKeyboardState(none); }
+        return CallNextHookEx(nullptr, code, w, l);
+    }, nullptr, GetCurrentThreadId());
+}
+
 class Opened {
 public:
     explicit Opened(const Request& request = {Kind::local}) : preferences_(folder->profile) {
@@ -329,7 +341,7 @@ public:
         }
         if (adjust) adjust(shell_);
         // Os modos de teste não recebem preferências, como em main.
-        thread_ = std::thread([this, kept = request.kind == Kind::local ? &preferences_ : nullptr] { result_ = run_host(shell_, kept); ended_ = true; });
+        thread_ = std::thread([this, kept = request.kind == Kind::local ? &preferences_ : nullptr] { own_keyboard(); result_ = run_host(shell_, kept); ended_ = true; });
         until([this] { return ended_ || (tray && !seen().empty()); });
     }
     ~Opened() { close(); }

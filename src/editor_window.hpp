@@ -5,6 +5,7 @@
 
 #include <atomic>
 #include <chrono>
+#include <deque>
 #include <functional>
 #include <map>
 #include <memory>
@@ -96,6 +97,12 @@ public:
     // Nota embaixo da janela, que sai sozinha. O fio continua. O modo pequeno só fala com o leitor de tela.
     // Com um botão, ele também fica ao alcance do Tab e pede note.command.
     void notice(const Note& note);
+    // Nota que vem depois do resultado da entrega, com a janela já fora da tela, também no modo pequeno. id volta com o pedido do botão.
+    void after(const Note& note, Id id);
+    // Uma nota dessas apareceu.
+    std::function<void(Id)> appeared;
+    // Tira da fila e da tela o que já foi respondido em outro lugar.
+    void answered(Id id);
 
     // Só para testes e bancada.
     std::vector<Shot> still(const Scene& scene, std::vector<float> history, double time);
@@ -129,6 +136,10 @@ public:
     Kit& kit() { return kit_; }
     // Aviso com Reabrir. Nulo quando não está à vista.
     HWND farewell() const;
+    // As notas do dicionário à vista, na ordem dos lugares.
+    std::vector<HWND> beside() const;
+    // Um desses avisos, desenhado em memória.
+    std::optional<Shot> aside_still(HWND window);
     const std::vector<float>& history() const { return history_; }
 
     void scale(UINT dpi);
@@ -211,6 +222,20 @@ private:
     void choose_row(int row);
     // Aviso de ditado encerrado ou de entrega. Fica fora da janela e continua depois que ela sai.
     void offer(const Scene& scene);
+    void raise_offer();
+    void end_offer();
+    void follow_on();
+    // Uma nota do dicionário, em janela própria, ao lado do resultado da entrega. Livre quando não há nota.
+    struct Aside;
+    bool raise_aside(Aside& at, Note note, Id id);
+    void paint_aside(Aside& at);
+    void end_aside(Aside& at);
+    // Um ditado novo as tira da tela. O que ainda pede resposta volta depois do próximo resultado.
+    void shelve_asides();
+    void tick_asides();
+    LONG aside_top(LONG height) const;
+    float note_room(const Note& note);
+    void shape_note(Bubble& bubble, const Note& note, float room, LONG x, LONG y);
     // Quanto do fio a entrega já levou, de 0 a 1, e quando o aviso dela pode aparecer.
     double eaten(double time) const;
     double parting() const;
@@ -287,6 +312,12 @@ private:
     std::unique_ptr<Bubble> offer_;
     Id offered_ = 0;
     std::optional<Note> notice_;
+    // As notas que esperam a vez, as que estão à vista, e a partir de quando a próxima pode entrar.
+    std::deque<std::pair<Note, Id>> after_;
+    std::array<std::unique_ptr<Aside>, 2> asides_;
+    double after_at_ = 0;
+    // A área útil do monitor do último ditado, que continua valendo depois que a janela sai.
+    RECT yard_{};
     // Início da animação da entrega, e a cena que espera por ela.
     double put_ = 0;
     // Quando a saída de um envio começa. Só existe depois de a tecla ter saído.
@@ -295,9 +326,11 @@ private:
     // O modo pequeno mostra o resultado no lugar do fio.
     Id parked_ = 0;
     std::optional<double> offered_at_;
+    // O desenho já chegou ao estado final. Sem isto, um atraso no meio da animação a deixaria pela metade.
+    bool offer_settled_ = false;
     std::wstring farewell_, said_;
     float room_ = 0;
-    bool pressed_ = false;
+    bool pressed_ = false, second_ = false;
     double sampled_ = 0, ticked_ = 0;
     float level_ = 0, settle_ = 0, swing_ = 0, warm_ = 0, stroke_ = 0, lift_ = 0;
     std::vector<Arrival> arrivals_;

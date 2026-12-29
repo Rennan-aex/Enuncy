@@ -184,6 +184,11 @@ TrayContent compose_tray(const TrayFacts& facts) {
     add(facts.closed && !facts.recording, {tray::erase, L"Apagar último ditado da memória", L'o', Glyph::trash});
     add(lit && facts.undoable, {tray::withdraw, L"Desfazer última inserção", L'z', Glyph::undo});
     split();
+    add(!facts.recording && !facts.learned.empty(), {tray::unlearn, L"Tirar " + facts.learned + L" do dicionário", L't', Glyph::book});
+    add(!facts.recording && !facts.asked.empty(), {tray::always, L"Sempre trocar " + facts.asked, L'e', Glyph::book});
+    add(!facts.recording && !facts.asked.empty(), {tray::never, L"Não trocar " + facts.asked, L'n', Glyph::cross});
+    add(!facts.recording && !facts.paused.empty(), {tray::resume, L"Voltar a trocar " + facts.paused, L'g', Glyph::book});
+    split();
     add(true, facts.suspended ? TrayItem{tray::toggle, L"Retomar atalhos", L'r', Glyph::play} : TrayItem{tray::toggle, L"Suspender atalhos", L's', Glyph::pause});
     add(facts.loaded && !facts.recording, {tray::unload, L"Liberar modelos", L'l', Glyph::chip});
     add(!facts.loaded && facts.loadable && !facts.recording && !facts.engine, {tray::load, L"Carregar modelos", L'c', Glyph::chip});

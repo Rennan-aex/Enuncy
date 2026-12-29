@@ -58,6 +58,7 @@ Reservar 10 abaixo da última linha do texto, para o ondulado não ser cortado.
 | Correção | Surge borrada e vermelha e assenta no lugar, sem seleção azul | 0,9 s |
 | Restaurar e desfazer | Troca com um desfoque curto | 0,28 s |
 | Abrir, mudar de tamanho | Movimento rápido que desacelera, curva `(0.2, 1, 0.3, 1)` | 0,5 a 0,6 s |
+| Nota do dicionário | Desce de trás do aviso da entrega enquanto surge, com opacidade e posição | 0,5 s, meio segundo depois do aviso |
 
 Com as animações desligadas no Windows, tudo aparece direto no estado final.
 
@@ -192,11 +193,11 @@ Os quatro grupos da lista são Geral a Desempenho, Comandos de voz a Destinos, H
 | Aparência e sons | Exemplo ao vivo, tema, opacidade de 80% a 100% (de 50% desde [F6](../plans/f0.md#resultado-de-f6)), largura, posição, animações, avisos de sucesso e sons | Larguras de 380, 660 e 900. Uma chave geral de sons e uma por grupo, com o desenho da onda e um botão para ouvir cada som, desde [F6B](../plans/f0.md#resultado-de-f6b) |
 | Desempenho | Quatro perfis, dos quais o [Desempenho saiu em F6](../plans/f0.md#resultado-de-f6), o que cada perfil define, memória de RAM e vídeo e **Liberar agora** | Mudar um item passa para **Personalizado**. Sem modelo na memória, o botão vira **Carregar modelos** |
 | Comandos de voz | Chave, frases de oito ações, **Restaurar frases padrão** e a explicação de **literalmente** | **A frase está vazia**. **“nova linha” já é de Nova linha**. **Só letras, números e espaços**. Uma ação sem frase não age. No programa desde [F7](../plans/f0.md#resultado-de-f7), que também recusa uma frase começada por **literalmente** |
-| Dicionário | Busca, ordem, termos com variantes e uso, edição, regra por programa, pausa e **Limpar tudo** | Vazio: **Nenhum termo ainda**. Busca sem resultado. No limite: **5.000 de 5.000 termos**. Remover e limpar tudo valem com um clique e mostram **Desfazer** por 7 segundos. Pausado fica riscado. No programa desde [F9](../plans/f0.md#resultado-de-f9), sem **Aprender com as correções**, que chega em F10 |
+| Dicionário | Busca, ordem, termos com variantes e uso, edição, regra por programa, pausa e **Limpar tudo** | Vazio: **Nenhum termo ainda**. Busca sem resultado. No limite: **5.000 de 5.000 termos**. Remover e limpar tudo valem com um clique e mostram **Desfazer** por 7 segundos. Pausado fica riscado. No programa desde [F9](../plans/f0.md#resultado-de-f9), com **Aprender com as correções** desde [F10](../plans/f0.md#resultado-de-f10) |
 | Destinos | Programas e sites, a ação de cada um e as teclas do envio | Vazio: **Tudo usa Inserir**. Quando o texto não pode ser conferido, o envio fica desligado e a linha diz por quê. No programa desde [F7](../plans/f0.md#resultado-de-f7) |
 | Histórico | Ditados por dia, busca, copiar, reabrir, apagar um ou o dia e **Salvar como texto** | Desligado, com **Ligar o histórico**. Ligado e vazio. Busca sem resultado. Apagar um ditado vale com um clique, e o aviso traz **Desfazer** por 7 segundos. **Apagar o dia** dá lugar a ✓ e ×, e também tem **Desfazer**. No programa desde [F8](../plans/f0.md#resultado-de-f8), sem **Salvar como texto** |
 | Estatísticas | Hoje, semana e total, tempo, velocidade, tempo poupado, recordes e marcos | **Só visual.** A página entra em G. Comparações e tempo poupado aparecem como estimativa. Vazio: **Ainda sem números** |
-| Privacidade | Histórico, rascunhos, recuperação e aprendizado, cada um com chave, espaço, pasta e apagar. **Apagar tudo**, o que nunca é gravado e a lista de arquivos | Tudo começa desligado. Desligar com dados pergunta entre **Apagar agora** e **Manter guardado**. Apagar tudo pede confirmação. Arquivo em uso: **Um arquivo não foi apagado**. No programa desde [F8](../plans/f0.md#resultado-de-f8), sem a linha do aprendizado, que chega em F10 |
+| Privacidade | Histórico, rascunhos, recuperação e aprendizado, cada um com chave, espaço, pasta e apagar. **Apagar tudo**, o que nunca é gravado e a lista de arquivos | Tudo começa desligado. Desligar com dados pergunta entre **Apagar agora** e **Manter guardado**. Apagar tudo pede confirmação. Arquivo em uso: **Um arquivo não foi apagado**. No programa desde [F8](../plans/f0.md#resultado-de-f8), com a linha do aprendizado desde [F10](../plans/f0.md#resultado-de-f10) |
 | Importar e exportar | O que levar, **Salvar arquivo**, prévia do que muda, **Juntar** ou **Substituir** | Avisa que o arquivo **não é cifrado**. **Arquivo recusado**, sem mudar nada. **Importado** lembra o que ficou desligado |
 
 **Em qualquer página**
@@ -225,10 +226,13 @@ Os estados são **Pronto**, com ou sem rascunhos, **Gravando**, **Atalhos suspen
 
 | Situação | O que aparece |
 | --- | --- |
-| Palavra aprendida | Nota com um livro, **Rennan adicionado ao dicionário** e **Desfazer**. Vem depois do aviso da entrega, nunca junto. No modo pequeno, **Rennan no dicionário** |
+| Palavra aprendida | Nota com um livro, **Rennan adicionado ao dicionário** e **Desfazer**. Aparece logo abaixo do aviso da entrega, com ele ainda à vista, e nunca durante a gravação. No modo pequeno, **Rennan no dicionário**, na mesma nota, abaixo da janela |
 | Dúvida | **Sempre trocar “cloud” por “Claude”?**, com **Trocar sempre** e **Não** |
 | Troca pausada | **Renan não será mais trocado**, com **Voltar a trocar**, depois de restaurar duas vezes |
+| Mais de uma palavra | **3 palavras adicionadas ao dicionário**, com os nomes embaixo e um **Desfazer** só |
 | Palavra trocada pelo dicionário | Sublinhado azul reto, como as regras locais. A consulta diz **Dicionário** e oferece **Restaurar o original** |
+
+As notas chegam ao programa em [F10](../plans/f0.md#resultado-de-f10). O que elas oferecem também fica no menu da bandeja, para quem usa o teclado: **Tirar Rennan do dicionário**, **Sempre trocar**, **Não trocar** e **Voltar a trocar**.
 
 **Estrela.** Azul em contorno, regras locais. Azul com uma segunda estrela pequena, regras e modelo. Riscada, suspensa ou em **Direto**. O clique suspende e religa o modo escolhido no painel. Em **Direto** não há o que religar, e a nota **A revisão está em Direto** oferece **Escolher modo**.
 
@@ -252,10 +256,10 @@ Todos começam desligados. O timbre é de corda dedilhada, feito por cálculo de
 | Painéis | Fechar os painéis | Uma abafada, 415 Hz | 0,12 s |
 | Painéis | Ligar uma chave | Um toque, 1.047 Hz | 0,12 s |
 | Painéis | Desligar uma chave | Um toque, 698 Hz | 0,12 s |
-| Espera F10 | Palavra aprendida | Duas bem agudas que sobem, 1.319 e 1.760 Hz | 0,24 s |
+| Avisos | Palavra aprendida | Duas bem agudas que sobem, 1.319 e 1.760 Hz | 0,24 s |
 | Espera G | Conquista | Três que sobem e um acorde | 1,20 s |
 
-Todos têm o mesmo volume para o ouvido, que ouve menos os graves e os muito curtos. Os dois últimos estão no protótipo e no programa, sem botão e sem nada que os toque.
+Todos têm o mesmo volume para o ouvido, que ouve menos os graves e os muito curtos. O de palavra aprendida toca desde [F10](../plans/f0.md#resultado-de-f10). O último está no protótipo e no programa, sem botão e sem nada que o toque.
 
 ## Conferência
 

@@ -1,4 +1,5 @@
 #pragma once
+#include "learning.hpp"
 #include "shortcuts.hpp"
 #include "vault.hpp"
 
@@ -55,6 +56,12 @@ public:
     void daily();
     // O prazo mudou.
     void expire();
+
+    // As contagens do aprendizado. Vazias com ele desligado.
+    const Ledger& ledger() const { return ledger_; }
+    void teach(Ledger next);
+    // A contagem de dias de hoje, que não confia em um salto do relógio.
+    Id day() const { return count_; }
 
     // Lê o que há no disco para as páginas, ou solta tudo.
     void watch(bool open);
@@ -113,6 +120,7 @@ private:
     std::vector<std::pair<Keep, Stowed>> waiting_;
     // O que está no disco, e o que está a caminho dele.
     Lists have_, sending_;
+    Ledger ledger_;
     bool dirty_ = false, flying_ = false;
     unsigned epoch_ = 0;
     Id last_ms_ = 0, patience_ms_ = 0;

@@ -7,6 +7,8 @@
 
 namespace enuncy {
 namespace {
+constexpr wchar_t dictionary_reason[] = L"Dicionário";
+
 bool blank(const std::string& text) {
     return text.find_first_not_of(" \t\r\n\f\v") == std::string::npos;
 }
@@ -188,6 +190,29 @@ Id Session::reopen() {
     // Os trechos com falha podem ser repetidos no rascunho novo.
     for (auto& segment : d.segments) segment.task.draft = id;
     return id;
+}
+
+Lessons Session::lessons() {
+    Lessons found;
+    if (!closed_ || !closed_->confirmed) return found;
+    auto& d = closed_->draft;
+    found.text = d.document.text();
+    std::vector<std::wstring> now;
+    // As que já contaram continuam no texto e saem daqui uma a uma.
+    auto old = d.taught;
+    const auto fresh = [&](const wchar_t* what, const Correction& one) {
+        now.push_back(what + one.said + L'\t' + one.fixed);
+        const auto it = std::ranges::find(old, now.back());
+        if (it == old.end()) return true;
+        old.erase(it);
+        return false;
+    };
+    for (auto& one : d.document.corrections()) if (fresh(L"c", one)) found.corrections.push_back(std::move(one));
+    for (const auto& h : d.document.highlights()) if (h.restored && h.reason == dictionary_reason)
+        if (Correction one{h.original, h.suggestion, h.range}; fresh(L"r", one)) found.restored.push_back(std::move(one));
+    now.insert(now.end(), old.begin(), old.end());
+    d.taught = std::move(now);
+    return found;
 }
 
 void Session::focus_changed(Id destination) {
@@ -454,7 +479,7 @@ void Session::swap_words(Draft& d, Range part) {
     std::vector<std::wstring> used;
     for (auto& one : spot(d, part)) if (one.swap) {
         used.push_back(one.spelling);
-        list.push_back({one.range, std::move(one.spelling), L"Dicionário", false});
+        list.push_back({one.range, std::move(one.spelling), dictionary_reason, false});
     }
     if (!list.empty() && d.document.revise(list) && words_.used) words_.used(used);
 }

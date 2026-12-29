@@ -2,6 +2,8 @@
 #include "disk.hpp"
 
 #include <algorithm>
+#include <chrono>
+#include <format>
 #include <utility>
 
 namespace enuncy {
@@ -87,6 +89,23 @@ private:
     View left_;
 };
 
+// Uma data como 2026-12-28, em dias desde 1970. Zero se não for uma.
+int read_day(std::wstring_view text) {
+    if (text.size() != 10 || text[4] != L'-' || text[7] != L'-') return 0;
+    int parts[3]{};
+    for (std::size_t i = 0, part = 0; i < text.size(); ++i) {
+        if (i == 4 || i == 7) { ++part; continue; }
+        if (text[i] < L'0' || text[i] > L'9') return 0;
+        parts[part] = parts[part] * 10 + (text[i] - L'0');
+    }
+    const std::chrono::year_month_day date{std::chrono::year{parts[0]}, std::chrono::month{static_cast<unsigned>(parts[1])}, std::chrono::day{static_cast<unsigned>(parts[2])}};
+    return date.ok() ? std::max(0, static_cast<int>(std::chrono::sys_days{date}.time_since_epoch().count())) : 0;
+}
+std::string write_day(int day) {
+    const std::chrono::year_month_day date{std::chrono::sys_days{std::chrono::days{day}}};
+    return std::format("{:04}-{:02}-{:02}", static_cast<int>(date.year()), static_cast<unsigned>(date.month()), static_cast<unsigned>(date.day()));
+}
+
 std::optional<Term> read_term(Reader& in) {
     Term term;
     if (!in.take('{')) return {};
@@ -115,6 +134,11 @@ std::optional<Term> read_term(Reader& in) {
             const auto uses = in.number();
             if (!uses) return {};
             term.uses = *uses;
+        } else if (*name == L"learned") {
+            const auto text = in.text();
+            const auto day = text ? read_day(*text) : 0;
+            if (!day) return {};
+            term.learned = day;
         } else return {};
     } while (in.take(','));
     return in.take('}') ? std::optional(std::move(term)) : std::nullopt;
@@ -175,6 +199,8 @@ std::optional<std::string> encode_words(const Words& words) {
         }
         if (term.paused) out += ",\"paused\":true";
         if (term.uses) out += ",\"uses\":" + std::to_string(term.uses);
+        // Só nos termos aprendidos. Os outros ficam como antes.
+        if (term.learned) out += ",\"learned\":\"" + write_day(term.learned) + '"';
         out += '}';
     }
     return out + (first ? "]}\n" : "\n]}\n");

@@ -20,6 +20,7 @@ public:
         thread_ = std::thread([this] {
             WNDCLASSW type{};
             type.lpfnWndProc = [](HWND w, UINT m, WPARAM a, LPARAM b) -> LRESULT {
+                if (m == WM_COMMAND) { reinterpret_cast<Guide*>(GetWindowLongPtrW(w, GWLP_USERDATA))->ended_ = true; return 0; }
                 if (m != WM_PAINT) return DefWindowProcW(w, m, a, b);
                 PAINTSTRUCT paint;
                 const auto dc = BeginPaint(w, &paint);
@@ -45,6 +46,9 @@ public:
             RECT area{};
             SystemParametersInfoW(SPI_GETWORKAREA, 0, &area, 0);
             window_ = CreateWindowExW(WS_EX_TOPMOST | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW, type.lpszClassName, L"", WS_POPUP, area.left + 24, area.bottom - 24 - MulDiv(250, dpi, 96), MulDiv(760, dpi, 96), MulDiv(250, dpi, 96), nullptr, nullptr, type.hInstance, nullptr);
+            SetWindowLongPtrW(window_, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(this));
+            // Só aparece quando o roteiro o aceita.
+            button_ = CreateWindowExW(WS_EX_NOACTIVATE, L"BUTTON", L"Encerrar", WS_CHILD, MulDiv(616, dpi, 96), MulDiv(202, dpi, 96), MulDiv(124, dpi, 96), MulDiv(34, dpi, 96), window_, nullptr, type.hInstance, nullptr);
             ShowWindow(window_, SW_SHOWNOACTIVATE);
             made_ = true;
             MSG message{};
@@ -54,6 +58,9 @@ public:
         while (!made_) Sleep(1);
     }
     ~Guide() { PostThreadMessageW(GetThreadId(thread_.native_handle()), WM_QUIT, 0, 0); thread_.join(); }
+    // Oferece o botão Encerrar, e diz se a pessoa já o apertou.
+    void closable() { ended_ = false; ShowWindow(button_, SW_SHOWNA); }
+    bool ended() const { return ended_; }
     void say(const std::wstring& text) {
         if (told_) told_(text);
         SetWindowTextW(window_, text.c_str());
@@ -67,7 +74,8 @@ public:
 private:
     std::function<void(const std::wstring&)> told_;
     std::thread thread_;
-    HWND window_{};
+    HWND window_{}, button_{};
+    std::atomic<bool> ended_ = false;
     std::atomic<bool> made_ = false;
 };
 

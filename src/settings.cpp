@@ -150,8 +150,9 @@ std::optional<Decoded> decode(View input) {
     const bool older = fields["version"] == "2";
     // Estes só aparecem no arquivo de quem mudou.
     const bool chosen = !older && fields.contains("starting"), early = !older && fields.contains("preload"), resident = !older && fields.contains("keepReviewer"),
-        history = !older && fields.contains("history"), days = !older && fields.contains("historyDays"), drafts = !older && fields.contains("drafts"), recovery = !older && fields.contains("recovery");
-    if ((!older && fields["version"] != "3") || fields.size() != (older ? 9u : 17u) + chosen + early + resident + history + days + drafts + recovery ||
+        history = !older && fields.contains("history"), days = !older && fields.contains("historyDays"), drafts = !older && fields.contains("drafts"), recovery = !older && fields.contains("recovery"),
+        learning = !older && fields.contains("learning");
+    if ((!older && fields["version"] != "3") || fields.size() != (older ? 9u : 17u) + chosen + early + resident + history + days + drafts + recovery + learning ||
         !boolean(fields, "startup", s.startup) || !boolean(fields, "requirePause", s.require_pause)) return {};
 
     if (!integer(fields["idleSeconds"], s.idle_seconds)) return {};
@@ -185,6 +186,7 @@ std::optional<Decoded> decode(View input) {
         if (days && !integer(fields["historyDays"], s.history_days)) return {};
         if (drafts && !boolean(fields, "drafts", s.drafts)) return {};
         if (recovery && !boolean(fields, "recovery", s.recovery)) return {};
+        if (learning && !boolean(fields, "learning", s.learning)) return {};
         // Escrito à mão, o nome pode não combinar com os valores. Valem os valores.
         if (s.power != Power::custom && s.power != power_of(s)) s.power = Power::custom;
     }
@@ -196,7 +198,7 @@ std::string encode(const Settings& s) {
     return std::format(
         R"({{"version":3,"start":"{}","pause":"{}","confirm":"{}","cancel":"{}",)"
         R"("suspended":{},"requirePause":{},"idleSeconds":{},"startup":{},)"
-        R"("microphone":"{}","review":{},"preview":{},"power":{},"engine":"{}","engineSeal":"{}","reviewer":"{}","reviewerSeal":"{}"{}{}{}{}{}{}{}}})" "\n",
+        R"("microphone":"{}","review":{},"preview":{},"power":{},"engine":"{}","engineSeal":"{}","reviewer":"{}","reviewerSeal":"{}"{}{}{}{}{}{}{}{}}})" "\n",
         s.shortcuts[0], s.shortcuts[1], s.shortcuts[2], s.shortcuts[3],
         s.suspended, s.require_pause, s.idle_seconds, s.startup,
         s.microphone, review_names[static_cast<int>(s.review)], s.preview, power_names[static_cast<int>(s.power)],
@@ -204,7 +206,7 @@ std::string encode(const Settings& s) {
         s.starting == Starting::tap ? "" : std::format(R"(,"starting":{})", starting_names[static_cast<int>(s.starting)]),
         s.preload ? R"(,"preload":true)" : "", s.keep_reviewer ? "" : R"(,"keepReviewer":false)",
         s.history ? R"(,"history":true)" : "", s.history_days == Settings{}.history_days ? "" : std::format(R"(,"historyDays":{})", s.history_days),
-        s.drafts ? R"(,"drafts":true)" : "", s.recovery ? R"(,"recovery":true)" : "");
+        s.drafts ? R"(,"drafts":true)" : "", s.recovery ? R"(,"recovery":true)" : "", s.learning ? R"(,"learning":true)" : "");
 }
 
 constexpr DWORD profiles_limit = 64 * 1024;
@@ -348,6 +350,7 @@ constexpr LocalFile files[]{
     {Store::history, L"historico", L"Um arquivo cifrado por dia"},
     {Store::drafts, L"rascunhos", L"Rascunhos abertos, cifrados"},
     {Store::recovery, L"recuperacao", L"Ditado em curso, cifrado"},
+    {Store::lessons, L"correcoes", L"Pares de palavras que você corrigiu ou recusou, cifrados"},
     {Store::terms, L"prazos", L"Contagem dos dias para apagar no prazo, sem texto"},
 };
 } // namespace
@@ -380,7 +383,7 @@ std::optional<Store> recognize(std::wstring_view name) {
     for (const auto& file : files) if (name == file.name) return file.id;
     // Ao lado de um arquivo que não abre nesta conta, o seguinte ganha um número.
     const auto beside = [&](std::wstring_view rest) { return rest.empty() || (rest.size() > 1 && rest.size() < 4 && rest[0] == L'-' && rest[1] != L'0' && number(rest.substr(1))); };
-    for (const auto id : {Store::drafts, Store::recovery, Store::terms}) {
+    for (const auto id : {Store::drafts, Store::recovery, Store::lessons, Store::terms}) {
         const std::wstring_view whole = std::ranges::find(files, id, &LocalFile::id)->name;
         if (name.starts_with(whole) && beside(name.substr(whole.size()))) return id;
     }

@@ -22,7 +22,9 @@ enum class Command : unsigned { none, main, confirm, retry, recover, undo, redo,
     // withdraw desfaz a última inserção, e move leva o rascunho para o campo em uso.
     add, open, drop, reopen, restore, withdraw, move,
     // Abre os painéis na página da revisão, ou na dos microfones.
-    panels, microphones };
+    panels, microphones,
+    // O que o dicionário aprendeu, com o número do aviso: desfazer, trocar sempre, não trocar, e voltar a trocar.
+    unlearn, always, never, resume };
 
 struct Card {
     std::wstring title, body, button;
@@ -54,6 +56,9 @@ struct Note {
     Command command = Command::reopen;
     // Saiu como a pessoa pediu. Ela pode preferir não ver.
     bool fine = false;
+    // Outra resposta, à direita da primeira.
+    std::wstring other{};
+    Command second = Command::none;
     bool operator==(const Note&) const = default;
 };
 struct Consult {

@@ -38,6 +38,13 @@ struct Revision {
     bool operator==(const Revision&) const = default;
 };
 
+// Uma palavra da fala que a pessoa trocou por outra, letra por letra. range é onde a nova está no texto.
+struct Correction {
+    std::wstring said, fixed;
+    Range range;
+    bool operator==(const Correction&) const = default;
+};
+
 // O texto editável de um rascunho. Toda quebra de linha vira \n, que ocupa uma posição.
 // Operações com intervalo inválido, par substituto partido ou UTF-16 malformado não mudam nada.
 class Document {
@@ -85,6 +92,10 @@ public:
     // Trechos que vieram da fala, também depois de corrigidos. O que foi digitado ou colado fica de fora.
     std::vector<Range> spoken() const;
 
+    // As correções que continuam no texto. Só faz a conta quando alguém pergunta, a partir dos passos de desfazer.
+    // Palavra colada, ditada de novo ou escrita do zero não é correção, nem mais de uma palavra de uma vez.
+    std::vector<Correction> corrections() const;
+
     bool undo();
     bool redo();
 
@@ -104,15 +115,18 @@ private:
         std::vector<Slot> slots;
         Range selection;
     };
+    // De onde veio uma mudança. typed é tecla por tecla, e program, uma sugestão, um comando ou a volta a um original.
+    enum class Hand { typed, pasted, speech, program };
     struct Change {
         std::size_t begin = 0;
         Side before, after;
+        Hand hand = Hand::program;
     };
 
     bool valid(Range range) const;
     std::vector<Slot>::iterator find(std::uint64_t slot);
     bool voiced(Range range) const { return voice_.find('\1', range.begin) < range.end; }
-    void commit(Range range, std::wstring text, std::string voice, Range selection, std::vector<Slot> slots,
+    void commit(Hand hand, Range range, std::wstring text, std::string voice, Range selection, std::vector<Slot> slots,
                 std::vector<Highlight> added = {});
     // Junta o último passo ao anterior, se os dois forem a mesma sequência de teclas.
     void join();

@@ -49,13 +49,15 @@ enum class PanelAct : unsigned { none, direct, rules, model, startup, suspend, p
     // Histórico. A busca volta ao começo, e a lista mostra mais.
     history_on, see_privacy, clear_search, see_more,
     // Privacidade, na ordem de Keep. As chaves, a pasta, o pedido de apagar, que ainda pergunta, apagar de uma vez, e manter o que existe.
-    keep_history, keep_drafts, keep_recovery, folder_history, folder_drafts, folder_recovery, ask_history, ask_drafts, ask_recovery,
-    wipe_history, wipe_drafts, wipe_recovery, leave_history, leave_drafts, leave_recovery,
+    keep_history, keep_drafts, keep_recovery, keep_learning, folder_history, folder_drafts, folder_recovery, folder_learning, ask_history, ask_drafts, ask_recovery, ask_learning,
+    wipe_history, wipe_drafts, wipe_recovery, wipe_learning, leave_history, leave_drafts, leave_recovery, leave_learning,
     ask_all, wipe_all, wipe_again, keep_again,
     // Um prazo menor, que deixa ditados de fora.
     shorten,
     // Dicionário. Abre o termo novo, o põe na lista ou desiste dele, e age no termo aberto ou em todos.
     add_word, create_word, cancel_word, pause_word, remove_word, clear_words,
+    // Vai à chave do aprendizado, em Privacidade.
+    see_learning,
     // Os dois botões da pergunta aberta sobre a página.
     refuse, accept, count };
 
@@ -137,6 +139,9 @@ struct WordsFacts {
     std::shared_ptr<const Words> list{};
     // Onde um termo pode valer, além de todos.
     std::vector<std::wstring> programs{};
+    // As correções ensinam o dicionário.
+    bool learning = false;
+    int today = 0;
     bool operator==(const WordsFacts&) const = default;
 };
 struct HistoryFacts {

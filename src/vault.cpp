@@ -59,8 +59,10 @@ std::wstring named(int day) {
 }
 std::wstring beside(const std::wstring& name, int at) { return at < 2 ? name : name + L"-" + std::to_wstring(at); }
 bool temporary(std::wstring_view name) { return name.ends_with(L".tmp"); }
-const wchar_t* base(Keep kind) { return kind == Keep::drafts ? L"rascunhos" : L"recuperacao"; }
-char mark_of(Keep kind) { return kind == Keep::history ? 'H' : kind == Keep::drafts ? 'D' : 'R'; }
+const wchar_t* base(Keep kind) { return kind == Keep::drafts ? L"rascunhos" : kind == Keep::recovery ? L"recuperacao" : L"correcoes"; }
+char mark_of(Keep kind) { return kind == Keep::history ? 'H' : kind == Keep::drafts ? 'D' : kind == Keep::recovery ? 'R' : 'L'; }
+// Venceu, no fim da contagem de dias dada.
+bool lapsed(Keep kind, const Stowed& kept, Id count) { return kind == Keep::drafts ? count >= kept.count + draft_term : !kept.text.starts_with(L'x') && count >= kept.count + count_term; }
 bool there(const fs::path& path) { return GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES; }
 
 // Não existe mais ao sair daqui. Um antivírus pode segurar o arquivo por um instante.
@@ -115,6 +117,7 @@ void Vault::allow(const Settings& settings) {
     allowed_[0] = settings.history;
     allowed_[1] = settings.drafts;
     allowed_[2] = settings.recovery;
+    allowed_[3] = settings.learning;
     days_ = settings.history_days;
 }
 
@@ -262,7 +265,7 @@ Id Vault::today() {
             // Sem a contagem, ela recomeça pelo que há de mais novo.
             Terms made{1, now, 0};
             for (const auto& file : files(Store::history)) if (!temporary(file.name)) if (const auto p = page(file.name); p && !p->entries.empty() && p->birth >= made.count) made = {p->birth, p->entries.front().day, 0};
-            for (const auto kind : {Keep::drafts, Keep::recovery}) for (const auto& file : files(store_of(kind))) if (!temporary(file.name))
+            for (const auto kind : {Keep::drafts, Keep::recovery, Keep::learning}) for (const auto& file : files(store_of(kind))) if (!temporary(file.name))
                 if (const auto list = shelf(file.name, kind)) for (const auto& kept : *list) if (kept.count > made.count) made = {kept.count, now, 0};
             terms = made;
         }
@@ -282,7 +285,7 @@ Id Vault::today() {
 // A contagem só existe no disco se houver o que contar.
 void Vault::settle() {
     if (!terms_) return;
-    const bool wanted = std::ranges::any_of(allowed_, [](const auto& on) { return on.load(); }) || !files(Store::history).empty() || !files(Store::drafts).empty() || !files(Store::recovery).empty();
+    const bool wanted = std::ranges::any_of(allowed_, [](const auto& on) { return on.load(); }) || !files(Store::history).empty() || !files(Store::drafts).empty() || !files(Store::recovery).empty() || !files(Store::lessons).empty();
     const auto text = std::format("{{\"version\":1,\"count\":{},\"day\":{},\"doubt\":{}}}\n", terms_->count, terms_->day, terms_->doubt);
     for (int i = 1; i <= besides; ++i) {
         const auto name = beside(L"prazos", i);
@@ -304,13 +307,13 @@ Id Vault::sweep() {
         const auto page = this->page(file.name);
         if (page && count >= page->birth + days) remove(file.name);
     }
-    for (const auto& file : files(Store::drafts)) {
+    for (const auto kind : {Keep::drafts, Keep::learning}) for (const auto& file : files(store_of(kind))) {
         if (temporary(file.name)) continue;
         std::string sealed;
-        auto list = shelf(file.name, Keep::drafts, &sealed);
-        const auto old = [&](const Stowed& kept) { return count >= kept.count + draft_term; };
+        auto list = shelf(file.name, kind, &sealed);
+        const auto old = [&](const Stowed& kept) { return lapsed(kind, kept, count); };
         if (!list || std::ranges::none_of(*list, old)) continue;
-        auto& mine = mine_[0];
+        auto& mine = mine_[static_cast<std::size_t>(kind)];
         const auto known = mine.find(file.name);
         const bool ours = known != mine.end() && known->second == sealed;
         std::erase_if(*list, old);
@@ -318,7 +321,7 @@ Id Vault::sweep() {
         out.number(std::uint32_t{1});
         out.number(static_cast<std::uint32_t>(list->size()));
         for (const auto& kept : *list) { out.number(kept.id); out.number(kept.count); out.text(kept.text); }
-        const auto bytes = seal('D', std::move(out.out));
+        const auto bytes = seal(mark_of(kind), std::move(out.out));
         if (list->empty() ? remove(file.name) : !bytes.empty() && replace_file(at(file.name), bytes)) if (ours) { if (list->empty()) mine.erase(known); else known->second = bytes; }
     }
     settle();
@@ -426,7 +429,7 @@ Vault::Left Vault::drop_day(int day, const std::set<Id>* seen) {
 std::vector<Stowed> Vault::read(Keep kind) {
     const std::lock_guard guard(lock_);
     std::vector<Stowed> all;
-    auto& mine = mine_[kind == Keep::recovery];
+    auto& mine = mine_[static_cast<std::size_t>(kind)];
     for (const auto& file : files(store_of(kind))) {
         if (temporary(file.name)) continue;
         std::string sealed;
@@ -442,7 +445,7 @@ bool Vault::write(Keep kind, const std::vector<Stowed>& list) {
     const std::lock_guard guard(lock_);
     if (!allowed(kind) || directory_.empty()) return true;
     today();
-    auto& mine = mine_[kind == Keep::recovery];
+    auto& mine = mine_[static_cast<std::size_t>(kind)];
     // Presa por outro programa, a gravação espera. Mudar de nome deixaria duas versões do mesmo rascunho.
     enum class State { free, ours, foreign, held };
     const auto look = [&](const std::wstring& name) {

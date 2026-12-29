@@ -123,6 +123,8 @@ struct Draft {
     Id edits = 0;
     // Os da última fala que tinha algum.
     Echo echo;
+    // O que este ditado já ensinou. Reaberto e confirmado de novo, ele não conta duas vezes.
+    std::vector<std::wstring> taught;
 };
 
 struct SimulatedIntent {
@@ -136,6 +138,14 @@ struct Closed {
     bool confirmed = false;
     // Muda a cada encerramento, para um pedido atrasado não reabrir outro ditado.
     Id number = 0;
+};
+
+// O que a pessoa corrigiu em um ditado confirmado, no texto final.
+struct Lessons {
+    std::wstring text;
+    std::vector<Correction> corrections;
+    // Trocas do dicionário que ela desfez: o que voltou e a grafia que saiu.
+    std::vector<Correction> restored;
 };
 
 // O host serializa comandos e eventos. Destino zero indica perda de foco.
@@ -200,6 +210,8 @@ public:
     // Devolve o último encerrado como rascunho atual, com outro ID. Zero se não for possível.
     Id reopen();
     void forget_closed() { closed_.reset(); }
+    // As correções do último ditado encerrado que ainda não foram contadas. Vazio se ele foi cancelado.
+    Lessons lessons();
     // Falso para retorno repetido, cancelado, substituído ou de outra versão.
     bool expects(const Task& task) const;
     // Texto do último trecho do rascunho. Durante a revisão, como ele aparece na tela.
