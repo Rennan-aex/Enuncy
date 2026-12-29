@@ -49,6 +49,8 @@ POINTS = [
     ("SLOW_SWAP", 120, "src/settings.cpp", "    bool changed = false;\n    if (ok && next.startup",
      '    const auto held = std::getenv("SLOW_SWAP") ? CreateFileW(path.c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr) : INVALID_HANDLE_VALUE;\n'
      '    slow("SLOW_SWAP");\n    if (held != INVALID_HANDLE_VALUE) CloseHandle(held);\n    bool changed = false;\n    if (ok && next.startup'),
+    # O arquivo dos números chega ao disco antes de a página saber. O teste não pode clicar no que ainda não apareceu.
+    ("SLOW_FILED", 700, "src/keeper.cpp", "        done.numbers = vault_.numbers(&record);", '        done.numbers = vault_.numbers(&record); slow("SLOW_FILED");'),
 ]
 # Os que não abrem microfone falso, auxiliar nem janela do programa inteiro. Uma parada não muda nada neles.
 UNTOUCHED = "^(changes|document|delivery|insertion|targets|destination|shortcuts|settings|audio_converter|audio_queue|measure|setup|session|core|window)_|_parity$"

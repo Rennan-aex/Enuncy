@@ -337,6 +337,9 @@ bool secret() {
     return true;
 }
 
+// O arquivo chega ao disco antes de a página saber. Só depois disto os botões dela valem.
+bool told(std::uint64_t words) { return holds(words, words / said) && shown(L"Guardado: " + std::to_wstring(words) + L" palavras somadas"); }
+
 // Apagar leva o arquivo e as sobras, e nada o traz de volta. A chave continua ligada, e a conta recomeça no próximo ditado.
 bool erased() {
     CHECK(begin());
@@ -348,12 +351,12 @@ bool erased() {
     CHECK(flip(key_name) && shown(L"Desligado. O que já existe continua guardado: 11 palavras somadas, 1 KB.") && click(L"Manter guardado") && gone(L"Manter guardado") && holds(said, 1) && focused(key_name));
     CHECK(flip(key_name) && one() && holds(2 * said, 2) && flip(key_name) && until([] { return there(L"Apagar agora"); }) && click(L"Apagar agora") && until(nothing) && gone(L"Apagar agora") && still_nothing() && !on_disk().statistics);
     // Na linha, com a pergunta. Reabrir o que já tinha contado não conta outra vez.
-    CHECK(flip(key_name) && one() && holds(said, 1));
+    CHECK(flip(key_name) && one() && told(said));
     write_bytes(file(Store::statistics) += L".99999999.tmp", "metade");
     CHECK(click(erase_name) && focused(L"Cancelar") && there(L"Apagar as estatísticas?") && panes::says(L"Saem o total, os recordes, os marcos e o resultado do teste de digitação. A chave continua ligada, e a conta recomeça do zero no próximo ditado. Não há como desfazer."));
     CHECK(click(L"Apagar") && until([] { return !on_paper(Store::statistics); }) && focused(key_name) && on_disk().statistics && reopen() && confirmed() && still_nothing());
     // Uma gravação que já estava a caminho quando a pessoa mandou apagar.
-    CHECK(one() && holds(said, 1) && until([] { return there(erase_name); }));
+    CHECK(one() && told(said));
     static std::atomic<bool> writing;
     writing = false;
     passing = [](const char* step) { if (step == "written"sv && !writing.exchange(true)) Sleep(1500); };
@@ -361,7 +364,7 @@ bool erased() {
     passing = nullptr;
 
     // Preso por outro programa: é dito, e o que vier depois espera ele sair.
-    CHECK(one() && holds(said, 1));
+    CHECK(one() && told(said));
     const auto by = hold(file(Store::statistics));
     CHECK(click(L"Apagar tudo") && focused(L"Cancelar") && panes::says(L"as estatísticas, com 11 palavras somadas"));
     key(VK_TAB);
