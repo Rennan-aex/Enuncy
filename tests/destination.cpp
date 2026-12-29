@@ -19,7 +19,7 @@ constexpr int first = 101, second = 102, secret = 103, button = 104, fixed = 105
 // Partes de uma página do Firefox: o campo, a lista, uma sugestão dela, outro campo e a janela que ainda não sabe do cursor.
 constexpr int combo = 106, choices = 107, option = 108, combo2 = 109, blank = 110;
 // Pedidos do teste à janela: foco, trocar a aba, liberar a escrita e segurar a automação.
-constexpr UINT focus = WM_APP + 1, tab = WM_APP + 3, release = WM_APP + 4, hold = WM_APP + 5, popup = WM_APP + 6, tie = WM_APP + 7;
+constexpr UINT focus = WM_APP + 1, tab = WM_APP + 3, release = WM_APP + 4, hold = WM_APP + 5, popup = WM_APP + 6, tie = WM_APP + 7, deafen = WM_APP + 8;
 constexpr wchar_t title[] = L"Título particular";
 
 LRESULT CALLBACK slow(HWND window, UINT message, WPARAM w, LPARAM l) {
@@ -29,6 +29,8 @@ LRESULT CALLBACK slow(HWND window, UINT message, WPARAM w, LPARAM l) {
 }
 // Quantos campos dizem que controlam a lista.
 int ties = 0;
+// A consulta ao campo falha, como o Windows faz de vez em quando.
+bool deaf = false;
 struct Piece : Microsoft::WRL::RuntimeClass<Microsoft::WRL::RuntimeClassFlags<Microsoft::WRL::ClassicCom>, IRawElementProviderSimple, IValueProvider> {
     HWND window;
     int id;
@@ -42,6 +44,7 @@ struct Piece : Microsoft::WRL::RuntimeClass<Microsoft::WRL::RuntimeClassFlags<Mi
     }
     STDMETHODIMP GetPropertyValue(PROPERTYID property, VARIANT* out) override {
         out->vt = VT_EMPTY;
+        if (deaf && property == UIA_IsPasswordPropertyId) return UIA_E_ELEMENTNOTAVAILABLE;
         const auto text = [&](const wchar_t* words) { out->vt = VT_BSTR; out->bstrVal = SysAllocString(words); };
         if (property == UIA_FrameworkIdPropertyId) text(L"Gecko");
         else if (property == UIA_ControlTypePropertyId) {
@@ -76,6 +79,7 @@ LRESULT CALLBACK procedure(HWND window, UINT message, WPARAM w, LPARAM l) {
     const auto item = GetDlgItem(w == option ? GetDlgItem(window, choices) : window, static_cast<int>(w));
     switch (message) {
     case tie: ties = static_cast<int>(w); return 1;
+    case deafen: deaf = w != 0; return 1;
     case focus: SetFocus(item); return GetFocus() == item;
     case tab: DestroyWindow(item); SetFocus(field(window, L"EDIT", static_cast<int>(w), ES_AUTOHSCROLL, L"outra aba")); return 1;
     case release: SendMessageW(item, EM_SETREADONLY, FALSE, 0); return 1;
@@ -329,6 +333,22 @@ bool waking() {
     }
     return true;
 }
+// Uma consulta que falha logo no começo não deixa o ditado inteiro sem campo.
+bool missed() {
+    Child child;
+    CHECK(child.window && child.ask(focus, combo) && child.ask(deafen, 1));
+    facing = child.window;
+    Bench bench({2000, 5000, 20000, 0, 20}), usual;
+    bench.all.follow(1, child.window);
+    CHECK(bench.until([&] { return !bench.at().name.empty(); }));
+    for (int i = 0; i < 50; ++i) { bench.step(); Sleep(2); }
+    CHECK(!bench.at().checked && child.ask(deafen, 0) && bench.settles(Barrier::none) && !bench.at().field.empty());
+    // Se nunca responde, continua sem campo, e a pessoa copia.
+    CHECK(child.ask(deafen, 1));
+    usual.all.follow(1, child.window);
+    CHECK(usual.settles(Barrier::unsupported) && usual.at().field.empty());
+    return true;
+}
 // O navegador recém-ligado mostra o campo um pouco depois.
 bool late() {
     Child child;
@@ -339,7 +359,7 @@ bool late() {
     CHECK(bench.until([&] { return !bench.at().name.empty(); }));
     for (int i = 0; i < 50; ++i) { bench.step(); Sleep(2); }
     CHECK(!bench.at().checked && child.ask(release, fixed) && bench.settles(Barrier::none) && !bench.at().field.empty());
-    return true;
+    return missed();
 }
 bool closed() {
     Child child, other;
