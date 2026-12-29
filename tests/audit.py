@@ -478,14 +478,15 @@ def startup():
         return None
 
 
-def judge_end(part, folder, phrases, vigil):
+def judge_end(part, folder, phrases, vigil, rehearsed=False):
     """O que ficou em uma conta de teste depois da rodada."""
     # A sessão termina com tudo apagado. Os outros arquivos da conta só podem ser os que a pessoa mandou salvar.
     faults, sizes = judge_folder(folder, part != "ligado", phrases, TAUGHT if part == "sessao" else TERMS)
     if part == "sessao":
         # A contagem dos prazos não tem texto, e existe enquanto uma chave estiver ligada.
         faults = [fault for fault in faults if fault != "guarda conteúdo com tudo desligado: prazos"]
-        faults += [f"não apareceu em disco durante a sessão: {name}" for name in ("history", "lessons", "dictionary") if name not in vigil.seen]
+        # O ensaio pula os passos, e nada chega a ser guardado.
+        faults += [f"não apareceu em disco durante a sessão: {name}" for name in ("history", "lessons", "dictionary") if name not in vigil.seen and not rehearsed]
     if part == "ligado":
         faults += [f"não apareceu em disco com tudo ligado: {name}" for name in ("history", "drafts", "recovery", "dictionary") if name not in vigil.seen]
     if part == "antiga" and (folder / "profiles.json").read_bytes().find(b"notepad.exe") < 0:
@@ -621,7 +622,7 @@ def main():
         asked = not any(name == "enuncy_llama.exe" and "revisor" not in phase for phase, name in rows)
         print(f"revisor real fora das partes com revisor: {'zero' if asked else 'iniciado'}")
         ok &= asked and idle and bool(processes)
-        ok &= judge_end(part, folder, phrases, vigil)
+        ok &= judge_end(part, folder, phrases, vigil, rehearsed)
         # Um PID pode voltar em outra conta. Se um dos donos é do programa, ele responde pelo evento.
         for pid, owner in processes.items():
             if pid not in everyone or owner[1].startswith("enuncy"):

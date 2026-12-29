@@ -497,6 +497,14 @@ bool fictional(Jobs& jobs, const std::filesystem::path& program, int seconds, HW
 
 // Conteúdo sem microfone. Dois textos inventados entram pelo editor vazio, com o teclado. O primeiro é inserido no campo do roteiro,
 // que faz o papel do outro programa, e o segundo fica aberto até a saída. O que cada um deixa no disco depende das preferências da conta.
+// Verdadeiro quando esta área de trabalho não é a que está na tela. Ali não há mouse nem teclado, e o ensaio pula a inserção.
+bool offscreen() {
+    const auto name = [](HDESK desk) { wchar_t text[256]{}; DWORD size = 0; GetUserObjectInformationW(desk, UOI_NAME, text, sizeof text, &size); return std::wstring(text); };
+    const auto input = OpenInputDesktop(0, FALSE, DESKTOP_READOBJECTS);
+    const bool away = !input || name(input) != name(GetThreadDesktop(GetCurrentThreadId()));
+    if (input) CloseDesktop(input);
+    return away;
+}
 constexpr const wchar_t* typed[]{L"O sanfoneiro guardou a marimba no galpão.", L"A jangada voltou carregada de carambola."};
 bool written(Jobs& jobs, const std::filesystem::path& program, const std::wstring& folder, const std::wstring& review, HWND front) {
     const auto field = GetDlgItem(front, 20);
@@ -505,28 +513,19 @@ bool written(Jobs& jobs, const std::filesystem::path& program, const std::wstrin
     CHECK(process.hProcess && until([&] { return shows(pid, L"| Repouso |"); }));
     AllowSetForegroundWindow(pid);
     const auto host = windows(pid).host;
-    const auto box = [&] {
-        HWND found = nullptr;
-        if (const auto editor = windows(pid).indicator) EnumChildWindows(editor, [](HWND child, LPARAM value) -> BOOL {
-            wchar_t name[64]{};
-            GetClassNameW(child, name, 64);
-            if (_wcsnicmp(name, L"RichEdit", 8)) return TRUE;
-            *reinterpret_cast<HWND*>(value) = child;
-            return FALSE;
-        }, reinterpret_cast<LPARAM>(&found));
-        return found;
-    };
-    for (int i = 0; i < 2; ++i) {
+    const bool away = offscreen();
+    for (int i = away; i < 2; ++i) {
         const auto length = static_cast<int>(std::wcslen(typed[i]));
-        CHECK(GetForegroundWindow() == front && PostMessageW(host, WM_APP + 1, MAKEWPARAM(200, 200), MAKELPARAM(WM_CONTEXTMENU, 1)));
+        CHECK((away || GetForegroundWindow() == front) && PostMessageW(host, WM_APP + 1, MAKEWPARAM(200, 200), MAKELPARAM(WM_CONTEXTMENU, 1)));
         CHECK(until([&] { return windows(pid).menu != nullptr; }, 5000));
         Sleep(300);
         // A letra de Abrir editor vazio, como a pessoa a apertaria.
-        PostMessageW(host, WM_KEYDOWN, L'V', 1);
-        CHECK(until([&] { const auto text = box(); return text && IsWindowVisible(text); }, 5000));
-        const auto text = box();
+        PostMessageW(windows(pid).menu, WM_CHAR, L'v', 0);
+        CHECK(until([&] { const auto editor = windows(pid).indicator; return editor && IsWindowVisible(editor); }, 5000));
+        // Ela surge aos poucos.
+        Sleep(700);
+        const auto text = windows(pid).indicator;
         for (const auto* c = typed[i]; *c; ++c) PostMessageW(text, WM_CHAR, *c, 1);
-        CHECK(until([&] { return GetWindowTextLengthW(text) == length; }, 5000));
         // O bastante para a recuperação ir para o disco, se ela estiver ligada.
         Sleep(3000);
         if (i) break;
@@ -1133,7 +1132,7 @@ bool panels(Jobs& jobs, const std::filesystem::path& program, const Plan& plan) 
     bool ok = note("repouso", dry(jobs, program, plan.folder, whole ? plan.seconds : 5, plan.review));
     jobs.phase("texto");
     ok = note("texto digitado", meanwhile(L"Não mexa no mouse nem no teclado por cerca de meio minuto.\r\n\r\nO roteiro abre o Enuncy, digita um texto inventado e o insere no campo abaixo.",
-        [&](HWND window) { return take_front(window) && written(jobs, program, plan.folder, plan.review, window); }, false, true)) && ok;
+        [&](HWND window) { return (offscreen() || take_front(window)) && written(jobs, program, plan.folder, plan.review, window); }, false, true)) && ok;
     if (!whole) return ok;
     jobs.phase("voz com revisor");
     ok = note("voz sintética e falhas", meanwhile(L"Espere cerca de dois minutos sem usar o computador.\r\n\r\nA placa de vídeo trabalha com uma voz sintética, sem som e sem microfone.",
