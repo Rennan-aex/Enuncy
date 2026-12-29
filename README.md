@@ -614,7 +614,7 @@ O [visual do editor](docs/ux/README.md) já aparece no [modo local](#janela-do-e
 
 ## Personalização sem editar código
 
-Os painéis, o dicionário e o aprendizado têm [plano](docs/plans/f0.md) e [visual aprovado em protótipo](docs/ux/README.md#painéis-bandeja-e-aprendizado-f1). No programa, por enquanto, existem [dez páginas e o menu da bandeja](#painéis-e-bandeja-f4). A tabela abaixo descreve o produto completo. O plano diz o que entra primeiro e o que fica para depois.
+Os painéis, o dicionário e o aprendizado têm [plano](docs/plans/f0.md) e [visual aprovado em protótipo](docs/ux/README.md#painéis-bandeja-e-aprendizado-f1). No programa, por enquanto, existem [onze páginas e o menu da bandeja](#painéis-e-bandeja-f4). A tabela abaixo descreve o produto completo. O plano diz o que entra primeiro e o que fica para depois.
 
 | Painel | Controles previstos |
 | --- | --- |
