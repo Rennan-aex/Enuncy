@@ -40,6 +40,7 @@ jobs:
       - run: python -B docs/benchmarks/triagem/test_rodada3.py -v
       - run: python -B docs/benchmarks/triagem/casos_regras.py
       - run: python -B docs/benchmarks/triagem/casos_revisor.py
+      - run: python -B tests/test_audit.py -v
       - run: python -B docs/benchmarks/a6/test_descarga.py -v
       - run: python -B docs/benchmarks/a6/test_recarga.py -v
       - run: python -B docs/benchmarks/a6/test_prioridade.py -v
