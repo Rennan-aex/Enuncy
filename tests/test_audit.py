@@ -28,7 +28,7 @@ WORDS = {"version": 1, "terms": [{"term": "Kauê", "heard": ["Cauê"], "uses": 3
 TERMS = b'{"version":1,"count":3,"day":20815,"doubt":0}\n'
 DAY = {"words": 11, "dictations": 1, "speechMs": 9000, "effortMs": 15000, "count": 3}
 NUMBERS = {"version": 1, "since": "2026-12-28", "words": 1600, "dictations": 24, "speechMs": 640000, "effortMs": 990000, "activeDays": 2, "streak": {"days": 2, "day": "2026-12-29"},
-           "records": {"longest": {"value": 140, "day": "2026-12-28"}}, "firsts": {"first": "2026-12-28", "thousand": "2026-12-29"}, "marks": {"50": "2026-12-28", "1000": "2026-12-29"},
+           "records": {"longest": {"value": 140, "day": "2026-12-28"}}, "typing": {"speed": 44, "day": "2026-12-29"}, "firsts": {"first": "2026-12-28", "thousand": "2026-12-29"}, "marks": {"50": "2026-12-28", "1000": "2026-12-29"},
            "notices": {"day": "2026-12-29", "count": 3}, "today": {"day": "2026-12-29", "hours": [0] * 23 + [11]},
            "days": [{"day": "2026-12-29", **DAY}], "weeks": [{"day": "2026-12-27", **DAY}]}
 CHOICES = {"settings.json": SETTINGS, "editor.json": LOOK, "profiles.json": PLACES, "commands.json": PHRASES}
@@ -121,7 +121,7 @@ class Folder(unittest.TestCase):
         self.assertEqual(self.faults(False), [])
         day = NUMBERS["days"][0]
         for wrong in ({"since": SAID[0]}, {"since": "ontem"}, {"since": "2026-02-30"}, {"program": "Code"}, {"best": 3}, {"words": "11"}, {"words": -1}, {"words": 1.5}, {"words": True}, {"marks": {"60": "2026-12-28"}},
-                      {"days": [{**day, "text": "bancada"}]}, {"days": [{**day, "hour": 9}]}, {"days": [{**day, "day": "Kauê"}]}, {"weeks": ["bancada"]}, {"records": {"longest": {"value": 1, "day": "2026-12-28", "word": "a"}}},
+                      {"days": [{**day, "text": "bancada"}]}, {"days": [{**day, "hour": 9}]}, {"days": [{**day, "day": "Kauê"}]}, {"weeks": ["bancada"]}, {"records": {"longest": {"value": 1, "day": "2026-12-28", "word": "a"}}}, {"typing": {"speed": 44}}, {"typing": {"speed": "44", "day": "2026-12-28"}}, {"typing": {"speed": 44, "day": "2026-12-28", "text": "A feira"}},
                       {"today": {"day": "2026-12-29", "hours": ["nove"] * 24}}, {"today": {"day": "2026-12-29", "hours": [0] * 25}}):
             with self.subTest(wrong):
                 self.put("statistics.json", {**NUMBERS, **wrong})

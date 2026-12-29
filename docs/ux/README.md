@@ -196,7 +196,7 @@ Os quatro grupos da lista são Geral a Desempenho, Comandos de voz a Destinos, H
 | Dicionário | Busca, ordem, termos com variantes e uso, edição, regra por programa, pausa e **Limpar tudo** | Vazio: **Nenhum termo ainda**. Busca sem resultado. No limite: **5.000 de 5.000 termos**. Remover e limpar tudo valem com um clique e mostram **Desfazer** por 7 segundos. Pausado fica riscado. No programa desde [F9](../plans/f0.md#resultado-de-f9), com **Aprender com as correções** desde [F10](../plans/f0.md#resultado-de-f10) |
 | Destinos | Programas e sites, a ação de cada um e as teclas do envio | Vazio: **Tudo usa Inserir**. Quando o texto não pode ser conferido, o envio fica desligado e a linha diz por quê. No programa desde [F7](../plans/f0.md#resultado-de-f7) |
 | Histórico | Ditados por dia, busca, copiar, reabrir, apagar um ou o dia e **Salvar como texto** | Desligado, com **Ligar o histórico**. Ligado e vazio. Busca sem resultado. Apagar um ditado vale com um clique, e o aviso traz **Desfazer** por 7 segundos. **Apagar o dia** dá lugar a ✓ e ×, e também tem **Desfazer**. No programa desde [F8](../plans/f0.md#resultado-de-f8), com **Salvar como texto** desde [F12](../plans/f0.md#resultado-de-f12), que pergunta antes, porque o arquivo fica legível |
-| Estatísticas | Hoje, semana e total, tempo, velocidade, tempo poupado, recordes e marcos | **No programa** desde [G4](../plans/g0.md#resultado-de-g4), com o [visual de G1](#estatísticas-e-conquistas-g1). O tempo poupado entra em [G5](../plans/g0.md#g5--teste-de-digitação-e-tempo-poupado). Comparações aparecem como aproximadas. Vazio: **Ainda sem números** |
+| Estatísticas | Hoje, semana e total, tempo, velocidade, tempo poupado, recordes e marcos | **No programa** desde [G4](../plans/g0.md#resultado-de-g4), com o [visual de G1](#estatísticas-e-conquistas-g1). O teste de digitação e o tempo poupado vieram em [G5](../plans/g0.md#resultado-de-g5). Comparações aparecem como aproximadas. Vazio: **Ainda sem números** |
 | Privacidade | Histórico, rascunhos, recuperação e aprendizado, cada um com chave, espaço, pasta e apagar. **Apagar tudo**, no alto desde [F13](../plans/f0.md#resultado-de-f13), o que nunca é gravado e a lista de arquivos | Tudo começa desligado. Desligar com dados pergunta entre **Apagar agora** e **Manter guardado**. Apagar tudo pede confirmação. Arquivo em uso: **Um arquivo não foi apagado**. No programa desde [F8](../plans/f0.md#resultado-de-f8), com a linha do aprendizado desde [F10](../plans/f0.md#resultado-de-f10) |
 | Importar e exportar | O que levar, **Salvar arquivo**, prévia do que muda, **Juntar** ou **Substituir** | Avisa que o arquivo **não é cifrado**. **Arquivo recusado**, sem mudar nada. **Importado** lembra o que ficou desligado. No programa desde [F12](../plans/f0.md#resultado-de-f12), que cita também os **rascunhos** entre o que um arquivo nunca liga e tem o botão **Ver Histórico** |
 
@@ -263,7 +263,7 @@ Todos têm o mesmo volume para o ouvido, que ouve menos os graves e os muito cur
 
 ## Estatísticas e conquistas (G1)
 
-**Aprovado por Rennan em 29/12/2026**, na segunda rodada. O [complemento](estatisticas.html) mostra só o que faltava: a página **Estatísticas** em todos os estados, o teste de digitação, a linha em **Privacidade**, a conquista em **Aparência e sons**, os avisos na janela e as comparações. Vale a mesma regra de mudança. Abre com dois cliques e sem internet, com números inventados. **No programa já existem** a linha em **Privacidade** e os textos de **Importar e exportar**, desde [G3](../plans/g0.md#resultado-de-g3), e a página, desde [G4](../plans/g0.md#resultado-de-g4). O teste e o tempo poupado entram em [G5](../plans/g0.md#g5--teste-de-digitação-e-tempo-poupado), e os avisos em [G6](../plans/g0.md#g6--avisos-e-som-de-conquista). Até lá, a página não mostra a linha, o convite nem a chave deles.
+**Aprovado por Rennan em 29/12/2026**, na segunda rodada. O [complemento](estatisticas.html) mostra só o que faltava: a página **Estatísticas** em todos os estados, o teste de digitação, a linha em **Privacidade**, a conquista em **Aparência e sons**, os avisos na janela e as comparações. Vale a mesma regra de mudança. Abre com dois cliques e sem internet, com números inventados. **No programa já existem** a linha em **Privacidade** e os textos de **Importar e exportar**, desde [G3](../plans/g0.md#resultado-de-g3), e a página, desde [G4](../plans/g0.md#resultado-de-g4). O teste e o tempo poupado vieram em [G5](../plans/g0.md#resultado-de-g5). Os avisos entram em [G6](../plans/g0.md#g6--avisos-e-som-de-conquista), e até lá a página não mostra a chave deles.
 
 Onde este arquivo e [paineis.html](paineis.html) divergirem sobre estatísticas, vale este. Não há cor nova.
 
@@ -302,12 +302,12 @@ Uma linha embaixo diz o que cada barra soma. Barras de até 8 de largura, com 10
 | --- | --- |
 | Um ano em detalhe | Com semanas de mais de um ano, uma fileira entre o número e o desenho: **Todos os anos** e cada ano. O escolhido fica com fundo e um traço azul embaixo. O nome do ano sob o desenho faz o mesmo. O ano aberto vai de janeiro a dezembro, uma barra por semana |
 | Marcos na página | Duas fichas lado a lado, ou uma sobre a outra na janela estreita. A do último marco tem selo cheio e data. A do próximo tem selo tracejado, quanto falta e o progresso |
-| **Ver conquistas, 14 de 17** | Abre a tela **Conquistas**, com **Voltar**. A página marcada na lista continua sendo **Estatísticas** |
+| **Ver conquistas, 15 de 18** | Abre a tela **Conquistas**, com **Voltar**. A página marcada na lista continua sendo **Estatísticas** |
 | Conquista alcançada | Ficha com fundo, selo cheio, o que ela é e a data |
 | A próxima | Só contorno, com o progresso em vermelho em volta do selo e quanto falta |
 | As outras | Só contorno, selo tracejado e **Ainda não**, ou a conta, como **16 de 100** |
 
-São 13 marcos de palavras, com o desenho da comparação de cada um, e quatro **primeiras vezes**: ditado, mil palavras em um dia, sete dias seguidos e cem termos aprendidos. A primeira hora poupada entra em G5.
+São 13 marcos de palavras, com o desenho da comparação de cada um, e cinco **primeiras vezes**: ditado, mil palavras em um dia, sete dias seguidos, primeira hora poupada e cem termos aprendidos. A da hora tem um relógio, aprovado por Rennan em 29/12/2026, em [G5](../plans/g0.md#resultado-de-g5). Com data, diz **Em estimativa**. Sem o teste, **Precisa do teste de digitação**.
 
 ### Teste de digitação
 
@@ -320,10 +320,12 @@ São 13 marcos de palavras, com o desenho da comparação de cada um, e quatro *
 | Cancelado | **Teste cancelado. Nada foi guardado**, ou **Um ditado começou, e o teste foi cancelado** |
 
 - São três textos inventados: a feira, o trem e a oficina. Refazer troca o texto.
-- Acento conta. Maiúscula e pontuação não. Uma palavra pulada ou repetida não estraga as seguintes.
+- Acento conta, e ponto e vírgula também, desde o pedido de Rennan ao [usar o teste](../plans/g0.md#resultado-de-g5). Maiúscula não. Uma palavra pulada ou repetida não estraga as seguintes.
 - Colar ou arrastar não vale, e a página diz por quê. Esc cancela.
 - Quem termina o texto antes do minuto é medido pelo tempo que usou.
 - Texto de 18, entrelinha de 1,7. Campo de três linhas, com 106 de altura.
+
+**No programa, em [G5](../plans/g0.md#resultado-de-g5).** As cenas do teste e do tempo poupado são comparadas com o protótipo em 960 de largura, e as principais também em 560, nos dois temas. No protótipo mudou só o ícone de **Ainda sem tempo poupado**, que encolhia na janela estreita.
 
 ### Privacidade, sons e importação
 
