@@ -81,6 +81,7 @@ bool Keeper::poll() {
         }
         if (one.failed) shelf_.failed = *one.failed;
         if (one.numbers && one.epoch == edition_) take(*one.numbers, one.step);
+        if (one.numbers && !one.step && std::exchange(asked_, false)) read_ = !halted_;
         if (one.freed) shelf_.busy.clear();
         if (one.count) {
             count_ = *one.count;

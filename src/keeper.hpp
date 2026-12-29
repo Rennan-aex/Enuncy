@@ -75,6 +75,9 @@ public:
     void watch(bool open);
     // Algum arquivo mudou fora daqui, como settings.json.
     void look() { read_numbers(); push([](Done&) {}, true); }
+    // O mesmo, a pedido da pessoa. A resposta diz, uma vez, se os números das estatísticas foram entendidos.
+    void reread() { asked_ = true; look(); }
+    std::optional<bool> take_read() { return std::exchange(read_, std::nullopt); }
     // Recolhe o que a outra thread terminou. Falso se nada mudou.
     bool poll();
     const Shelf& shelf() const { return shelf_; }
@@ -171,7 +174,8 @@ private:
     std::map<Id, Pace> paces_;
     Id pacing_ = 0;
     Shelf shelf_;
-    std::optional<bool> erased_;
+    std::optional<bool> erased_, read_;
+    bool asked_ = false;
 
     // Da outra thread.
     struct Job { std::function<void(Done&)> run; bool history; };

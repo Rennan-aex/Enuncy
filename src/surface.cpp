@@ -48,6 +48,22 @@ constexpr const char* paths[]{
     "M4 7h9M19 7h1M4 17h1M11 17h9M13.5 7A2.5 2.5 0 0 1 18.5 7A2.5 2.5 0 0 1 13.5 7zM5.5 17A2.5 2.5 0 0 1 10.5 17A2.5 2.5 0 0 1 5.5 17z",
     "M12 4v8M7.5 6.8a7.5 7.5 0 1 0 9 0",
     "M19.5 .5c.4 2.7 1.5 3.8 4 4.2c-2.5 .4 -3.6 1.5 -4 4.2c-.4 -2.7 -1.5 -3.8 -4 -4.2c2.5 -.4 3.6 -1.5 4 -4.2z",
+    "M5 5h14v10l-4 4H5zM15 19v-4h4M8.5 9.5h7M8.5 13h4",
+    "M4 6h16v12H4zM4.5 7l7.5 6 7.5-6",
+    "M7 4h10v16H7zM10 8.5h4M10 12h4M10 15.5h2",
+    "M9 4h10v13H9zM5 8v12h10M12 8.5h4M12 12h4",
+    "M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2h-1M7 8.5h7M7 12h3M7 15h3M12.5 12H14v3h-1.5z",
+    "M12 7c-2-1.5-5-2-8-1.5V18c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V5.5C17 5 14 5.5 12 7zM12 7v12.5",
+    "M12 7c-2-1.5-5-2-8-1.5V18c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V5.5C17 5 14 5.5 12 7zM12 7v12.5M7 10c1 0 2 .2 2.5.5M7 13.5c1 0 2 .2 2.5.5M17 10c-1 0-2 .2-2.5.5M17 13.5c-1 0-2 .2-2.5.5",
+    "M20 4C12 4 7 9 6 18M6 18l-1.5 2.5M8 14h5c3-1.5 6-5 7-10M10 10.5h6",
+    "M6 4h12v16H6zM9 4v16M12 8h3",
+    "M6 5.5A1.5 1.5 0 0 1 7.5 4H18v13H7.5A1.5 1.5 0 0 0 6 18.5 1.5 1.5 0 0 0 7.5 20H18v-3",
+    "M6 5.5A1.5 1.5 0 0 1 7.5 4H18v13H7.5A1.5 1.5 0 0 0 6 18.5 1.5 1.5 0 0 0 7.5 20H18v-3M14.5 4v7l-2-1.5-2 1.5V4",
+    "M4 15.5h15V20H4zM6 11h15v4.5H6zM4 6.5h14V11H4zM8 6.5V11M10 11v4.5M8 15.5V20",
+    "M4 4v16h16V4M4 12h16M7 6v6M10 5v7M13 6v6M15.5 6.5 17.5 12M7 14v6M10 14.5V20M13 14v6M16.5 14v6",
+    "M12 4a2.5 2.5 0 0 1 2.5 2.5v5a2.5 2.5 0 0 1-5 0v-5A2.5 2.5 0 0 1 12 4zM6.5 11.5a5.5 5.5 0 0 0 11 0M12 17v3",
+    "M8.5 12A3.5 3.5 0 0 1 15.5 12A3.5 3.5 0 0 1 8.5 12zM12 4v2M12 18v2M4 12h2M18 12h2M6.3 6.3l1.4 1.4M16.3 16.3l1.4 1.4M17.7 6.3l-1.4 1.4M7.7 16.3l-1.4 1.4",
+    "M3.5 17L7.5 7l4 10M5 13.5h5M20 11v6M20 14a2.8 3 0 1 1-5.6 0 2.8 3 0 0 1 5.6 0z",
 };
 static_assert(std::size(paths) == static_cast<std::size_t>(Glyph::count));
 
@@ -78,6 +94,8 @@ void trace(const char* at, ID2D1GeometrySink* sink, bool full) {
             p.y = from.y + number();
             sink->BeginFigure(first = p, full ? D2D1_FIGURE_BEGIN_FILLED : D2D1_FIGURE_BEGIN_HOLLOW);
             open = true;
+            // Outro par de números depois do primeiro ponto é uma reta.
+            command = relative ? 'l' : 'L';
             break;
         case 'L': p.x = from.x + number(); p.y = from.y + number(); sink->AddLine(p); break;
         case 'H': p.x = from.x + number(); sink->AddLine(p); break;

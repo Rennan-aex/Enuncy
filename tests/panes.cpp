@@ -31,6 +31,7 @@ std::wstring widen(const std::string& bytes) {
 
 using Stand = FolderFacts::Stand;
 // As mesmas cenas do protótipo, com os mesmos nomes.
+void add_figures(PanelFacts& facts, const std::string& scene);
 PanelFacts facts_of(const std::string& scene) {
     PanelFacts facts;
     facts.engine = {Stand::ready, L"C:\\Enuncy\\motor", 0, L"hoje às 14:20"};
@@ -146,10 +147,66 @@ PanelFacts facts_of(const std::string& scene) {
         if (has("-ruim")) all.stage = Stage::refused, all.title = L"Arquivo recusado", all.told = L"Ele foi feito por uma versão mais nova do Enuncy. Nada mudou aqui.";
         if (has("-fim")) all.stage = Stage::done, all.title = L"Importado", all.told = L"12 termos entraram e 3 frases mudaram. Comandos de voz e envio automático continuam desligados até você ligar.";
     }
+    if (scene.starts_with("stat")) add_figures(facts, scene);
     power.loaded = !has("-frio"), power.loadable = true;
     const auto gigabytes = [](double n) { return static_cast<Id>(std::lround(n * 1024)); };
     power.memory = {Burden::Part{gigabytes(16), gigabytes(power.loaded ? 8.7 : 7.8), gigabytes(power.loaded ? 1.1 : .2)}, Burden::Part{gigabytes(8), gigabytes(power.loaded ? 3.2 : 1.3), gigabytes(power.loaded ? 1.9 : 0)}};
     return facts;
+}
+// Os números inventados do protótipo, até sábado, 26 de dezembro de 2026.
+void add_figures(PanelFacts& facts, const std::string& scene) {
+    constexpr int day = 20813;
+    const auto has = [&](const char* part) { return scene.find(part) != scene.npos; };
+    auto& shown = facts.figures;
+    shown.today = day;
+    shown.known = true;
+    shown.stored = has("-mant") || has("-lock") || has("-zera");
+    shown.on = !has("-off") && !has("-mant");
+    shown.unsaved = has("-fail");
+    facts.locked = facts.failed = false;
+    // Quase um milhão, em quase três anos.
+    const bool most = has("-mil") || has("-ano") || has("-conqm");
+    const auto on = [](int year, unsigned month, unsigned at) { return static_cast<int>(std::chrono::sys_days(std::chrono::year(year) / static_cast<int>(month) / static_cast<int>(at)).time_since_epoch().count()); };
+    std::vector<Term> terms;
+    for (int i = 0; i < (most ? 120 : 16); ++i) terms.push_back({.spelling = L"termo" + std::to_wstring(i), .learned = i < 2 ? day : i < 6 ? day - 3 : !most ? day - 40 : i < 27 ? on(2026, 5, 6) : i < 79 ? on(2025, 6, 2) : on(2024, 6, 2)});
+    facts.words.list = std::make_shared<const Words>(*Words::of(std::move(terms)));
+    if (!shown.on || has("-lock") || has("-zera")) return;
+    Figures f;
+    if (!has("-zero")) {
+        const bool begun = has("-tini"), long_ago = has("-tano");
+        std::vector<std::uint64_t> weeks{640, 2310, 3180, 3620, 4100, 4780, 3260, 3950, 5120, 5640, 1480, 4890, 5730, 6240, 7380, 6020, 5460, 6190, 2800, 4870};
+        if (long_ago) {
+            weeks.clear();
+            for (int i = 0; i < 70; ++i) weeks.push_back(i == 69 ? 4870 : static_cast<std::uint64_t>(std::lround((2600 + i * 38 + 1500 * std::sin(i * 1.7) + 900 * std::sin(i * .6)) / 10) * 10));
+        }
+        if (most) {
+            weeks.clear();
+            for (int i = 0; i < 148; ++i) weeks.push_back(i == 147 ? 4870 : static_cast<std::uint64_t>(std::lround((4300 + i * 26 + 2100 * std::sin(i * 1.7) + 1500 * std::sin(i * .31) + 700 * std::sin(i * 4.1)) / 10) * 10));
+        }
+        std::vector<std::uint64_t> days{640, 820, 310, 1240, 1110, 0, 750};
+        if (begun) days = {60, 120, 240, 180, 0, 90, 210, 160, 120, 80, 640, 820, 310, 1240, 1110, 0, 750};
+        for (std::size_t i = 0; i < days.size(); ++i) if (days[i]) f.days[day - static_cast<int>(days.size() - 1 - i)] = {days[i], 9, days[i] * 480, 0};
+        f.days[day] = {750, 11, 351'500, 0};
+        if (begun) for (const auto& [at, sum] : f.days) f.weeks[week_of(at)].words += sum.words;
+        else for (std::size_t i = 0; i < weeks.size(); ++i) f.weeks[week_of(day) - 7 * static_cast<int>(weeks.size() - 1 - i)].words = weeks[i];
+        auto& now = f.weeks[week_of(day)];
+        now.dictations = 63, now.speech_ms = 2'337'000;
+        if (most) for (auto& [at, sum] : f.weeks) sum.dictations = static_cast<std::uint64_t>(std::lround(static_cast<double>(sum.words) / 118)), sum.speech_ms = sum.words * 60'000 / 126;
+        for (const auto& [at, sum] : f.weeks) f.total.words += sum.words, f.total.dictations += sum.dictations, f.total.speech_ms += sum.speech_ms;
+        if (!most) f.total.dictations = begun || long_ago ? 84 : 1143;
+        if (!most) f.total.speech_ms = begun || long_ago ? f.total.words * 60'000 / 125 : 42'480'000;
+        f.since = begun ? day - 16 : long_ago ? 20325 : most ? on(2024, 3, 2) : day - 134;
+        f.hours_day = day;
+        for (const auto& [hour, words] : {std::pair{9, 96}, {10, 38}, {11, 142}, {14, 64}, {15, 185}, {16, 120}, {18, 71}, {19, 34}}) f.hours[hour] = words;
+        f.longest = {612, day - 47}, f.fastest = {171, day - 24}, f.busiest = {1940, day - 38}, f.steady = {9, day - 3};
+        f.reached = {{{Mark::first, 1}, day - 134}, {{Mark::thousand, 1000}, day - 115}, {{Mark::streak, 7}, day - 96}};
+        const std::vector<int> usual{on(2026, 8, 14), on(2026, 8, 14), on(2026, 8, 15), on(2026, 8, 16), on(2026, 8, 17), on(2026, 8, 18), on(2026, 8, 24), on(2026, 9, 1), on(2026, 9, 10), on(2026, 10, 2), on(2026, 11, 8), on(2026, 3, 8)},
+            older{on(2024, 3, 2), on(2024, 3, 2), on(2024, 3, 3), on(2024, 3, 3), on(2024, 3, 4), on(2024, 3, 4), on(2024, 3, 7), on(2024, 3, 11), on(2024, 3, 20), on(2024, 4, 14), on(2024, 6, 2), on(2024, 8, 8)};
+        const auto goals = total_marks();
+        for (std::size_t i = 0; i < goals.size() && goals[i] <= f.total.words; ++i) f.reached[{Mark::total, goals[i]}] = begun ? day - 2 : (most ? older : usual)[i];
+        if (most) f.reached[{Mark::first, 1}] = older[0], f.reached[{Mark::thousand, 1000}] = on(2024, 3, 8), f.reached[{Mark::streak, 7}] = on(2024, 3, 19), f.reached[{Mark::terms, 100}] = on(2026, 5, 6);
+    }
+    shown.numbers = std::make_shared<const Figures>(std::move(f));
 }
 // O que está escrito no campo da frase nova.
 void write_draft(PanelWindow& panel, const std::string& scene) {
@@ -163,9 +220,18 @@ void write_draft(PanelWindow& panel, const std::string& scene) {
         SendMessageW(panel.window(), WM_APP + 2, n.id, 0);
         break;
     }
+    if (scene.starts_with("stat-semana")) SendMessageW(panel.window(), WM_APP + 2, static_cast<WPARAM>(PanelAct::period_week), 0);
+    if (scene.starts_with("stat-total") || scene.starts_with("stat-tini") || scene.starts_with("stat-tano") || scene.starts_with("stat-mil") || scene.starts_with("stat-ano") || scene.starts_with("stat-conq")) SendMessageW(panel.window(), WM_APP + 2, static_cast<WPARAM>(PanelAct::period_total), 0);
+    if (scene.starts_with("stat-ano")) {
+        int year = 0;
+        for (const auto& n : panel.nodes()) if (n.name == L"2025") year = n.id;
+        SendMessageW(panel.window(), WM_APP + 2, static_cast<WPARAM>(year), 0);
+    }
+    if (scene.starts_with("stat-conq")) SendMessageW(panel.window(), WM_APP + 2, static_cast<WPARAM>(PanelAct::see_prizes), 0);
+    if (scene.starts_with("stat-zera")) SendMessageW(panel.window(), WM_APP + 2, static_cast<WPARAM>(PanelAct::ask_restart), 0);
     if (scene.starts_with("priv-tudo")) panel.confirm(wipe_question(PanelAct::ask_all, facts_of(scene).privacy));
 }
-PanelPage page_of(const std::string& scene) { return scene.starts_with("geral") ? PanelPage::general : scene.starts_with("audio") ? PanelPage::audio : scene.starts_with("visual") ? PanelPage::look : scene.starts_with("power") ? PanelPage::power : scene.starts_with("voz") ? PanelPage::voice : scene.starts_with("dic") ? PanelPage::words : scene.starts_with("dest") ? PanelPage::places : scene.starts_with("levar") ? PanelPage::transfer : scene.starts_with("hist") ? PanelPage::history : scene.starts_with("priv") ? PanelPage::privacy : PanelPage::review; }
+PanelPage page_of(const std::string& scene) { return scene.starts_with("stat") ? PanelPage::figures : scene.starts_with("geral") ? PanelPage::general : scene.starts_with("audio") ? PanelPage::audio : scene.starts_with("visual") ? PanelPage::look : scene.starts_with("power") ? PanelPage::power : scene.starts_with("voz") ? PanelPage::voice : scene.starts_with("dic") ? PanelPage::words : scene.starts_with("dest") ? PanelPage::places : scene.starts_with("levar") ? PanelPage::transfer : scene.starts_with("hist") ? PanelPage::history : scene.starts_with("priv") ? PanelPage::privacy : PanelPage::review; }
 struct Measure { char kind; float x, y, w, h; std::wstring text; };
 std::map<std::string, std::vector<Measure>> prototype(const wchar_t* path) {
     std::map<std::string, std::vector<Measure>> scenes;
@@ -200,7 +266,7 @@ bool pages(const wchar_t* path) {
     Kit kit;
     CHECK(kit.create());
     const auto scenes = prototype(path);
-    CHECK(scenes.size() == 112);
+    CHECK(scenes.size() == 133);
     // Sem a fonte do protótipo, como em um Windows Server, os textos têm outra largura. As frases e a ordem continuam conferidas.
     const bool same_font = has_font(L"Segoe UI Variable Text");
     {
@@ -245,10 +311,10 @@ bool pages(const wchar_t* path) {
             said.erase(found);
         }
         // Nada a mais, fora do título da janela e dos nomes das páginas.
-        for (const auto& s : said) if (s.text != L"Enuncy" && s.text != general && s.text != speaking && s.text != sounds && s.text != visuals && s.text != powers && s.text != voicing && s.text != destinies && s.text != lexicon && s.text != past && s.text != privately && s.text != carrying) { wrong({'T', 0, 0, 0, 0, s.text}, L"frase a mais", s.box); same = false; }
+        for (const auto& s : said) if (s.text != L"Enuncy" && s.text != general && s.text != speaking && s.text != sounds && s.text != visuals && s.text != powers && s.text != voicing && s.text != destinies && s.text != lexicon && s.text != past && s.text != counted && s.text != privately && s.text != carrying) { wrong({'T', 0, 0, 0, 0, s.text}, L"frase a mais", s.box); same = false; }
         std::vector<Box> made;
         for (const auto& n : panel.nodes()) {
-            if (n.kind == PanelWindow::Kind::radio || n.kind == PanelWindow::Kind::toggle || n.kind == PanelWindow::Kind::button || n.kind == PanelWindow::Kind::progress || n.kind == PanelWindow::Kind::image || n.kind == PanelWindow::Kind::slider || n.kind == PanelWindow::Kind::press || n.kind == PanelWindow::Kind::field || n.kind == PanelWindow::Kind::drawer || (n.kind == PanelWindow::Kind::pages && n.flow)) made.push_back(panel.view(n.id));
+            if (n.kind == PanelWindow::Kind::radio || n.kind == PanelWindow::Kind::toggle || n.kind == PanelWindow::Kind::button || n.kind == PanelWindow::Kind::progress || n.kind == PanelWindow::Kind::image || n.kind == PanelWindow::Kind::slider || n.kind == PanelWindow::Kind::press || n.kind == PanelWindow::Kind::field || n.kind == PanelWindow::Kind::drawer || n.kind == PanelWindow::Kind::bar || (n.kind == PanelWindow::Kind::pages && n.flow)) made.push_back(panel.view(n.id));
         }
         CHECK(made.size() == controls.size());
         const auto order = [](const auto& a, const auto& b) { return std::abs(a.y - b.y) > 4 ? a.y < b.y : a.x < b.x; };
@@ -291,12 +357,57 @@ bool pages(const wchar_t* path) {
         }
         for (const auto& n : panel.nodes()) for (const auto& m : panel.nodes()) {
             using K = PanelWindow::Kind;
-            const auto act = [](K k) { return k == K::button || k == K::toggle || k == K::radio || k == K::pages || k == K::slider || k == K::press || k == K::field || k == K::drawer; };
+            const auto act = [](K k) { return k == K::button || k == K::toggle || k == K::radio || k == K::pages || k == K::slider || k == K::press || k == K::field || k == K::drawer || k == K::bar; };
             if (&n == &m || !act(n.kind) || !act(m.kind)) continue;
             const auto a = panel.view(n.id), b = panel.view(m.id);
             CHECK(a.x + a.w <= b.x + .5f || b.x + b.w <= a.x + .5f || a.y + a.h <= b.y + .5f || b.y + b.h <= a.y + .5f);
         }
     }
+    return true;
+}
+// Estatísticas, com os números e as datas mais largos que cabem na página, nos três períodos. Também as notas das barras.
+bool figures() {
+    Kit kit;
+    CHECK(kit.create());
+    auto facts = facts_of("stat-mil");
+    Figures big = *facts.figures.numbers;
+    const int day = facts.figures.today;
+    big.total = {987'654'321, 1'234'567, 3'600'000ull * 98'765 + 47 * 60'000, 0};
+    big.days[day] = big.weeks[week_of(day)] = {2'345'678, 1'234, 3'600'000ull * 23 + 59 * 60'000, 0};
+    big.hours[0] = 1'234'567, big.hours[23] = 345'678;
+    for (auto* best : {&big.longest, &big.fastest, &big.busiest, &big.steady}) *best = {1'234'567, day - 455};
+    for (const auto mark : {Mark::first, Mark::thousand, Mark::streak, Mark::terms, Mark::million}) std::erase_if(big.reached, [&](const auto& one) { return one.first.first == mark; }), big.reached[{mark, 1}] = day - 455;
+    facts.figures.numbers = std::make_shared<const Figures>(std::move(big));
+    facts.figures.unsaved = true;
+    int seen_bars = 0;
+    for (const auto* which : {"stat-dia", "stat-semana", "stat-total", "stat-ano", "stat-conq", "stat-tini", "stat-off", "stat-lock", "stat-zera"}) for (const UINT dpi : {96u, 144u, 192u}) for (const LONG wide : {960L, 720L, 480L}) for (const auto& [theme, palette] : {std::pair{Theme::light, light_palette()}, {Theme::dark, dark_palette()}, {Theme::light, contrast_palette()}}) {
+        const std::string scene = which;
+        PanelWindow panel(kit);
+        const auto shown = scene == "stat-dia" || scene == "stat-semana" || scene == "stat-total" || scene == "stat-ano" || scene == "stat-conq" ? facts : facts_of(scene);
+        CHECK(panel.open(PanelPage::figures, shown, theme, {false, dpi, still_motion, SetForegroundWindow, palette, {wide, 1900}}));
+        write_draft(panel, scene);
+        Image image;
+        std::vector<PanelWindow::Said> said;
+        CHECK(panel.still(image, &said));
+        for (const auto& s : said) {
+            const bool fits = (s.wrapped ? s.height <= s.box.h + .6f : s.width <= s.box.w + 1.1f) && s.box.x >= 0 && s.box.x + (std::min)(s.width, s.box.w) <= wide + 1.f;
+            if (!fits) std::printf("%s, %u, %ld: cortado: %s (%.1f de %.1f)\n", which, dpi, wide, narrow(s.text).c_str(), s.width, s.box.w);
+            CHECK(fits);
+        }
+        // Dois textos da página nunca ficam um sobre o outro. A pergunta cobre a página de propósito.
+        if (scene != "stat-zera") for (std::size_t i = 0; i < said.size(); ++i) for (std::size_t j = i + 1; j < said.size(); ++j) {
+            const auto &a = said[i], &b = said[j];
+            if (!a.flow || !b.flow) continue;
+            const float across = (std::min)(a.box.x + (std::min)(a.width, a.box.w), b.box.x + (std::min)(b.width, b.box.w)) - (std::max)(a.box.x, b.box.x), down = (std::min)(a.box.y + a.height, b.box.y + b.height) - (std::max)(a.box.y, b.box.y);
+            if (across > 1.5f && down > 2) std::printf("%s, %u, %ld: um sobre o outro: %s e %s\n", which, dpi, wide, narrow(a.text).c_str(), narrow(b.text).c_str());
+            CHECK(across <= 1.5f || down <= 2);
+        }
+        for (const auto& n : panel.nodes()) if (n.kind == PanelWindow::Kind::bar) {
+            ++seen_bars;
+            CHECK(n.box.w > 3 && n.tip.x >= 0 && n.tip.x + n.tip.w <= wide && n.tip.y >= 0);
+        }
+    }
+    CHECK(seen_bars > 1000);
     return true;
 }
 // As mesmas cenas em arquivos, para olhar lado a lado.
@@ -315,6 +426,14 @@ bool stills(const wchar_t* directory, const wchar_t* path) {
         if (page_of(scene) >= PanelPage::history || page_of(scene) == PanelPage::words) write_draft(panel, scene);
         CHECK(panel.still(image));
         save(image, scene + (theme == Theme::dark ? "-e" : ""));
+        // A nota de uma barra, com o mouse em cima.
+        std::vector<int> bars;
+        for (const auto& n : panel.nodes()) if (n.kind == PanelWindow::Kind::bar) bars.push_back(n.id);
+        if (bars.empty()) continue;
+        const auto over = panel.view(bars[bars.size() * 2 / 3]);
+        SendMessageW(panel.window(), WM_MOUSEMOVE, 0, MAKELPARAM(static_cast<int>(over.x + over.w / 2), static_cast<int>(over.y + 20)));
+        CHECK(panel.still(image));
+        save(image, scene + "-nota" + (theme == Theme::dark ? "-e" : ""));
     }
     std::vector<std::pair<std::string, TrayFacts>> menus;
     TrayFacts idle;
@@ -953,7 +1072,7 @@ int wmain(int argc, wchar_t** argv) {
     if (which == L"pages" && argc == 4) return pages(argv[3]) ? 0 : 1;
     if (which == L"stills" && argc == 5) return stills(argv[3], argv[4]) ? 0 : 1;
     const std::pair<std::wstring_view, bool (*)()> scenarios[] = {{L"quiet", quiet}, {L"apply", applied}, {L"review", reviewed}, {L"star", star},
-        {L"menu", items}, {L"models", models}, {L"icon", icons}, {L"access", access}};
+        {L"menu", items}, {L"models", models}, {L"icon", icons}, {L"access", access}, {L"figures", figures}};
     for (const auto& [key, scenario] : scenarios) if (key == which) {
         Folder mine;
         folder = &mine;
