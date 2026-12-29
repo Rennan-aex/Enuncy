@@ -641,7 +641,7 @@ Aprendizado externo opcional, limitado ao trecho recém-inserido, por tempo curt
 
 ### Estatísticas e conquistas
 
-**Ainda não existe.** É o próximo bloco, com o [plano](docs/plans/g0.md) à espera de aprovação. O visual da página e o som de conquista já foram aprovados. O plano diz [o que conta](docs/plans/g0.md#o-que-conta), [o que fica no disco](docs/plans/g0.md#o-que-fica-no-disco) e [quando um aviso aparece](docs/plans/g0.md#marcos-recordes-e-avisos).
+**Ainda não existe.** É o próximo bloco, com o [plano](docs/plans/g0.md) aprovado e nada programado. O visual da página e o som de conquista já foram aprovados. O plano diz [o que conta](docs/plans/g0.md#o-que-conta), [o que fica no disco](docs/plans/g0.md#o-que-fica-no-disco) e [quando um aviso aparece](docs/plans/g0.md#marcos-recordes-e-avisos).
 
 Contar palavras confirmadas uma vez, sem contar prévias nem reenvios. Mostrar dia, semana, total, atividade, tempo falando, palavras por minuto, ditados, termos aprendidos e recordes. Manter agregados mesmo com o histórico textual desligado, se autorizado.
 
