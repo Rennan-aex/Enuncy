@@ -44,6 +44,8 @@ DRIVER = re.compile(r"\\NVIDIA Corporation\\(ShadowPlay\\CaptureCore\.log|Drs\\n
 # O cache de sombreadores, que o driver e o Windows gravam por conta própria.
 # Em uma conta nova, o driver da NVIDIA cria a pasta do cache e um arquivo de sondagem, que ele apaga sem escrever nada.
 PROBE = re.compile(r"\\(locallow|locallow\\NVIDIA|Local\\NVIDIA|Local\\[0-9a-f]{16}\.nvph)", re.IGNORECASE)
+# A janela de salvar é do Windows, e em uma conta nova ela monta o cache de ícones. O conteúdo é procurado nele em judge_end.
+ICONS = re.compile(r"\\Local\\Microsoft(\\Windows(\\Caches|\\Explorer(\\iconcache_\w+\.db)?)?)?", re.IGNORECASE)
 CACHE = r"\\(NVIDIA[^\\]*\\.*cache|D3DSCache\\)"
 PAGE = 4096
 # Os arquivos que o programa pode gravar saem de local_files(), a mesma lista da página Privacidade.
@@ -319,7 +321,7 @@ def judge_files(path, processes, lives, needed, home, off=True, wanted=(), savin
     saving aceita também o que a pessoa mandou salvar em Documentos.
     """
     names, written, changed = {}, collections.defaultdict(list), collections.Counter()
-    total = reused = 0
+    total = reused = icons = 0
     for number, pid, data, when in events(path):
         if pid not in processes:
             continue
@@ -341,6 +343,11 @@ def judge_files(path, processes, lives, needed, home, off=True, wanted=(), savin
                 if name == "audit_tests.exe" and re.search(r"\\controle-(antes|depois)\.bin$", target)]
     cache, other, own, system, logs = collections.Counter(), [], collections.Counter(), collections.Counter(), collections.Counter()
     base = (str(home / "AppData/Local/Enuncy")[2:]).lower()
+
+    def shell(name, target):
+        """Verdadeiro para o cache de ícones da conta da rodada, na parte em que a pessoa usa a janela de salvar."""
+        at = target.lower().find(str(home / "AppData")[2:].lower())
+        return saving and name == "enuncy.exe" and at >= 0 and ICONS.fullmatch(target[at + len(str(home / "AppData")[2:]):]) is not None
 
     def listed(name, target):
         """O tipo do arquivo, se este programa pode gravá-lo neste estado."""
@@ -365,12 +372,15 @@ def judge_files(path, processes, lives, needed, home, off=True, wanted=(), savin
                 own[kind] += 1
             elif DRIVER.search(target):
                 logs[target] += size
-            elif target == "desconhecido" and all(part and part % PAGE == 0 for part, _ in parts):
+            elif shell(name, target):
+                icons += size
+            # Uma pasta não recebe páginas. O número dela foi reaproveitado por um arquivo cuja abertura não foi vista.
+            elif (target == "desconhecido" or os.path.isdir(os.environ.get("SYSTEMDRIVE", "C:") + "\\" + target.split("\\", 3)[-1])) and all(part and part % PAGE == 0 for part, _ in parts):
                 system[name] += size
             else:
                 other.append((name, target, size))
     for (name, target, number), times in changed.items():
-        if listed(name, target):
+        if listed(name, target) or shell(name, target):
             continue
         # Só criar e apagar, e só na conta da rodada. Uma escrita já entrou em outras, acima.
         at = target.lower().find(str(home / "AppData")[2:].lower())
@@ -384,6 +394,8 @@ def judge_files(path, processes, lives, needed, home, off=True, wanted=(), savin
     print(f"arquivos do programa gravados, por tipo: {dict(own) or 'nenhum'}")
     if system:
         print(f"páginas gravadas pelo Windows em arquivos que o programa não abriu: {dict(system)} bytes")
+    if icons:
+        print(f"cache de ícones da janela de salvar: {icons} bytes")
     for target, size in logs.items():
         # \\Device\\HarddiskVolumeN\\... no volume do sistema.
         found = contains(Path(os.environ["SYSTEMDRIVE"] + "\\" + target.split("\\", 3)[-1]), wanted) if wanted else None
@@ -508,10 +520,10 @@ def judge_end(part, folder, phrases, vigil, rehearsed=False):
             saved += 1
             if contains(path, encoded([*phrases, *TAUGHT])) is not False:
                 faults.append(f"conteúdo apagado no arquivo salvo pela pessoa: {place}")
-        elif not re.search(CACHE, "\\" + place, re.IGNORECASE):
+        elif not re.search(CACHE, "\\" + place, re.IGNORECASE) and not (part == "sessao" and ICONS.fullmatch(place.removeprefix("AppData"))):
             faults.append(f"arquivo fora da pasta do programa: {place}")
         elif contains(path, encoded(phrases)) is not False:
-            faults.append(f"conteúdo no cache do driver: {place}")
+            faults.append(f"conteúdo no cache: {place}")
     print(f"conta {part}: arquivos no fim {dict(sizes) or 'nenhum'}, vistos durante a rodada {sorted(vigil.seen) or 'nenhum'} em {vigil.looks} olhadas, "
           f"salvos pela pessoa {saved}, falhas {len(faults)}")
     for fault in faults:

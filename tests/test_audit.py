@@ -213,6 +213,21 @@ class Traces(unittest.TestCase):
         self.assertFalse(self.files(False, *self.written(self.OWN + r"\editor.json", 13)))
         self.assertFalse(self.files(False, event(26, 10, FileObject="0x5", FileName=r"\Device\HarddiskVolume3\outra\coisa.txt")))
 
+    def test_save_window(self):
+        base = self.OWN.rsplit("\\", 1)[0] + r"\Microsoft"
+        made = [event(30, 10, FileObject=hex(90 + at), FileName=base + name) for at, name in enumerate(("", r"\Windows", r"\Windows\Caches", r"\Windows\Explorer"))]
+        made += self.written(base + r"\Windows\Explorer\iconcache_16.db")
+        self.assertTrue(self.files(False, *made, saving=True))
+        # Só na parte em que a janela de salvar é usada, só o cache de ícones e só na conta da rodada.
+        self.assertFalse(self.files(False, *made))
+        for target in (base + r"\Windows\Explorer\ditado.db", base + r"\Windows\Recent\nota.lnk", r"\Device\HarddiskVolume3\Users\pessoa\AppData\Local\Microsoft\Windows\Explorer\iconcache_16.db"):
+            with self.subTest(target):
+                self.assertFalse(self.files(False, *made, *self.written(target), saving=True))
+        # Uma pasta que existe não recebe páginas, mas um tamanho qualquer reprova.
+        folder = "\\Device\\HarddiskVolume3" + str(Path(audit.__file__).parent)[2:]
+        self.assertTrue(self.files(True, *self.written(folder, size=audit.PAGE)))
+        self.assertFalse(self.files(True, *self.written(folder, size=300)))
+
     def test_driver_folders(self):
         base = self.OWN.rsplit("\\", 2)[0]
         probe = base + r"\Local\0000000000006370.nvph"
