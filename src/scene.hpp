@@ -13,7 +13,9 @@ namespace enuncy {
 enum class Mood { idle, opening, recording, transcribing, reviewing, paused, error, done, delivering };
 enum class Glyph { none, mic, pause, check, cross, copy, undo, redo, plus, layers, mini, spark, warn, down, flag, star, book, calendar, voice, eye, plane,
     // Só na bandeja e nos painéis. gleam é a segunda estrela, cheia, de quando o modelo também revisa.
-    folder, info, lock, play, chip, trash, sliders, power, gleam, count };
+    folder, info, lock, play, chip, trash, sliders, power, gleam,
+    // As conquistas: uma para cada marco de palavras, na ordem deles, e as primeiras vezes.
+    note, mail, sheet, sheets, newspaper, open_book, read_book, quill, notebook, thin_book, novel, pile, shelf, speech, sun, letters, count };
 // O que a pessoa pede pelos botões que já funcionam. O host decide se vale.
 enum class Command : unsigned { none, main, confirm, retry, recover, undo, redo, rules, voice,
     // Copia o texto e tira o aviso da recusa. A janela copia antes de pedir.

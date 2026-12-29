@@ -54,6 +54,8 @@ constexpr UINT_PTR level_timer = 4, list_timer = 5;
 constexpr UINT_PTR burden_timer = 6;
 // O prazo do que está guardado, para quem deixa o programa aberto por dias.
 constexpr UINT_PTR day_timer = 7;
+// A meia-noite, só com Estatísticas à vista.
+constexpr UINT_PTR midnight_timer = 8;
 // Só para perguntar ao Windows se outro programa já usa uma combinação.
 constexpr int probe_id = 9;
 // Tempo para a pessoa ver que vai enviar antes de a confirmação valer como envio.
@@ -910,7 +912,8 @@ struct Host {
         facts.privacy.days = facts.history.days = kept.history_days;
         facts.privacy.weeks = kept.statistics_days;
         facts.history.on = kept.history;
-        facts.history.today = today();
+        facts.history.today = facts.figures.today = today();
+        facts.figures.on = kept.statistics;
         if (keeper) {
             const auto& shelf = keeper->shelf();
             facts.history.list = seen_history(shelf.history);
@@ -922,11 +925,25 @@ struct Host {
             facts.privacy.sizes = shelf.sizes;
             facts.privacy.busy = shelf.busy;
             facts.privacy.failed = shelf.failed;
-            facts.privacy.unsaved = shelf.unsaved;
+            facts.privacy.unsaved = facts.figures.unsaved = shelf.unsaved;
+            facts.figures.numbers = seen_figures();
+            const auto& stock = shelf.stock[static_cast<std::size_t>(Keep::statistics)];
+            // A lista do histórico só existe depois de o disco responder.
+            facts.figures.known = shelf.history != nullptr;
+            facts.figures.stored = stock.bytes > 0;
+            facts.figures.shut = stock.shut > 0;
         }
         facts.transfer = transfer_facts();
         if (profiles.readable()) for (const auto& one : profiles.places()) facts.places.list.push_back({one.name, one.site, one.wish, unsendable_there(one.name, one.site)});
         return facts;
+    }
+    // Os números que a página mostra, copiados só quando mudam.
+    std::shared_ptr<const Figures> shown_figures;
+    std::shared_ptr<const Figures> seen_figures() {
+        const auto* now = keeper->figures();
+        if (!now) shown_figures.reset();
+        else if (!shown_figures || *shown_figures != *now) shown_figures = std::make_shared<const Figures>(*now);
+        return shown_figures;
     }
     // Onde um termo pode valer: os programas dos destinos, os dos outros termos e os que já receberam um ditado.
     std::vector<std::wstring> known_programs() const {
@@ -955,7 +972,8 @@ struct Host {
         if (seen == grids.end()) grids.push_back({at.program, at.terminal});
         else seen->second = at.terminal;
     }
-    int today() const { return (shell.vault.clock ? shell.vault.clock() : local_moment()).day; }
+    Moment moment() const { return shell.vault.clock ? shell.vault.clock() : local_moment(); }
+    int today() const { return moment().day; }
     // Uma chave do que fica no disco. Desligar com algo guardado pergunta o que fazer com ele.
     void switch_keep(Keep kind) {
         constexpr bool Settings::* fields[]{&Settings::history, &Settings::drafts, &Settings::recovery, &Settings::learning, &Settings::statistics};
@@ -1002,6 +1020,7 @@ struct Host {
             return i >= 0 && i < static_cast<int>(keep_count) ? std::optional(static_cast<Keep>(i)) : std::nullopt;
         };
         if (act == PanelAct::history_on) { if (!settings.history) switch_keep(Keep::history); }
+        else if (act == PanelAct::figures_on) { if (!settings.statistics) switch_keep(Keep::statistics); }
         else if (const auto kind = which(PanelAct::keep_history)) switch_keep(*kind);
         else if (which(PanelAct::folder_history)) respond(PanelAct::open_folder);
         else if (const auto wiped = which(PanelAct::wipe_history)) {
@@ -1513,8 +1532,16 @@ struct Host {
             weigh();
             SetTimer(icon.hWnd, burden_timer, 2000, nullptr);
         } else if (!heavy && std::exchange(weighted, heavy)) KillTimer(icon.hWnd, burden_timer);
+        const bool figures = open && panel->window() && panel->page() == PanelPage::figures;
+        // O dia vira na hora, e não na próxima volta de day_timer.
+        if (figures) SetTimer(icon.hWnd, midnight_timer, static_cast<UINT>(24 * 60 - moment().minute) * 60'000, nullptr);
+        else KillTimer(icon.hWnd, midnight_timer);
         if (keeper) {
-            keeper->watch(panel && panel->window() && (panel->page() == PanelPage::history || panel->page() == PanelPage::privacy));
+            keeper->watch(figures || (panel && panel->window() && (panel->page() == PanelPage::history || panel->page() == PanelPage::privacy)));
+            if (const auto read = keeper->take_read(); read && panel && panel->window()) {
+                if (*read) panel->saved(L"Arquivo lido");
+                else panel->tell(L"O arquivo ainda não foi entendido");
+            }
             if (const auto gone = keeper->take_erased(); gone && panel && panel->window()) {
                 // O que não saiu volta para a lista.
                 if (!*gone) leaving.clear();
@@ -1573,6 +1600,8 @@ struct Host {
                 forget_transfer();
                 if (keeper) keeper->watch(false);
                 whole_list = shown_list = {};
+                shown_figures.reset();
+                KillTimer(icon.hWnd, midnight_timer);
                 back = {};
                 trouble = CaptureError::none;
                 looked = false;
@@ -1928,6 +1957,7 @@ struct Host {
         case PanelAct::keep_history: case PanelAct::history_on: return settings.history;
         case PanelAct::keep_drafts: return settings.drafts;
         case PanelAct::keep_recovery: return settings.recovery;
+        case PanelAct::figures_on: return settings.statistics;
         case PanelAct::pack_preferences: case PanelAct::pack_commands: case PanelAct::pack_places: case PanelAct::pack_dictionary:
             return packing[static_cast<int>(act) - static_cast<int>(PanelAct::pack_preferences)];
         case PanelAct::notes: return now.notes;
@@ -1991,6 +2021,10 @@ struct Host {
         if (act == PanelAct::read_again) switch (panel->page()) {
         case PanelPage::look: return read_look();
         case PanelPage::voice: case PanelPage::words: case PanelPage::places: return read_lists();
+        // Com settings.json também sem se entender, ele vem primeiro.
+        case PanelPage::figures:
+            if (!unread && keeper) return keeper->reread();
+            return read_again();
         default: return read_again();
         }
         if (act == PanelAct::open_folder) {
@@ -2422,7 +2456,7 @@ LRESULT CALLBACK dispatch(HWND window, UINT message, WPARAM w, LPARAM l) {
             host->update_worker();
             return 0;
         }
-        if (message == WM_TIMECHANGE || (message == WM_TIMER && w == day_timer)) {
+        if (message == WM_TIMECHANGE || (message == WM_TIMER && (w == day_timer || w == midnight_timer))) {
             if (host->keeper) host->keeper->daily();
             host->update_worker();
             return 0;

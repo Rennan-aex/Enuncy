@@ -31,7 +31,7 @@ constexpr std::array<int, 3> widths{380, 660, 900};
 constexpr Type past_type{Face::text, 15, 22.5f}, question_type{Face::strong, 19, 28.5f};
 constexpr std::array<int, 6> idles{0, 60, 300, 900, 3600, -1};
 // Cada grupo de páginas começa um pouco abaixo do anterior.
-constexpr float tab_top(int index) { return bar + 8 + 38.f * index + (index > 4 ? 12.f : 0.f) + (index > 7 ? 12.f : 0.f) + (index > 8 ? 12.f : 0.f); }
+constexpr float tab_top(int index) { return bar + 8 + 38.f * index + (index > 4 ? 12.f : 0.f) + (index > 7 ? 12.f : 0.f) + (index > 9 ? 12.f : 0.f); }
 
 double curve(double x) {
     // A mola do protótipo, cubic-bezier(.2, 1, .3, 1), por bisseção.
@@ -708,6 +708,311 @@ void privacy(std::vector<Block>& page, const PanelFacts& all) {
     limits.after = true;
     page.push_back(std::move(limits));
 }
+
+// ---------- estatísticas ----------
+
+// "1º de setembro", como se diz.
+std::wstring spoken_day(const Date& date) { return date.day == 1 ? L"1º" + month_day(date).substr(1) : month_day(date); }
+std::wstring dated(int day, int today) {
+    const auto date = date_of(day);
+    return spoken_day(date) + (date.year == date_of(today).year ? L"" : L" de " + std::to_wstring(date.year));
+}
+std::wstring mark_name(std::uint64_t n) { return n == 1'000'000 ? L"1 milhão" : thousands(n); }
+std::wstring word_count(std::uint64_t n) { return many(n, L" palavra", L" palavras"); }
+// O tempo de fala, no minuto mais próximo.
+std::wstring span_name(Id ms) {
+    if (ms < 60'000) return std::to_wstring(ms / 1000) + L" s";
+    const auto minutes = (ms + 30'000) / 60'000, hours = minutes / 60, rest = minutes % 60;
+    if (!hours) return std::to_wstring(minutes) + L" min";
+    return thousands(hours) + L" h" + (rest ? (rest < 10 ? L" 0" : L" ") + std::to_wstring(rest) + L" min" : L"");
+}
+// A lista de tamanhos aprovada em G1. O último só vale como conquista.
+constexpr std::pair<int, const wchar_t*> likenesses[]{{50, L"um bilhete"}, {100, L"um e-mail curto"}, {250, L"uma página de livro"}, {500, L"duas páginas de livro"}, {750, L"um artigo de jornal"}, {1000, L"quatro páginas de livro"},
+    {2500, L"dez páginas de livro"}, {5000, L"um conto curto"}, {10000, L"quarenta páginas de livro"}, {25000, L"um livro fino"}, {50000, L"um romance curto"}, {100000, L"um romance"}, {1'000'000, L"dez romances"}};
+// O que tem um tamanho parecido. Perto de um item da lista aprovada em G1, vale ele. Longe, páginas de livro, de 250 palavras. Vazio para números pequenos.
+std::wstring alike(std::uint64_t n) {
+    const auto known = std::span(likenesses).first(std::size(likenesses) - 1);
+    if (n < 40) return {};
+    const auto words = static_cast<double>(n);
+    const auto off = [&](const auto& one) { return std::abs(words / one.first - 1); };
+    const auto& near_one = *std::ranges::min_element(known, {}, off);
+    if (off(near_one) <= .2) return std::wstring(L"Cerca de ") + near_one.second;
+    if (n < 200) return {};
+    if (const auto novels = std::round(words / 100'000); novels > 1 && std::abs(words / novels / 100'000 - 1) <= .2) return L"Cerca de " + (novels == 10 ? std::wstring(L"dez") : thousands(static_cast<std::size_t>(novels))) + L" romances";
+    const double pages = words / 250;
+    if (pages < 1.75) return pages < 1.25 ? L"Cerca de uma página de livro" : L"Cerca de uma página e meia de livro";
+    return L"Cerca de " + thousands(static_cast<std::size_t>(pages < 20 ? std::round(pages) : std::round(pages / 10) * 10)) + L" páginas de livro";
+}
+
+constexpr int days_shown = 56, bars_shown = 53;
+Block hours_chart(const Figures& figures, int today) {
+    Block chart{.kind = Block::Kind::chart, .title = L"Palavras por hora"};
+    const auto hours = figures.hours_of(today);
+    // O dia comum. Um ditado de madrugada ou tarde da noite alarga o desenho.
+    int first = 7, last = 20;
+    for (int i = 0; i < 24; ++i) if (hours[i]) first = std::min(first, i), last = std::max(last, i);
+    for (int i = first; i <= last; ++i) {
+        const auto name = std::to_wstring(i) + L"h";
+        chart.bars.push_back({name, L"h" + std::to_wstring(i), hours[i]});
+        chart.ticks.emplace_back(i - first, (i - first) % 2 ? L"" : name);
+    }
+    return chart;
+}
+Block week_chart(const Figures& figures, int today) {
+    Block chart{.kind = Block::Kind::chart, .title = L"Palavras por dia"};
+    constexpr const wchar_t* names[]{L"Domingo", L"Segunda", L"Terça", L"Quarta", L"Quinta", L"Sexta", L"Sábado"};
+    for (int i = 0; i < 7; ++i) {
+        const int day = week_of(today) + i;
+        chart.bars.push_back({names[i] + std::wstring(day == today ? L", hoje" : L""), L"d" + std::to_wstring(day), figures.day(day).words});
+        chart.ticks.emplace_back(i, std::wstring(names[i], 3));
+    }
+    return chart;
+}
+std::wstring short_month(const Date& date) { const auto name = month_day(date); return name.substr(name.find(L"de ") + 3, 3); }
+std::wstring month_name(const Date& date) {
+    auto name = short_month(date);
+    name[0] = static_cast<wchar_t>(towupper(name[0]));
+    return name;
+}
+// "De 27 de dezembro a 2 de janeiro".
+std::wstring between(const Date& a, const Date& z) {
+    const auto spoken = [](const Date& date, bool month) { const auto name = month_day(date); return (date.day == 1 ? L"1º" : std::to_wstring(date.day)) + (month ? name.substr(name.find(L' ')) : L""); };
+    return L"De " + spoken(a, a.month != z.month || a.year != z.year) + L" a " + spoken(z, true);
+}
+// Uma semana é do mês e do ano do sábado dela. A de agora, dos de hoje, para o ano que vem não aparecer antes da hora.
+Date home_of(int week, int today) { return date_of(week == week_of(today) ? today : week + 6); }
+int year_of(int week, int today) { return home_of(week, today).year; }
+// Os anos com palavras, só depois de o Total passar a somar semanas, e quando há mais de um.
+std::vector<int> years_in(const Figures& figures, int today) {
+    std::vector<int> years;
+    for (const auto& [week, sum] : figures.weeks) if (sum.words && (years.empty() || years.back() != year_of(week, today))) years.push_back(year_of(week, today));
+    if (years.size() < 2 || today - figures.weeks.begin()->first < days_shown) years.clear();
+    return years;
+}
+// Um ano inteiro, de janeiro a dezembro, uma barra por semana. O que ainda não chegou fica vazio.
+Block year_chart(const Figures& figures, int today, int year) {
+    Block chart{.kind = Block::Kind::chart, .title = L"Palavras por semana em " + std::to_wstring(year), .detail = L"Cada barra soma uma semana, de domingo a sábado.", .spans = true};
+    int week = week_of(figures.weeks.begin()->first);
+    while (year_of(week, today) >= year) week -= 7;
+    while (year_of(week, today) < year) week += 7;
+    const int last = std::max(week_of(today), figures.weeks.rbegin()->first);
+    unsigned month = 0;
+    for (; year_of(week, today) == year; week += 7, ++chart.places) {
+        const auto home = home_of(week, today);
+        if (std::exchange(month, home.month) != home.month) chart.ticks.emplace_back(chart.places, month_name(home));
+        if (week <= last) chart.bars.push_back({between(date_of(week), date_of(week + 6)), L"s1." + std::to_wstring(week), figures.week(week).words});
+    }
+    return chart;
+}
+// Uma barra por dia até oito semanas, uma por semana até 53, e depois grupos iguais de semanas, sempre com até 53 barras.
+Block total_chart(const Figures& figures, int today) {
+    Block chart{.kind = Block::Kind::chart, .spans = true};
+    // O relógio pode ter voltado. As semanas que saíram pelo prazo não deixam espaço vazio no começo.
+    const int last = std::max(today, figures.days.empty() ? today : figures.days.rbegin()->first);
+    const int week = std::min(week_of(last), figures.weeks.empty() ? week_of(last) : figures.weeks.begin()->first);
+    const int since = figures.since && week_of(figures.since) == week ? figures.since : week;
+    if (last - since < days_shown) {
+        chart.title = L"Palavras por dia";
+        chart.detail = L"Cada barra é um dia. Depois de oito semanas, cada barra passa a somar uma semana.";
+        const auto mark = [&](int day) { const auto date = date_of(day); chart.ticks.emplace_back(day - since, std::to_wstring(date.day) + L" " + short_month(date)); };
+        for (int day = since; day <= last; ++day) {
+            const auto date = date_of(day);
+            if (!date.weekday) mark(day);
+            chart.bars.push_back({spoken_day(date), L"d" + std::to_wstring(day), figures.day(day).words});
+        }
+        // Nos primeiros dias pode não haver domingo.
+        if (chart.ticks.empty()) mark(since);
+        chart.places = std::max(14, static_cast<int>(chart.bars.size()));
+        return chart;
+    }
+    const int weeks = (week_of(last) - week) / 7 + 1, group = (weeks + bars_shown - 1) / bars_shown;
+    const auto many_weeks = std::to_wstring(group) + L" semanas";
+    chart.title = group > 1 ? L"Palavras a cada " + many_weeks : L"Palavras por semana";
+    chart.detail = L"Cada barra soma " + (group > 1 ? many_weeks : std::wstring(L"uma semana")) + L", de domingo a sábado.";
+    // Os anos em que cada barra termina, para quando os meses não cabem mais.
+    std::vector<std::pair<int, std::wstring>> years;
+    int year = 0;
+    for (int at = 0; at < weeks; at += group) {
+        const int from = week + at * 7, to = week + std::min(at + group, weeks) * 7 - 1, index = static_cast<int>(chart.bars.size());
+        const auto a = date_of(from), z = date_of(to);
+        std::uint64_t words = 0;
+        for (auto it = figures.weeks.lower_bound(from); it != figures.weeks.end() && it->first <= to; ++it) words += it->second.words;
+        chart.bars.push_back({between(a, z) + (group > 1 ? L" de " + std::to_wstring(z.year) : L""), L"s" + std::to_wstring(group) + L"." + std::to_wstring(from), words});
+        const auto home = home_of(week_of(to), last);
+        if (!index || a.day == 1 || a.month != home.month) chart.ticks.emplace_back(index, home.month == 1 ? std::to_wstring(home.year) : month_name(home));
+        if (std::exchange(year, home.year) != home.year) years.emplace_back(index, std::to_wstring(home.year));
+    }
+    chart.places = std::max(9, static_cast<int>(chart.bars.size()));
+    auto& ticks = chart.ticks;
+    if (ticks.size() > 24) ticks = std::move(years);
+    // Colado no segundo, o primeiro nome sai.
+    if (ticks.size() > 1 && static_cast<float>(ticks[1].first) / chart.places < .07f) ticks.erase(ticks.begin());
+    if (ticks.size() > 12) {
+        // Um nome sim e outro não, sem perder o de janeiro.
+        const auto january = std::ranges::find_if(ticks, [](const auto& one) { return iswdigit(one.second[0]) != 0; }) - ticks.begin();
+        for (std::size_t i = 0; i < ticks.size(); ++i) if ((i + january) % 2) ticks[i].second.clear();
+    }
+    return chart;
+}
+
+void what_is_kept(std::vector<Block>& page) {
+    auto title = heading(L"O que fica guardado");
+    Block table{.kind = Block::Kind::table, .pairs = {{L"Só números e datas", L"Por quanto tempo"}, {L"Palavras em cada hora de hoje", L"Até o dia virar"}, {L"Um resumo por dia", L"8 semanas"},
+        {L"Um resumo por semana", L"Até você apagar, ou 12 meses"}, {L"Total, recordes, marcos e dias seguidos", L"Até você apagar"}}, .share = 62};
+    auto text = paragraph(L"Nenhuma palavra, nome de programa ou site. Tudo fica neste computador, em statistics.json, um arquivo que você pode ler. Ele não é cifrado: quem usa a sua conta do Windows consegue ver quanto e em que horas você ditou.");
+    text.after = true;
+    for (auto* one : {&title, &table, &text}) { one->slim = true; page.push_back(std::move(*one)); }
+}
+void how_it_counts(std::vector<Block>& page) {
+    page.push_back(heading(L"Como a conta é feita"));
+    page.push_back(paragraph(L"Só conta o que veio da sua fala e ficou no texto, mesmo corrigido. O que você digita não entra. Por isso o número pode ser menor que o do aviso depois de inserir. Desfazer a inserção tira as palavras da conta."));
+    page.push_back({.kind = Block::Kind::actions, .buttons = {{PanelAct::see_keeping, L"Guardar e apagar, em Privacidade", Button::Look::link}}});
+}
+
+using Prizes = std::vector<PanelPrize>;
+std::wstring left_name(std::uint64_t left) { return (left == 1 ? L"Falta " : L"Faltam ") + thousands(left); }
+// Um para cada marco de palavras. A data pode faltar em um arquivo mudado à mão.
+Prizes word_prizes(const Figures& figures, int today) {
+    using State = PanelPrize::State;
+    static_assert(static_cast<int>(Glyph::shelf) - static_cast<int>(Glyph::note) + 1 == static_cast<int>(std::size(likenesses)));
+    Prizes list;
+    const auto words = figures.total.words;
+    for (const auto& [at, name] : likenesses) {
+        const auto goal = static_cast<std::uint64_t>(at);
+        PanelPrize one{.glyph = static_cast<Glyph>(static_cast<int>(Glyph::note) + static_cast<int>(list.size())), .title = mark_name(goal), .detail = name};
+        one.detail[0] = static_cast<wchar_t>(towupper(one.detail[0]));
+        const auto day = figures.reached.find({Mark::total, goal});
+        one.state = words >= goal ? State::got : list.empty() || list.back().state == State::got ? State::next : State::later;
+        if (one.state == State::got) one.note = day == figures.reached.end() ? L"" : dated(day->second, today);
+        else one.note = one.state == State::next ? left_name(goal - words) : L"Ainda não";
+        // Só chega a 100 quem alcança.
+        if (one.state == State::next) one.percent = static_cast<unsigned>(std::min(99., std::round(100. * static_cast<double>(words) / static_cast<double>(goal))));
+        list.push_back(std::move(one));
+    }
+    return list;
+}
+// O que acontece uma vez na vida. O milhão já é um marco de palavras, e a hora poupada depende do teste de digitação.
+Prizes first_prizes(const Figures& figures, int today, std::optional<std::size_t> learned) {
+    Prizes list;
+    constexpr std::tuple<Mark, Glyph, const wchar_t*> once[]{{Mark::first, Glyph::speech, L"Primeiro ditado"}, {Mark::thousand, Glyph::sun, L"Mil palavras em um dia"}, {Mark::streak, Glyph::calendar, L"Sete dias seguidos"}, {Mark::terms, Glyph::letters, L"Cem termos aprendidos"}};
+    for (const auto& [mark, glyph, name] : once) {
+        const auto found = std::ranges::find_if(figures.reached, [&](const auto& one) { return one.first.first == mark; });
+        const bool got = found != figures.reached.end();
+        auto note = got ? dated(found->second, today) : std::wstring(L"Ainda não");
+        // O marco só é conferido em um ditado, então o número pode já ter passado.
+        if (const auto so_far = mark == Mark::streak ? figures.streak_at(today) : mark == Mark::terms ? learned.value_or(0) : 0; !got && so_far) {
+            const std::uint64_t goal = mark == Mark::streak ? 7 : 100;
+            if (so_far < goal) note = std::to_wstring(so_far) + L" de " + std::to_wstring(goal);
+        }
+        list.push_back({.glyph = glyph, .title = name, .note = std::move(note), .state = got ? PanelPrize::State::got : PanelPrize::State::later});
+    }
+    return list;
+}
+std::wstring got_of(const Prizes& marks, const Prizes& firsts) {
+    std::size_t got = 0;
+    for (const auto* list : {&marks, &firsts}) got += static_cast<std::size_t>(std::ranges::count(*list, PanelPrize::State::got, &PanelPrize::state));
+    return std::to_wstring(got) + L" de " + std::to_wstring(marks.size() + firsts.size());
+}
+void prizes(std::vector<Block>& page, const Figures& figures, int today, std::optional<std::size_t> learned) {
+    auto marks = word_prizes(figures, today), firsts = first_prizes(figures, today, learned);
+    page.push_back({.kind = Block::Kind::prizes_top, .title = got_of(marks, firsts) + L" conquistas", .buttons = {{PanelAct::leave_prizes, L"Voltar"}}});
+    page.push_back(heading(L"Palavras ditadas"));
+    page.push_back({.kind = Block::Kind::prizes, .prizes = std::move(marks)});
+    page.push_back(heading(L"Primeiras vezes"));
+    page.push_back({.kind = Block::Kind::prizes, .prizes = std::move(firsts)});
+}
+
+// Só mostra o que já foi contado. Nada aqui muda uma entrega ou abre o microfone.
+void statistics(std::vector<Block>& page, const PanelFacts& all, const FiguresView& view) {
+    const auto period = view.period;
+    const auto& facts = all.figures;
+    if (all.locked) {
+        page.push_back({.kind = Block::Kind::empty, .title = L"Estatísticas indisponíveis", .detail = L"O arquivo continua na pasta, sem mudança."});
+        return;
+    }
+    if (!facts.on) {
+        // O disco ainda não respondeu.
+        if (!facts.known) return;
+        page.push_back({.kind = Block::Kind::empty, .title = L"As estatísticas estão desligadas", .detail = facts.shut ? L"Nada é contado. O arquivo de antes continua na pasta, mas o Enuncy não o entendeu." :
+            facts.stored ? L"Nada novo é contado. Os números de antes continuam guardados e voltam a aparecer quando você ligar." : L"Nada é contado. Ligadas, elas somam as palavras que você ditar daqui para a frente.",
+            .buttons = {{PanelAct::figures_on, L"Ligar estatísticas", Button::Look::primary}, {PanelAct::see_keeping, L"Ver Privacidade"}}});
+        if (!facts.stored) what_is_kept(page);
+        return;
+    }
+    if (!facts.numbers) {
+        page.push_back({.kind = Block::Kind::banner, .title = L"O Enuncy não entendeu statistics.json", .detail = L"Nada foi alterado nele, e a contagem parou. O que você ditar agora não entra na conta.",
+            .buttons = {{PanelAct::open_folder, L"Abrir a pasta"}, {PanelAct::read_again, L"Ler de novo"}, {PanelAct::ask_restart, L"Apagar e recomeçar", Button::Look::harsh}}, .alarm = true, .glyph = Glyph::lock, .below = true});
+        page.push_back({.kind = Block::Kind::empty, .title = L"Estatísticas indisponíveis", .detail = L"O arquivo continua na pasta, sem mudança."});
+        return;
+    }
+    if (facts.unsaved) page.push_back({.kind = Block::Kind::banner, .title = L"Não deu para guardar", .detail = L"O disco recusou a gravação. Os números desta página valem até o Enuncy fechar.",
+        .buttons = {{PanelAct::keep_again, L"Tentar de novo"}}, .alarm = true, .glyph = Glyph::warn});
+    const auto& figures = *facts.numbers;
+    const int today = facts.today;
+    if (!figures.total.words) {
+        page.push_back({.kind = Block::Kind::empty, .title = L"Ainda sem números", .detail = L"A contagem começa no primeiro ditado confirmado."});
+        return how_it_counts(page);
+    }
+    const auto learned_in = [&](const auto& when) { return all.words.list ? std::optional(static_cast<std::size_t>(std::ranges::count_if(all.words.list->list(), [&](const Term& term) { return term.learned && when(term.learned); }))) : std::nullopt; };
+    if (view.prizes) return prizes(page, figures, today, learned_in([](int) { return true; }));
+    page.push_back({.kind = Block::Kind::period, .title = L"Período", .segments = {{PanelAct::period_today, L"Hoje", period == Period::today}, {PanelAct::period_week, L"Semana", period == Period::week}, {PanelAct::period_total, L"Total", period == Period::total}},
+        .group = PanelWindow::period_group});
+    const auto years = period == Period::total ? years_in(figures, today) : std::vector<int>{};
+    // O ano escolhido pode ter saído pelo prazo.
+    const int year = std::ranges::find(years, view.year) == years.end() ? 0 : view.year;
+    auto sum = period == Period::today ? figures.day(today) : period == Period::week ? figures.week(today) : figures.total;
+    if (year) {
+        sum = {};
+        for (const auto& [week, part] : figures.weeks) if (year_of(week, today) == year) sum.words += part.words, sum.dictations += part.dictations, sum.speech_ms += part.speech_ms;
+    }
+    auto when = std::wstring(sum.words == 1 ? L"palavra " : L"palavras ");
+    if (period == Period::today) when += L"hoje.";
+    else if (period == Period::week) when += L"nesta semana.";
+    else if (year) when += L"em " + std::to_wstring(year) + L".";
+    else {
+        const auto since = dated(figures.since, today);
+        when += L"desde " + since.substr(since.find(L"de ") + 3) + L".";
+    }
+    if (const auto size = alike(sum.words); !size.empty()) when += L" " + size + L", em comparação aproximada.";
+    page.push_back({.kind = Block::Kind::big, .title = thousands(sum.words), .detail = std::move(when)});
+    if (!years.empty()) {
+        page.push_back({.kind = Block::Kind::years, .title = L"Período do desenho", .day = year, .years = {0}});
+        page.back().years.insert(page.back().years.end(), years.begin(), years.end());
+    }
+    page.push_back(period == Period::today ? hours_chart(figures, today) : period == Period::week ? week_chart(figures, today) : year ? year_chart(figures, today, year) : total_chart(figures, today));
+    if (!year) page.back().years = years;
+
+    Block numbers{.kind = Block::Kind::metrics, .pairs = {{span_name(sum.speech_ms), L"falando"}}};
+    if (const auto speed = pace(sum.words, sum.speech_ms)) numbers.pairs.push_back({thousands(*speed), *speed == 1 ? L"palavra por minuto" : L"palavras por minuto"});
+    numbers.pairs.push_back({thousands(sum.dictations), sum.dictations == 1 ? L"ditado" : L"ditados"});
+    if (const auto learned = learned_in([&](int day) { return year ? date_of(day).year == year : period == Period::total || (period == Period::today ? day == today : week_of(day) == week_of(today)); }))
+        numbers.pairs.push_back({thousands(*learned), *learned == 1 ? L"termo aprendido" : L"termos aprendidos"});
+    page.push_back(std::move(numbers));
+
+    page.push_back(heading(L"Recordes"));
+    Block records{.kind = Block::Kind::records};
+    const auto record = [&](const wchar_t* name, const Best& best, const std::wstring& value, const wchar_t* before = L"") { if (best.day) records.rows.push_back({name, value, before + dated(best.day, today)}); };
+    record(L"Maior ditado", figures.longest, word_count(figures.longest.value));
+    record(L"Maior velocidade", figures.fastest, many(figures.fastest.value, L" palavra por minuto", L" palavras por minuto"));
+    record(L"Melhor dia", figures.busiest, word_count(figures.busiest.value));
+    record(L"Dias seguidos", figures.steady, many(figures.steady.value, L" dia", L" dias"), L"até ");
+    page.push_back(std::move(records));
+
+    page.push_back(heading(L"Marcos"));
+    const auto marks = word_prizes(figures, today);
+    Block near_ones{.kind = Block::Kind::marks};
+    const auto next = std::ranges::find(marks, PanelPrize::State::next, &PanelPrize::state);
+    const auto named = [](PanelPrize one) { one.title += one.glyph == Glyph::shelf ? L" de palavras" : L" palavras"; return one; };
+    if (next != marks.begin()) {
+        near_ones.prizes.push_back(named(*(next - 1)));
+        near_ones.prizes.back().note = L"Último marco" + (near_ones.prizes.back().note.empty() ? L"" : L", em " + near_ones.prizes.back().note);
+    }
+    if (next != marks.end()) near_ones.prizes.push_back(named(*next));
+    page.push_back(std::move(near_ones));
+    const auto firsts = first_prizes(figures, today, learned_in([](int) { return true; }));
+    page.push_back({.kind = Block::Kind::actions, .buttons = {{PanelAct::see_prizes, L"Ver conquistas, " + got_of(marks, firsts)}}});
+    how_it_counts(page);
+}
 } // namespace
 
 std::wstring fold_text(std::wstring_view text) {
@@ -751,6 +1056,7 @@ const wchar_t* page_name(PanelPage page) {
     case PanelPage::words: return L"Dicionário";
     case PanelPage::places: return L"Destinos";
     case PanelPage::history: return L"Histórico";
+    case PanelPage::figures: return L"Estatísticas";
     case PanelPage::privacy: return L"Privacidade";
     default: return L"Importar e exportar";
     }
@@ -761,7 +1067,7 @@ bool locked_page(PanelPage page, const PanelFacts& facts) {
     return page == PanelPage::look ? facts.look.locked : page == PanelPage::voice ? facts.voice.locked : page == PanelPage::words ? facts.words.locked : page == PanelPage::places ? facts.places.locked : facts.locked;
 }
 
-std::vector<PanelBlock> compose_page(PanelPage page, const PanelFacts& facts, const PastView& view, const WordsView& words) {
+std::vector<PanelBlock> compose_page(PanelPage page, const PanelFacts& facts, const PastView& view, const WordsView& words, const FiguresView& figures) {
     std::vector<Block> list;
     if (locked_page(page, facts))
         list.push_back({.kind = Block::Kind::banner, .title = std::wstring(L"O Enuncy não entendeu ") + (page == PanelPage::look ? L"editor.json" : page == PanelPage::voice ? L"commands.json" : page == PanelPage::words ? L"dictionary.json" : page == PanelPage::places ? L"profiles.json" : L"settings.json"), .detail = L"Nada foi alterado nele. Esta página mostra os padrões e fica bloqueada até o arquivo ser corrigido.",
@@ -769,16 +1075,19 @@ std::vector<PanelBlock> compose_page(PanelPage page, const PanelFacts& facts, co
     if (facts.failed)
         list.push_back({.kind = Block::Kind::banner, .title = L"Não deu para guardar", .detail = L"O disco recusou a gravação. A mudança vale até o Enuncy fechar.",
             .buttons = {{PanelAct::save_again, L"Tentar de novo"}}, .alarm = true, .glyph = Glyph::warn});
-    if (facts.dictating)
+    // Com as estatísticas ligadas, a página delas não tem nada para mudar.
+    if (facts.dictating && !(page == PanelPage::figures && facts.figures.on))
         // Suspender é o único controle daqui que mexe no ditado aberto.
         list.push_back({.kind = Block::Kind::banner, .title = L"Há um ditado em curso", .detail = page == PanelPage::general ?
             L"O que você mudar aqui vale a partir da próxima fala. Só suspender os atalhos fecha este ditado, que fica guardado nos rascunhos." :
+            page == PanelPage::figures ? L"Ligadas agora, as estatísticas contam a partir do próximo ditado." :
             page == PanelPage::places ? L"O que você mudar aqui já vale para a próxima confirmação." :
             page == PanelPage::words || page == PanelPage::history || page == PanelPage::privacy ? L"O que você mudar aqui já vale para este ditado." : L"O que você mudar aqui vale a partir da próxima fala.", .glyph = Glyph::mic});
-    constexpr void (*compose[])(std::vector<Block>&, const PanelFacts&){general, review, audio, looks, power, voice, nullptr, places, nullptr, privacy, transfer};
+    constexpr void (*compose[])(std::vector<Block>&, const PanelFacts&){general, review, audio, looks, power, voice, nullptr, places, nullptr, nullptr, privacy, transfer};
     static_assert(std::size(compose) == panel_pages);
     if (page == PanelPage::history) past(list, facts, view);
     else if (page == PanelPage::words) dictionary(list, facts, words);
+    else if (page == PanelPage::figures) statistics(list, facts, figures);
     else compose[static_cast<int>(page)](list, facts);
     return list;
 }
@@ -1154,16 +1463,16 @@ HRESULT PanelElement::GetPropertyValue(PROPERTYID id, VARIANT* value) {
     case UIA_ControlTypePropertyId:
         number(kind_ == Kind::tabs ? UIA_TabControlTypeId : kind_ == Kind::tab ? UIA_TabItemControlTypeId : kind_ == Kind::pages ? UIA_ComboBoxControlTypeId :
             kind_ == Kind::choice ? UIA_ListItemControlTypeId : kind_ == Kind::radio ? UIA_RadioButtonControlTypeId : kind_ == Kind::group ? UIA_GroupControlTypeId :
-            kind_ == Kind::progress ? UIA_ProgressBarControlTypeId : kind_ == Kind::slider ? UIA_SliderControlTypeId : kind_ == Kind::image ? UIA_ImageControlTypeId : kind_ == Kind::field ? UIA_EditControlTypeId : kind_ == Kind::heading || kind_ == Kind::text ? UIA_TextControlTypeId : UIA_ButtonControlTypeId);
+            kind_ == Kind::progress ? UIA_ProgressBarControlTypeId : kind_ == Kind::slider ? UIA_SliderControlTypeId : kind_ == Kind::image ? UIA_ImageControlTypeId : kind_ == Kind::bar ? UIA_DataItemControlTypeId : kind_ == Kind::field ? UIA_EditControlTypeId : kind_ == Kind::heading || kind_ == Kind::text ? UIA_TextControlTypeId : UIA_ButtonControlTypeId);
         break;
     // Como o Windows chama a chave de ligar e desligar.
-    case UIA_LocalizedControlTypePropertyId: if (kind_ == Kind::toggle) text(L"chave"); break;
+    case UIA_LocalizedControlTypePropertyId: if (kind_ == Kind::toggle) text(L"chave"); if (kind_ == Kind::bar) text(L"barra"); break;
     case UIA_IsDialogPropertyId: flag(id_ == PanelWindow::question); break;
     case UIA_HelpTextPropertyId: if (found && !found->help.empty()) text(found->help); break;
     case UIA_HeadingLevelPropertyId: if (kind_ == Kind::heading) number(id_ == PanelWindow::title ? HeadingLevel1 : HeadingLevel2); break;
     case UIA_IsEnabledPropertyId: flag((!found || found->enabled) && offered()); break;
     case UIA_IsKeyboardFocusablePropertyId:
-        flag(kind_ == Kind::tab || kind_ == Kind::choice || ((kind_ == Kind::pages || kind_ == Kind::radio || kind_ == Kind::toggle || kind_ == Kind::button || kind_ == Kind::slider || kind_ == Kind::press || kind_ == Kind::field || kind_ == Kind::drawer) && found && found->enabled));
+        flag(kind_ == Kind::tab || kind_ == Kind::choice || ((kind_ == Kind::pages || kind_ == Kind::radio || kind_ == Kind::toggle || kind_ == Kind::button || kind_ == Kind::slider || kind_ == Kind::press || kind_ == Kind::field || kind_ == Kind::drawer || kind_ == Kind::bar) && found && found->enabled));
         break;
     case UIA_HasKeyboardFocusPropertyId: flag(owner->focused() == id_ && ::GetFocus() == owner->window()); break;
     case UIA_IsOffscreenPropertyId: {
@@ -1175,7 +1484,7 @@ HRESULT PanelElement::GetPropertyValue(PROPERTYID id, VARIANT* value) {
         break;
     }
     case UIA_PositionInSetPropertyId: case UIA_SizeOfSetPropertyId:
-        if (kind_ == Kind::tab || kind_ == Kind::choice || kind_ == Kind::radio) {
+        if (kind_ == Kind::tab || kind_ == Kind::choice || kind_ == Kind::radio || kind_ == Kind::bar) {
             const auto ids = owner->children(parent_);
             number(id == UIA_SizeOfSetPropertyId ? static_cast<int>(ids.size()) : static_cast<int>(std::find(ids.begin(), ids.end(), id_) - ids.begin()) + 1);
         }
@@ -1266,6 +1575,8 @@ void PanelWindow::close() {
     empty_field();
     past_ = {};
     words_ = {};
+    shown_ = {};
+    bar_ = nothing;
     question_.reset();
     asked_from_ = nothing;
     dragging_ = false;
@@ -1352,7 +1663,7 @@ void PanelWindow::show(const PanelFacts& facts) {
     }
     if (facts_.history.list != before.history.list) past_.sure_day.reset();
     if (facts_.words != before.words) follow_word();
-    auto next = compose_page(page(), facts_, past_, words_);
+    auto next = compose_page(page(), facts_, past_, words_, shown_);
     if (next == blocks_) return;
     const auto was_blocks = std::exchange(blocks_, std::move(next));
     const auto old = std::move(nodes_);
@@ -1400,6 +1711,10 @@ void PanelWindow::show(const PanelFacts& facts) {
     if (page() >= PanelPage::voice) {
         if (facts_.privacy.failed && !before.privacy.failed) tell(L"Não deu para guardar. O texto continua na memória até o Enuncy fechar.");
         if (facts_.failed && !before.failed) tell(L"Não deu para guardar. A mudança vale até o Enuncy fechar.");
+        if (const auto &is = facts_.figures, &was = before.figures; page() == PanelPage::figures && is.on && was.on) {
+            if (is.unsaved && !was.unsaved) tell(L"Não deu para guardar. Os números desta página valem até o Enuncy fechar.");
+            if (!is.numbers && was.numbers) tell(L"O Enuncy não entendeu statistics.json. A contagem parou.");
+        }
         animate();
         return;
     }
@@ -1439,7 +1754,7 @@ void PanelWindow::saved(const std::wstring& text) {
 }
 void PanelWindow::sift() {
     if (!window_) return;
-    blocks_ = compose_page(page(), facts_, past_, words_);
+    blocks_ = compose_page(page(), facts_, past_, words_, shown_);
     arrange();
     root_->renewed();
     refocus();
@@ -1610,7 +1925,7 @@ void PanelWindow::lay(const PanelBlock& block, float left, float wide, float& y,
     };
     const float digits = kit_.width(L"0", help_type), most = 58 * digits;
     if (block.kind == K::heading) {
-        space(first ? 14.f : 26.f);
+        space(first || block.slim ? 14.f : 26.f);
         const float h = lay_text(block.title, {left, y, wide, 0}, heading_type, &Palette::ink);
         said(Kind::heading, block.title, {left, y, wide, h});
         y += h;
@@ -1740,6 +2055,75 @@ void PanelWindow::lay(const PanelBlock& block, float left, float wide, float& y,
         pending = 4;
         return;
     }
+    if (block.kind == K::period) {
+        space(14);
+        lay_segments(block, left, y);
+        y += 38;
+        return;
+    }
+    if (block.kind == K::big) {
+        space(16);
+        constexpr Type number{Face::strong, 44, 48.4f}, words{Face::text, 15, 22.5f};
+        const float w = kit_.width(block.title, number) - .02f * number.size * block.title.size(), rest = kit_.width(block.detail, words), top = y;
+        // Na mesma linha de base, ou embaixo se não couber.
+        const bool beside = w + 12 + rest <= wide;
+        lay_text(block.title, {left, y, kit_.width(block.title, number) + 1, 0}, number, &Palette::ink);
+        y += number.line;
+        if (beside) lay_text(block.detail, {left + w + 12, top + 24.96f, rest + 1, 0}, words, &Palette::dim);
+        else y += 4 + lay_text(block.detail, {left, y + 4, wide, 0}, words, &Palette::dim);
+        said(Kind::text, block.title + L" " + block.detail, {left, top, beside ? w + 12 + rest : wide, y - top});
+        return;
+    }
+    if (block.kind == K::chart) {
+        space(14);
+        lay_chart(block, left, wide, y);
+        if (block.detail.empty()) pending = 8;
+        else {
+            const float w = std::min(wide, 66 * kit_.width(L"0", {Face::text, 13, 19.5f}));
+            const float h = lay_text(block.detail, {left, y + 4, w, 0}, {Face::text, 13, 19.5f}, &Palette::dim);
+            said(Kind::text, block.detail, {left, y + 4, w, h});
+            y += 4 + h;
+            pending = 10;
+        }
+        return;
+    }
+    if (block.kind == K::metrics) {
+        space(12);
+        lay_metrics(block, left, wide, y);
+        pending = 12;
+        return;
+    }
+    if (block.kind == K::records) {
+        space(0);
+        lay_records(block, left, wide, y);
+        return;
+    }
+    if (block.kind == K::years) {
+        space(14);
+        lay_years(block, left, wide, y);
+        return;
+    }
+    if (block.kind == K::marks) {
+        space(10);
+        lay_marks(block, left, wide, y);
+        pending = 12;
+        return;
+    }
+    if (block.kind == K::prizes_top) {
+        space(12);
+        const float w = lay_buttons(block.buttons, left, y, wide, false) > 0 ? button_width(block.buttons.front()) : 0;
+        const float x = left + w + 12, h = lay_text(block.title, {x, y + 7.5f, left + wide - x, 0}, {Face::strong, 14, 21}, &Palette::ink);
+        said(Kind::text, block.title, {x, y + 7.5f, left + wide - x, h});
+        y += 36;
+        pending = 4;
+        return;
+    }
+    if (block.kind == K::prizes) {
+        space(10);
+        lay_prizes(block, left, wide, y);
+        pending = 4;
+        return;
+    }
     if (block.kind == K::memory) {
         space(4);
         y += 10;
@@ -1774,16 +2158,17 @@ void PanelWindow::lay(const PanelBlock& block, float left, float wide, float& y,
         const float top = y, inner = wide - 28 - 32;
         float buttons = 0;
         for (const auto& b : block.buttons) buttons += kit_.width(b.text, button_type) + 28 + 12;
-        const bool beside = buttons > 0 && inner - buttons >= 260;
+        const bool beside = !block.below && buttons > 0 && inner - buttons >= 260;
         const float w = beside ? inner - buttons : inner;
         const auto place = marks_.size();
         marks_.push_back({.what = Mark::What::sheet, .inside = true});
-        const float text_h = kit_.height(block.title, heading_type, w) + kit_.height(block.detail, body_type, w);
+        const float detail_w = std::min(w, 66 * kit_.width(L"0", body_type));
+        const float text_h = kit_.height(block.title, heading_type, w) + kit_.height(block.detail, body_type, detail_w);
         const float tall = beside ? std::max(text_h, item) : text_h;
         const float from = top + 12 + (tall - text_h) / 2;
         marks_.push_back({.what = Mark::What::glyph, .box = {left + 14, top + 12 + tall / 2 - 10, 20, 20}, .color = block.alarm ? &Palette::attention : &Palette::live, .glyph = block.glyph, .inside = true});
         const float title_h = lay_text(block.title, {left + 46, from, w, 0}, heading_type, &Palette::ink, {}, true);
-        lay_text(block.detail, {left + 46, from + title_h, w, 0}, body_type, &Palette::dim, {}, true);
+        lay_text(block.detail, {left + 46, from + title_h, detail_w, 0}, body_type, &Palette::dim, {}, true);
         said(Kind::text, block.title + L". " + block.detail, {left + 46, from, w, text_h}, true);
         y = top + 12 + tall;
         if (beside) {
@@ -1793,10 +2178,11 @@ void PanelWindow::lay(const PanelBlock& block, float left, float wide, float& y,
                 lay_buttons({b}, x, top + 12 + (tall - item) / 2, wide, true);
                 x += nodes_.back().box.w + 12;
             }
-        } else if (buttons > 0) y += 12 + lay_buttons(block.buttons, left + 14, y + 12, wide - 28, true);
+        } else if (buttons > 0) y += 12 + lay_buttons(block.buttons, left + (block.below ? 46 : 14), y + 12, block.below ? inner : wide - 28, true);
         y += 12;
         marks_[place].box = {left, top, wide, y - top};
-        y += 4;
+        if (page() == PanelPage::figures) pending = 4;
+        else y += 4;
         return;
     }
     if (block.kind == K::option) {
@@ -1827,7 +2213,6 @@ void PanelWindow::lay(const PanelBlock& block, float left, float wide, float& y,
     if (!block.select.empty()) control = std::min(wide, kit_.width(block.select, control_type) + 44);
     if (block.percentage) control = slider_width + 8 + output_width;
     if (block.cue) control = cue_width + 12 + 44;
-    const auto segment_width = [&](const PanelSegment& s) { return kit_.width(s.text, s.on ? button_type : control_type) + 28; };
     if (!block.segments.empty()) {
         control = 6 + 2.f * (block.segments.size() - 1);
         for (const auto& s : block.segments) control += segment_width(s);
@@ -1892,15 +2277,7 @@ void PanelWindow::lay(const PanelBlock& block, float left, float wide, float& y,
             if (block.detail.empty() || block.title.empty()) said(Kind::text, block.title + block.detail, {left, top, room, inner});
             else said(Kind::text, block.swapped ? block.detail + L" " + block.title : block.title + L". " + block.detail + (block.note.empty() ? L"" : L" " + block.note), {left, top, room, inner});
             if (!block.select.empty()) place({.id = block.list, .kind = Kind::pages, .flow = true, .name = block.title, .enabled = !locked(), .shown = block.select}, control);
-            if (!block.segments.empty()) {
-                nodes_.push_back({.id = block.group, .kind = Kind::group, .box = {x, at, control, control_h}, .flow = true, .name = block.title, .help = block.detail, .beside = true});
-                x += 3;
-                for (const auto& s : block.segments) {
-                    const float w = segment_width(s);
-                    nodes_.push_back({.id = static_cast<int>(s.act), .kind = Kind::radio, .box = {x, at + 3, w, 32}, .flow = true, .name = s.text, .on = s.on, .enabled = !locked(), .parent = block.group, .beside = true});
-                    x += w + 2;
-                }
-            }
+            if (!block.segments.empty()) lay_segments(block, x, at);
             if (block.percentage) {
                 nodes_.push_back({.id = opacity, .kind = Kind::slider, .box = {x, at, slider_width, 28}, .flow = true, .name = block.title, .help = block.detail, .enabled = !locked(), .percent = static_cast<unsigned>(*block.percentage)});
                 const auto number = std::to_wstring(*block.percentage) + L"%";
@@ -1918,6 +2295,166 @@ void PanelWindow::lay(const PanelBlock& block, float left, float wide, float& y,
         if (block.cue) inner += 8 + lay_buttons(block.buttons, left, top + inner + 8, wide, false);
     }
     y = top + inner + 13;
+}
+
+void PanelWindow::lay_segments(const PanelBlock& block, float left, float top) {
+    const auto at = nodes_.size();
+    nodes_.push_back({.id = block.group, .kind = Kind::group, .flow = true, .name = block.title, .help = block.detail, .beside = true});
+    float x = left + 3;
+    for (const auto& s : block.segments) {
+        const float w = segment_width(s);
+        nodes_.push_back({.id = static_cast<int>(s.act), .kind = Kind::radio, .box = {x, top + 3, w, 32}, .flow = true, .name = s.text, .on = s.on, .enabled = !locked(), .parent = block.group, .beside = true});
+        x += w + 2;
+    }
+    nodes_[at].box = {left, top, x + 1 - left, 38};
+}
+// As barras saem do meio, para cima e para baixo. A altura inteira de cada coluna recebe o mouse.
+void PanelWindow::lay_chart(const PanelBlock& block, float left, float wide, float& y) {
+    constexpr Type tiny{Face::text, 12, 18};
+    const int count = static_cast<int>(block.bars.size());
+    const float column = wide / std::max(count, block.places);
+    std::uint64_t most = 1;
+    for (const auto& one : block.bars) most = std::max(most, one.words);
+    marks_.push_back({.what = Mark::What::rule, .box = {left, y + 59, wide, 2}});
+    if (block.spans) for (const auto& [at, name] : block.ticks) marks_.push_back({.what = Mark::What::rule, .box = {left + at * column, y, 1, 120}});
+    nodes_.push_back({.id = chart_group, .kind = Kind::group, .box = {left, y, wide, 120}, .flow = true, .name = block.title});
+    for (int i = 0; i < count; ++i) {
+        const auto& one = block.bars[i];
+        const auto tall = static_cast<unsigned>(std::lround(100. * static_cast<double>(one.words) / static_cast<double>(most)));
+        const float x = left + i * column, w = kit_.width(one.when + L", " + thousands(one.words), count_type) + 18;
+        // A nota da primeira e a da última não saem da página. As barras finas do Total inclinam a nota aos poucos.
+        const float from = block.spans ? x + column / 2 - w * (i + .5f) * column / wide : !i ? x : i + 1 == count ? x + column - w : x + column / 2 - w / 2;
+        nodes_.push_back({.id = slot_id({Slot::What::bar, one.key}), .kind = Kind::bar, .box = {x, y, column, 120}, .flow = true, .name = one.when + L": " + word_count(one.words), .parent = chart_group,
+            .shown = one.when + L", " + thousands(one.words), .percent = tall, .tip = {std::clamp(from, left, std::max(left, left + wide - w)), y + 60 - tall / 2.f - 6 - 25.5f, w, 25.5f}});
+    }
+    y += 120;
+    float free = left - 1;
+    for (const auto& [at, name] : block.ticks) {
+        if (name.empty()) continue;
+        const float w = kit_.width(name, tiny);
+        // No fim do desenho, o nome recua para caber. Se bater no anterior, não aparece.
+        const float x = block.spans ? std::min(left + at * column + 4, left + wide - w) : left + (at + .5f) * column - w / 2;
+        if (x < free) continue;
+        lay_text(name, {x, y, w + 1, 0}, tiny, &Palette::dim);
+        if (std::ranges::any_of(block.years, [&](int year) { return std::to_wstring(year) == name; })) marks_.back().link = slot_id({Slot::What::year, name});
+        free = x + w + 2;
+    }
+    y += 18;
+}
+// Fichas lado a lado, que passam para a linha de baixo. Para o leitor de tela são opções, como o período.
+void PanelWindow::lay_years(const PanelBlock& block, float left, float wide, float& y) {
+    const auto at = nodes_.size();
+    nodes_.push_back({.id = year_group, .kind = Kind::group, .flow = true, .name = block.title});
+    float x = left;
+    const float top = y;
+    for (const int year : block.years) {
+        const bool on = year == block.day;
+        const auto name = year ? std::to_wstring(year) : std::wstring(L"Todos os anos");
+        const float w = kit_.width(name, on ? button_type : control_type) + 24;
+        if (x > left && x + w > left + wide) x = left, y += 38;
+        nodes_.push_back({.id = slot_id({Slot::What::year, std::to_wstring(year)}), .kind = Kind::radio, .box = {x, y, w, 32}, .flow = true, .name = name, .on = on, .enabled = !locked(), .parent = year_group, .beside = true});
+        x += w + 6;
+    }
+    y += 32;
+    nodes_[at].box = {left, top, wide, y - top};
+}
+void PanelWindow::lay_seal(const PanelPrize& prize, PanelPrize::State state, float x, float y) {
+    marks_.push_back({.what = Mark::What::seal, .box = {x, y, 52, 52}, .glyph = prize.glyph, .state = state, .percent = prize.percent});
+}
+// O último marco e o próximo, lado a lado ou um sobre o outro.
+void PanelWindow::lay_marks(const PanelBlock& block, float left, float wide, float& y) {
+    constexpr Type name{Face::strong, 15, 21.75f}, small_print{Face::text, 13, 18.85f};
+    const int count = static_cast<int>(block.prizes.size()), across = std::clamp(static_cast<int>((wide + 10) / 260), 1, std::max(1, count));
+    const float w = (wide - 10 * (across - 1)) / across, room = w - 94;
+    const auto height = [&](const PanelPrize& one) { return measure(one.title, name, room, {}).second + measure(one.note, small_print, room, {}).second + (one.state == PanelPrize::State::next ? 10.f : 0.f); };
+    for (int i = 0; i < count; i += across) {
+        float inner = 52;
+        for (int k = i; k < std::min(count, i + across); ++k) inner = std::max(inner, height(block.prizes[k]));
+        for (int k = i; k < std::min(count, i + across); ++k) {
+            const auto& one = block.prizes[k];
+            const bool next = one.state == PanelPrize::State::next;
+            const float x = left + (k - i) * (w + 10), text = x + 78, from = y + 12 + (inner - height(one)) / 2;
+            marks_.push_back({.what = Mark::What::card, .box = {x, y, w, inner + 24}});
+            lay_seal(one, next ? PanelPrize::State::later : one.state, x + 12, y + 12 + (inner - 52) / 2);
+            float at = from + lay_text(one.title, {text, from, room, 0}, name, &Palette::ink);
+            at += lay_text(one.note, {text, at, room, 0}, small_print, &Palette::dim);
+            nodes_.push_back({.id = text0 + static_cast<int>(nodes_.size()), .kind = Kind::text, .box = {text, from, room, at - from}, .flow = true, .name = (next ? L"Próximo marco, " : L"") + one.title + L". " + one.note});
+            if (next) nodes_.push_back({.id = next_mark, .kind = Kind::progress, .box = {text, at + 7, room, 3}, .flow = true, .name = std::to_wstring(one.percent) + L"% do caminho até " + one.title, .percent = one.percent});
+        }
+        y += inner + 24 + (i + across < count ? 10 : 0);
+    }
+}
+// As conquistas em fichas, com a altura da maior de cada linha.
+void PanelWindow::lay_prizes(const PanelBlock& block, float left, float wide, float& y) {
+    constexpr Type got{Face::strong, 15, 22.5f}, far_off{Face::text, 15, 22.5f}, small_print{Face::text, 12.5f, 16.875f};
+    const int count = static_cast<int>(block.prizes.size()), across = std::max(1, static_cast<int>((wide + 10) / 158));
+    const float w = (wide - 10 * (across - 1)) / across, room = w - 16;
+    const auto name = [&](const PanelPrize& one) { return one.state == PanelPrize::State::later ? far_off : got; };
+    const auto height = [&](const PanelPrize& one) {
+        float h = 78 + measure(one.title, name(one), room, {}).second + 2 + 13;
+        for (const auto* line : {&one.detail, &one.note}) if (!line->empty()) h += measure(*line, small_print, room, {}).second;
+        return h;
+    };
+    for (int i = 0; i < count; i += across) {
+        float tall = 0;
+        for (int k = i; k < std::min(count, i + across); ++k) tall = std::max(tall, height(block.prizes[k]));
+        for (int k = i; k < std::min(count, i + across); ++k) {
+            const auto& one = block.prizes[k];
+            const float x = left + (k - i) * (w + 10);
+            marks_.push_back({.what = Mark::What::card, .box = {x, y, w, tall}, .state = one.state});
+            lay_seal(one, one.state, x + (w - 52) / 2, y + 16);
+            // Cada texto no meio da ficha, na largura que ele pede.
+            const auto put = [&](const std::wstring& text, Type type, float at, COLORREF Palette::* color) {
+                DWRITE_TEXT_METRICS lines{};
+                if (const auto made = kit_.layout(text, type, room, true)) made->GetMetrics(&lines);
+                const float own = std::min(room, lines.width + 1);
+                const float h = lay_text(text, {x + (w - own) / 2, at, own, 0}, type, color);
+                marks_.back().centered = true;
+                return h;
+            };
+            float at = y + 78;
+            at += put(one.title, name(one), at, one.state == PanelPrize::State::later ? &Palette::dim : &Palette::ink) + 2;
+            for (const auto* line : {&one.detail, &one.note}) if (!line->empty()) at += put(*line, small_print, at, &Palette::dim);
+            const auto said = one.title + (one.detail.empty() ? L"" : L" palavras. " + one.detail) + (one.note.empty() ? L"" : L". " + one.note) + (one.state == PanelPrize::State::got ? L". Conquistada" : one.state == PanelPrize::State::next ? L", " + std::to_wstring(one.percent) + L"% do caminho" : L"");
+            nodes_.push_back({.id = text0 + static_cast<int>(nodes_.size()), .kind = Kind::text, .box = {x, y, w, tall}, .flow = true, .name = said});
+        }
+        y += tall + (i + across < count ? 10 : 0);
+    }
+}
+void PanelWindow::lay_metrics(const PanelBlock& block, float left, float wide, float& y) {
+    const int count = static_cast<int>(block.pairs.size()), across = std::clamp(static_cast<int>((wide + 20) / 170), 1, count);
+    const float w = (wide - 20 * (across - 1)) / across;
+    for (int i = 0; i < count; ++i) {
+        const float x = left + i % across * (w + 20), top = y + i / across * 66.5f;
+        const auto& [value, name] = block.pairs[i];
+        lay_text(value, {x, top, w, 0}, {Face::strong, 20, 30}, &Palette::ink);
+        lay_text(name, {x, top + 32.33f, w, 0}, {Face::text, 13, 19.5f}, &Palette::dim);
+        nodes_.push_back({.id = text0 + static_cast<int>(nodes_.size()), .kind = Kind::text, .box = {x, top, w, 52.5f}, .flow = true, .name = value + L" " + name});
+    }
+    y += (count + across - 1) / across * 66.5f - 14;
+}
+// Um nome, o valor em negrito e a data à direita. Sem valor em nenhuma linha, a data fica com o que sobra.
+void PanelWindow::lay_records(const PanelBlock& block, float left, float wide, float& y) {
+    const auto width = [&](const std::wstring& text, bool bold) { return text.empty() ? 0.f : measure(text, body_type, 0, bold ? std::vector<Range>{{0, text.size()}} : std::vector<Range>{}).first; };
+    std::array<float, 3> most{};
+    for (const auto& row : block.rows) for (int k = 0; k < 3; ++k) most[k] = std::max(most[k], width(row[k], k == 1) + (k < 2 && !row[k].empty() ? 12.f : 0.f));
+    // As pontas não quebram a linha. O que falta sai do meio.
+    const float all = most[0] + most[1] + most[2];
+    const float first = all <= wide ? wide * most[0] / all : most[0], second = all <= wide ? wide * most[1] / all : std::max(40.f, wide - most[0] - most[2]);
+    for (const auto& row : block.rows) {
+        marks_.push_back({.what = Mark::What::rule, .box = {left, y, wide, 1}});
+        const float top = y + 8, last = width(row[2], false);
+        float tall = lay_text(row[0], {left, top, row[1].empty() ? wide - most[2] - 12 : first - 11, 0}, body_type, &Palette::ink);
+        if (!row[1].empty()) {
+            lay_text(row[1], {left + first, top, second - 11.5f, 0}, body_type, &Palette::ink);
+            marks_.back().bold = {{0, row[1].size()}};
+            marks_.back().box.h = measure(row[1], body_type, second - 11.5f, marks_.back().bold).second;
+            tall = std::max(tall, marks_.back().box.h);
+        }
+        tall = std::max(tall, lay_text(row[2], {left + wide - last, top, last + 1, 0}, body_type, &Palette::dim));
+        nodes_.push_back({.id = text0 + static_cast<int>(nodes_.size()), .kind = Kind::text, .box = {left, top, wide, tall}, .flow = true, .name = row[0] + (row[1].empty() ? L"" : L". " + row[1]) + L". " + row[2]});
+        y = top + tall + 7;
+    }
 }
 
 float PanelWindow::lay_warning(const std::wstring& note, bool alarm, float left, float top, float wide) {
@@ -2141,7 +2678,7 @@ void PanelWindow::lay_table(const PanelBlock& block, float left, float wide, flo
         for (std::wstring word; words >> word;) least[k] = std::max(least[k], kit_.width(word, type) + pad);
     }
     const float all = most[0] + most[1], tight = least[0] + least[1];
-    const float first = all <= wide ? wide * most[0] / all : least[0] + std::max(0.f, wide - tight) * (most[0] - least[0]) / std::max(1.f, all - tight);
+    const float first = block.share ? wide * block.share / 100 : all <= wide ? wide * most[0] / all : least[0] + std::max(0.f, wide - tight) * (most[0] - least[0]) / std::max(1.f, all - tight);
     const auto put = [&](const Cell& cell, Box box, Type type, COLORREF Palette::* color) {
         const float tall = lay_text(cell.text, box, type, color);
         if (cell.bold.empty()) return tall;
@@ -2284,8 +2821,9 @@ void PanelWindow::arrange() {
     nodes_.clear();
     marks_.clear();
     const float left = narrow_ ? 20.f : side + 32, wide = std::max(1.f, width_ - left - (narrow_ ? 20 : 32));
-    const auto* now_page = page_name(page());
+    const auto* now_page = heading_name();
     if (narrow_) {
+        now_page = page_name(page());
         nodes_.push_back({.id = pages, .kind = Kind::pages, .box = {left, 58, std::min(wide, kit_.width(now_page, control_type) + 44), item}, .name = L"Página"});
         if (at_ == tabs) at_ = pages;
     } else {
@@ -2305,7 +2843,8 @@ void PanelWindow::arrange() {
         // A primeira linha depois de um título não leva traço.
         const bool after_title = i && (blocks_[i - 1].kind == Block::Kind::heading ||
             (blocks_[i - 1].kind == Block::Kind::paragraph && i > 1 && blocks_[i - 2].kind == Block::Kind::heading));
-        lay(block, left, wide, y, pending, i == 0 || blocks_[i - 1].kind == Block::Kind::banner, !after_title && !block.bare);
+        const float across = block.slim ? std::min(640.f, wide) : wide;
+        lay(block, left + (wide - across) / 2, across, y, pending, i == 0 || blocks_[i - 1].kind == Block::Kind::banner, !after_title && !block.bare);
         if (block.kind == Block::Kind::option) nodes_[*radios].box.h = y - nodes_[*radios].box.y;
     }
     length_ = y + pending + (narrow_ ? 24 : 28);
@@ -2344,6 +2883,9 @@ Box PanelWindow::choice_box(int index) const {
     if (index < roll_ || index >= roll_ + seen) return {};
     return {all.x + 5, all.y + 5 + item * (index - roll_), all.w - 10, item};
 }
+const wchar_t* PanelWindow::heading_name() const {
+    return std::ranges::any_of(blocks_, [](const Block& block) { return block.kind == Block::Kind::prizes_top; }) ? L"Conquistas" : page_name(page());
+}
 int PanelWindow::hit(float x, float y) const {
     if (question_) {
         for (const auto& n : nodes_) if (n.above && n.kind != Kind::group && n.box.contains(x, y)) return n.id;
@@ -2360,6 +2902,8 @@ int PanelWindow::hit(float x, float y) const {
         return y > bar ? tabs : nothing;
     }
     const auto seen = viewport();
+    // O ano embaixo do desenho é o mesmo da lista de anos.
+    if (seen.contains(x, y)) for (const auto& mark : marks_) if (mark.link && Box{mark.box.x - 4, mark.box.y + body_top - offset_, mark.box.w + 8, mark.box.h}.contains(x, y)) return mark.link;
     int around = nothing;
     for (const auto& n : nodes_) {
         if (n.id == tabs || (n.flow && !seen.contains(x, y)) || !view(n.id).contains(x, y)) continue;
@@ -2373,6 +2917,12 @@ std::vector<int> PanelWindow::stops() const {
     for (const auto& n : nodes_) {
         if (!n.enabled || (question_ && !n.above)) continue;
         if (n.kind == Kind::tabs || n.kind == Kind::pages || n.kind == Kind::toggle || n.kind == Kind::button || n.kind == Kind::slider || n.kind == Kind::press || n.kind == Kind::field || n.kind == Kind::drawer) ids.push_back(n.id);
+        // As barras do desenho também são uma parada só, na última em que o foco esteve.
+        if (n.kind == Kind::bar) {
+            const auto mates = children(n.parent);
+            const auto has = [&](int id) { return std::ranges::find(mates, id) != mates.end(); };
+            if (n.id == (has(at_) ? at_ : has(bar_) ? bar_ : mates.front())) ids.push_back(n.id);
+        }
         // Um grupo de opções é uma parada só, na opção em uso, ou na primeira se nenhuma está.
         if (n.kind != Kind::radio) continue;
         const auto mates = children(n.parent);
@@ -2392,6 +2942,7 @@ void PanelWindow::focus(int id, bool keyed) {
     const auto* n = node(id);
     if (!n || !n->enabled || (question_ && !n->above)) return;
     if (n->kind == Kind::field) use_field(id);
+    if (n->kind == Kind::bar) bar_ = id;
     if (open_ && id != open_) open_ = nothing;
     at_ = id;
     keyed_ = keyed;
@@ -2444,6 +2995,12 @@ void PanelWindow::refocus() {
     if (within({PanelAct::save_transfer})) next = {PanelAct::pack_preferences, PanelAct::pack_commands, PanelAct::pack_places, PanelAct::pack_dictionary};
     if (within({PanelAct::open_transfer, PanelAct::join_items, PanelAct::replace_items, PanelAct::import_items, PanelAct::leave_import}))
         next = {facts_.transfer.replace ? PanelAct::replace_items : PanelAct::join_items, PanelAct::leave_import, PanelAct::open_transfer};
+    if (page() == PanelPage::figures) {
+        next = {static_cast<PanelAct>(static_cast<int>(PanelAct::period_today) + static_cast<int>(shown_.period)), PanelAct::keep_again, PanelAct::read_again, PanelAct::see_keeping};
+        if (gone && gone->what == Slot::What::year) next.insert(next.begin(), static_cast<PanelAct>(slot_id({Slot::What::year, L"0"})));
+        // O dia ou a semana virou, e a barra saiu do desenho.
+        if (gone && gone->what == Slot::What::bar) if (const auto bars = children(chart_group); !bars.empty()) next.insert(next.begin(), static_cast<PanelAct>(bars.front()));
+    }
     if (page() == PanelPage::words) next = {within({PanelAct::create_word, PanelAct::cancel_word}) ? PanelAct::add_word : static_cast<PanelAct>(search_field), PanelAct::add_word};
     const bool fallen = within({PanelAct::usual});
     at_ = fallen && node(microphone) ? static_cast<int>(microphone) : narrow_ ? pages : tabs;
@@ -2467,8 +3024,20 @@ void PanelWindow::scroll(float y) {
     offset_ = next;
     InvalidateRect(window_, nullptr, FALSE);
 }
+void PanelWindow::show_prizes(bool shown) {
+    fold();
+    shown_.prizes = shown;
+    offset_ = 0;
+    paged_ = now();
+    mark_from_ = tab_top(page_) + 19;
+    sift();
+    focus(static_cast<int>(shown ? PanelAct::leave_prizes : PanelAct::see_prizes), keyed_);
+    animate();
+}
 void PanelWindow::go(int page) {
     leaving_ = false;
+    // A tela de conquistas é de Estatísticas, e a lista volta para ela.
+    if (page == page_ && shown_.prizes) return show_prizes(false);
     if (page == page_ || page < 0 || page >= panel_pages) return;
     fold();
     question_.reset();
@@ -2482,7 +3051,9 @@ void PanelWindow::go(int page) {
     page_ = page;
     offset_ = 0;
     paged_ = now();
-    blocks_ = compose_page(this->page(), facts_, past_, words_);
+    bar_ = nothing;
+    shown_.year = 0, shown_.prizes = false;
+    blocks_ = compose_page(this->page(), facts_, past_, words_, shown_);
     arrange();
     root_->renewed();
     root_->raise(tab0 + page_, UIA_SelectionItem_ElementSelectedEventId);
@@ -2676,6 +3247,13 @@ void PanelWindow::act(int id) {
         // Por cópia, porque a página muda no meio do caminho.
         const auto now = *s;
         if (now.what == Slot::What::phrase) { if (drop_phrase) drop_phrase(now.name); return; }
+        if (now.what == Slot::What::year) {
+            if (n->on) return;
+            shown_.year = std::stoi(now.name);
+            bar_ = nothing;
+            sift();
+            return root_->raise(id, UIA_SelectionItem_ElementSelectedEventId);
+        }
         if (now.what >= Slot::What::day) {
             const int day = std::stoi(now.name);
             if (now.what == Slot::What::yes) { if (drop_day) drop_day(day); return; }
@@ -2700,6 +3278,21 @@ void PanelWindow::act(int id) {
     if ((id >= static_cast<int>(PanelAct::ask_history) && id <= static_cast<int>(PanelAct::ask_statistics)) || id == static_cast<int>(PanelAct::ask_all)) return confirm(wipe_question(static_cast<PanelAct>(id), facts_.privacy));
     if (id == static_cast<int>(PanelAct::ask_history_text))
         return confirm({L"Salvar o histórico como texto?", {{L"O arquivo fica legível para quem o abrir. O histórico cifrado continua aqui."}}, L"Escolher onde salvar", PanelAct::save_history_text});
+    if (id == static_cast<int>(PanelAct::ask_restart)) return confirm({L"Apagar o arquivo e recomeçar?",
+        {{L"Saem todos os números guardados nele, mesmo os que o Enuncy não entendeu. A conta recomeça do zero no próximo ditado. Não há como desfazer."}}, L"Apagar e recomeçar", PanelAct::wipe_statistics});
+    if (id >= static_cast<int>(PanelAct::period_today) && id <= static_cast<int>(PanelAct::period_total)) {
+        if (n->on) return;
+        shown_ = {.period = static_cast<Period>(id - static_cast<int>(PanelAct::period_today))};
+        bar_ = nothing;
+        sift();
+        root_->raise(id, UIA_SelectionItem_ElementSelectedEventId);
+        return;
+    }
+    if (id == static_cast<int>(PanelAct::see_prizes) || id == static_cast<int>(PanelAct::leave_prizes)) return show_prizes(id == static_cast<int>(PanelAct::see_prizes));
+    if (id == static_cast<int>(PanelAct::see_keeping)) {
+        go(PanelPage::privacy);
+        return focus(static_cast<int>(PanelAct::keep_statistics), keyed_);
+    }
     if (id == static_cast<int>(PanelAct::see_privacy)) return go(PanelPage::privacy);
     if (id == static_cast<int>(PanelAct::see_history)) {
         go(PanelPage::history);
@@ -2807,6 +3400,8 @@ bool PanelWindow::command(WPARAM key) {
     if (key == VK_ESCAPE && facts_.audio.testing && page() == PanelPage::audio) { if (ask) ask(PanelAct::test_stop); return true; }
     // A prévia de uma importação também.
     if (key == VK_ESCAPE && facts_.transfer.stage == TransferFacts::Stage::preview && page() == PanelPage::transfer) { if (ask) ask(PanelAct::leave_import); return true; }
+    // Conquistas volta para a página antes de a janela fechar.
+    if (key == VK_ESCAPE && shown_.prizes) { show_prizes(false); return true; }
     if (key == VK_ESCAPE) { PostMessageW(window_, WM_CLOSE, 0, 0); return true; }
     if (ctrl || alt) {
         if (lists(at_) && alt && (forward || back)) { unfold(at_); return true; }
@@ -2832,6 +3427,12 @@ bool PanelWindow::command(WPARAM key) {
         const int next = ids[(at + (forward ? 1 : size - 1)) % size];
         focus(next);
         act(next);
+        return true;
+    }
+    if (kind == Kind::bar && (key == VK_LEFT || key == VK_RIGHT || key == VK_HOME || key == VK_END)) {
+        const auto ids = children(n->parent);
+        const int size = static_cast<int>(ids.size()), at = static_cast<int>(std::ranges::find(ids, at_) - ids.begin());
+        focus(ids[key == VK_HOME ? 0 : key == VK_END ? size - 1 : (at + (key == VK_RIGHT ? 1 : size - 1)) % size]);
         return true;
     }
     if (press && n) { act(at_); return true; }
@@ -3138,7 +3739,7 @@ LRESULT PanelWindow::handle(UINT message, WPARAM w, LPARAM l) {
         }
         pressed_ = id;
         if (id >= tab0 && id < tab0 + panel_pages) focus(tabs, false);
-        else if (const auto* n = node(id); n && (n->kind == Kind::pages || n->kind == Kind::radio || n->kind == Kind::toggle || n->kind == Kind::button || n->kind == Kind::slider || n->kind == Kind::press || n->kind == Kind::field || n->kind == Kind::drawer)) focus(id, false);
+        else if (const auto* n = node(id); n && (n->kind == Kind::pages || n->kind == Kind::radio || n->kind == Kind::toggle || n->kind == Kind::button || n->kind == Kind::slider || n->kind == Kind::press || n->kind == Kind::field || n->kind == Kind::drawer || n->kind == Kind::bar)) focus(id, false);
         if (id == field() && node(id)) {
             if (message == WM_LBUTTONDBLCLK) { anchor_ = 0; place_caret(typed_.size(), true); }
             else { dragging_ = true; place_caret(caret_at(x), down(VK_SHIFT)); }
@@ -3215,7 +3816,7 @@ void PanelWindow::write(Pen& pen, const std::wstring& text, const Box& box, Type
     const auto made = kit_.layout(text, type, std::max(1.f, box.w), (style & wrapped) != 0);
     if (!made) return;
     // Títulos grandes levam as letras um pouco mais juntas.
-    const float closer = type.size > 20 ? type.size * .01f : 0;
+    const float closer = type.size > 20 ? type.size * (type.size > 40 ? .02f : .01f) : 0;
     ComPtr<IDWriteTextLayout1> spaced;
     if (closer && SUCCEEDED(made.As(&spaced))) spaced->SetCharacterSpacing(0, -closer, 0, {0, static_cast<UINT32>(text.size())});
     const auto bold = strong.end > strong.begin ? text.substr(strong.begin, strong.end - strong.begin) : std::wstring{};
@@ -3271,7 +3872,7 @@ void PanelWindow::paint(ID2D1DeviceContext* target) {
         const float goal = tab_top(page_) + 19, part = static_cast<float>(curve(progress(paged_, .45)));
         pen.fill({18, mark_from_ + (goal - mark_from_) * (mark_from_ ? part : 1) - 1.5f - drift_, 22, 3}, tint(palette_.live), 1.5f);
         target->PopAxisAlignedClip();
-        write(pen, page_name(page()), view(title), title_type, palette_.ink);
+        write(pen, heading_name(), view(title), title_type, palette_.ink);
     } else paint_select(pen, pages, page_name(page()));
     pen.fill({left, 110, wide, 2}, tint(palette_.line), 1);
     if (const double age = now() - saved_; age < 1.6) {
@@ -3335,10 +3936,17 @@ void PanelWindow::paint_page(Pen& pen, bool inside) {
     }
     for (const auto& n : nodes_) if (n.kind != Kind::radio && !n.beside && n.inside == inside && n.flow && visible(view(n.id))) paint_node(pen, n);
     if (const auto* n = node(at_); n && n->flow && n->inside == inside && keyed_ && ours() && !open_)
-        ring(pen, view(at_), n->look == Button::Look::cross ? 8.f : n->kind == Kind::toggle ? 12.f : n->beside ? 8.f : n->kind == Kind::radio ? 10.f : 9.f, n->kind == Kind::radio && !n->beside ? 0.f : 2.f);
+        ring(pen, view(at_), n->look == Button::Look::cross ? 8.f : n->kind == Kind::toggle ? 12.f : n->beside ? 8.f : n->kind == Kind::radio ? 10.f : n->kind == Kind::bar ? 6.f : 9.f, n->kind == Kind::radio && !n->beside ? 0.f : 2.f);
+    if (inside) return;
+    // A nota de uma barra fica sobre as vizinhas. A do mouse vence a do teclado.
+    const auto* tipped = node(over_);
+    if (!tipped || tipped->kind != Kind::bar) tipped = node(at_);
+    if (tipped && tipped->kind == Kind::bar && lit(*tipped) && !question_) paint_tip(pen, *tipped);
 }
 void PanelWindow::paint_mark(Pen& pen, const Mark& mark, const Box& box) {
-    const auto color = mark.color ? palette_.*mark.color : edge_;
+    const bool linked = mark.link && over_ == mark.link;
+    const auto color = linked ? palette_.ink : mark.color ? palette_.*mark.color : edge_;
+    if (linked) pen.fill({box.x, box.y + box.h - 3, kit_.width(mark.text, mark.type), 1}, tint(color));
     switch (mark.what) {
     case Mark::What::text:
         if (mark.found.end > mark.found.begin) if (const auto made = kit_.layout(mark.text, mark.type, std::max(1.f, box.w), true)) {
@@ -3365,6 +3973,11 @@ void PanelWindow::paint_mark(Pen& pen, const Mark& mark, const Box& box) {
         if (mark.color) pen.fill(box, tint(mark.color == &Palette::live ? color : edge_), 2);
         else outline(pen, box, 2, tint(edge_));
         break;
+    case Mark::What::card:
+        if (mark.state == PanelPrize::State::got) pen.fill(box, tint(side_), 12);
+        if (mark.state != PanelPrize::State::got || palette_.contrast) outline(pen, box, 11.5f, tint(palette_.contrast ? edge_ : palette_.line));
+        break;
+    case Mark::What::seal: paint_seal(pen, mark, box); break;
     case Mark::What::cord: paint_cord(pen, box, .5f, 1.3, edge_); break;
     case Mark::What::chip:
         pen.fill(box, tint(palette_.button), 8);
@@ -3403,6 +4016,7 @@ void PanelWindow::paint_node(Pen& pen, const Node& n) {
     }
     if (n.kind == Kind::field) return paint_field(pen, n);
     if (n.kind == Kind::drawer) return paint_word(pen, n);
+    if (n.kind == Kind::bar) return paint_bar(pen, n);
     if (n.look == Button::Look::cross || n.look == Button::Look::bare) {
         // Só o desenho. O fundo é o da ficha, ou nenhum até o mouse passar.
         const bool chip = n.look == Button::Look::cross;
@@ -3448,6 +4062,20 @@ void PanelWindow::paint_node(Pen& pen, const Node& n) {
         if (palette_.contrast) outline(pen, inset(box, -2), 2, tint(edge_));
     }
 }
+void PanelWindow::paint_bar(Pen& pen, const Node& n) {
+    const auto box = view(n.id);
+    const auto* chart = node(chart_group);
+    // Muitas barras finas deixam um respiro entre elas.
+    const float w = std::min(8.f, box.w * (chart && chart->box.w / box.w > 26 ? .62f : 1.f)), h = std::max(2.f, static_cast<float>(n.percent));
+    pen.fill({box.x + (box.w - w) / 2, box.y + 60 - h / 2, w, h}, tint(lit(n) ? palette_.live : palette_.dim), std::min(4.f, std::min(w, h) / 2));
+}
+void PanelWindow::paint_tip(Pen& pen, const Node& n) {
+    auto box = n.tip;
+    box.y += body_top - offset_;
+    pen.fill(box, tint(palette_.inverse), 6);
+    if (palette_.contrast) outline(pen, box, 6, tint(edge_));
+    write(pen, n.shown, {box.x + 9, box.y, box.w - 17, box.h}, count_type, palette_.inverted, flowing);
+}
 // Em janela estreita, a página é escolhida em uma lista, no lugar do título.
 void PanelWindow::paint_select(Pen& pen, int id, const std::wstring& text) {
     const auto box = view(id);
@@ -3476,6 +4104,28 @@ void PanelWindow::paint_toast(Pen& pen) {
     pen.fill({button.x, button.y + 25, button.w, over_ == id ? 2.f : 1.f}, tint(palette_.inverted));
     if (at_ == id && keyed_ && ours()) outline(pen, inset(button, -4), 6, tint(palette_.inverted), 2);
 }
+// Cheio para o que já veio, um anel para o próximo e um contorno tracejado para o resto.
+void PanelWindow::paint_seal(Pen& pen, const Mark& mark, const Box& box) {
+    using State = PanelPrize::State;
+    const float x = box.x + box.w / 2, y = box.y + box.h / 2;
+    const auto arc = [&](float radius, float from, float part, const D2D1_COLOR_F& color, float width) {
+        ComPtr<ID2D1PathGeometry> path;
+        ComPtr<ID2D1GeometrySink> sink;
+        if (FAILED(kit_.drawing()->CreatePathGeometry(&path)) || FAILED(path->Open(&sink))) return;
+        const auto at = [&](float turn) { const float angle = (turn - .25f) * 6.2831853f; return D2D1_POINT_2F{x + radius * std::cos(angle), y + radius * std::sin(angle)}; };
+        sink->BeginFigure(at(from), D2D1_FIGURE_BEGIN_HOLLOW);
+        sink->AddArc({at(from + part), {radius, radius}, 0, D2D1_SWEEP_DIRECTION_CLOCKWISE, part > .5f ? D2D1_ARC_SIZE_LARGE : D2D1_ARC_SIZE_SMALL});
+        sink->EndFigure(D2D1_FIGURE_END_OPEN);
+        if (SUCCEEDED(sink->Close())) pen.target()->DrawGeometry(path.Get(), pen.brush(color).Get(), width);
+    };
+    if (mark.state == State::got) pen.fill(box, tint(palette_.ink), 26);
+    if (mark.state == State::next) {
+        outline(pen, inset(box, 1), 25, tint(palette_.line), 3);
+        if (mark.percent) arc(24.5f, 0, mark.percent / 100.f, tint(palette_.live), 3);
+    }
+    if (mark.state == State::later) for (int i = 0; i < 30; ++i) arc(25.25f, i / 30.f, .6f / 30, tint(palette_.line), 1.5f);
+    pen.icon(mark.glyph, x - 12.5f, y - 12.5f, 25, tint(mark.state == State::got ? palette_.back : mark.state == State::next ? palette_.ink : palette_.dim, mark.state == State::later && !palette_.contrast ? .55f : 1));
+}
 void PanelWindow::paint_segment(Pen& pen, const Node& n) {
     const auto box = view(n.id);
     const bool over = over_ == n.id && n.enabled;
@@ -3483,6 +4133,19 @@ void PanelWindow::paint_segment(Pen& pen, const Node& n) {
         pen.fill(box, tint(palette_.button), 10);
         if (palette_.contrast) outline(pen, box, 10, tint(edge_));
         return;
+    }
+    if (n.parent == year_group) {
+        if (n.on || over) pen.fill(box, tint(palette_.button), 8);
+        if (n.on) {
+            // O traço azul acompanha a curva de baixo da ficha.
+            auto* target = pen.target();
+            target->PushAxisAlignedClip({box.x, box.y + box.h - 9, box.x + box.w, box.y + box.h}, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
+            pen.fill(box, tint(palette_.blue), 8);
+            pen.fill({box.x, box.y, box.w, box.h - 2}, tint(palette_.button), 8);
+            target->PopAxisAlignedClip();
+        }
+        if (palette_.contrast && (n.on || over)) outline(pen, box, 8, tint(edge_));
+        return void(write(pen, n.name, {box.x + 12, box.y, box.w - 23, box.h}, n.on ? button_type : control_type, n.on || over ? palette_.ink : palette_.dim, flowing));
     }
     if (n.on) pen.fill(box, tint(palette_.inverse), 8);
     else if (over && palette_.contrast) outline(pen, box, 8, tint(edge_));

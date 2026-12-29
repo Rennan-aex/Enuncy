@@ -6,6 +6,7 @@
 #include "resources.hpp"
 #include "sound.hpp"
 #include "surface.hpp"
+#include "tally.hpp"
 #include "vault.hpp"
 #include "voice.hpp"
 #include "words.hpp"
@@ -19,9 +20,8 @@
 #include <vector>
 
 namespace enuncy {
-// Só as páginas que já existem.
-enum class PanelPage { general, review, audio, look, power, voice, words, places, history, privacy, transfer };
-constexpr int panel_pages = 11;
+enum class PanelPage { general, review, audio, look, power, voice, words, places, history, figures, privacy, transfer };
+constexpr int panel_pages = 12;
 const wchar_t* page_name(PanelPage page);
 
 // O que a pessoa pede. É também o número do controle, o mesmo para o clique, o teclado e o leitor de tela.
@@ -64,6 +64,10 @@ enum class PanelAct : unsigned { none, direct, rules, model, startup, suspend, p
     see_history,
     // Importar e exportar. O que vai no arquivo, na ordem de Cargo, salvar, escolher um arquivo, como importar, confirmar, e desistir ou fechar o aviso.
     pack_preferences, pack_commands, pack_places, pack_dictionary, save_transfer, open_transfer, join_items, replace_items, import_items, leave_import,
+    // Estatísticas. Ligar, ir à chave em Privacidade, o período à vista, e apagar o arquivo que não se entende, que ainda pergunta.
+    figures_on, see_keeping, period_today, period_week, period_total, ask_restart,
+    // A tela de conquistas, e a volta dela.
+    see_prizes, leave_prizes,
     // Os dois botões da pergunta aberta sobre a página.
     refuse, accept, count };
 
@@ -158,6 +162,17 @@ struct HistoryFacts {
     int today = 0;
     bool operator==(const HistoryFacts&) const = default;
 };
+struct FiguresFacts {
+    bool on = false;
+    // Nulo com a chave desligada, ou se statistics.json não se entende.
+    std::shared_ptr<const Figures> numbers{};
+    int today = 0;
+    // Com a chave desligada: o disco já respondeu, há números guardados, e eles não se entendem.
+    bool known = false, stored = false, shut = false;
+    // O disco recusou a última gravação.
+    bool unsaved = false;
+    bool operator==(const FiguresFacts&) const = default;
+};
 struct PrivacyFacts {
     // Na ordem de Keep. asking é a chave que acabou de ser desligada com algo guardado.
     std::array<bool, keep_count> on{}, asking{};
@@ -207,6 +222,7 @@ struct PanelFacts {
     WordsFacts words{};
     PlacesFacts places{};
     HistoryFacts history{};
+    FiguresFacts figures{};
     PrivacyFacts privacy{};
     TransferFacts transfer{};
     bool operator==(const PanelFacts&) const = default;
@@ -230,6 +246,22 @@ struct PanelSegment {
     bool on = false;
     bool operator==(const PanelSegment&) const = default;
 };
+// Uma barra do desenho das estatísticas: o período, as palavras dele, e o que a distingue das outras enquanto a página muda.
+struct PanelBar {
+    std::wstring when{}, key{};
+    std::uint64_t words = 0;
+    bool operator==(const PanelBar&) const = default;
+};
+// Uma conquista: o desenho, o nome, o que ela é e quando veio, ou quanto falta.
+struct PanelPrize {
+    enum class State { later, next, got };
+    Glyph glyph = Glyph::none;
+    std::wstring title{}, detail{}, note{};
+    State state = State::later;
+    // Quanto do caminho, no próximo marco.
+    unsigned percent = 0;
+    bool operator==(const PanelPrize&) const = default;
+};
 struct PanelBlock {
     // row tem o controle à direita. column tem os botões embaixo. actions são só os botões.
     // example é a janela do ditado sobre um programa, e memory, as barras da memória.
@@ -238,7 +270,11 @@ struct PanelBlock {
         // O campo de busca, um dia e um ditado do histórico, e o que pode ficar no disco.
         search, day, entry, keep,
         // A busca do dicionário com a ordem e o botão de adicionar, um termo, e os campos do que está aberto.
-        word_tools, word, word_edit } kind = Kind::paragraph;
+        word_tools, word, word_edit,
+        // Das estatísticas: o período, o número grande, o desenho, os números menores, uma tabela sem títulos e o próximo marco.
+        period, big, chart, metrics, records,
+        // Os anos do Total, o último marco com o próximo, o alto da tela de conquistas e as conquistas.
+        years, marks, prizes_top, prizes } kind = Kind::paragraph;
     PanelAct act = PanelAct::none;
     std::wstring title{}, detail{};
     std::vector<PanelButton> buttons{};
@@ -287,6 +323,19 @@ struct PanelBlock {
     bool folding = false;
     // O nível do microfone entre o texto e os botões, e o aviso depois deles.
     bool level = false, after = false;
+    // Os botões do aviso ficam embaixo do texto, e o bloco fica no meio, mais estreito.
+    bool below = false, slim = false;
+    // Quanto da largura é da primeira coluna de pairs, em por cento. Zero segue os textos.
+    int share = 0;
+    // O desenho: as barras, quantas caberiam nele, e o que está escrito embaixo de cada uma. Com spans, em que barra cada
+    // marca começa, com um traço, mesmo sem nome.
+    std::vector<PanelBar> bars{};
+    int places = 0;
+    std::vector<std::pair<int, std::wstring>> ticks{};
+    bool spans = false;
+    // Os anos que podem ser abertos sozinhos, com o aberto em day. Zero é todos.
+    std::vector<int> years{};
+    std::vector<PanelPrize> prizes{};
     bool enabled = true;
     bool operator==(const PanelBlock&) const = default;
 };
@@ -311,10 +360,19 @@ struct WordsView {
     struct Found { std::shared_ptr<const Words> list; bool by_name = false; std::wstring query; std::vector<std::size_t> order; };
     mutable Found found{};
 };
+// O que Estatísticas mostra.
+enum class Period { today, week, total };
+struct FiguresView {
+    Period period = Period::today;
+    // Um ano sozinho, no Total. Zero é todos.
+    int year = 0;
+    // A tela de conquistas no lugar da página.
+    bool prizes = false;
+};
 // Sem maiúsculas e acentos, com o mesmo número de letras.
 std::wstring fold_text(std::wstring_view text);
 // O conteúdo de uma página. Não depende da janela.
-std::vector<PanelBlock> compose_page(PanelPage page, const PanelFacts& facts, const PastView& view = {}, const WordsView& words = {});
+std::vector<PanelBlock> compose_page(PanelPage page, const PanelFacts& facts, const PastView& view = {}, const WordsView& words = {}, const FiguresView& figures = {});
 // "6 KB", ou "1,2 MB".
 std::wstring size_text(std::uint64_t bytes);
 // Uma pergunta sobre a página, que espera a resposta.
@@ -344,7 +402,8 @@ public:
         SIZE size{960, 680};
     };
     // press é um botão que fica apertado, field, o campo de uma linha, e drawer, uma linha que abre embaixo dela.
-    enum class Kind { none, tabs, tab, heading, text, pages, choice, group, radio, toggle, button, progress, image, slider, press, field, drawer };
+    // bar é uma barra do desenho, que só mostra o número dela.
+    enum class Kind { none, tabs, tab, heading, text, pages, choice, group, radio, toggle, button, progress, image, slider, press, field, drawer, bar };
     struct Node {
         int id = 0;
         Kind kind = Kind::none;
@@ -368,11 +427,13 @@ public:
         // As variantes e o uso de um termo. Pausado, ele fica riscado.
         std::wstring more{}, side{};
         bool struck = false;
+        // Onde fica a nota de uma barra.
+        Box tip{};
     };
     // Cada texto desenhado: o espaço que pedia e o que recebeu.
     struct Said { std::wstring text; Box box; float width, height; bool wrapped, flow; };
     enum : int { nothing = 0, tabs = 150, title, pages, group, engine_progress, reviewer_progress, microphone, level_meter,
-        theme_group, width_group, place_group, motion_group, opacity, idle, example, ram_bar, video_bar, phrase_field, search_field, term, question, word_spelling, word_heard, word_order, word_place, week_term, tab0 = 200, choice0 = 300, text0 = 1000, slot0 = 100000 };
+        theme_group, width_group, place_group, motion_group, opacity, idle, example, ram_bar, video_bar, phrase_field, search_field, term, question, word_spelling, word_heard, word_order, word_place, week_term, period_group, year_group, chart_group, next_mark, tab0 = 200, choice0 = 300, text0 = 1000, slot0 = 100000 };
     static constexpr std::size_t longest_phrase = 40, longest_search = 100;
     static_assert(static_cast<int>(PanelAct::count) <= tabs);
 
@@ -461,7 +522,9 @@ private:
     friend class PanelElement;
     // Um desenho fixo da página, que não recebe clique.
     struct Mark {
-        enum class What { text, glyph, rule, sheet, tag, cue, square, chip, cord, dot } what = What::text;
+        enum class What { text, glyph, rule, sheet, tag, cue, square, chip, cord, dot,
+            // O fundo de uma conquista, cheio ou só o contorno, e o selo dela, com percent no anel do próximo marco.
+            card, seal } what = What::text;
         Box box{};
         std::wstring text{};
         Type type{};
@@ -475,6 +538,10 @@ private:
         Range found{};
         // Da pergunta aberta, que fica sobre tudo.
         bool above = false;
+        PanelPrize::State state = PanelPrize::State::got;
+        unsigned percent = 0;
+        // Um texto que leva o mouse a este controle, como o ano embaixo do desenho.
+        int link = nothing;
     };
     static LRESULT CALLBACK route(HWND window, UINT message, WPARAM w, LPARAM l);
     LRESULT handle(UINT message, WPARAM w, LPARAM l);
@@ -488,6 +555,18 @@ private:
     void lay_word_tools(const PanelBlock& block, float left, float wide, float& y);
     void lay_word(const PanelBlock& block, float left, float wide, float& y);
     void lay_word_edit(const PanelBlock& block, float left, float wide, float& y);
+    void lay_segments(const PanelBlock& block, float left, float top);
+    float segment_width(const PanelSegment& segment) const { return kit_.width(segment.text, segment.on ? Type{Face::strong, 14} : Type{Face::text, 14}) + 28; }
+    void lay_chart(const PanelBlock& block, float left, float wide, float& y);
+    void lay_years(const PanelBlock& block, float left, float wide, float& y);
+    void lay_seal(const PanelPrize& prize, PanelPrize::State state, float x, float y);
+    void lay_marks(const PanelBlock& block, float left, float wide, float& y);
+    void lay_prizes(const PanelBlock& block, float left, float wide, float& y);
+    void paint_seal(Pen& pen, const Mark& mark, const Box& box);
+    void show_prizes(bool shown);
+    const wchar_t* heading_name() const;
+    void lay_metrics(const PanelBlock& block, float left, float wide, float& y);
+    void lay_records(const PanelBlock& block, float left, float wide, float& y);
     void lay_entry(const PanelBlock& block, float left, float wide, float& y);
     void lay_keep(const PanelBlock& block, float left, float wide, float& y);
     void lay_question();
@@ -516,6 +595,10 @@ private:
     void paint_cord(Pen& pen, const Box& box, float swing, double t, COLORREF color);
     void paint_field(Pen& pen, const Node& node);
     void paint_word(Pen& pen, const Node& node);
+    void paint_bar(Pen& pen, const Node& node);
+    void paint_tip(Pen& pen, const Node& node);
+    // O mouse ou o teclado está nesta barra.
+    bool lit(const Node& node) const { return over_ == node.id || (at_ == node.id && keyed_ && ours()); }
     enum Style : unsigned { plain = 0, right = 1, centered = 2, wrapped = 4, flowing = 8, struck = 16 };
     void write(Pen& pen, const std::wstring& text, const Box& box, Type type, COLORREF color, unsigned style = plain, float opacity = 1, Range strong = {}, const std::vector<Range>& bold = {});
     void ring(Pen& pen, const Box& box, float radius, float gap = 2);
@@ -553,7 +636,7 @@ private:
     // Controles que dependem do que está na lista. Cada um fica com o mesmo número enquanto a janela existe, para um
     // pedido atrasado não acertar o vizinho que ficou no lugar.
     struct Slot {
-        enum class What { phrase, list, ctrl, alt, shift, remove, copy, reopen, erase, day, yes, no, term, variant } what;
+        enum class What { phrase, list, ctrl, alt, shift, remove, copy, reopen, erase, day, yes, no, term, variant, bar, year } what;
         std::wstring name;
         bool site = false;
         auto operator<=>(const Slot&) const = default;
@@ -641,6 +724,9 @@ private:
     double cued_ = -1e9;
     PastView past_;
     WordsView words_;
+    FiguresView shown_{};
+    // A última barra com o foco, para a tecla Tab voltar a ela.
+    int bar_ = nothing;
     int field_ = search_field;
     std::map<int, std::wstring> parked_;
     std::wstring tried_;

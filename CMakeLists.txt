@@ -649,6 +649,12 @@ foreach(scenario IN ITEMS stats_off stats_file stats_foreign stats_crash stats_b
     set_tests_properties(${scenario} PROPERTIES LABELS G3 TIMEOUT 120)
 endforeach()
 set_property(TEST panel_pages privacy_list transfer_safe APPEND PROPERTY LABELS G3)
+foreach(scenario IN ITEMS figures_page figures_total figures_prizes figures_live figures_reader figures_states figures_years figures_idle)
+    add_test(NAME ${scenario} COMMAND privacy_tests ${scenario})
+endforeach()
+add_test(NAME figures_look COMMAND panes_tests figures)
+set_tests_properties(figures_page figures_total figures_prizes figures_live figures_reader figures_states figures_years figures_idle figures_look PROPERTIES LABELS G4 TIMEOUT 120)
+set_property(TEST panel_pages APPEND PROPERTY LABELS G4)
 set_tests_properties(learn_pairs learn_hands learn_random learn_count learn_file PROPERTIES LABELS F10 TIMEOUT 120)
 foreach(scenario IN ITEMS once reopen corrected time days marks random)
     add_test(NAME count_${scenario} COMMAND tally_tests ${scenario})
@@ -753,7 +759,8 @@ set(paced budget capture destination drafts edit editor engine host insertion ke
     privacy_default privacy_each privacy_secret privacy_crash privacy_switches privacy_erase privacy_list privacy_foreign privacy_locked history words_page words_speed
     learn_off learn_note learn_doubt learn_secret learn_tired learn_page learn_late
     transfer_warning transfer_use transfer_off
-    stats_off stats_file stats_foreign stats_busy stats_secret stats_erase stats_transfer)
+    stats_off stats_file stats_foreign stats_busy stats_secret stats_erase stats_transfer
+    figures_live figures_reader figures_states figures_years figures_idle)
 list(JOIN paced "|" paced)
 foreach(test IN LISTS every_test)
     if(test MATCHES "^(${paced})(_|$)" AND NOT test STREQUAL "local_setup")
