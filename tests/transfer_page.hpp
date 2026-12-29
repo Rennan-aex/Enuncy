@@ -27,6 +27,8 @@ bool bring(const Belongings& from) {
     write_bytes(*incoming, *bytes);
     return click(offers(open_button) ? open_button : L"Escolher outro") && shown(L"trazido.json. Nada muda até você confirmar.");
 }
+// O programa grava o selo da pasta do motor pouco depois de abrir. Só depois disso a pasta fica parada para comparar.
+bool settled() { return until([] { return !on_disk().engine.seal.empty(); }); }
 std::optional<Belongings> reads(const fs::path& path) { auto why = Refused::none; return unpack_file(path, why); }
 std::vector<Profiles::Place> placed() { return Profiles(file(Store::profiles)).places(); }
 // Tudo ligado e tudo mudado, como em outro computador em uso.
@@ -56,7 +58,7 @@ bool warning() {
     write_bytes(file(Store::dictionary), R"({"version":1,"terms":[{"term":"Kauê","heard":["Cauê"]}]})");
     write_bytes(file(Store::profiles), R"({"version":2,"programs":{"notepad":"copy"},"sites":{"keep.google.com":"copy"}})" "\n");
     Opened app;
-    CHECK(up());
+    CHECK(up() && settled());
     const auto before = disk();
     CHECK(panel(carrying) && panes::says(L"O arquivo não é cifrado. Quem o abrir lê os termos e os nomes de programas e sites.") && panes::says(L"Pastas dos motores nunca vão no arquivo. O histórico tem saída própria, na página dele."));
     constexpr const wchar_t* items[]{L"Preferências", L"Comandos de voz", L"Destinos", L"Dicionário"};
@@ -121,7 +123,7 @@ bool use() {
     write_bytes(file(Store::dictionary), R"({"version":1,"terms":[{"term":"Tainá Lima","heard":["Caue"]}]})");
     Opened app;
     // Um ditado aberto antes da importação.
-    CHECK(up() && learning::talk() && panel(carrying));
+    CHECK(up() && settled() && learning::talk() && panel(carrying));
     const auto text = scene().text;
     const auto before = disk();
     CHECK(bring(other()) && picked(join) && disk() == before);
