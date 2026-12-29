@@ -630,6 +630,15 @@ foreach(scenario IN ITEMS learn_off learn_note learn_doubt learn_secret learn_ti
     set_tests_properties(${scenario} PROPERTIES LABELS F10 TIMEOUT 120)
 endforeach()
 set_property(TEST panel_pages privacy_each privacy_list privacy_erase_files APPEND PROPERTY LABELS F10)
+foreach(scenario IN ITEMS round preview safe folders hostile atomic crash text)
+    add_test(NAME transfer_${scenario} COMMAND transfer_tests ${scenario})
+    set_tests_properties(transfer_${scenario} PROPERTIES LABELS F12 TIMEOUT 120)
+endforeach()
+foreach(scenario IN ITEMS transfer_warning transfer_use transfer_off)
+    add_test(NAME ${scenario} COMMAND privacy_tests ${scenario})
+    set_tests_properties(${scenario} PROPERTIES LABELS F12 TIMEOUT 120)
+endforeach()
+set_property(TEST panel_pages privacy_list APPEND PROPERTY LABELS F12)
 set_tests_properties(learn_pairs learn_hands learn_random learn_count learn_file PROPERTIES LABELS F10 TIMEOUT 120)
 # Mede o tempo de cada resposta, então não divide o computador com outro teste.
 set_tests_properties(history_use PROPERTIES RUN_SERIAL TRUE)
@@ -728,7 +737,8 @@ set(paced budget capture destination drafts edit editor engine host insertion ke
     detection_capture priority_partial priority_ignore priority_timing rules_session rules_mouse rules_keys rules_option rules_access
     voice_session voice_lone voice_list voice_window voice_notes voice_tools voice_editor voice_file places
     privacy_default privacy_each privacy_secret privacy_crash privacy_switches privacy_erase privacy_list privacy_foreign privacy_locked history words_page words_speed
-    learn_off learn_note learn_doubt learn_secret learn_tired learn_page learn_late)
+    learn_off learn_note learn_doubt learn_secret learn_tired learn_page learn_late
+    transfer_warning transfer_use transfer_off)
 list(JOIN paced "|" paced)
 foreach(test IN LISTS every_test)
     if(test MATCHES "^(${paced})(_|$)" AND NOT test STREQUAL "local_setup")

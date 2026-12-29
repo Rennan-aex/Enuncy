@@ -423,7 +423,7 @@ int wmain(int argc, wchar_t** argv) {
         {L"privacy_default", untouched}, {L"privacy_each", each}, {L"privacy_secret", secrets}, {L"privacy_crash", crashed},
         {L"privacy_switches", switches}, {L"privacy_erase", wiped}, {L"history_use", searched}, {L"privacy_list", listed_files}, {L"privacy_foreign", foreign}, {L"privacy_locked", locked_out},
         {L"learn_off", learning::off}, {L"learn_note", learning::note}, {L"learn_doubt", learning::doubt}, {L"learn_secret", learning::secret}, {L"learn_tired", learning::tired}, {L"learn_page", learning::page}, {L"learn_late", learning::late},
-        {L"transfer_warning", carrying_over::warning}, {L"transfer_use", carrying_over::use}, {L"transfer_safe", carrying_over::safe}};
+        {L"transfer_warning", carrying_over::warning}, {L"transfer_use", carrying_over::use}, {L"transfer_off", carrying_over::safe}};
     for (const auto& [key, scenario] : scenarios) if (key == argv[2]) {
         Folder mine;
         folder = &mine;
