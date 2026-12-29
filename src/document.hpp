@@ -5,6 +5,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace enuncy {
@@ -96,6 +97,10 @@ public:
     // Palavra colada, ditada de novo ou escrita do zero não é correção, nem mais de uma palavra de uma vez.
     std::vector<Correction> corrections() const;
 
+    // Quantas palavras do texto vieram da fala, também depois de corrigidas. Palavra é o que há entre dois espaços e tem letra ou número.
+    // Uma palavra ditada que a pessoa partiu em duas conta uma. Uma digitada ou colada, nenhuma.
+    std::size_t dictated() const;
+
     bool undo();
     bool redo();
 
@@ -132,6 +137,8 @@ private:
     void join();
     std::vector<Highlight> splice(Range range, const Side& next);
     void exchange(std::size_t begin, Side& from, const Side& to);
+    // O texto e as marcas antes do primeiro passo.
+    std::pair<std::wstring, std::string> origin() const;
 
     std::wstring text_;
     std::string voice_;

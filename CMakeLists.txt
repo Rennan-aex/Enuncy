@@ -49,7 +49,7 @@ add_part(llama_helper_part src/helper.cpp REVIEW_HELPER REVIEW_ENGINE)
 target_include_directories(whisper_engine_part SYSTEM PRIVATE third_party/whisper.cpp)
 target_include_directories(llama_engine_part SYSTEM PRIVATE third_party/llama.cpp)
 
-add_library(enuncy_core STATIC src/preview.cpp src/capture.cpp src/audio_converter.cpp src/audio_queue.cpp src/resources.cpp src/core.cpp src/chord.cpp src/settings.cpp src/vault.cpp src/keeper.cpp src/engine_check.cpp src/site.cpp src/document.cpp src/rules.cpp src/voice.cpp src/words.cpp src/word_file.cpp src/transfer.cpp src/learning.cpp src/pattern.cpp src/review.cpp src/changes.cpp src/session.cpp src/delivery.cpp src/destination.cpp src/field.cpp src/insertion.cpp src/clipboard.cpp src/shortcuts.cpp src/scene.cpp src/scheduler.cpp src/worker.cpp src/sound.cpp)
+add_library(enuncy_core STATIC src/preview.cpp src/capture.cpp src/audio_converter.cpp src/audio_queue.cpp src/resources.cpp src/core.cpp src/chord.cpp src/settings.cpp src/vault.cpp src/keeper.cpp src/engine_check.cpp src/site.cpp src/document.cpp src/rules.cpp src/voice.cpp src/words.cpp src/word_file.cpp src/transfer.cpp src/learning.cpp src/pattern.cpp src/review.cpp src/changes.cpp src/session.cpp src/tally.cpp src/delivery.cpp src/destination.cpp src/field.cpp src/insertion.cpp src/clipboard.cpp src/shortcuts.cpp src/scene.cpp src/scheduler.cpp src/worker.cpp src/sound.cpp)
 target_link_libraries(enuncy_core PUBLIC winmm psapi dxgi pdh shell32 ole32 oleaut32 advapi32 bcrypt crypt32 normaliz version)
 target_include_directories(enuncy_core PUBLIC src)
 # Janela do editor. Só quem monta o host precisa dela.
@@ -355,6 +355,9 @@ target_link_libraries(words_tests PRIVATE enuncy_core)
 # Aprender com as correções, sem janela. learned.txt tem os pares fictícios escritos antes do código.
 add_executable(learning_tests tests/learning.cpp)
 target_link_libraries(learning_tests PRIVATE enuncy_core)
+# A contagem das estatísticas, sem janela nem disco. Os números esperados vieram antes do código.
+add_executable(tally_tests tests/tally.cpp)
+target_link_libraries(tally_tests PRIVATE enuncy_core)
 # Importar e exportar, sem janela, com uma falha ou uma queda em cada passo.
 add_executable(transfer_tests tests/transfer.cpp $<TARGET_OBJECTS:transfer_double> $<TARGET_OBJECTS:settings_double>)
 target_compile_definitions(transfer_tests PRIVATE SETTINGS_TEST)
@@ -364,7 +367,7 @@ target_compile_definitions(scene_tests PRIVATE WORKER_TEST)
 target_link_libraries(scene_tests PRIVATE enuncy_core)
 add_dependencies(scene_tests speech_engine enuncy_speech)
 
-foreach(target IN LISTS shared_parts ITEMS transfer_tests learning_tests words_tests panes_real looks_real looks_tests lists_tests privacy_tests sounds_tests panes_tests prefs_tests together_tests enuncy_llama review_llama fake_llama llama_tests review_tests changes_tests real_review_tests enuncy_editor panel_tests editor_tests edit_tests drafts_tests rules_tests voice_tests scene_tests document_tests delivery_tests destination_tests insertion_tests targets_tests window_tests onset_tests audit_tests contention_tests gpu_occupier overlap_tests local_tests setup_tests whisper_measured resident_tests real_tests enuncy_whisper speech_whisper fake_whisper whisper_tests budget_tests speech_measured measure_tests resume_tests preview_tests speech_engine engine_tests speech_detect detection_tests speech_exact transport_tests capture_tests audio_converter_tests audio_queue_tests resource_tests review_barrier priority_tests enuncy_speech enuncy_review worker_tests enuncy_core enuncy enuncy_tests host_tests settings_tests session_tests shortcut_tests)
+foreach(target IN LISTS shared_parts ITEMS transfer_tests tally_tests learning_tests words_tests panes_real looks_real looks_tests lists_tests privacy_tests sounds_tests panes_tests prefs_tests together_tests enuncy_llama review_llama fake_llama llama_tests review_tests changes_tests real_review_tests enuncy_editor panel_tests editor_tests edit_tests drafts_tests rules_tests voice_tests scene_tests document_tests delivery_tests destination_tests insertion_tests targets_tests window_tests onset_tests audit_tests contention_tests gpu_occupier overlap_tests local_tests setup_tests whisper_measured resident_tests real_tests enuncy_whisper speech_whisper fake_whisper whisper_tests budget_tests speech_measured measure_tests resume_tests preview_tests speech_engine engine_tests speech_detect detection_tests speech_exact transport_tests capture_tests audio_converter_tests audio_queue_tests resource_tests review_barrier priority_tests enuncy_speech enuncy_review worker_tests enuncy_core enuncy enuncy_tests host_tests settings_tests session_tests shortcut_tests)
     target_compile_definitions(${target} PRIVATE UNICODE _UNICODE)
     target_compile_options(${target} PRIVATE /W4 /permissive- /utf-8)
 endforeach()
@@ -642,6 +645,10 @@ foreach(scenario IN ITEMS transfer_warning transfer_use transfer_off)
 endforeach()
 set_property(TEST panel_pages privacy_list APPEND PROPERTY LABELS F12)
 set_tests_properties(learn_pairs learn_hands learn_random learn_count learn_file PROPERTIES LABELS F10 TIMEOUT 120)
+foreach(scenario IN ITEMS once reopen corrected time days marks random)
+    add_test(NAME count_${scenario} COMMAND tally_tests ${scenario})
+    set_tests_properties(count_${scenario} PROPERTIES LABELS G2 TIMEOUT 120)
+endforeach()
 # Mede o tempo de cada resposta, então não divide o computador com outro teste.
 set_tests_properties(history_use PROPERTIES RUN_SERIAL TRUE)
 # Ditados, com erro, acertos e correções pela metade de cada grupo de ajuste.
