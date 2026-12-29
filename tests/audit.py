@@ -395,7 +395,7 @@ def judge_files(path, processes, lives, needed, home, off=True, wanted=(), savin
 TYPED = ["O sanfoneiro guardou a marimba no galpão.", "A jangada voltou carregada de carambola."]
 TERMS = ["Zuleikha", "Zuleica"]
 # Os nomes que a sessão ensina, com o que o motor costuma escrever.
-TAUGHT = ["Thayná", "Tainá", "Taynná", "Kauê", "Cauê", "Kauêh"]
+TAUGHT = ["Thayná", "Tainá", "Taynná", "Kauê", "Cauê"]
 
 
 def account(home, part, engine="", reviewer=""):

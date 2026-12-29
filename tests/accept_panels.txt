@@ -10,7 +10,7 @@ voz	0	Use a frase nova. Clique em outro programa ou neste campo e dite, com a pa
 tarefa	0	Guardar o que você dita. Até aqui, nada do que você falou ficou no disco. Agora ligue o Histórico e o Aprendizado.
 campo	0	Corrigir um nome. Clique no fim do campo e dite. Antes de confirmar, troque o nome por Thayná, com Y e acento. Se já sair assim, troque por Taynná. Confirme com Mouse 5.¶¶> A Thayná trouxe o violoncelo para o ensaio.¶¶Um aviso deve dizer que o nome entrou no dicionário.
 tarefa	0	Desfazer. Faça o Enuncy esquecer o nome que acabou de aprender.
-campo	0	Corrigir outro nome. Dite, troque o nome por Kauê, com K, e confirme com Mouse 5. Se já sair assim, troque por Kauêh. Desta vez, deixe o nome guardado.¶¶> O Kauê consertou a bicicleta do carteiro.
+campo	0	Corrigir outro nome. Dite, troque o nome por Kauê, com K, e confirme com Mouse 5. Se já sair assim, troque por Cauê, com C. Desta vez, deixe o nome guardado.¶¶> O Kauê consertou a bicicleta do carteiro.
 tarefa	0	Achar um ditado. Encontre nos painéis a frase do violoncelo que você ditou há pouco.
 teste	0	Teclado e Narrador. Ligue o Narrador com Ctrl + Windows + Enter. Só com o teclado, passe pelas onze páginas dos painéis e ouça o nome de cada uma e de alguns controles.¶¶Desligue o Narrador com a mesma combinação.
 tarefa	0	Apagar tudo. Faça o Enuncy apagar tudo o que guardou no disco.
