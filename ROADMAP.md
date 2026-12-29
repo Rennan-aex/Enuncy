@@ -2,7 +2,7 @@
 
 [Produto e requisitos](README.md) · [Fluxo dos agentes](AGENTS.md)
 
-**Atualizado em 29/12/2026.** Seis dos oito blocos estão encerrados, de A a F, e a etapa extra do revisor também. O bloco **G**, estatísticas e conquistas, tem o [plano de G0](docs/plans/g0.md) e o [visual de G1](docs/plans/g0.md#resultado-de-g1) aprovados pelo titular. A [contagem de G2](docs/plans/g0.md#resultado-de-g2) está pronta no núcleo, só em memória, e o programa ainda não a usa. O próximo passo é **G3**, que guarda os números em um arquivo e põe a chave em **Privacidade**. Depois de G vem **H**, que deixa o programa pronto para instalar.
+**Atualizado em 29/12/2026.** Seis dos oito blocos estão encerrados, de A a F, e a etapa extra do revisor também. O bloco **G**, estatísticas e conquistas, tem o [plano de G0](docs/plans/g0.md) e o [visual de G1](docs/plans/g0.md#resultado-de-g1) aprovados pelo titular. Com a [contagem de G2](docs/plans/g0.md#resultado-de-g2) e o [arquivo de G3](docs/plans/g0.md#resultado-de-g3), o programa já soma e guarda os números, se a pessoa ligar a chave em **Privacidade**. Eles ainda não aparecem em uma página. O próximo passo é **G4**, a página **Estatísticas**. Depois de G vem **H**, que deixa o programa pronto para instalar.
 
 ## O que o Enuncy já faz
 
@@ -15,7 +15,7 @@ Funciona no computador do titular, compilado do código. Ainda não há instalad
 - **Aprender.** O dicionário troca nomes que o motor erra e pode aprender com as correções, sempre com **Desfazer**.
 - **Opcional.** As regras locais, o revisor com o Qwen e os comandos de voz começam desligados. Os dois últimos são experimentais.
 
-Nada do que se fala vai para o disco, a menos que a pessoa ligue em **Privacidade**.
+Nada do que se fala vai para o disco, a menos que a pessoa ligue em **Privacidade**. As estatísticas também começam desligadas e só guardam números e datas.
 
 ## Blocos
 
@@ -28,7 +28,7 @@ Nada do que se fala vai para o disco, a menos que a pessoa ligue em **Privacidad
 | [x] E | [Destinos e perfis](docs/plans/e0.md) | [Encerrado com ressalvas](docs/plans/e0.md#resultado-de-e10) em 25/12/2026 |
 | [x] R | [Revisor que corrige mais](docs/plans/r0.md), etapa extra | [Concluída](docs/plans/r0.md#resultado-da-terceira-prova) em 26/12/2026 |
 | [x] F | [Personalização e aprendizado](docs/plans/f0.md) | [Encerrado com ressalvas](docs/plans/f0.md#resultado-de-f13) em 29/12/2026 |
-| [ ] G | [Estatísticas e conquistas](docs/plans/g0.md) | **Em andamento.** Plano e visual aprovados e contagem pronta no núcleo em 29/12/2026. Faltam G3 a G7. Nada aparece no programa ainda |
+| [ ] G | [Estatísticas e conquistas](docs/plans/g0.md) | **Em andamento.** Plano, visual, contagem e arquivo prontos em 29/12/2026. A chave está em **Privacidade**. Faltam a página, o teste, os avisos e o aceite, de G4 a G7 |
 | [ ] H | Estabilização e distribuição | Falta o plano, em H0 |
 
 Cada bloco começa por uma etapa de planejamento. Em X0, leia os requisitos, defina escolhas, riscos, dependências e testes, e desdobre apenas esse bloco em X1, X2 e quantas entregas pequenas forem necessárias. Planejamento termina com critérios verificáveis para X1. Aguarde uma tarefa de implementação para começar X1.
@@ -43,8 +43,8 @@ O [plano de G0](docs/plans/g0.md) define sete etapas, cinco autorizações e [se
 
 - [x] G0 — [Plano do bloco](docs/plans/g0.md), aprovado em 29/12/2026
 - [x] G1 — [O que faltava no visual](docs/plans/g0.md#resultado-de-g1), aprovado em 29/12/2026: teste de digitação, página desligada, linha em **Privacidade**, avisos, comparações e um gráfico do Total mais detalhado. Só protótipo
-- [x] G2 — [Contagem no núcleo](docs/plans/g0.md#resultado-de-g2), em 29/12/2026: cada palavra ditada e confirmada, uma vez só, com horas, dias, semanas, recordes e marcos. Só em memória, sem uso no programa
-- [ ] G3 — [Guardar, apagar e a chave](docs/plans/g0.md#g3--guardar-apagar-e-a-chave) em **Privacidade**, desligada no começo
+- [x] G2 — [Contagem no núcleo](docs/plans/g0.md#resultado-de-g2), em 29/12/2026: cada palavra ditada e confirmada, uma vez só, com horas, dias, semanas, recordes e marcos. Só em memória
+- [x] G3 — [Guardar, apagar e a chave](docs/plans/g0.md#resultado-de-g3), aprovado em 29/12/2026: `statistics.json` só com números e datas, e a linha em **Privacidade**, desligada no começo
 - [ ] G4 — [Página Estatísticas](docs/plans/g0.md#g4--página-estatísticas) nos painéis
 - [ ] G5 — [Teste de digitação e tempo poupado](docs/plans/g0.md#g5--teste-de-digitação-e-tempo-poupado), sempre dito como estimativa
 - [ ] G6 — [Avisos e som de conquista](docs/plans/g0.md#g6--avisos-e-som-de-conquista). O som foi [aprovado em F6B](docs/plans/f0.md#resultado-de-f6b), e nada o toca ainda

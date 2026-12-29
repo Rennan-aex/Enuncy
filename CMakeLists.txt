@@ -49,7 +49,7 @@ add_part(llama_helper_part src/helper.cpp REVIEW_HELPER REVIEW_ENGINE)
 target_include_directories(whisper_engine_part SYSTEM PRIVATE third_party/whisper.cpp)
 target_include_directories(llama_engine_part SYSTEM PRIVATE third_party/llama.cpp)
 
-add_library(enuncy_core STATIC src/preview.cpp src/capture.cpp src/audio_converter.cpp src/audio_queue.cpp src/resources.cpp src/core.cpp src/chord.cpp src/settings.cpp src/vault.cpp src/keeper.cpp src/engine_check.cpp src/site.cpp src/document.cpp src/rules.cpp src/voice.cpp src/words.cpp src/word_file.cpp src/transfer.cpp src/learning.cpp src/pattern.cpp src/review.cpp src/changes.cpp src/session.cpp src/tally.cpp src/delivery.cpp src/destination.cpp src/field.cpp src/insertion.cpp src/clipboard.cpp src/shortcuts.cpp src/scene.cpp src/scheduler.cpp src/worker.cpp src/sound.cpp)
+add_library(enuncy_core STATIC src/preview.cpp src/capture.cpp src/audio_converter.cpp src/audio_queue.cpp src/resources.cpp src/core.cpp src/chord.cpp src/settings.cpp src/vault.cpp src/keeper.cpp src/engine_check.cpp src/site.cpp src/document.cpp src/rules.cpp src/voice.cpp src/words.cpp src/word_file.cpp src/transfer.cpp src/learning.cpp src/pattern.cpp src/review.cpp src/changes.cpp src/session.cpp src/tally.cpp src/tally_file.cpp src/delivery.cpp src/destination.cpp src/field.cpp src/insertion.cpp src/clipboard.cpp src/shortcuts.cpp src/scene.cpp src/scheduler.cpp src/worker.cpp src/sound.cpp)
 target_link_libraries(enuncy_core PUBLIC winmm psapi dxgi pdh shell32 ole32 oleaut32 advapi32 bcrypt crypt32 normaliz version)
 target_include_directories(enuncy_core PUBLIC src)
 # Janela do editor. Só quem monta o host precisa dela.
@@ -644,6 +644,11 @@ foreach(scenario IN ITEMS transfer_warning transfer_use transfer_off)
     set_tests_properties(${scenario} PROPERTIES LABELS F12 TIMEOUT 120)
 endforeach()
 set_property(TEST panel_pages privacy_list APPEND PROPERTY LABELS F12)
+foreach(scenario IN ITEMS stats_off stats_file stats_foreign stats_crash stats_busy stats_secret stats_erase stats_expire stats_transfer)
+    add_test(NAME ${scenario} COMMAND privacy_tests ${scenario})
+    set_tests_properties(${scenario} PROPERTIES LABELS G3 TIMEOUT 120)
+endforeach()
+set_property(TEST panel_pages privacy_list transfer_safe APPEND PROPERTY LABELS G3)
 set_tests_properties(learn_pairs learn_hands learn_random learn_count learn_file PROPERTIES LABELS F10 TIMEOUT 120)
 foreach(scenario IN ITEMS once reopen corrected time days marks random)
     add_test(NAME count_${scenario} COMMAND tally_tests ${scenario})
@@ -747,7 +752,8 @@ set(paced budget capture destination drafts edit editor engine host insertion ke
     voice_session voice_lone voice_list voice_window voice_notes voice_tools voice_editor voice_file places
     privacy_default privacy_each privacy_secret privacy_crash privacy_switches privacy_erase privacy_list privacy_foreign privacy_locked history words_page words_speed
     learn_off learn_note learn_doubt learn_secret learn_tired learn_page learn_late
-    transfer_warning transfer_use transfer_off)
+    transfer_warning transfer_use transfer_off
+    stats_off stats_file stats_foreign stats_busy stats_secret stats_erase stats_transfer)
 list(JOIN paced "|" paced)
 foreach(test IN LISTS every_test)
     if(test MATCHES "^(${paced})(_|$)" AND NOT test STREQUAL "local_setup")

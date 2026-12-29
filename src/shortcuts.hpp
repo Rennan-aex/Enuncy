@@ -214,6 +214,8 @@ public:
     // Zero se não houver ditado encerrado guardado.
     Id closed() const { return keep_ && session_.closed() ? session_.closed()->number : 0; }
     Id closed_serial() const { return closed() ? session_.closed()->draft.serial : 0; }
+    // O último ditado encerrado, como ficou. Nulo se não houver.
+    const Draft* closed_draft() const { return closed() ? &session_.closed()->draft : nullptr; }
     bool closed_confirmed() const { return closed() && session_.closed()->confirmed; }
     // Junta aos rascunhos um que estava no disco, sem mostrar a janela nem o confirmar. Zero se não houver lugar.
     Id revive(std::wstring_view text) { return keep_ && drafts().size() < draft_limit ? session_.revive(text) : 0; }

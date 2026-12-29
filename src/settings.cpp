@@ -42,7 +42,7 @@ bool valid(const Settings& s) {
     if (s.microphone.size() > 256 || std::ranges::any_of(s.microphone, [](char c) { return c < ' ' || c > '~' || c == '"' || c == '\\'; })) return false;
     if (!valid(s.engine) || !valid(s.reviewer)) return false;
     if (s.idle_seconds < -1 || s.idle_seconds > 86400) return false;
-    if (std::ranges::find(history_terms, s.history_days) == std::end(history_terms)) return false;
+    if (std::ranges::find(history_terms, s.history_days) == std::end(history_terms) || std::ranges::find(statistics_terms, s.statistics_days) == std::end(statistics_terms)) return false;
     return fit(s.shortcuts, s.starting);
 }
 
@@ -151,8 +151,8 @@ std::optional<Decoded> decode(View input) {
     // Estes só aparecem no arquivo de quem mudou.
     const bool chosen = !older && fields.contains("starting"), early = !older && fields.contains("preload"), resident = !older && fields.contains("keepReviewer"),
         history = !older && fields.contains("history"), days = !older && fields.contains("historyDays"), drafts = !older && fields.contains("drafts"), recovery = !older && fields.contains("recovery"),
-        learning = !older && fields.contains("learning");
-    if ((!older && fields["version"] != "3") || fields.size() != (older ? 9u : 17u) + chosen + early + resident + history + days + drafts + recovery + learning ||
+        learning = !older && fields.contains("learning"), statistics = !older && fields.contains("statistics"), weeks = !older && fields.contains("statisticsDays");
+    if ((!older && fields["version"] != "3") || fields.size() != (older ? 9u : 17u) + chosen + early + resident + history + days + drafts + recovery + learning + statistics + weeks ||
         !boolean(fields, "startup", s.startup) || !boolean(fields, "requirePause", s.require_pause)) return {};
 
     if (!integer(fields["idleSeconds"], s.idle_seconds)) return {};
@@ -187,6 +187,8 @@ std::optional<Decoded> decode(View input) {
         if (drafts && !boolean(fields, "drafts", s.drafts)) return {};
         if (recovery && !boolean(fields, "recovery", s.recovery)) return {};
         if (learning && !boolean(fields, "learning", s.learning)) return {};
+        if (statistics && !boolean(fields, "statistics", s.statistics)) return {};
+        if (weeks && !integer(fields["statisticsDays"], s.statistics_days)) return {};
         // Escrito à mão, o nome pode não combinar com os valores. Valem os valores.
         if (s.power != Power::custom && s.power != power_of(s)) s.power = Power::custom;
     }
@@ -198,7 +200,7 @@ std::string encode(const Settings& s) {
     return std::format(
         R"({{"version":3,"start":"{}","pause":"{}","confirm":"{}","cancel":"{}",)"
         R"("suspended":{},"requirePause":{},"idleSeconds":{},"startup":{},)"
-        R"("microphone":"{}","review":{},"preview":{},"power":{},"engine":"{}","engineSeal":"{}","reviewer":"{}","reviewerSeal":"{}"{}{}{}{}{}{}{}{}}})" "\n",
+        R"("microphone":"{}","review":{},"preview":{},"power":{},"engine":"{}","engineSeal":"{}","reviewer":"{}","reviewerSeal":"{}"{}{}{}{}{}{}{}{}{}{}}})" "\n",
         s.shortcuts[0], s.shortcuts[1], s.shortcuts[2], s.shortcuts[3],
         s.suspended, s.require_pause, s.idle_seconds, s.startup,
         s.microphone, review_names[static_cast<int>(s.review)], s.preview, power_names[static_cast<int>(s.power)],
@@ -206,7 +208,8 @@ std::string encode(const Settings& s) {
         s.starting == Starting::tap ? "" : std::format(R"(,"starting":{})", starting_names[static_cast<int>(s.starting)]),
         s.preload ? R"(,"preload":true)" : "", s.keep_reviewer ? "" : R"(,"keepReviewer":false)",
         s.history ? R"(,"history":true)" : "", s.history_days == Settings{}.history_days ? "" : std::format(R"(,"historyDays":{})", s.history_days),
-        s.drafts ? R"(,"drafts":true)" : "", s.recovery ? R"(,"recovery":true)" : "", s.learning ? R"(,"learning":true)" : "");
+        s.drafts ? R"(,"drafts":true)" : "", s.recovery ? R"(,"recovery":true)" : "", s.learning ? R"(,"learning":true)" : "",
+        s.statistics ? R"(,"statistics":true)" : "", s.statistics_days ? std::format(R"(,"statisticsDays":{})", s.statistics_days) : "");
 }
 
 constexpr DWORD profiles_limit = 64 * 1024;
@@ -347,6 +350,7 @@ constexpr LocalFile files[]{
     {Store::profiles, L"profiles.json", L"O que confirmar faz em cada programa e site"},
     {Store::phrases, L"commands.json", L"Frases dos comandos de voz, se você mudou alguma"},
     {Store::dictionary, L"dictionary.json", L"Termos do dicionário"},
+    {Store::statistics, L"statistics.json", L"Números e datas das estatísticas, sem texto"},
     {Store::transfer, L"importacao", L"Cópia dos arquivos de antes, só enquanto uma importação termina"},
     {Store::history, L"historico", L"Um arquivo cifrado por dia"},
     {Store::drafts, L"rascunhos", L"Rascunhos abertos, cifrados"},

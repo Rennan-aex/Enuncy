@@ -121,12 +121,16 @@ PanelFacts facts_of(const std::string& scene) {
         auto& privacy = facts.privacy;
         for (const auto id : {Store::settings, Store::look, Store::profiles, Store::phrases, Store::dictionary}) privacy.sizes[id] = 900;
         privacy.terms = 16;
-        if (has("priv-on") || has("-deslig") || has("-tudo") || has("-preso")) {
+        if (has("priv-on") || has("-deslig") || has("-tudo") || has("-preso") || has("-est") || has("-novo") || has("-disco")) {
             privacy.on.fill(true);
-            privacy.stock = {{{214, 0, 1258291}, {2, 0, 18432}, {1, 0, 6144}, {6, 0, 900}}};
-            privacy.sizes[Store::history] = 1258291, privacy.sizes[Store::drafts] = 18432, privacy.sizes[Store::recovery] = 6144, privacy.sizes[Store::lessons] = 300, privacy.sizes[Store::terms] = 60;
+            privacy.stock = {{{214, 0, 1258291}, {2, 0, 18432}, {1, 0, 6144}, {6, 0, 900}, {87660, 0, 2048}}};
+            privacy.sizes[Store::history] = 1258291, privacy.sizes[Store::drafts] = 18432, privacy.sizes[Store::recovery] = 6144, privacy.sizes[Store::lessons] = 300, privacy.sizes[Store::terms] = 60, privacy.sizes[Store::statistics] = 2048;
         }
         if (has("-deslig")) privacy.on[0] = false, privacy.asking[0] = true;
+        constexpr auto numbers = static_cast<std::size_t>(Keep::statistics);
+        if (has("-est")) privacy.on[numbers] = false, privacy.asking[numbers] = true;
+        if (has("-novo")) privacy.stock[numbers] = {0, 1, 2048};
+        privacy.unsaved = has("-disco");
         if (has("-preso")) privacy.busy = {L"historico\\2026-12-24"};
     }
     // Importar e exportar.
@@ -196,7 +200,7 @@ bool pages(const wchar_t* path) {
     Kit kit;
     CHECK(kit.create());
     const auto scenes = prototype(path);
-    CHECK(scenes.size() == 108);
+    CHECK(scenes.size() == 112);
     // Sem a fonte do protótipo, como em um Windows Server, os textos têm outra largura. As frases e a ordem continuam conferidas.
     const bool same_font = has_font(L"Segoe UI Variable Text");
     {

@@ -26,6 +26,11 @@ PLACES = {"version": 2, "programs": {"notepad.exe": "copy", "chrome.exe": "inser
 PHRASES = {"version": 1, "commands": {"nova linha": "line", "pula linha": "line"}}
 WORDS = {"version": 1, "terms": [{"term": "Kauê", "heard": ["Cauê"], "uses": 3, "learned": "2026-12-28"}, {"term": "NF-e", "heard": [], "program": "Code", "paused": True}]}
 TERMS = b'{"version":1,"count":3,"day":20815,"doubt":0}\n'
+DAY = {"words": 11, "dictations": 1, "speechMs": 9000, "effortMs": 15000, "count": 3}
+NUMBERS = {"version": 1, "since": "2026-12-28", "words": 1600, "dictations": 24, "speechMs": 640000, "effortMs": 990000, "activeDays": 2, "streak": {"days": 2, "day": "2026-12-29"},
+           "records": {"longest": {"value": 140, "day": "2026-12-28"}}, "firsts": {"first": "2026-12-28", "thousand": "2026-12-29"}, "marks": {"50": "2026-12-28", "1000": "2026-12-29"},
+           "notices": {"day": "2026-12-29", "count": 3}, "today": {"day": "2026-12-29", "hours": [0] * 23 + [11]},
+           "days": [{"day": "2026-12-29", **DAY}], "weeks": [{"day": "2026-12-27", **DAY}]}
 CHOICES = {"settings.json": SETTINGS, "editor.json": LOOK, "profiles.json": PLACES, "commands.json": PHRASES}
 
 
@@ -61,6 +66,7 @@ class Folder(unittest.TestCase):
         """Tudo ligado, com os arquivos que cada chave cria."""
         self.put("dictionary.json", WORDS)
         self.put("prazos", TERMS)
+        self.put("statistics.json", NUMBERS)
         for name in ("historico/2026-12-28", "historico/2026-12-29-2", "rascunhos", "recuperacao", "correcoes"):
             self.put(name, sealed(SAID[0]))
 
@@ -79,7 +85,7 @@ class Folder(unittest.TestCase):
 
     def test_off_keeps_nothing(self):
         self.keep()
-        self.assertEqual(sum("com tudo desligado" in fault for fault in self.faults(True)), 7)
+        self.assertEqual(sum("com tudo desligado" in fault for fault in self.faults(True)), 8)
 
     def test_unforeseen_file(self):
         for name in ("notas.txt", "settings.json.bak", "historico/ditado.txt", "historico/2026-12-28.txt", "log/a.txt", "rascunhos-0"):
@@ -109,6 +115,19 @@ class Folder(unittest.TestCase):
         self.assertEqual(self.faults(True), [])
         self.put("dictionary.json", {"version": 1, "terms": [{"term": "Zoraide"}]})
         self.assertEqual(len(self.faults(True)), 1)
+
+    def test_text_in_numbers(self):
+        self.keep()
+        self.assertEqual(self.faults(False), [])
+        day = NUMBERS["days"][0]
+        for wrong in ({"since": SAID[0]}, {"since": "ontem"}, {"since": "2026-02-30"}, {"program": "Code"}, {"best": 3}, {"words": "11"}, {"words": -1}, {"words": 1.5}, {"words": True}, {"marks": {"60": "2026-12-28"}},
+                      {"days": [{**day, "text": "bancada"}]}, {"days": [{**day, "hour": 9}]}, {"days": [{**day, "day": "Kauê"}]}, {"weeks": ["bancada"]}, {"records": {"longest": {"value": 1, "day": "2026-12-28", "word": "a"}}},
+                      {"today": {"day": "2026-12-29", "hours": ["nove"] * 24}}, {"today": {"day": "2026-12-29", "hours": [0] * 25}}):
+            with self.subTest(wrong):
+                self.put("statistics.json", {**NUMBERS, **wrong})
+                self.assertTrue(any("statistics.json" in fault and "previsto" in fault for fault in self.faults(False)))
+        self.put("statistics.json", NUMBERS)
+        self.assertEqual(self.faults(False), [])
 
     def test_unsealed(self):
         self.keep()
@@ -148,7 +167,7 @@ class Folder(unittest.TestCase):
 
     def test_same_names_as_the_program(self):
         # Os mesmos casos de prefs_foreign, em tests/prefs.cpp.
-        for name in ("settings.json", "settings.v2.json", "editor.json", "profiles.json", "commands.json", "dictionary.json", "editor.json.12.tmp", "settings.12.tmp"):
+        for name in ("settings.json", "settings.v2.json", "editor.json", "profiles.json", "commands.json", "dictionary.json", "statistics.json", "statistics.json.12.tmp", "editor.json.12.tmp", "settings.12.tmp"):
             self.assertTrue(audit.kind_of(name), name)
         for name in ("", "settings", "settings.json.bak", "settings.json..tmp", "settings.json.x.tmp", "settings..tmp", "meusettings.json", "notas.txt"):
             self.assertIsNone(audit.kind_of(name), name)

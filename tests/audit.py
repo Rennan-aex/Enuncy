@@ -22,6 +22,7 @@ A saída traz contagens e caminhos do próprio programa, nunca texto ou áudio.
 import calendar
 import collections
 import contextlib
+import datetime
 import hashlib
 import json
 import os
@@ -118,7 +119,7 @@ def stores():
     """Nome de cada arquivo do programa, por tipo, como o próprio programa os lista."""
     found = dict(LISTED.findall((ROOT / "src/settings.cpp").read_text(encoding="utf-8")))
     # Sem estes, a leitura da lista falhou e nada poderia ser julgado.
-    assert CHOICES | SEALED | {"dictionary", "transfer", "terms"} == set(found), "local_files() mudou. Ensine o arquivo novo à auditoria."
+    assert CHOICES | SEALED | {"dictionary", "statistics", "transfer", "terms"} == set(found), "local_files() mudou. Ensine o arquivo novo à auditoria."
     return found
 
 
@@ -156,6 +157,33 @@ def strict(pairs):
 SOUNDS = {"soundDictation", "soundWindow", "soundWarnings", "soundPanels", "soundReady", "soundDelivered", "soundAttention"}
 
 
+def numbers(rest):
+    """Verdadeiro se statistics.json só tem os campos previstos, cada um com um número ou uma data."""
+    def count(value):
+        return type(value) is int and 0 <= value <= 10 ** 12
+
+    def date(value):
+        try:
+            return type(value) is str and re.fullmatch(r"\d{4}-\d\d-\d\d", value) is not None and datetime.date.fromisoformat(value) is not None
+        except ValueError:
+            return False
+
+    def fields(value, wanted, whole=True):
+        return type(value) is dict and (set(value) == set(wanted) if whole else set(value) <= set(wanted)) and all(wanted[name](one) for name, one in value.items())
+    total = {"words": count, "dictations": count, "speechMs": count, "effortMs": count}
+    best = {"value": count, "day": date}
+    marks = {str(n): date for n in (50, 100, 250, 500, 750, 1000, 2500, 5000, 10000, 25000, 50000, 100000, 1000000)}
+    dated = {"day": date, **total, "count": count}
+    optional = {
+        "since": date, "activeDays": count, "streak": lambda v: fields(v, {"days": count, "day": date}),
+        "records": lambda v: fields(v, {name: lambda one: fields(one, best) for name in ("longest", "fastest", "busiest", "steady")}, False),
+        "firsts": lambda v: fields(v, dict.fromkeys(("first", "thousand", "streak", "hour", "terms", "million"), date), False),
+        "marks": lambda v: fields(v, marks, False), "notices": lambda v: fields(v, {"day": date, "count": count}),
+        "today": lambda v: fields(v, {"day": date, "hours": lambda h: type(h) is list and len(h) == 24 and all(map(count, h))}),
+        "days": lambda v: type(v) is list and all(fields(one, dated) for one in v), "weeks": lambda v: type(v) is list and all(fields(one, dated) for one in v)}
+    return set(total) <= set(rest) and fields(rest, {**total, **optional}, False)
+
+
 def plain(kind, data):
     """Verdadeiro se um arquivo legível só tem o que a função dele pede."""
     if kind == "terms":
@@ -174,7 +202,7 @@ def plain(kind, data):
                    else type(value) is str and re.fullmatch(texts[name], value) is not None if name in texts else False for name, value in rest.items())
     if kind in ("settings", "previous"):
         key, folder = r"[A-Za-z0-9+]{0,40}", r"([A-Za-z]:[\\/][^\r\n]{0,300})?"
-        return only({"suspended", "requirePause", "startup", "preview", "preload", "keepReviewer", "history", "drafts", "recovery", "learning"}, {"idleSeconds", "historyDays"},
+        return only({"suspended", "requirePause", "startup", "preview", "preload", "keepReviewer", "history", "drafts", "recovery", "learning", "statistics"}, {"idleSeconds", "historyDays", "statisticsDays"},
                     {"review": ("direct", "rules", "model"), "power": ("economy", "balanced", "custom", "performance"), "starting": ("tap", "hold", "double")},
                     {"start": key, "pause": key, "confirm": key, "cancel": key, "microphone": r"[!-~]{0,300}", "engine": folder, "reviewer": folder,
                      "engineSeal": r"[0-9a-f]{0,128}", "reviewerSeal": r"[0-9a-f]{0,128}"})
@@ -192,6 +220,8 @@ def plain(kind, data):
         said = rest.pop("commands", None)
         return not rest and type(said) is dict and all(0 < len(name) <= 40 for name in said) \
             and set(map(str, said.values())) <= {"line", "paragraph", "open", "close", "item", "erase", "undo", "all"}
+    if kind == "statistics":
+        return numbers(rest)
     # O dicionário é legível por decisão do projeto: termos, variantes, programa e uso. Uma frase inteira não cabe nele.
     if kind == "dictionary":
         terms = rest.pop("terms", None)
@@ -437,7 +467,7 @@ def account(home, part, engine="", reviewer=""):
     kept = {"version": 3, **keys, "suspended": False, "requirePause": False, "idleSeconds": 300, "startup": False, "microphone": "", "review": "direct", "preview": True,
             "power": "balanced", "engine": str(engine), "engineSeal": "", "reviewer": str(reviewer), "reviewerSeal": ""}
     if part == "ligado":
-        kept.update({"history": True, "drafts": True, "recovery": True, "learning": True})
+        kept.update({"history": True, "drafts": True, "recovery": True, "learning": True, "statistics": True})
         put("dictionary.json", {"version": 1, "terms": [{"term": TERMS[0], "heard": [TERMS[1]]}]})
     put("settings.json", kept)
     return folder
@@ -449,7 +479,7 @@ def keeping(folder):
         kept = json.loads((folder / "settings.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return False
-    return any(kept.get(name) is True for name in ("history", "drafts", "recovery", "learning"))
+    return any(kept.get(name) is True for name in ("history", "drafts", "recovery", "learning", "statistics"))
 
 
 class Vigil:

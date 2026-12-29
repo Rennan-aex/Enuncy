@@ -35,7 +35,7 @@ std::vector<Profiles::Place> placed() { return Profiles(file(Store::profiles)).p
 Belongings other() {
     Settings s;
     s.shortcuts[0] = "F8";
-    s.require_pause = s.startup = s.history = s.drafts = s.recovery = s.learning = true;
+    s.require_pause = s.startup = s.history = s.drafts = s.recovery = s.learning = s.statistics = true;
     s.review = Reviewing::model;
     s.engine.path = L"C:\\Outro\\motor";
     Look look;
@@ -60,7 +60,7 @@ bool warning() {
     Opened app;
     CHECK(up() && settled());
     const auto before = disk();
-    CHECK(panel(carrying) && panes::says(L"O arquivo não é cifrado. Quem o abrir lê os termos e os nomes de programas e sites.") && panes::says(L"Pastas dos motores nunca vão no arquivo. O histórico tem saída própria, na página dele."));
+    CHECK(panel(carrying) && panes::says(L"O arquivo não é cifrado. Quem o abrir lê os termos e os nomes de programas e sites.") && panes::says(L"Pastas dos motores e os números das estatísticas nunca vão no arquivo. O histórico tem saída própria, na página dele."));
     constexpr const wchar_t* items[]{L"Preferências", L"Comandos de voz", L"Destinos", L"Dicionário"};
     const auto on = [](const wchar_t* name) { return std::ranges::any_of(panes::all(), [&](const auto& one) { return one.name == name && one.on.value_or(false) && !one.help.empty(); }); };
     const auto turn = [&](const wchar_t* name) {
@@ -191,10 +191,10 @@ bool safe() {
         Opened app;
         CHECK(up() && panel(carrying) && bring(other()) && picked(join));
         if (replace) CHECK(click(swap) && until([] { return offers(swap); }));
-        CHECK(confirm_button(replace ? swap : join) && shown(L"Comandos de voz, envio automático, revisor, histórico, rascunhos, recuperação, aprendizado e início com o Windows continuam desligados até você ligar."));
+        CHECK(confirm_button(replace ? swap : join) && shown(L"Comandos de voz, envio automático, revisor, histórico, rascunhos, recuperação, aprendizado, estatísticas e início com o Windows continuam desligados até você ligar."));
         const auto now = on_disk();
         const auto look = LookFile(file(Store::look)).current();
-        CHECK(now.review == Reviewing::direct && !now.history && !now.drafts && !now.recovery && !now.learning && !now.startup && !look.review && !look.voice && folder->registered().empty());
+        CHECK(now.review == Reviewing::direct && !now.history && !now.drafts && !now.recovery && !now.learning && !now.statistics && !now.startup && !look.review && !look.voice && folder->registered().empty());
         CHECK(fs::path(now.engine.path) == folder->root / L"motor" && placed()[0].wish.act == Act::insert);
         CHECK(panel(general_page) && !panes::on(starting_up) && panel(voicing) && !panes::on(voicing + L", Experimental"s) && panel(privately));
         for (const auto* name : keys) CHECK(!panes::on(name));

@@ -28,7 +28,7 @@ bool confirmed() {
 }
 std::set<Store> kept_kinds() {
     std::set<Store> all;
-    for (const auto& [name, bytes] : disk()) if (const auto id = recognize(name); id && *id >= Store::history && *id <= Store::lessons) all.insert(*id);
+    for (const auto& [name, bytes] : disk()) if (const auto id = recognize(name); id && *id >= Store::history && *id <= Store::statistics) all.insert(*id);
     return all;
 }
 
@@ -57,12 +57,12 @@ bool untouched() {
     return true;
 }
 
-// As dezesseis combinações gravam só o que está ligado, durante o uso e depois de sair.
+// As estatísticas alternam, ligadas e desligadas com cada uma das outras chaves. As dezesseis combinações gravam só o que está ligado, durante o uso e depois de sair.
 bool each() {
     Outside outside;
     CHECK(outside.window);
     for (int mix = 0; mix < 16; ++mix) {
-        const bool history = mix & 1, drafts = mix & 2, recovery = mix & 4, learning = mix & 8;
+        const bool history = mix & 1, drafts = mix & 2, recovery = mix & 4, learning = mix & 8, numbers = std::popcount(static_cast<unsigned>(mix)) & 1;
         fs::remove_all(home());
         fs::create_directories(home());
         std::map<std::string, std::string> chosen;
@@ -70,6 +70,7 @@ bool each() {
         if (drafts) chosen["drafts"] = "true";
         if (recovery) chosen["recovery"] = "true";
         if (learning) chosen["learning"] = "true";
+        if (numbers) chosen["statistics"] = "true";
         CHECK(ready(chosen) && outside.focus(101));
         facing = outside.window;
         Opened app;
@@ -78,6 +79,7 @@ bool each() {
         CHECK(learning::fix(L"ação", L"nação") && confirmed());
         CHECK(!learning || until([] { return stowed(Keep::learning).size() == 1; }));
         CHECK(!history || until([] { return filed().size() == 1; }));
+        CHECK(!numbers || until([] { return fs::exists(file(Store::statistics)); }));
         // Um posto de lado, e outro em curso.
         CHECK(say(L" pitanga"));
         ask_for(Command::add, 0);
@@ -93,6 +95,7 @@ bool each() {
         if (drafts) wanted.insert(Store::drafts);
         if (recovery) wanted.insert(Store::recovery);
         if (learning) wanted.insert(Store::lessons);
+        if (numbers) wanted.insert(Store::statistics);
         CHECK(kept_kinds() == wanted);
         CHECK(app.close());
         // Sair guarda os dois rascunhos, e a recuperação termina com o programa.
@@ -448,7 +451,7 @@ bool searched() {
 
 // Tudo o que o Enuncy põe na pasta tem uma linha na página, com nome, função e tamanho.
 bool listed_files() {
-    CHECK(ready({{"history", "true"}, {"drafts", "true"}, {"recovery", "true"}, {"learning", "true"}}));
+    CHECK(ready({{"history", "true"}, {"drafts", "true"}, {"recovery", "true"}, {"learning", "true"}, {"statistics", "true"}}));
     write_bytes(file(Store::previous), "{}");
     Outside outside;
     CHECK(outside.window && outside.focus(101));
@@ -457,7 +460,7 @@ bool listed_files() {
     CHECK(up() && say(L" jabuticaba") && learning::fix(L"ação", L"nação") && confirmed() && say(L" pitanga"));
     ask_for(Command::add, 0);
     letters(L"carambola");
-    CHECK(until([] { return stowed(Keep::recovery) == Texts{L"carambola"} && stowed(Keep::drafts).size() == 1 && filed().size() == 1; }));
+    CHECK(until([] { return stowed(Keep::recovery) == Texts{L"carambola"} && stowed(Keep::drafts).size() == 1 && filed().size() == 1 && fs::exists(file(Store::statistics)); }));
     // Mexe em cada página que grava, para todos os arquivos existirem.
     CHECK(panel(voicing) && click(L"Remover a frase nova linha") && panel(visuals) && click(L"Escuro") && panel(general_page) && flip(starting_up));
     CHECK(until([] { return fs::exists(file(Store::phrases)) && fs::exists(file(Store::look)); }));

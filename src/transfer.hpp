@@ -66,7 +66,7 @@ struct Change {
     bool operator==(const Change&) const = default;
 };
 // O que o arquivo tinha ligado e continua desligado aqui.
-enum class Resting { voice, send, review, history, drafts, recovery, learning, startup };
+enum class Resting { voice, send, review, history, drafts, recovery, learning, statistics, startup };
 struct Plan {
     bool replace = false;
     std::array<Change, cargo_count> changes{};
