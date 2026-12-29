@@ -13,10 +13,14 @@ bool holds(std::vector<Term> wanted) {
     const auto end = GetTickCount64() + 10000;
     do {
         if (const auto n = size(); n != seen) {
-            seen = n;
-            now = n ? dictionary() : std::vector<Term>{};
-            for (auto& one : now) one.uses = 0;
-            if (now == wanted) return true;
+            const WordFile file_now(n ? file(Store::dictionary) : fs::path());
+            // O tamanho já é o novo, mas outro processo ainda pode segurar o arquivo. Sem ler, tenta de novo.
+            if (file_now.current()) {
+                seen = n;
+                now = file_now.current()->list();
+                for (auto& one : now) one.uses = 0;
+                if (now == wanted) return true;
+            }
         }
         Sleep(20);
     } while (GetTickCount64() < end);
