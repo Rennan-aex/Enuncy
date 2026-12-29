@@ -30,4 +30,33 @@ As diferenças são julgadas em pares com os lados sorteados, sem saber qual tem
 
 ## Resultado
 
-Ainda não rodou.
+**Reprovado em 28/12/2026.** O vocabulário trouxe 6 nomes a mais, e o mínimo era 8. Os outros três critérios passaram. As falas e os critérios foram registrados antes, e a medida rodou uma vez, com autorização de Rennan, sem tela, som ou microfone.
+
+| Critério | Limite | Medido | |
+| --- | --- | --- | --- |
+| Nomes a mais em 40 | Ao menos 8 | **6**: de 22 para 28, com 7 ganhos e 1 perdido | Reprova |
+| Termo inventado, nas 60 comuns e nos 10 sem fala | 0 | 0 | Passa |
+| Erro de sentido novo | 0 | 0 | Passa |
+| Tempo, na mediana | Até 10% a mais | 2,9% a mais, de 168 para 173 ms | Passa |
+
+Os 40 termos couberam em 143 tokens. As três rodadas deram sempre o mesmo texto.
+
+| Texto sem vocabulário | Texto com vocabulário | Fala |
+| --- | --- | --- |
+| raíça | Raíssa | 5 |
+| Vitor | Victor | 12 |
+| Sofia | Sophia | 22 |
+| Luiz | Luís | 28 |
+| CloudCode | Claude Code | 31 |
+| Cristian | Christian | 34 |
+| Eloá | Heloá | 38 |
+| Kauê | **Kaue**, perdido | 3 |
+
+- **O motor sozinho melhora mais**, de 15 para 26 nomes. Boa parte disso o dicionário já resolvia no texto.
+- **A perda vem da soma dos dois.** Sem vocabulário, o motor escreve "Cauê", que é uma variante conhecida. Com ele, escreve "Kaue", que não é.
+- **Onze nomes erraram dos dois jeitos**, como Rennan, Phelipe, Matheus, Theresa e Raphael. O motor ficou com uma grafia mais comum. Uma variante no dicionário resolve cada um deles.
+- **Das 14 diferenças julgadas**, duas tinham erro de sentido, "raíça" e "anunciar" no lugar de "enunciar". As duas eram do lado sem vocabulário.
+- **Sem fala.** O detector barrou nove dos dez áudios. Na fala ao contrário, os dois lados escreveram sílabas repetidas, sem nenhum termo.
+- **Transcrever mesmo assim**, só para informação: com o vocabulário, o ruído alto virou "Thaí, Thaí, Thaí" até o fim. Quem retomar a ideia não deve mandar o vocabulário nesse caso.
+
+**Limites.** Voz sintética, frases curtas e só uma forma de escrever a lista. Isso não diz como seria com a voz de Rennan. Pela regra do plano, não há nova tentativa com outros ajustes sobre as mesmas falas.

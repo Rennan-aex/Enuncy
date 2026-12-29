@@ -614,7 +614,7 @@ Os painéis, o dicionário e o aprendizado têm [plano](docs/plans/f0.md) e [vis
 
 ### Dicionário adaptativo
 
-Ao corrigir “Renan” para “Rennan”, o editor pode aprender a grafia e mostrar **Rennan adicionado ao dicionário · Desfazer**. Não transformar “amanhã” em “segunda-feira” só porque o usuário mudou de ideia. Exigir repetição ou confirmação quando houver ambiguidade. Usar o vocabulário na transcrição e na revisão, sem retreinar modelos.
+Ao corrigir “Renan” para “Rennan”, o editor pode aprender a grafia e mostrar **Rennan adicionado ao dicionário · Desfazer**. Não transformar “amanhã” em “segunda-feira” só porque o usuário mudou de ideia. Exigir repetição ou confirmação quando houver ambiguidade. Usar o vocabulário no texto transcrito e na revisão, sem retreinar modelos. Mandá-lo também ao motor de fala foi [medido e reprovado](docs/plans/f0.md#resultado-de-f11).
 
 Aprendizado externo opcional, limitado ao trecho recém-inserido, por tempo curto e apenas em campos compatíveis. Excluir campos sensíveis e nunca registrar digitação geral. Permitir busca, frequência, edição, remoção, pausa, confirmação, variantes de pronúncia, maiúsculas, regras por aplicativo, importação, exportação e limpeza.
 
