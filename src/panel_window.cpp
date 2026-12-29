@@ -661,14 +661,15 @@ void privacy(std::vector<Block>& page, const PanelFacts& all) {
         L"Nomes que você corrige entram no dicionário, com aviso e desfazer. Fica legível no arquivo."};
     constexpr const wchar_t* whats[]{L"o histórico guardado", L"os rascunhos guardados", L"o ditado de recuperação", L"os nomes aprendidos"};
     constexpr const wchar_t* folders[]{L"Abrir pasta do histórico", L"Abrir pasta dos rascunhos", L"Abrir pasta da recuperação", L"Abrir pasta do dicionário"};
-    bool any = false;
+    const bool any = facts.terms || std::ranges::any_of(facts.stock, [](const Stock& one) { return one.bytes > 0; });
+    // No alto: com as chaves ligadas, a lista passa do fim da janela.
+    page.push_back({.kind = Block::Kind::row, .title = L"Apagar tudo", .detail = L"Remove histórico, rascunhos, recuperação e dicionário. As preferências ficam.", .buttons = {{PanelAct::ask_all, L"Apagar tudo", Button::Look::harsh, Glyph::none, any}}});
     for (int i = 0; i < static_cast<int>(keep_count); ++i) {
         const auto kind = static_cast<Keep>(i);
         const auto& stock = facts.stock[i];
         const auto plus = [&](PanelAct act) { return static_cast<PanelAct>(static_cast<int>(act) + i); };
         Block block{.kind = Block::Kind::keep, .act = plus(PanelAct::keep_history), .title = titles[i], .detail = details[i], .on = facts.on[i], .list = PanelWindow::term};
         if (kind == Keep::history && facts.on[i]) block.select = term_name(facts.days);
-        any |= stock.bytes > 0 || facts.terms;
         if (stock.bytes && facts.asking[i] && !facts.on[i]) {
             block.note = L"Desligado. O que já existe continua guardado: " + amount(kind, stock) + L".";
             block.alarm = true;
@@ -680,7 +681,6 @@ void privacy(std::vector<Block>& page, const PanelFacts& all) {
         }
         page.push_back(std::move(block));
     }
-    page.push_back({.kind = Block::Kind::row, .title = L"Apagar tudo", .detail = L"Remove histórico, rascunhos, recuperação e dicionário. As preferências ficam.", .buttons = {{PanelAct::ask_all, L"Apagar tudo", Button::Look::harsh, Glyph::none, any}}});
     page.push_back(heading(L"O que nunca é gravado"));
     page.push_back(paragraph(L"Áudio, texto original do motor, título de janela, endereço de página, conteúdo de outros programas e qualquer ditado feito em campo de senha."));
     page.push_back(heading(L"Arquivos do Enuncy"));

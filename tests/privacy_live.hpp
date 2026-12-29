@@ -64,7 +64,8 @@ bool tour(int screen, const RECT& area) {
     return until([] { return !panes::window(); });
 }
 
-int play(const fs::path& where, bool rehearsing) {
+// Com brief, a pessoa só olha as páginas, sem o passeio.
+int play(const fs::path& where, bool rehearsing, bool brief = false) {
     rehearsal = rehearsing;
     out = where;
     fs::create_directories(out);
@@ -76,7 +77,7 @@ int play(const fs::path& where, bool rehearsing) {
     bool good = false;
     {
         Guide guide;
-        guide.say(L"TESTE SEM VOCÊ, por uns dois minutos.\nNão mexa no mouse nem no teclado.\n\nF12: parar tudo.");
+        guide.say(brief ? L"Abrindo os painéis. Espere um instante." : L"TESTE SEM VOCÊ, por uns dois minutos.\nNão mexa no mouse nem no teclado.\n\nF12: parar tudo.");
         Opened app;
         const auto all = [&] {
             CHECK(up() && kept_kinds().empty());
@@ -90,12 +91,19 @@ int play(const fs::path& where, bool rehearsing) {
             }
             return true;
         };
-        good = all();
+        // Tudo ligado e com ditados, que é quando a página Privacidade fica mais comprida.
+        const auto quick = [&] {
+            CHECK(up() && page(privately));
+            for (const auto* one : keys) if (!panes::on(one)) CHECK(panes::press(one) && until([&] { return panes::on(one); }, 3000));
+            return true;
+        };
+        good = brief ? quick() : all();
         if (!rehearsal) SetCursorPos(start_at.x, start_at.y);
         if (good) {
             fs::remove_all(home() / L"historico");
             good = stock_up() && resting() && page(past);
-            guide.say(L"AGORA É COM VOCÊ, por uns 5 minutos. Os ditados são de mentira, e nada seu é apagado.\nHistórico: busque, copie, reabra e apague.\nPrivacidade: ligue e desligue, mude o prazo e use Apagar tudo.\n\nF8: terminei.   F12: parar tudo.");
+            guide.say(brief ? L"AGORA É COM VOCÊ, por 1 minuto. Os ditados são de mentira, e nada seu é apagado.\nPrivacidade: Apagar tudo agora é a primeira linha. Pode usar.\n\nF8: terminei.   F12: parar tudo."
+                : L"AGORA É COM VOCÊ, por uns 5 minutos. Os ditados são de mentira, e nada seu é apagado.\nHistórico: busque, copie, reabra e apague.\nPrivacidade: ligue e desligue, mude o prazo e use Apagar tudo.\n\nF8: terminei.   F12: parar tudo.");
             // F8 fecha. Os painéis podem ser fechados antes, sem encerrar.
             if (!rehearsal && good) until([] { return GetAsyncKeyState(VK_F8) < 0 || stopped(); }, 1200000);
         }
