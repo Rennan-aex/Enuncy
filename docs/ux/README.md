@@ -196,7 +196,7 @@ Os quatro grupos da lista são Geral a Desempenho, Comandos de voz a Destinos, H
 | Dicionário | Busca, ordem, termos com variantes e uso, edição, regra por programa, pausa e **Limpar tudo** | Vazio: **Nenhum termo ainda**. Busca sem resultado. No limite: **5.000 de 5.000 termos**. Remover e limpar tudo valem com um clique e mostram **Desfazer** por 7 segundos. Pausado fica riscado. No programa desde [F9](../plans/f0.md#resultado-de-f9), com **Aprender com as correções** desde [F10](../plans/f0.md#resultado-de-f10) |
 | Destinos | Programas e sites, a ação de cada um e as teclas do envio | Vazio: **Tudo usa Inserir**. Quando o texto não pode ser conferido, o envio fica desligado e a linha diz por quê. No programa desde [F7](../plans/f0.md#resultado-de-f7) |
 | Histórico | Ditados por dia, busca, copiar, reabrir, apagar um ou o dia e **Salvar como texto** | Desligado, com **Ligar o histórico**. Ligado e vazio. Busca sem resultado. Apagar um ditado vale com um clique, e o aviso traz **Desfazer** por 7 segundos. **Apagar o dia** dá lugar a ✓ e ×, e também tem **Desfazer**. No programa desde [F8](../plans/f0.md#resultado-de-f8), com **Salvar como texto** desde [F12](../plans/f0.md#resultado-de-f12), que pergunta antes, porque o arquivo fica legível |
-| Estatísticas | Hoje, semana e total, tempo, velocidade, tempo poupado, recordes e marcos | **Só visual.** A página entra em [G4](../plans/g0.md#g4--página-estatísticas). Comparações e tempo poupado aparecem como estimativa. Vazio: **Ainda sem números** |
+| Estatísticas | Hoje, semana e total, tempo, velocidade, tempo poupado, recordes e marcos | **Só visual**, completado em [G1](#estatísticas-e-conquistas-g1), que também mudou o gráfico do Total. A página entra em [G4](../plans/g0.md#g4--página-estatísticas). Comparações e tempo poupado aparecem como estimativa. Vazio: **Ainda sem números** |
 | Privacidade | Histórico, rascunhos, recuperação e aprendizado, cada um com chave, espaço, pasta e apagar. **Apagar tudo**, no alto desde [F13](../plans/f0.md#resultado-de-f13), o que nunca é gravado e a lista de arquivos | Tudo começa desligado. Desligar com dados pergunta entre **Apagar agora** e **Manter guardado**. Apagar tudo pede confirmação. Arquivo em uso: **Um arquivo não foi apagado**. No programa desde [F8](../plans/f0.md#resultado-de-f8), com a linha do aprendizado desde [F10](../plans/f0.md#resultado-de-f10) |
 | Importar e exportar | O que levar, **Salvar arquivo**, prévia do que muda, **Juntar** ou **Substituir** | Avisa que o arquivo **não é cifrado**. **Arquivo recusado**, sem mudar nada. **Importado** lembra o que ficou desligado. No programa desde [F12](../plans/f0.md#resultado-de-f12), que cita também os **rascunhos** entre o que um arquivo nunca liga e tem o botão **Ver Histórico** |
 
@@ -261,6 +261,91 @@ Todos começam desligados. O timbre é de corda dedilhada, feito por cálculo de
 
 Todos têm o mesmo volume para o ouvido, que ouve menos os graves e os muito curtos. O de palavra aprendida toca desde [F10](../plans/f0.md#resultado-de-f10). O último está no protótipo e no programa, sem botão e sem nada que o toque.
 
+## Estatísticas e conquistas (G1)
+
+**Aprovado por Rennan em 29/12/2026**, na segunda rodada. O [complemento](estatisticas.html) mostra só o que faltava: a página **Estatísticas** em todos os estados, o teste de digitação, a linha em **Privacidade**, a conquista em **Aparência e sons**, os avisos na janela e as comparações. Vale a mesma regra de mudança. Abre com dois cliques e sem internet, com números inventados. **Nada disso existe no programa ainda.** Entra de [G3](../plans/g0.md#g3--guardar-apagar-e-a-chave) a [G6](../plans/g0.md#g6--avisos-e-som-de-conquista).
+
+Onde este arquivo e [paineis.html](paineis.html) divergirem sobre estatísticas, vale este. Não há cor nova.
+
+### A página
+
+| Estado | Textos que importam |
+| --- | --- |
+| Desligada, sem números | **As estatísticas estão desligadas**, **Ligar estatísticas**, **Ver Privacidade** e a tabela **O que fica guardado**. Diz que `statistics.json` pode ser lido e não é cifrado |
+| Desligada, com números guardados | **Nada novo é contado**. Os números voltam a aparecer ao ligar |
+| Ligada, sem números | **Ainda sem números. A contagem começa no primeiro ditado confirmado** |
+| Com estimativa | **19 h poupados, em estimativa**, com a explicação da conta embaixo |
+| Sem o teste | Nenhum tempo poupado. Só o convite **Faça o teste para estimar o tempo poupado** |
+| Sem ganho | **Ainda sem tempo poupado** |
+| Arquivo que não se entende | **O Enuncy não entendeu statistics.json**, com **Abrir a pasta**, **Ler de novo** e **Apagar e recomeçar**, que pede confirmação. A contagem para |
+| Falha ao guardar | **Não deu para guardar**, com **Tentar de novo**. Os números valem até o Enuncy fechar |
+
+No fim da página ficam a chave **Avisar conquistas**, **Como a conta é feita** e o caminho para **Privacidade**. Com **Avisos de sucesso** desligado, a chave explica por que a nota não aparece. Não há atalho de **Apagar tudo** aqui.
+
+**Tempo poupado, arredondado:** minutos inteiros até 10, de 5 em 5 minutos até 10 horas e horas inteiras depois.
+
+**Gráfico do Total.** Uma barra por mês deixava o desenho vazio, e Rennan pediu mais detalhe.
+
+| Tempo de uso | Cada barra | Marcas embaixo |
+| --- | --- | --- |
+| Até 8 semanas | Um dia | Os domingos, como **13 dez** |
+| De 9 a 53 semanas | Uma semana, de domingo a sábado | Os meses, com um traço vertical fino onde cada um começa. Janeiro mostra o ano |
+| Mais de 53 semanas | Duas semanas, depois três, sem passar de 53 barras | Os meses. Com mais de 12, um nome sim e outro não |
+
+Uma linha embaixo diz o que cada barra soma. Barras de até 8 de largura, com 100 de altura na maior. Com o mouse ou as setas aparecem o período e o número, como **De 20 a 26 de dezembro, 4.870**, sem sair da página. O nome do primeiro mês some quando ficaria colado no segundo. **Hoje** e **Semana** não mudam.
+
+### Teste de digitação
+
+| Momento | O que aparece |
+| --- | --- |
+| Antes | O texto para copiar, o campo e **O tempo ainda não começou**. O minuto começa na primeira tecla |
+| Durante | **Tempo restante** e um fio vermelho que enche. A palavra atual fica em azul, e as erradas, com ondulado laranja. Nos dez segundos finais o tempo fica laranja, e o leitor de tela avisa uma vez |
+| Resultado | Palavras certas por minuto, quantas ficaram fora da conta e o tempo poupado em estimativa |
+| Curto demais | **Poucas palavras para medir**. Precisa de dez certas. Nada é guardado, e o resultado anterior continua |
+| Cancelado | **Teste cancelado. Nada foi guardado**, ou **Um ditado começou, e o teste foi cancelado** |
+
+- São três textos inventados: a feira, o trem e a oficina. Refazer troca o texto.
+- Acento conta. Maiúscula e pontuação não. Uma palavra pulada ou repetida não estraga as seguintes.
+- Colar ou arrastar não vale, e a página diz por quê. Esc cancela.
+- Quem termina o texto antes do minuto é medido pelo tempo que usou.
+- Texto de 18, entrelinha de 1,7. Campo de três linhas, com 106 de altura.
+
+### Privacidade, sons e importação
+
+- **Linha Estatísticas:** chave, prazo **12 meses** ou **Até eu apagar**, palavras somadas, tamanho, **Abrir pasta** e **Apagar**. O prazo vale para o resumo de cada semana. O total e os recordes ficam até apagar.
+- **Desligar com números** pergunta entre **Apagar agora** e **Manter guardado**. **Apagar tudo** continua só no alto e cita também as estatísticas.
+- **Aparência e sons:** o grupo **Avisos** ganha o botão **Conquista**, e o texto dele e o de **Avisos de sucesso** citam a conquista.
+- **Importar e exportar:** dois textos mudam. Os números nunca vão no arquivo, e um arquivo nunca liga as estatísticas.
+
+### Avisos na janela
+
+A nota de conquista é igual às outras: escura, embaixo da janela, com fio vermelho. Vem meio segundo depois do resultado. Com uma palavra aprendida, a do dicionário vem primeiro, e a da conquista, 0,25 s depois dela. Nos dois tamanhos da janela as notas ficam embaixo. No pequeno, o resultado ocupa o lugar do fio.
+
+| Tipo | Ícone | Exemplo |
+| --- | --- | --- |
+| Primeira vez | Medalha | **Seu primeiro ditado**, **Primeiro dia com mil palavras**, **Primeira hora poupada**, com **Em estimativa, pelo seu teste de digitação**, **Cem termos aprendidos** e **Um milhão de palavras** |
+| Sequência | Calendário | **Sete dias seguidos. Você ditou em todos eles** |
+| Marco do total ou do dia | Bandeira | **750 palavras hoje. Cerca de um artigo de jornal** |
+| Recorde | Estrela | **Novo recorde do dia. 1.240 palavras. O anterior era 1.105** |
+
+**Desfazer** a inserção mostra **Inserção desfeita. As palavras e a conquista saíram da conta**.
+
+### Comparações
+
+Sempre com **Cerca de**, porque são estimativas.
+
+| Palavras | O que aparece | Palavras | O que aparece |
+| --- | --- | --- | --- |
+| 50 | um bilhete | 5.000 | um conto curto |
+| 100 | um e-mail curto | 10.000 | quarenta páginas de livro |
+| 250 | uma página de livro | 25.000 | um livro fino |
+| 500 | duas páginas de livro | 50.000 | um romance curto |
+| 750 | um artigo de jornal | 100.000 | um romance |
+| 1.000 | quatro páginas de livro | 1.000.000 | dez romances |
+| 2.500 | dez páginas de livro | | |
+
+**Entre dois marcos.** Até 20% de distância, vale a frase da lista. Mais longe, a conta é em páginas de 250 palavras ou em romances de 100.000. Com menos de 40 palavras, e de cerca de 121 a 199, nada aparece. De 200 em diante, a frase fica no máximo 25% longe do número.
+
 ## Conferência
 
 Feita no Edge, com um roteiro automático e leitura das telas. São 60 verificações de uso, todas aprovadas: gravar, pausar, revisar, restaurar, desfazer, ditar no cursor, confirmar uma vez, cancelar, reabrir, rascunhos, erros nos dois tamanhos, notas e revisão desligada. A janela coube em 1366 × 768 a 100% e 150% e em 1920 × 1080 a 100% e 200%. Nenhum erro e nenhuma requisição de rede.
@@ -311,3 +396,12 @@ A [D4](../plans/d0.md#resultado-de-d4) comparou a janela real com o protótipo n
 | Texto | 4,75 | 5,71 |
 | Contorno de controle | 3,1 | 3,8 |
 | Traço vermelho da página atual | 4,1 | 6,0 |
+
+**Estatísticas de G1.** Conferidas no Edge sem janela em 29/12/2026, com **8.923 verificações e nenhuma falha**, em 22 s: uso, teclado e foco em todos os estados, teste de digitação, notas nos dois tamanhos da janela, encaixe com 960, 700 e 480 de largura, em 1366 × 768 a 100% e 1920 × 1080 a 150% e 200%, e contraste nos dois temas. O encaixe foi medido só no tema claro. Nenhum erro, nenhuma requisição de rede e nenhum pedido de microfone. As notas chegaram em 0, 0,50 e 0,76 s. O som não foi ouvido.
+
+| Menor contraste medido em G1 | Claro | Escuro |
+| --- | --- | --- |
+| Texto | 4,75 | 6,07 |
+| Contorno de controle | 3,1 | 3,84 |
+
+O fio vermelho sobre a nota tem 2,5 no tema escuro. É enfeite já aprovado, e nenhuma informação depende dele.
