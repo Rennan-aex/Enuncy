@@ -2,7 +2,7 @@
 
 [Produto e requisitos](README.md) · [Fluxo dos agentes](AGENTS.md)
 
-**Atualizado em 29/12/2026.** Seis dos oito blocos estão encerrados, de A a F, e a etapa extra do revisor também. O próximo passo é **G0**, o plano das estatísticas e conquistas. Depois vem **H**, que deixa o programa pronto para instalar.
+**Atualizado em 29/12/2026.** Seis dos oito blocos estão encerrados, de A a F, e a etapa extra do revisor também. O bloco **G**, estatísticas e conquistas, tem o [plano de G0](docs/plans/g0.md) escrito, à espera da aprovação do titular. Nada dele foi programado. O próximo passo é **G1**, que desenha o que falta no visual. Depois de G vem **H**, que deixa o programa pronto para instalar.
 
 ## O que o Enuncy já faz
 
@@ -28,7 +28,7 @@ Nada do que se fala vai para o disco, a menos que a pessoa ligue em **Privacidad
 | [x] E | [Destinos e perfis](docs/plans/e0.md) | [Encerrado com ressalvas](docs/plans/e0.md#resultado-de-e10) em 25/12/2026 |
 | [x] R | [Revisor que corrige mais](docs/plans/r0.md), etapa extra | [Concluída](docs/plans/r0.md#resultado-da-terceira-prova) em 26/12/2026 |
 | [x] F | [Personalização e aprendizado](docs/plans/f0.md) | [Encerrado com ressalvas](docs/plans/f0.md#resultado-de-f13) em 29/12/2026 |
-| [ ] G | Estatísticas e conquistas | **Próximo.** Falta o plano, em G0 |
+| [ ] G | [Estatísticas e conquistas](docs/plans/g0.md) | **Próximo.** Plano proposto em 29/12/2026, com G1 a G7. Nada programado |
 | [ ] H | Estabilização e distribuição | Falta o plano, em H0 |
 
 Cada bloco começa por uma etapa de planejamento. Em X0, leia os requisitos, defina escolhas, riscos, dependências e testes, e desdobre apenas esse bloco em X1, X2 e quantas entregas pequenas forem necessárias. Planejamento termina com critérios verificáveis para X1. Aguarde uma tarefa de implementação para começar X1.
@@ -39,11 +39,16 @@ Atualize o progresso na própria entrega, distinguindo plano pronto de bloco imp
 
 ### Bloco G · Estatísticas e conquistas
 
-- [ ] G0 — Plano do bloco
-- Contar cada palavra confirmada uma vez, com dia, semana, total, tempo, velocidade, recordes e marcos.
-- Teste opcional de digitação, para estimar o tempo poupado. Sempre dito como estimativa.
-- Página **Estatísticas**, com o visual já [aprovado em F1](docs/plans/f0.md#resultado-de-f1), e a chave dela em **Privacidade**.
-- Aviso e som de conquista. O som foi [aprovado em F6B](docs/plans/f0.md#resultado-de-f6b), e nada o toca ainda.
+O [plano de G0](docs/plans/g0.md) define sete etapas, cinco autorizações e [seis decisões do titular](docs/plans/g0.md#decisões-de-rennan), cada uma com recomendação. Tudo começa desligado, e no disco ficam só números e datas.
+
+- [ ] G0 — Plano do bloco, escrito e à espera da aprovação
+- [ ] G1 — [O que falta no visual](docs/plans/g0.md#g1--o-que-falta-no-visual): teste de digitação, página desligada, linha em **Privacidade** e avisos. A página com números já foi [aprovada em F1](docs/plans/f0.md#resultado-de-f1)
+- [ ] G2 — [Contagem no núcleo](docs/plans/g0.md#g2--contagem-no-núcleo): cada palavra ditada e confirmada, uma vez só, com dias, recordes e marcos
+- [ ] G3 — [Guardar, apagar e a chave](docs/plans/g0.md#g3--guardar-apagar-e-a-chave) em **Privacidade**, desligada no começo
+- [ ] G4 — [Página Estatísticas](docs/plans/g0.md#g4--página-estatísticas) nos painéis
+- [ ] G5 — [Teste de digitação e tempo poupado](docs/plans/g0.md#g5--teste-de-digitação-e-tempo-poupado), sempre dito como estimativa
+- [ ] G6 — [Avisos e som de conquista](docs/plans/g0.md#g6--avisos-e-som-de-conquista). O som foi [aprovado em F6B](docs/plans/f0.md#resultado-de-f6b), e nada o toca ainda
+- [ ] G7 — [Aceite do bloco](docs/plans/g0.md#g7--aceite-do-bloco)
 
 ### Bloco H · Estabilização e distribuição
 
