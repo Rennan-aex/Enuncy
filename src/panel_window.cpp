@@ -483,6 +483,48 @@ std::vector<Match> matches(const HistoryFacts& facts, std::wstring_view query) {
     return all;
 }
 
+// Levar as escolhas para outro computador e trazer de volta.
+void transfer(std::vector<Block>& page, const PanelFacts& all) {
+    const auto& facts = all.transfer;
+    page.push_back(heading(L"Levar para outro computador"));
+    auto open = paragraph(L"O arquivo não é cifrado. Quem o abrir lê os termos e os nomes de programas e sites.");
+    open.strong = {10, 23};
+    page.push_back(std::move(open));
+    const std::wstring details[]{L"Atalhos, aparência, sons e desempenho", std::to_wstring(say_count) + L" ações e suas frases",
+        facts.places ? many(facts.places, L" programa ou site", L" programas e sites") : L"Nenhum programa ou site escolhido", facts.terms ? many(facts.terms, L" termo e variantes", L" termos e variantes") : L"Nenhum termo ainda"};
+    constexpr const wchar_t* names[]{L"Preferências", L"Comandos de voz", L"Destinos", L"Dicionário"};
+    bool any = false;
+    for (int i = 0; i < 4; ++i) {
+        const bool on = facts.chosen[i] && !facts.broken[i];
+        any |= on;
+        auto line = toggle(static_cast<PanelAct>(static_cast<int>(PanelAct::pack_preferences) + i), names[i], facts.broken[i] ? L"O arquivo daqui não foi entendido, então não vai." : details[i], on);
+        line.enabled = !facts.broken[i];
+        page.push_back(std::move(line));
+    }
+    auto never = paragraph(L"Pastas dos motores nunca vão no arquivo. O histórico tem saída própria, na página dele.");
+    never.after = true;
+    page.push_back(std::move(never));
+    page.push_back({.kind = Block::Kind::actions, .buttons = {{PanelAct::save_transfer, L"Salvar arquivo", Button::Look::primary, Glyph::none, any}}, .note = any ? facts.saved : L"Escolha ao menos um item.", .alarm = any && facts.unsaved});
+    page.push_back(heading(L"Trazer de um arquivo"));
+    using Stage = TransferFacts::Stage;
+    if (facts.stage == Stage::refused || facts.stage == Stage::done) {
+        const bool fine = facts.stage == Stage::done;
+        page.push_back({.kind = Block::Kind::banner, .title = facts.title, .detail = facts.told, .buttons = {fine ? Button{PanelAct::leave_import, L"Certo"} : Button{PanelAct::open_transfer, L"Escolher outro"}}, .alarm = !fine, .glyph = fine ? Glyph::check : Glyph::warn});
+        return;
+    }
+    if (facts.stage == Stage::start) {
+        page.push_back(paragraph(L"Antes de mudar qualquer coisa, esta página mostra o que entra e o que conflita."));
+        page.push_back({.kind = Block::Kind::actions, .buttons = {{PanelAct::open_transfer, L"Escolher arquivo"}}});
+        return;
+    }
+    page.push_back(paragraph((facts.name + L". Nada muda até você confirmar.").c_str()));
+    page.push_back({.kind = Block::Kind::option, .act = PanelAct::join_items, .title = L"Juntar", .detail = L"Mantém o que você já tem e soma o que falta.", .on = !facts.replace});
+    page.push_back({.kind = Block::Kind::option, .act = PanelAct::replace_items, .title = L"Substituir", .detail = L"Os itens do arquivo ficam no lugar dos seus.", .on = facts.replace});
+    page.push_back({.kind = Block::Kind::table, .pairs = {{L"Item", L"O que acontece"}, {names[3], facts.rows[3]}, {names[1], facts.rows[1]}, {names[2], facts.rows[2]}, {names[0], facts.rows[0]}}});
+    page.push_back({.kind = Block::Kind::actions, .note = L"Nunca são ligados por um arquivo: envio automático, revisor, comandos de voz, histórico, rascunhos, recuperação, aprendizado e início com o Windows."});
+    page.push_back({.kind = Block::Kind::actions, .buttons = {{PanelAct::import_items, facts.replace ? L"Substituir" : L"Juntar", Button::Look::primary, Glyph::none, !facts.empty}, {PanelAct::leave_import, L"Cancelar"}}, .after = true});
+}
+
 void past(std::vector<Block>& page, const PanelFacts& all, const PastView& view) {
     const auto& facts = all.history;
     if (all.locked) {
@@ -503,7 +545,7 @@ void past(std::vector<Block>& page, const PanelFacts& all, const PastView& view)
     }
     if (!facts.on) page.push_back({.kind = Block::Kind::banner, .title = L"O histórico está desligado", .detail = L"Nada novo é guardado. Estes ditados ficam " + (facts.days ? L"até " + std::to_wstring(facts.days) + L" dias, ou até você apagar." : std::wstring(L"até você apagar.")),
         .buttons = {{PanelAct::history_on, L"Ligar o histórico"}}, .glyph = Glyph::info});
-    page.push_back({.kind = Block::Kind::search});
+    page.push_back({.kind = Block::Kind::search, .buttons = {{PanelAct::ask_history_text, L"Salvar como texto"}}});
     const auto found = matches(facts, view.query);
     if (found.empty()) {
         page.push_back({.kind = Block::Kind::empty, .title = L"Nada com “" + view.query + L"”", .detail = L"A busca olha o texto e o nome do programa.", .buttons = {{PanelAct::clear_search, L"Limpar a busca"}}});
@@ -659,6 +701,7 @@ std::wstring fold_text(std::wstring_view text) {
     for (auto& c : plain) c = fold_letter(c);
     return plain;
 }
+std::wstring size_text(std::uint64_t bytes) { return size_name(bytes); }
 PanelQuestion wipe_question(PanelAct act, const PrivacyFacts& facts) {
     const int which = static_cast<int>(act) - static_cast<int>(PanelAct::ask_history);
     if (which >= 0 && which < static_cast<int>(keep_count)) {
@@ -690,10 +733,13 @@ const wchar_t* page_name(PanelPage page) {
     case PanelPage::words: return L"Dicionário";
     case PanelPage::places: return L"Destinos";
     case PanelPage::history: return L"Histórico";
-    default: return L"Privacidade";
+    case PanelPage::privacy: return L"Privacidade";
+    default: return L"Importar e exportar";
     }
 }
 bool locked_page(PanelPage page, const PanelFacts& facts) {
+    // Em Importar e exportar, cada item diz o que não foi entendido.
+    if (page == PanelPage::transfer) return false;
     return page == PanelPage::look ? facts.look.locked : page == PanelPage::voice ? facts.voice.locked : page == PanelPage::words ? facts.words.locked : page == PanelPage::places ? facts.places.locked : facts.locked;
 }
 
@@ -711,7 +757,7 @@ std::vector<PanelBlock> compose_page(PanelPage page, const PanelFacts& facts, co
             L"O que você mudar aqui vale a partir da próxima fala. Só suspender os atalhos fecha este ditado, que fica guardado nos rascunhos." :
             page == PanelPage::places ? L"O que você mudar aqui já vale para a próxima confirmação." :
             page == PanelPage::words || page == PanelPage::history || page == PanelPage::privacy ? L"O que você mudar aqui já vale para este ditado." : L"O que você mudar aqui vale a partir da próxima fala.", .glyph = Glyph::mic});
-    constexpr void (*compose[])(std::vector<Block>&, const PanelFacts&){general, review, audio, looks, power, voice, nullptr, places, nullptr, privacy};
+    constexpr void (*compose[])(std::vector<Block>&, const PanelFacts&){general, review, audio, looks, power, voice, nullptr, places, nullptr, privacy, transfer};
     static_assert(std::size(compose) == panel_pages);
     if (page == PanelPage::history) past(list, facts, view);
     else if (page == PanelPage::words) dictionary(list, facts, words);
@@ -1325,6 +1371,13 @@ void PanelWindow::show(const PanelFacts& facts) {
     if (at_ == phrase_field && before.voice.adding >= 0) left_say_ = before.voice.adding;
     refocus();
     if (page() == PanelPage::voice && facts_.voice.adding >= 0 && facts_.voice.adding != before.voice.adding) focus(phrase_field, keyed_);
+    if (page() == PanelPage::transfer && facts_.transfer.stage != before.transfer.stage) {
+        // O que mudou fica à vista, e o foco vai para a próxima escolha.
+        scroll(length_);
+        focus(static_cast<int>(facts_.transfer.stage == TransferFacts::Stage::preview ? facts_.transfer.replace ? PanelAct::replace_items : PanelAct::join_items :
+            facts_.transfer.stage == TransferFacts::Stage::done ? PanelAct::leave_import : PanelAct::open_transfer), keyed_);
+        if (!facts_.transfer.title.empty()) tell(facts_.transfer.title + L". " + facts_.transfer.told);
+    }
     if (page() >= PanelPage::voice) {
         if (facts_.privacy.failed && !before.privacy.failed) tell(L"Não deu para guardar. O texto continua na memória até o Enuncy fechar.");
         if (facts_.failed && !before.failed) tell(L"Não deu para guardar. A mudança vale até o Enuncy fechar.");
@@ -1507,7 +1560,7 @@ const PlaceFacts* PanelWindow::row(const Slot& slot) const {
 
 float PanelWindow::lay_text(const std::wstring& text, Box box, Type type, COLORREF Palette::* color, Range strong, bool inside) {
     box.h = kit_.height(text, type, box.w);
-    marks_.push_back({Mark::What::text, box, text, type, color, Glyph::none, strong, true, inside});
+    marks_.push_back({Mark::What::text, box, text, type, color, Glyph::none, strong, {}, true, inside});
     return box.h;
 }
 float PanelWindow::button_width(const PanelButton& b) const {
@@ -1552,7 +1605,12 @@ void PanelWindow::lay(const PanelBlock& block, float left, float wide, float& y,
     }
     if (block.kind == K::search) {
         space(14);
-        nodes_.push_back({.id = search_field, .kind = Kind::field, .box = {left, y, wide, item}, .flow = true, .name = L"Buscar no histórico"});
+        // O botão fica ao lado da busca, ou embaixo se ela ficaria estreita demais.
+        const float save = button_width(block.buttons.front());
+        const bool beside = wide >= 200 + 8 + save;
+        nodes_.push_back({.id = search_field, .kind = Kind::field, .box = {left, y, beside ? wide - save - 8 : wide, item}, .flow = true, .name = L"Buscar no histórico"});
+        if (!beside) y += item + 8;
+        lay_buttons(block.buttons, beside ? left + wide - save : left, y, wide, false);
         y += item;
         pending = 8;
         return;
@@ -1646,8 +1704,13 @@ void PanelWindow::lay(const PanelBlock& block, float left, float wide, float& y,
         return;
     }
     if (block.kind == K::actions) {
-        space(0);
+        space(block.after ? 14.f : 0.f);
         y += lay_buttons(block.buttons, left, y, wide, false);
+        if (!block.note.empty()) {
+            const float from = y;
+            y += lay_warning(block.note, block.alarm, left, y, wide);
+            said(Kind::text, block.note, {left, from + 6, wide, y - from - 6});
+        }
         return;
     }
     if (block.kind == K::example) {
@@ -1804,7 +1867,7 @@ void PanelWindow::lay(const PanelBlock& block, float left, float wide, float& y,
             nodes_.push_back(std::move(node));
         };
         if (block.kind == K::toggle)
-            place({.id = static_cast<int>(block.act), .kind = Kind::toggle, .flow = true, .name = block.title + (block.tag.empty() ? L"" : L", " + block.tag), .help = block.detail, .on = block.on, .enabled = !locked()}, control);
+            place({.id = static_cast<int>(block.act), .kind = Kind::toggle, .flow = true, .name = block.title + (block.tag.empty() ? L"" : L", " + block.tag), .help = block.detail, .on = block.on, .enabled = block.enabled && !locked()}, control);
         else {
             if (block.detail.empty() || block.title.empty()) said(Kind::text, block.title + block.detail, {left, top, room, inner});
             else said(Kind::text, block.swapped ? block.detail + L" " + block.title : block.title + L". " + block.detail + (block.note.empty() ? L"" : L" " + block.note), {left, top, room, inner});
@@ -1841,6 +1904,14 @@ float PanelWindow::lay_warning(const std::wstring& note, bool alarm, float left,
     const auto color = alarm ? &Palette::attention : &Palette::dim;
     marks_.push_back({.what = Mark::What::glyph, .box = {left, top + 7, 16, 16}, .color = color, .glyph = alarm ? Glyph::warn : Glyph::info});
     return 6 + lay_text(note, {left + 24, top + 6, wide - 24, 0}, help_type, color);
+}
+std::pair<float, float> PanelWindow::measure(const std::wstring& text, Type type, float wide, const std::vector<Range>& bold) {
+    const auto made = kit_.layout(text, type, wide, wide > 0);
+    DWRITE_TEXT_METRICS metrics{};
+    if (!made) return {};
+    for (const auto& one : bold) made->SetFontWeight(DWRITE_FONT_WEIGHT_SEMI_BOLD, {static_cast<UINT32>(one.begin), static_cast<UINT32>(one.end - one.begin)});
+    made->GetMetrics(&metrics);
+    return {metrics.widthIncludingTrailingWhitespace, metrics.height};
 }
 std::wstring PanelWindow::clip(const std::wstring& text, Type type, float wide) const {
     if (kit_.width(text, type) <= wide) return text;
@@ -2028,19 +2099,44 @@ void PanelWindow::lay_place(const PanelBlock& block, float left, float wide, flo
 // Duas colunas, com a largura repartida pelo que cada uma pede, como no navegador.
 void PanelWindow::lay_table(const PanelBlock& block, float left, float wide, float& y) {
     constexpr Type head{Face::text, 13, 19.5f};
-    std::array<float, 2> most{12, 0};
-    for (std::size_t i = 0; i < block.pairs.size(); ++i) for (int k = 0; k < 2; ++k)
-        most[k] = std::max(most[k], kit_.width(block.pairs[i][k], i ? body_type : head) + (k ? 0 : 12));
-    const float first = wide * most[0] / (most[0] + most[1]);
+    // Os textos sem as marcas, e onde fica o negrito.
+    struct Cell { std::wstring text; std::vector<Range> bold; };
+    std::vector<std::array<Cell, 2>> cells(block.pairs.size());
+    std::array<float, 2> most{12, 0}, least{12, 0};
+    for (std::size_t i = 0; i < block.pairs.size(); ++i) for (int k = 0; k < 2; ++k) {
+        auto& cell = cells[i][k];
+        std::wstring_view from = block.pairs[i][k];
+        for (bool on = false;; on = !on) {
+            const auto cut = from.find(L"**");
+            const auto begin = cell.text.size();
+            cell.text += from.substr(0, cut);
+            if (on) cell.bold.push_back({begin, cell.text.size()});
+            if (cut == from.npos) break;
+            from.remove_prefix(cut + 2);
+        }
+        const auto type = i ? body_type : head;
+        const float pad = k ? 0.f : 12.f;
+        most[k] = std::max(most[k], measure(cell.text, type, 0, cell.bold).first + pad);
+        std::wstringstream words(cell.text);
+        for (std::wstring word; words >> word;) least[k] = std::max(least[k], kit_.width(word, type) + pad);
+    }
+    const float all = most[0] + most[1], tight = least[0] + least[1];
+    const float first = all <= wide ? wide * most[0] / all : least[0] + std::max(0.f, wide - tight) * (most[0] - least[0]) / std::max(1.f, all - tight);
+    const auto put = [&](const Cell& cell, Box box, Type type, COLORREF Palette::* color) {
+        const float tall = lay_text(cell.text, box, type, color);
+        if (cell.bold.empty()) return tall;
+        marks_.back().bold = cell.bold;
+        return marks_.back().box.h = measure(cell.text, type, box.w, cell.bold).second;
+    };
     for (std::size_t i = 0; i < block.pairs.size(); ++i) {
         if (i) marks_.push_back({.what = Mark::What::rule, .box = {left, y, wide, 1}});
         const float top = y + (i ? 8 : 7);
         const auto type = i ? body_type : head;
         const auto color = i ? &Palette::ink : &Palette::dim;
-        const float a = lay_text(block.pairs[i][0], {left, top, first - 12, 0}, type, color), b = lay_text(block.pairs[i][1], {left + first, top, wide - first, 0}, type, color);
+        const float a = put(cells[i][0], {left, top, first - 12, 0}, type, color), b = put(cells[i][1], {left + first, top, wide - first, 0}, type, color);
         // Cada linha é dita com o título das colunas.
         if (i) nodes_.push_back({.id = text0 + static_cast<int>(nodes_.size()), .kind = Kind::text, .box = {left, top, wide, std::max(a, b)}, .flow = true,
-            .name = block.pairs[0][0] + L": " + block.pairs[i][0] + L" " + block.pairs[0][1] + L": " + block.pairs[i][1]});
+            .name = cells[0][0].text + L": " + cells[i][0].text + L" " + cells[0][1].text + L": " + cells[i][1].text});
         y = top + std::max(a, b) + 7;
     }
 }
@@ -2184,7 +2280,7 @@ void PanelWindow::arrange() {
         if (block.kind == Block::Kind::option && !radios) {
             y += std::exchange(pending, 0.f);
             radios = nodes_.size();
-            nodes_.push_back({.id = group, .kind = Kind::group, .box = {left - 12, y, wide + 24, 0}, .flow = true, .name = page() == PanelPage::audio ? L"Como iniciar" : page() == PanelPage::power ? L"Perfil de desempenho" : L"Modo de revisão"});
+            nodes_.push_back({.id = group, .kind = Kind::group, .box = {left - 12, y, wide + 24, 0}, .flow = true, .name = page() == PanelPage::audio ? L"Como iniciar" : page() == PanelPage::power ? L"Perfil de desempenho" : page() == PanelPage::transfer ? L"Como importar" : L"Modo de revisão"});
         }
         // A primeira linha depois de um título não leva traço.
         const bool after_title = i && (blocks_[i - 1].kind == Block::Kind::heading ||
@@ -2324,6 +2420,9 @@ void PanelWindow::refocus() {
         next.push_back(static_cast<PanelAct>(search_field));
         next.push_back(PanelAct::history_on);
     }
+    if (within({PanelAct::save_transfer})) next = {PanelAct::pack_preferences, PanelAct::pack_commands, PanelAct::pack_places, PanelAct::pack_dictionary};
+    if (within({PanelAct::open_transfer, PanelAct::join_items, PanelAct::replace_items, PanelAct::import_items, PanelAct::leave_import}))
+        next = {facts_.transfer.replace ? PanelAct::replace_items : PanelAct::join_items, PanelAct::leave_import, PanelAct::open_transfer};
     if (page() == PanelPage::words) next = {within({PanelAct::create_word, PanelAct::cancel_word}) ? PanelAct::add_word : static_cast<PanelAct>(search_field), PanelAct::add_word};
     const bool fallen = within({PanelAct::usual});
     at_ = fallen && node(microphone) ? static_cast<int>(microphone) : narrow_ ? pages : tabs;
@@ -2577,6 +2676,8 @@ void PanelWindow::act(int id) {
         return change_place(at, Wish{Act::send, static_cast<SendKey>(static_cast<unsigned>(at.wish.key) ^ static_cast<unsigned>(part))});
     }
     if ((id >= static_cast<int>(PanelAct::ask_history) && id <= static_cast<int>(PanelAct::ask_learning)) || id == static_cast<int>(PanelAct::ask_all)) return confirm(wipe_question(static_cast<PanelAct>(id), facts_.privacy));
+    if (id == static_cast<int>(PanelAct::ask_history_text))
+        return confirm({L"Salvar o histórico como texto?", {{L"O arquivo fica legível para quem o abrir. O histórico cifrado continua aqui."}}, L"Escolher onde salvar", PanelAct::save_history_text});
     if (id == static_cast<int>(PanelAct::see_privacy)) return go(PanelPage::privacy);
     if (id == static_cast<int>(PanelAct::see_learning)) {
         go(PanelPage::privacy);
@@ -2676,6 +2777,8 @@ bool PanelWindow::command(WPARAM key) {
     }
     // O teste aberto fecha antes da janela.
     if (key == VK_ESCAPE && facts_.audio.testing && page() == PanelPage::audio) { if (ask) ask(PanelAct::test_stop); return true; }
+    // A prévia de uma importação também.
+    if (key == VK_ESCAPE && facts_.transfer.stage == TransferFacts::Stage::preview && page() == PanelPage::transfer) { if (ask) ask(PanelAct::leave_import); return true; }
     if (key == VK_ESCAPE) { PostMessageW(window_, WM_CLOSE, 0, 0); return true; }
     if (ctrl || alt) {
         if (lists(at_) && alt && (forward || back)) { unfold(at_); return true; }
@@ -3080,7 +3183,7 @@ bool PanelWindow::still(Image& image, std::vector<Said>* said) {
     said_ = nullptr;
     return made;
 }
-void PanelWindow::write(Pen& pen, const std::wstring& text, const Box& box, Type type, COLORREF color, unsigned style, float opacity, Range strong) {
+void PanelWindow::write(Pen& pen, const std::wstring& text, const Box& box, Type type, COLORREF color, unsigned style, float opacity, Range strong, const std::vector<Range>& more) {
     const auto made = kit_.layout(text, type, std::max(1.f, box.w), (style & wrapped) != 0);
     if (!made) return;
     // Títulos grandes levam as letras um pouco mais juntas.
@@ -3099,6 +3202,7 @@ void PanelWindow::write(Pen& pen, const std::wstring& text, const Box& box, Type
         made->SetFontWeight(DWRITE_FONT_WEIGHT_SEMI_BOLD, range);
         made->SetDrawingEffect(pen.brush(tint(palette_.ink, opacity)).Get(), range);
     }
+    for (const auto& one : more) made->SetFontWeight(DWRITE_FONT_WEIGHT_SEMI_BOLD, {static_cast<UINT32>(one.begin), static_cast<UINT32>(one.end - one.begin)});
     pen.target()->DrawTextLayout({box.x, box.y}, made.Get(), pen.brush(tint(color, opacity)).Get(), D2D1_DRAW_TEXT_OPTIONS_NONE);
 }
 void PanelWindow::ring(Pen& pen, const Box& box, float radius, float gap) {
@@ -3219,7 +3323,7 @@ void PanelWindow::paint_mark(Pen& pen, const Mark& mark, const Box& box) {
                     else pen.fill(lit, tint(palette_.selection), 3);
                 }
         }
-        write(pen, mark.text, box, mark.type, color, wrapped | flowing | (mark.centered ? centered : plain), 1, mark.strong); break;
+        write(pen, mark.text, box, mark.type, color, wrapped | flowing | (mark.centered ? centered : plain), 1, mark.strong, mark.bold); break;
     case Mark::What::glyph: pen.icon(mark.glyph, box.x, box.y, box.w, tint(color)); break;
     case Mark::What::rule: pen.fill(box, tint(palette_.line)); break;
     case Mark::What::sheet:

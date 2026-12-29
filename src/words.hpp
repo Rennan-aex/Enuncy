@@ -27,6 +27,8 @@ constexpr std::size_t term_limit = 5000, term_letters = 64, heard_limit = 10;
 
 // Como duas grafias são comparadas: sem diferença de maiúscula ou de espaço repetido. O acento faz diferença.
 std::wstring word_key(std::wstring_view text);
+// Os dois termos valem juntos em algum programa. Um pausado não disputa.
+bool meet(const Term& a, const Term& b);
 
 // Os termos, na ordem em que entraram. Dois nunca têm a mesma grafia certa, nem disputam uma palavra no mesmo programa.
 class Words {

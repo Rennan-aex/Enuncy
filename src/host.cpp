@@ -2,6 +2,7 @@
 #include "core.hpp"
 #include "editor_window.hpp"
 #include "panel_window.hpp"
+#include "transfer.hpp"
 #include "tray.hpp"
 #include "engine_check.hpp"
 #include "keeper.hpp"
@@ -15,6 +16,7 @@
 #include <string>
 #include <vector>
 #include <shellscalingapi.h>
+#include <shlobj.h>
 #include <shobjidl.h>
 #include <windowsx.h>
 #include <wtsapi32.h>
@@ -165,6 +167,40 @@ std::optional<std::filesystem::path> pick_folder(HWND owner) {
     }
     if (SUCCEEDED(started)) CoUninitialize();
     return chosen;
+}
+
+// Um arquivo para abrir, ou onde salvar um com este nome. Começa em Documentos. Vazio se a pessoa desistiu.
+std::optional<std::filesystem::path> pick_file(HWND owner, const std::wstring& name) {
+    const auto started = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+    std::optional<std::filesystem::path> chosen;
+    {
+        const bool saving = !name.empty(), text = name.ends_with(L".txt");
+        ComPtr<IFileDialog> dialog;
+        ComPtr<IShellItem> item, home;
+        FILEOPENDIALOGOPTIONS options = 0;
+        PWSTR path = nullptr;
+        const COMDLG_FILTERSPEC kinds[]{text ? COMDLG_FILTERSPEC{L"Texto", L"*.txt"} : COMDLG_FILTERSPEC{L"Arquivo do Enuncy", L"*.json"}};
+        if (SUCCEEDED(CoCreateInstance(saving ? CLSID_FileSaveDialog : CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&dialog))) && SUCCEEDED(dialog->GetOptions(&options)) &&
+            // Não entra nos arquivos recentes do Windows.
+            SUCCEEDED(dialog->SetOptions(options | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST | FOS_DONTADDTORECENT | (saving ? FOS_OVERWRITEPROMPT : FOS_FILEMUSTEXIST))) &&
+            SUCCEEDED(dialog->SetFileTypes(1, kinds)) && SUCCEEDED(dialog->SetDefaultExtension(text ? L"txt" : L"json")) && SUCCEEDED(dialog->SetTitle(saving ? L"Salvar arquivo" : L"Escolher arquivo"))) {
+            if (saving) dialog->SetFileName(name.c_str());
+            if (SUCCEEDED(SHGetKnownFolderItem(FOLDERID_Documents, KF_FLAG_DEFAULT, nullptr, IID_PPV_ARGS(&home)))) dialog->SetDefaultFolder(home.Get());
+            if (SUCCEEDED(dialog->Show(owner)) && SUCCEEDED(dialog->GetResult(&item)) && SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH, &path))) {
+                chosen = path;
+                CoTaskMemFree(path);
+            }
+        }
+    }
+    if (SUCCEEDED(started)) CoUninitialize();
+    return chosen;
+}
+// "Documentos\enuncy-26-12.json", com o nome da pasta como o Windows mostra.
+std::wstring short_path(const std::filesystem::path& path) {
+    SHFILEINFOW info{};
+    const auto folder = path.parent_path();
+    const bool known = SHGetFileInfoW(folder.c_str(), 0, &info, sizeof(info), SHGFI_DISPLAYNAME) && *info.szDisplayName;
+    return (known ? std::wstring(info.szDisplayName) : folder.filename().wstring()) + L"\\" + path.filename().wstring();
 }
 
 // A barra de tarefas e as partes do Windows que passam pela frente antes do menu. Nenhuma delas recebe texto.
@@ -885,6 +921,7 @@ struct Host {
             facts.privacy.busy = shelf.busy;
             facts.privacy.failed = shelf.failed;
         }
+        facts.transfer = transfer_facts();
         if (profiles.readable()) for (const auto& one : profiles.places()) facts.places.list.push_back({one.name, one.site, one.wish, unsendable_there(one.name, one.site)});
         return facts;
     }
@@ -1504,6 +1541,7 @@ struct Host {
                 asking = {};
                 shorter.reset();
                 if (withheld) { let_go(); panel->untoast(); }
+                forget_transfer();
                 look_again();
                 trouble = CaptureError::none;
                 PostMessageW(window, WM_TIMER, progress_timer, 0);
@@ -1516,6 +1554,7 @@ struct Host {
                 asking = {};
                 shorter.reset();
                 let_go();
+                forget_transfer();
                 if (keeper) keeper->watch(false);
                 whole_list = shown_list = {};
                 back = {};
@@ -1622,6 +1661,170 @@ struct Host {
         // O que está na memória veio da pasta anterior.
         input.unload();
     }
+    // ---------- importar e exportar ----------
+
+    std::array<bool, cargo_count> packing{true, true, true, true};
+    // Onde o arquivo ficou, ou por que não ficou.
+    std::wstring packed_at;
+    bool unpacked = false;
+    // O arquivo que a pessoa escolheu, à espera da confirmação, e como a última escolha terminou.
+    struct Incoming { Belongings theirs; std::wstring name; bool replace = false; Plan plan{}; std::array<std::wstring, cargo_count> rows{}; };
+    std::optional<Incoming> incoming;
+    struct Ending { bool fine; std::wstring title, told; };
+    std::optional<Ending> ending;
+
+    Belongings belongings() const {
+        Belongings here;
+        if (preferences && !unread) here.settings = settings;
+        if (look.writable()) here.look = editor->look();
+        here.phrases = phrases.current();
+        if (profiles.readable()) here.places = profiles.places();
+        here.words = words.current();
+        return here;
+    }
+    TransferFacts transfer_facts() const {
+        TransferFacts facts;
+        facts.chosen = packing;
+        facts.broken = {!preferences || unread || !look.writable(), !phrases.current(), !profiles.readable(), !words.current()};
+        facts.terms = words.current() ? words.current()->list().size() : 0;
+        facts.places = profiles.readable() ? profiles.places().size() : 0;
+        facts.saved = packed_at;
+        facts.unsaved = unpacked;
+        using Stage = TransferFacts::Stage;
+        if (incoming) {
+            facts.stage = Stage::preview;
+            facts.name = incoming->name;
+            facts.replace = incoming->replace;
+            facts.rows = incoming->rows;
+            facts.empty = incoming->plan.files.empty();
+        } else if (ending) {
+            facts.stage = ending->fine ? Stage::done : Stage::refused;
+            facts.title = ending->title;
+            facts.told = ending->told;
+        }
+        return facts;
+    }
+    void forget_transfer() {
+        packed_at.clear();
+        unpacked = false;
+        incoming.reset();
+        ending.reset();
+    }
+    // Uma janela do Windows por vez. Vazio se a pessoa desistiu, ou se os painéis fecharam enquanto isso.
+    std::optional<std::filesystem::path> choose_file(const std::wstring& name) {
+        if (std::exchange(picking, true)) return {};
+        const auto owner = panel->window();
+        auto chosen = name.empty() ? shell.open_file ? shell.open_file(owner) : pick_file(owner, name) : shell.save_file ? shell.save_file(owner, name) : pick_file(owner, name);
+        picking = false;
+        return closing || !panel->window() ? std::nullopt : chosen;
+    }
+    void pack_file() {
+        look_again();
+        const auto bytes = pack(belongings(), packing);
+        const auto date = date_of(today());
+        wchar_t name[40]{};
+        swprintf_s(name, L"enuncy-%02u-%02u.json", date.day, date.month);
+        unpacked = !bytes;
+        if (!bytes) {
+            packed_at = L"Nada foi salvo. O arquivo passaria de 5 MB, ou teria um caractere que não pode ir. Tente sem o dicionário.";
+            return;
+        }
+        packed_at.clear();
+        const auto path = choose_file(name);
+        if (!path) return;
+        unpacked = !save_file(*path, *bytes, shell.directory);
+        packed_at = unpacked ? L"Nada foi salvo. Não deu para gravar neste lugar. Escolha outro." : L"Salvo em " + short_path(*path) + L", com " + size_text(bytes->size()) + L".";
+        if (unpacked) panel->tell(packed_at);
+        else panel->saved(L"Arquivo salvo");
+    }
+    void replan() {
+        incoming->plan = plan_import(incoming->theirs, belongings(), incoming->replace);
+        for (std::size_t i = 0; i < cargo_count; ++i) incoming->rows[i] = enuncy::describe(incoming->plan, static_cast<Cargo>(i));
+    }
+    void unpack_chosen() {
+        const auto path = choose_file({});
+        if (!path) return;
+        look_again();
+        incoming.reset();
+        ending.reset();
+        auto why = Refused::none;
+        auto theirs = unpack_file(*path, why);
+        if (!theirs) {
+            ending = Ending{false, L"Arquivo recusado", std::wstring(why == Refused::newer ? L"Ele foi feito por uma versão mais nova do Enuncy." : why == Refused::large ? L"Ele passa de 5 MB, o limite de um arquivo do Enuncy." :
+                why == Refused::unread ? L"Não deu para ler este arquivo." : L"Ele está incompleto, foi alterado ou não é do Enuncy.") + L" Nada mudou aqui."};
+            return;
+        }
+        incoming = Incoming{std::move(*theirs), path->filename().wstring()};
+        replan();
+    }
+    void import_chosen() {
+        if (!incoming) return;
+        // A última escolha da pessoa chega ao disco antes.
+        while (pending.valid()) saved();
+        words.settle();
+        look_again();
+        const auto shown = incoming->plan;
+        const auto touches = [&](Store id) { return std::ranges::find(shown.files, id, &std::pair<Store, std::string>::first) != shown.files.end(); };
+        if (failed || unkept || !phrases.lasting() || !words.lasting() || (profiles.readable() && !profiles.lasting()) || (touches(Store::settings) && !preferences->replaceable()) || (touches(Store::look) && !look.replaceable()))
+            return panel->toast(L"Nada foi importado. Uma mudança daqui ainda não foi guardada");
+        replan();
+        if (incoming->plan != shown) return panel->toast(L"Algo mudou aqui. Confira a lista de novo");
+        const auto carried = carry_out(shell.directory, shown.files);
+        incoming.reset();
+        if (carried != Carried::done) {
+            ending = carried == Carried::undone ? Ending{false, L"Nada foi importado", L"O disco recusou a gravação, e tudo voltou a ser como antes."} :
+                Ending{false, L"A importação não terminou", L"Outro programa está usando um arquivo do Enuncy. Feche e abra o Enuncy, e tudo volta a ser como antes."};
+            return;
+        }
+        ending = Ending{true, L"Importado", conclude(shown)};
+        // Desfazer uma mudança de antes misturaria as duas listas.
+        back = {};
+        restored.reset();
+        panel->untoast();
+        if (touches(Store::settings) && preferences->reload()) {
+            const auto was = std::exchange(settings, preferences->current());
+            if (settings.shortcuts != was.shortcuts || settings.starting != was.starting) rebind();
+            follow_power();
+        }
+        if (touches(Store::look) && look.reload()) {
+            editor->restyle(look.current());
+            panel->theme(look.current().theme);
+        }
+        if (touches(Store::profiles)) unlisted = false;
+        look_again();
+        if (keeper) keeper->look();
+        panel->saved(L"Importado");
+    }
+    void save_history() {
+        const auto list = keeper ? seen_history(keeper->shelf().history) : nullptr;
+        if (!list || list->empty()) return;
+        const auto path = choose_file(L"historico-enuncy.txt");
+        if (!path) return;
+        if (save_file(*path, history_text(*list), shell.directory)) panel->toast(L"Salvo em " + short_path(*path));
+        else panel->toast(L"Nada foi salvo. Escolha outro lugar");
+    }
+    // Falso se act é de outra página.
+    bool choose_transfer(PanelAct act) {
+        const int which = static_cast<int>(act) - static_cast<int>(PanelAct::pack_preferences);
+        if (which >= 0 && which < static_cast<int>(cargo_count)) {
+            packing[which] = !packing[which];
+            packed_at.clear();
+            unpacked = false;
+        } else if (act == PanelAct::save_transfer) pack_file();
+        else if (act == PanelAct::open_transfer) unpack_chosen();
+        else if (act == PanelAct::join_items || act == PanelAct::replace_items) {
+            if (!incoming) return true;
+            incoming->replace = act == PanelAct::replace_items;
+            replan();
+        } else if (act == PanelAct::import_items) import_chosen();
+        else if (act == PanelAct::leave_import) {
+            incoming.reset();
+            ending.reset();
+        } else if (act == PanelAct::save_history_text) save_history();
+        else return false;
+        update_worker();
+        return true;
+    }
     // Arquivo corrigido, ou não. Só o que mudou é aplicado, para não fechar um ditado sem motivo.
     void read_again() {
         if (!preferences || !unread) return;
@@ -1709,6 +1912,8 @@ struct Host {
         case PanelAct::keep_history: case PanelAct::history_on: return settings.history;
         case PanelAct::keep_drafts: return settings.drafts;
         case PanelAct::keep_recovery: return settings.recovery;
+        case PanelAct::pack_preferences: case PanelAct::pack_commands: case PanelAct::pack_places: case PanelAct::pack_dictionary:
+            return packing[static_cast<int>(act) - static_cast<int>(PanelAct::pack_preferences)];
         case PanelAct::notes: return now.notes;
         case PanelAct::sounds: return now.sounds;
         case PanelAct::sound_dictation: case PanelAct::sound_window: case PanelAct::sound_warnings: case PanelAct::sound_panels:
@@ -1777,7 +1982,7 @@ struct Host {
             else ShellExecuteW(panel->window(), L"open", shell.directory.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
             return;
         }
-        if (choose_look(act) || choose_list(act)) return;
+        if (choose_look(act) || choose_transfer(act) || choose_list(act)) return;
         if (unread || choose_keep(act)) return;
         switch (act) {
         case PanelAct::power_economy: choose_power(Power::economy); break;

@@ -1,5 +1,6 @@
 #include "core.hpp"
 #include "launch.hpp"
+#include "transfer.hpp"
 #include "wasapi.hpp"
 
 #include <vector>
@@ -32,6 +33,8 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX);
     if (FAILED(WerSetFlags(WER_FAULT_REPORTING_FLAG_NOHEAP))) return 1;
     const auto profile = user_profile();
+    // Uma importação que caiu no meio volta ao que era antes de qualquer arquivo ser lido.
+    recover_import(profile.directory);
     Preferences preferences(profile);
     return run_host(make_shell(request, profile, preferences.current(), machine), &preferences);
 }

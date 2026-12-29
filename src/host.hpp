@@ -77,6 +77,9 @@ struct Shell {
     // Escolher uma pasta e mostrar uma pasta. Vazios usam as janelas do Windows.
     std::function<std::optional<std::filesystem::path>(HWND)> pick{};
     std::function<void(const std::filesystem::path&)> browse{};
+    // Escolher um arquivo de importação, e onde salvar um arquivo com este nome. Vazios usam as janelas do Windows.
+    std::function<std::optional<std::filesystem::path>(HWND)> open_file{};
+    std::function<std::optional<std::filesystem::path>(HWND, const std::wstring& name)> save_file{};
     // Só nos testes, para ver ou completar a cena antes de ela aparecer.
     std::function<void(Scene&)> staged{};
 };
