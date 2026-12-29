@@ -273,7 +273,8 @@ inline void finish(const wchar_t* name) {
     CloseHandle(process);
 }
 // Narrador+Ctrl+X copia a última frase que ele falou. É a medida do que foi lido de verdade.
-inline bool reading(const Desk& desk) {
+inline bool pages(const Desk& desk, std::function<std::wstring()> heard);
+inline bool reading(const Desk& desk, bool whole = false) {
     // Só abre se a pessoa não estiver usando o Narrador. Assim o roteiro só fecha o que ele abriu.
     CHECK(!running(L"Narrator.exe"));
     ShellExecuteW(nullptr, L"open", L"narrator.exe", nullptr, nullptr, SW_SHOWMINNOACTIVE);
@@ -281,6 +282,13 @@ inline bool reading(const Desk& desk) {
     struct Close { ~Close() { finish(L"Narrator.exe"); } } close;
     if (until([] { return running(L"NarratorQuickStart.exe") != 0; }, 12000)) { Sleep(1500); finish(L"NarratorQuickStart.exe"); }
     Sleep(1500);
+    if (whole) return pages(desk, [&] {
+        if (!tap({VK_INSERT, VK_CONTROL, 'X'})) return std::wstring{};
+        Sleep(600);
+        auto spoken = paste_text(desk.window).value_or(L"");
+        Sleep(1800);
+        return spoken;
+    });
     int wrong = 0;
     const auto step = [&](const char* name, std::initializer_list<WORD> keys, std::initializer_list<const wchar_t*> wanted, int wait = 4000) {
         for (const auto one : keys) if (!tap({one})) return false;
@@ -311,6 +319,85 @@ inline bool reading(const Desk& desk) {
     return !wrong;
 }
 
+// F13. As onze páginas só com o teclado: cada controle que aceita foco recebe Tab uma vez, tem nome e tipo, e nada muda no caminho.
+// Com heard, o Narrador lê o nome de cada página e o primeiro controle dela.
+inline bool pages(const Desk& desk, std::function<std::wstring()> heard) {
+    const std::vector<std::wstring> all{general, speaking, sounds, voicing, lexicon, destinies, past, visuals, powers, privately, carrying};
+    const auto before = on_disk();
+    const int attempts = device.attempts;
+    int wrong = 0;
+    CHECK(desk.front() && until([] { return shows(L"| Turbo |"); }) && until([] { return shows(L"| Repouso |"); }) && pick('P'));
+    CHECK(until([] { return panes::window() && GetForegroundWindow() == panes::window(); }) && until([] { return panes::on(general); }));
+    std::vector<RECT> areas;
+    EnumDisplayMonitors(nullptr, nullptr, [](HMONITOR monitor, HDC, LPRECT, LPARAM out) -> BOOL {
+        MONITORINFO info{sizeof(info)};
+        if (GetMonitorInfoW(monitor, &info)) reinterpret_cast<std::vector<RECT>*>(out)->push_back(info.rcWork);
+        return TRUE;
+    }, reinterpret_cast<LPARAM>(&areas));
+    if (heard) areas.resize(1);
+    for (std::size_t screen = 0; screen < areas.size(); ++screen) {
+        const auto& area = areas[screen];
+        const auto window = panes::window();
+        SetWindowPos(window, nullptr, area.left + 40, area.top + 30, 0, 0, SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOSIZE);
+        Sleep(600);
+        // Volta à primeira página, pela lista.
+        for (int i = 0; i < 80 && std::ranges::find(all, focused()) == all.end(); ++i) CHECK(tap({VK_TAB}));
+        for (int i = 0; i < 12 && !panes::on(general); ++i) CHECK(tap({VK_UP}));
+        std::set<std::wstring> met;
+        for (std::size_t turn = 0; turn < all.size(); ++turn) {
+            if (turn) CHECK(tap({VK_DOWN}));
+            Sleep(heard ? 5000 : 400);
+            const auto page = focused();
+            CHECK(std::ranges::find(all, page) != all.end() && until([&] { return panes::on(page); }));
+            met.insert(page);
+            if (heard) {
+                const auto spoken = heard();
+                const bool good = spoken.find(page) != spoken.npos;
+                wrong += !good;
+                std::printf("%s: \"%s\"%s\n", narrow(page).c_str(), narrow(spoken).c_str(), good ? "" : "  FALTOU");
+            }
+            // Um grupo de opções é uma parada só, e as setas andam nele.
+            std::multiset<std::wstring> stops;
+            for (const auto& one : panes::all()) {
+                if (!one.reachable || !one.enabled || std::ranges::find(all, one.name) != all.end()) continue;
+                if (one.name.empty() || !one.type) { ++wrong; std::printf("%s: controle sem nome ou tipo\n", narrow(page).c_str()); }
+                if (one.type != UIA_RadioButtonControlTypeId && one.type != UIA_ListItemControlTypeId && one.type != UIA_TabItemControlTypeId) stops.insert(one.name);
+            }
+            const auto total = stops.size();
+            int taps = 0;
+            for (; taps < 150; ++taps) {
+                CHECK(tap({VK_TAB}));
+                const auto now = focused();
+                if (now == page) break;
+                if (now.empty()) { ++wrong; std::printf("%s: foco sem nome\n", narrow(page).c_str()); }
+                if (const auto it = stops.find(now); it != stops.end()) stops.erase(it);
+                if (heard && !taps) {
+                    Sleep(3500);
+                    const auto spoken = heard();
+                    const bool good = spoken.find(now) != spoken.npos;
+                    wrong += !good;
+                    std::printf("%s, %s: \"%s\"%s\n", narrow(page).c_str(), narrow(now).c_str(), narrow(spoken).c_str(), good ? "" : "  FALTOU");
+                }
+            }
+            CHECK(taps < 150);
+            for (const auto& left : stops) { ++wrong; std::printf("%s: o teclado não chega a %s\n", narrow(page).c_str(), narrow(left).c_str()); }
+            std::printf("%s: %zu controles, %d paradas\n", narrow(page).c_str(), total, taps);
+            if (!heard) capture(window, ("pagina-" + std::to_string(screen + 1) + "-" + std::to_string(turn + 1)).c_str());
+        }
+        CHECK(met.size() == all.size());
+    }
+    CHECK(tap({VK_ESCAPE}) && until([] { return !panes::window(); }));
+    // O selo de cada pasta é gravado quando a conferência dela termina, e não é escolha da pessoa.
+    auto after = on_disk();
+    std::printf("selos gravados: fala %d, revisor %d\n", after.engine.seal != before.engine.seal, after.reviewer.seal != before.reviewer.seal);
+    after.engine.seal = before.engine.seal;
+    after.reviewer.seal = before.reviewer.seal;
+    CHECK(after == before);
+    CHECK(device.attempts == attempts);
+    std::printf("páginas: %zu, em %zu monitores, problemas %d\n", all.size(), areas.size(), wrong);
+    return !wrong;
+}
+
 inline int play(const std::wstring& part, const wchar_t* directory) {
     images = directory;
     fs::create_directories(images);
@@ -319,7 +406,7 @@ inline int play(const std::wstring& part, const wchar_t* directory) {
     GetCursorPos(&cursor);
     // O que a pessoa copiou volta no fim. Se algo não puder voltar igual, o Narrador fica de fora.
     const auto held = keep_clipboard();
-    const bool voice = part == L"narrador";
+    const bool voice = part.starts_with(L"narrador"), whole = part.ends_with(L"paginas");
     if (voice && !held.whole) { std::printf("a área de transferência tem algo que não volta igual\n"); return 1; }
     write_bytes(folder->file(Store::settings), with());
     write_bytes(folder->file(Store::look), R"({"version":1,"theme":"light","compact":false,"width":660,"height":0})");
@@ -332,7 +419,7 @@ inline int play(const std::wstring& part, const wchar_t* directory) {
     {
         const Desk desk;
         Opened app;
-        passed = voice ? reading(desk) : use(desk);
+        passed = voice ? reading(desk, whole) : whole ? pages(desk, {}) : use(desk);
         device.flowing = false;
         passed = app.close() && passed;
     }

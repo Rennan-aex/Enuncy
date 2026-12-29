@@ -80,18 +80,29 @@ void Destinations::work(std::shared_ptr<Desk> desk, decltype(&GetForegroundWindo
         if (window == Barrier::none && !responds(IsWindow(at.focus) ? at.focus : at.window, respond)) window = Barrier::unresponsive;
         // O próprio Enuncy não é consultado, porque a resposta dependeria da thread da janela dele.
         if (window == Barrier::none && front() == at.window && at.process != GetCurrentProcessId()) {
-            const auto focus = focus_of(at.thread);
-            const auto target = focus ? focus : at.window;
+            auto focus = focus_of(at.thread);
+            auto target = focus ? focus : at.window;
             const auto still = [&] { return front() == at.window && focus_of(at.thread) == focus; };
             // Só no começo do ditado, ou na primeira vez na frente, o campo pode ser escolhido.
             // Depois disso, um campo reconhecido tarde pode já não ser o do ditado.
             // A exceção é o navegador que ainda não sabia responder: basta sair do campo e voltar.
-            if (at.away || at.dozing) at.focus = target;
+            // Quando um menu fecha, a janela volta para a frente antes de devolver o cursor ao campo. Até a primeira consulta terminar, vale o campo que o receber.
+            const bool waking = at.away || (first && at.focus == at.window);
+            if (waking || at.dozing) at.focus = target;
             const bool choose = at.away || at.dozing || (first && at.focus == target);
             auto seen = look(api.Get(), at.window, target, at.field);
             const bool dozing = at.dozing || seen.dozing;
-            for (const auto end = GetTickCount64() + limits.settle; (first || at.away) && choose && seen.ok && !seen.secret && !seen.editable && still() && GetTickCount64() < end;) {
+            // O cursor que volta no meio da olhada pede outra, porque aquela já não vale.
+            const auto again = [&] {
+                if (waking && target == at.window && front() == at.window && (!focus || !still())) return true;
+                return seen.ok && !seen.secret && !seen.editable && still();
+            };
+            for (const auto end = GetTickCount64() + limits.settle; (first || at.away) && choose && again() && GetTickCount64() < end;) {
                 Sleep(25);
+                if (waking && target == at.window) {
+                    focus = focus_of(at.thread);
+                    at.focus = target = focus ? focus : at.window;
+                }
                 seen = look(api.Get(), at.window, target, at.field);
             }
             at.secret = at.secret || seen.secret;

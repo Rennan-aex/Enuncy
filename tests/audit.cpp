@@ -1,6 +1,7 @@
-// Parte comum das auditorias de C10, D10 e E10, sem elevação. Não abre fluxo de microfone nem lê amostras.
+// Parte comum das auditorias de C10, D10, E10 e F13, sem elevação. Não abre fluxo de microfone nem lê amostras.
 // Em --live e --accept, quem dita é a pessoa, com os botões dela. A bancada só mostra os passos e observa.
-// --accept também dirige o perfil simulado com o mouse e o teclado, e por isso só roda com a pessoa avisada.
+// --panels é a de F13. Quem chama já trocou a pasta do usuário por uma de teste, então os arquivos da pessoa não entram.
+// --accept e --panels também dirigem o programa com o mouse e o teclado, e por isso só rodam com a pessoa avisada.
 // Mostra só contagens e nunca o texto do indicador ou da voz sintética.
 #include <winsock2.h>
 #include <ws2tcpip.h>
@@ -429,6 +430,7 @@ bool broken_host(Jobs& jobs, const std::filesystem::path& program, const std::ws
     return true;
 }
 
+bool take_front(HWND window);
 // Botões e teclas de verdade, pelo Windows, com o mouse sobre a janela do roteiro.
 void press_button(DWORD button, bool ctrl = false) {
     std::vector<INPUT> list;
@@ -493,6 +495,52 @@ bool fictional(Jobs& jobs, const std::filesystem::path& program, int seconds, HW
     return true;
 }
 
+// Conteúdo sem microfone. Dois textos inventados entram pelo editor vazio, com o teclado. O primeiro é inserido no campo do roteiro,
+// que faz o papel do outro programa, e o segundo fica aberto até a saída. O que cada um deixa no disco depende das preferências da conta.
+// Verdadeiro quando esta área de trabalho não é a que está na tela. Ali não há mouse nem teclado, e o ensaio pula a inserção.
+bool offscreen() {
+    const auto name = [](HDESK desk) { wchar_t text[256]{}; DWORD size = 0; GetUserObjectInformationW(desk, UOI_NAME, text, sizeof text, &size); return std::wstring(text); };
+    const auto input = OpenInputDesktop(0, FALSE, DESKTOP_READOBJECTS);
+    const bool away = !input || name(input) != name(GetThreadDesktop(GetCurrentThreadId()));
+    if (input) CloseDesktop(input);
+    return away;
+}
+constexpr const wchar_t* typed[]{L"O sanfoneiro guardou a marimba no galpão.", L"A jangada voltou carregada de carambola."};
+bool written(Jobs& jobs, const std::filesystem::path& program, const std::wstring& folder, const std::wstring& review, HWND front) {
+    const auto field = GetDlgItem(front, 20);
+    auto process = open_local(jobs, program, folder, review);
+    const auto pid = process.dwProcessId;
+    CHECK(process.hProcess && until([&] { return shows(pid, L"| Repouso |"); }));
+    AllowSetForegroundWindow(pid);
+    const auto host = windows(pid).host;
+    const bool away = offscreen();
+    for (int i = away; i < 2; ++i) {
+        const auto length = static_cast<int>(std::wcslen(typed[i]));
+        CHECK((away || GetForegroundWindow() == front) && PostMessageW(host, WM_APP + 1, MAKEWPARAM(200, 200), MAKELPARAM(WM_CONTEXTMENU, 1)));
+        CHECK(until([&] { return windows(pid).menu != nullptr; }, 5000));
+        Sleep(300);
+        // A letra de Abrir editor vazio, como a pessoa a apertaria.
+        PostMessageW(windows(pid).menu, WM_CHAR, L'v', 0);
+        CHECK(until([&] { const auto editor = windows(pid).indicator; return editor && IsWindowVisible(editor); }, 5000));
+        // Ela surge aos poucos.
+        Sleep(700);
+        const auto text = windows(pid).indicator;
+        for (const auto* c = typed[i]; *c; ++c) PostMessageW(text, WM_CHAR, *c, 1);
+        // O bastante para a recuperação ir para o disco, se ela estiver ligada.
+        Sleep(3000);
+        if (i) break;
+        CHECK(until([&] { return GetForegroundWindow() == front; }, 3000) || take_front(front));
+        press_button(XBUTTON2);
+        CHECK(until([&] { return GetWindowTextLengthW(field) >= length; }, 10000));
+        CHECK(until([&] { return shows(pid, L"| Repouso |"); }, 10000));
+        Sleep(1500);
+        CHECK(GetWindowTextLengthW(field) <= length + 1);
+    }
+    PostMessageW(host, WM_CLOSE, 0, 0);
+    CHECK(jobs.finish(process, 15000) == DWORD{0});
+    return true;
+}
+
 // Só o estado, a duração e o contador. O texto ditado é apagado sem ser classificado.
 struct Glance { std::wstring state; unsigned tenths = 0, confirmations = 0; };
 std::optional<Glance> glance(HWND indicator) {
@@ -541,6 +589,8 @@ std::vector<Step> script(const std::filesystem::path& path) {
     return steps;
 }
 
+// Verdadeiro em --panels, a sessão de F13. A pessoa pode trocar a tecla de iniciar por uma das de função.
+bool paneling = false;
 // Compara, a cada 50 ms, o que o Windows diz da entrada com o que o indicador mostra.
 class Watch {
 public:
@@ -619,6 +669,7 @@ private:
                 const auto now = Clock::now();
                 // Pelo teclado, Ctrl+Espaço ou um botão com foco também retomam. Só o instante, nunca a tecla de um texto.
                 if ((GetAsyncKeyState(VK_SPACE) | GetAsyncKeyState(VK_RETURN)) & 0x8001) press();
+                if (paneling) for (int key = VK_F1; key <= VK_F12; ++key) if (GetAsyncKeyState(key) & 0x8001) press();
                 {
                     std::lock_guard guard(lock_);
                     auto& t = tally_;
@@ -815,6 +866,8 @@ LRESULT CALLBACK guide_proc(HWND window, UINT message, WPARAM w, LPARAM l) {
         return 0;
     }
     if (message == WM_CLOSE) { ShowWindow(window, SW_MINIMIZE); return 0; }
+    // Quando o menu do Enuncy fecha, o Windows devolve o teclado à janela, e não ao campo dentro dela.
+    if (guide && message == WM_SETFOCUS) { SetFocus(guide->field); return 0; }
     return DefWindowProcW(window, message, w, l);
 }
 bool build(Guide& g) {
@@ -857,9 +910,10 @@ bool live(Jobs& jobs, const std::filesystem::path& program, const std::wstring& 
     Guide g;
     g.steps = script(path);
     CHECK(!g.steps.empty());
-    auto process = open_local(jobs, program, folder, review);
+    // Em F13, como a pessoa o abriria: sem argumento.
+    auto process = paneling ? jobs.start(program.wstring(), L"") : open_local(jobs, program, folder, review);
     const auto pid = process.dwProcessId;
-    CHECK(process.hProcess && until([&] { return shows(pid, L"| Repouso |"); }));
+    CHECK(process.hProcess && until([&] { return shows(pid, L"| Repouso |"); }, 60000));
     Watch watcher(jobs, pid);
     g.watcher = &watcher;
     guide = &g;
@@ -871,7 +925,7 @@ bool live(Jobs& jobs, const std::filesystem::path& program, const std::wstring& 
     present();
     ShowWindow(g.window, rehearsal ? SW_SHOWNOACTIVATE : SW_SHOWNORMAL);
     if (!rehearsal) SetForegroundWindow(g.window);
-    const auto limit = Clock::now() + std::chrono::minutes(rehearsal ? 2 : targeting ? 50 : 35);
+    const auto limit = Clock::now() + std::chrono::minutes(rehearsal ? 2 : targeting && !paneling ? 50 : 35);
     bool closing = false;
     MSG message{};
     while (WaitForSingleObject(process.hProcess, 0) == WAIT_TIMEOUT) {
@@ -944,13 +998,14 @@ bool live(Jobs& jobs, const std::filesystem::path& program, const std::wstring& 
 }
 
 // Mostra um texto na janela do roteiro enquanto work roda em outra thread. Sem work, espera a pessoa clicar em Continuar.
-bool meanwhile(const std::wstring& text, std::function<bool(HWND)> work, bool rehearsal) {
+// fed diz que work escreve no campo, e button troca o nome do botão.
+bool meanwhile(const std::wstring& text, std::function<bool(HWND)> work, bool rehearsal, bool fed = false, const wchar_t* button = L"Continuar") {
     Guide g;
     g.steps = {{work ? "espera" : "continuar", 0, text}};
     guide = &g;
     CHECK(build(g));
     SetWindowTextW(g.label, text.c_str());
-    if (!work) { SetWindowTextW(g.buttons[0], L"Continuar"); ShowWindow(g.buttons[0], SW_SHOW); }
+    if (!work) { SetWindowTextW(g.buttons[0], button); ShowWindow(g.buttons[0], SW_SHOW); }
     SetWindowPos(g.window, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | (rehearsal ? SWP_NOACTIVATE : 0) | SWP_SHOWWINDOW);
     if (!rehearsal) SetForegroundWindow(g.window);
     std::future<bool> result;
@@ -962,8 +1017,8 @@ bool meanwhile(const std::wstring& text, std::function<bool(HWND)> work, bool re
         if (!work && ((rehearsal && Clock::now() - begin > std::chrono::seconds(1)) || Clock::now() - begin > std::chrono::minutes(15))) break;
     }
     const bool ok = work ? result.get() : g.at == 1 || rehearsal;
-    if (g.edits || GetWindowTextLengthW(g.field)) std::printf("o campo da janela do roteiro mudou %d vezes\n", g.edits);
-    const bool clean = !g.edits;
+    if (!fed && (g.edits || GetWindowTextLengthW(g.field))) std::printf("o campo da janela do roteiro mudou %d vezes\n", g.edits);
+    const bool clean = fed || !g.edits;
     guide = nullptr;
     DestroyWindow(g.window);
     return ok && clean;
@@ -1059,6 +1114,41 @@ bool accept(Jobs& jobs, const std::filesystem::path& program, const Plan& plan) 
     return note("ditado com revisor", live(jobs, program, plan.folder, second, plan.rehearsal, plan.review)) && ok;
 }
 
+// F13. "-" é a rodada sozinha, com a voz sintética, o texto digitado e as falhas. "=" só abre e digita, para a conta com arquivos antigos.
+// Com um roteiro, é a sessão da pessoa, que abre o programa sem argumento.
+bool panels(Jobs& jobs, const std::filesystem::path& program, const Plan& plan) {
+    const auto note = [&](const char* name, bool ok) {
+        const int left = jobs.sweep();
+        std::printf("%s: %s, processos restantes %d\n", name, ok ? "concluído" : "reprovado", left);
+        std::fflush(stdout);
+        return ok && !left;
+    };
+    if (plan.sounds != L"-" && plan.sounds != L"=") {
+        CHECK(meanwhile(L"Agora é com você, por uns 25 minutos.\r\n\r\nEste Enuncy usa uma pasta de teste. Suas preferências, seus destinos e seus arquivos de verdade ficam de fora.\r\n\r\n"
+            L"Faça cada passo do seu jeito. Se não achar algo, procure com calma e responda como foi.", {}, plan.rehearsal, false, L"Abrir o Enuncy"));
+        jobs.phase("ditado com revisor");
+        return note("sessão nos painéis", live(jobs, program, plan.folder, plan.sounds, plan.rehearsal));
+    }
+    const bool whole = plan.sounds == L"-";
+    jobs.phase("repouso");
+    bool ok = note("repouso", dry(jobs, program, plan.folder, whole ? plan.seconds : 5, plan.review));
+    jobs.phase("texto");
+    ok = note("texto digitado", meanwhile(L"Não mexa no mouse nem no teclado por cerca de meio minuto.\r\n\r\nO roteiro abre o Enuncy, digita um texto inventado e o insere no campo abaixo.",
+        [&](HWND window) { return (offscreen() || take_front(window)) && written(jobs, program, plan.folder, plan.review, window); }, false, true)) && ok;
+    if (!whole) return ok;
+    jobs.phase("voz com revisor");
+    ok = note("voz sintética e falhas", meanwhile(L"Espere cerca de dois minutos sem usar o computador.\r\n\r\nA placa de vídeo trabalha com uma voz sintética, sem som e sem microfone.",
+        [&](HWND) {
+            bool voiced = plan.rehearsal;
+            if (!voiced) {
+                auto process = jobs.start(self(), L"--reviewed \"" + plan.folder + L"\" \"" + plan.voices + L"\" \"" + plan.review + L"\"");
+                voiced = jobs.finish(process, 300000) == DWORD{0};
+            }
+            return broken_host(jobs, program, plan.folder, plan.review) && voiced;
+        }, plan.rehearsal)) && ok;
+    return ok;
+}
+
 bool audit(const Plan& plan) {
     const auto& [output, folder, sounds, review, voices, seconds, blocked, dictated, rehearsal] = plan;
     const auto program = std::filesystem::path(self()).replace_filename(L"enuncy.exe");
@@ -1066,7 +1156,8 @@ bool audit(const Plan& plan) {
     Jobs jobs;
     jobs.phase("controle");
     bool ok = controls(jobs, ears, output, "antes", blocked);
-    if (accepting) ok = accept(jobs, program, plan) && ok;
+    if (paneling) ok = panels(jobs, program, plan) && ok;
+    else if (accepting) ok = accept(jobs, program, plan) && ok;
     else if (dictated) {
         jobs.phase("ditado");
         ok = ok && live(jobs, program, folder, sounds, rehearsal);
@@ -1097,7 +1188,9 @@ bool audit(const Plan& plan) {
     const auto samples = sampler->samples();
     const auto seen = jobs.seen();
     std::ofstream list(output / "processos.txt");
-    bool used = false, reviewed = !accepting || again;
+    // Abrir e digitar não carrega modelo.
+    const bool light = paneling && sounds == L"=";
+    bool used = light, reviewed = !accepting || again || light;
     for (const auto& process : seen) {
         Id dedicated = 0;
         double gpu = 0;
@@ -1132,11 +1225,12 @@ int wmain(int argc, wchar_t** argv) {
     if (mode == L"--dump" && argc == 4) return dump(argv[2], argv[3]);
     if ((mode == L"--voice" || mode == L"--broken") && argc == 4) return speech(argv[2], argv[3], mode == L"--broken");
     if (mode == L"--reviewed" && argc == 5) return speech(argv[2], argv[3], false, argv[4]);
-    // Em --live, --rehearse e --accept, o quarto argumento é o roteiro. Só --accept recebe a pasta do revisor e a da voz.
+    // Em --live, --rehearse, --accept e --panels, o quarto argumento é o roteiro. Só os dois últimos recebem a pasta do revisor e a da voz.
     // --blocked diz que o monitor bloqueia a saída. Sem ele, o controle de rede não roda, para nada sair do computador.
     Plan plan;
-    accepting = mode == L"--accept" || mode == L"--rehearse-accept";
-    plan.rehearsal = mode == L"--rehearse" || mode == L"--rehearse-accept";
+    paneling = mode == L"--panels" || mode == L"--rehearse-panels";
+    accepting = mode == L"--accept" || mode == L"--rehearse-accept" || paneling;
+    plan.rehearsal = mode == L"--rehearse" || mode == L"--rehearse-accept" || mode == L"--rehearse-panels";
     plan.dictated = mode == L"--live" || plan.rehearsal || accepting;
     const int fixed = accepting ? 8 : 6;
     plan.blocked = argc == fixed + 1 && std::wstring_view(argv[fixed]) == L"--blocked";
@@ -1146,6 +1240,8 @@ int wmain(int argc, wchar_t** argv) {
     plan.sounds = argv[4];
     plan.seconds = _wtoi(argv[5]);
     if (accepting) plan.review = argv[6], plan.voices = argv[7];
+    // Só a sessão tem ditado.
+    if (paneling) plan.dictated = plan.sounds != L"-" && plan.sounds != L"=";
     again = accepting && std::filesystem::path(plan.sounds).filename() == L"accept_again.txt";
     targeting = accepting && std::filesystem::path(plan.sounds).filename() != L"accept.txt" && !again;
     if (plan.seconds < 5 || plan.seconds > 600) return 2;

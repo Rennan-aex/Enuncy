@@ -1,0 +1,17 @@
+espera	20	Deixe tudo parado por 20 segundos. O microfone fica fechado.¶¶O Enuncy está aberto, com o ícone perto do relógio. O próximo passo aparece sozinho.
+campo	0	Primeiro ditado. Clique no campo aqui embaixo, no fim do que já está escrito.¶Ctrl + Mouse 4 começa. Espere aparecer Gravando, leia, aperte Mouse 4 e depois Mouse 5.¶¶> A jabuticabeira da pracinha floresceu antes da primavera.¶¶O texto deve entrar uma vez só, depois do que já estava lá.
+tarefa	0	Mudar um atalho. Abra os painéis do Enuncy e faça a tecla F9 começar o ditado, no lugar de Ctrl + Mouse 4.
+campo	0	Use o atalho novo. Clique no fim do campo, comece com F9, leia, aperte Mouse 4 e depois Mouse 5.¶¶> O marceneiro entregou a cristaleira na sexta de manhã.
+tarefa	0	Ligar o revisor. Nos painéis, escolha Regras e modelo.
+qwen	0	Dite e aperte Mouse 4. Espere a revisão e olhe o que ela sugeriu.¶¶> As cadeira da varanda precisa de verniz.¶¶No fim, encerre com Esc.
+tarefa	0	Desligar o revisor. Volte a revisão para Direto.
+tarefa	0	Criar um comando de voz. Ligue os comandos de voz e faça a frase desce um degrau valer como Nova linha.
+voz	0	Use a frase nova. Clique em outro programa ou neste campo e dite, com a pausa em volta do comando.¶¶> Faltam os azulejos.¶        (pausa)   desce um degrau   (pausa)¶> Depois vem o rejunte.¶¶No fim, encerre com Esc.
+tarefa	0	Guardar o que você dita. Até aqui, nada do que você falou ficou no disco. Agora ligue o Histórico e o Aprendizado.
+campo	0	Corrigir um nome. Clique no fim do campo e dite. Antes de confirmar, troque o nome por Thayná, com Y e acento. Se já sair assim, troque por Taynná. Confirme com Mouse 5.¶¶> A Thayná trouxe o violoncelo para o ensaio.¶¶Um aviso deve dizer que o nome entrou no dicionário.
+tarefa	0	Desfazer. Faça o Enuncy esquecer o nome que acabou de aprender.
+campo	0	Corrigir outro nome. Dite, troque o nome por Kauê, com K, e confirme com Mouse 5. Se já sair assim, troque por Cauê, com C. Desta vez, deixe o nome guardado.¶¶> O Kauê consertou a bicicleta do carteiro.
+tarefa	0	Achar um ditado. Encontre nos painéis a frase do violoncelo que você ditou há pouco.
+teste	0	Teclado e Narrador. Ligue o Narrador com Ctrl + Windows + Enter. Só com o teclado, passe pelas onze páginas dos painéis e ouça o nome de cada uma e de alguns controles.¶¶Desligue o Narrador com a mesma combinação.
+tarefa	0	Apagar tudo. Faça o Enuncy apagar tudo o que guardou no disco.
+tarefa	0	Salvar suas configurações. Exporte as configurações para um arquivo em Documentos.¶¶Também é a pasta de teste. Pode deixar o nome sugerido.
