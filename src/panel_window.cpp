@@ -504,7 +504,7 @@ void transfer(std::vector<Block>& page, const PanelFacts& all) {
     auto never = paragraph(L"Pastas dos motores nunca vão no arquivo. O histórico tem saída própria, na página dele.");
     never.after = true;
     page.push_back(std::move(never));
-    page.push_back({.kind = Block::Kind::actions, .buttons = {{PanelAct::save_transfer, L"Salvar arquivo", Button::Look::primary, Glyph::none, any}}, .note = any ? facts.saved : L"Escolha ao menos um item.", .alarm = any && facts.unsaved});
+    page.push_back({.kind = Block::Kind::actions, .buttons = {{PanelAct::save_transfer, L"Salvar arquivo", Button::Look::primary, Glyph::none, any}, {PanelAct::see_history, L"Ver Histórico"}}, .note = any ? facts.saved : L"Escolha ao menos um item.", .alarm = any && facts.unsaved});
     page.push_back(heading(L"Trazer de um arquivo"));
     using Stage = TransferFacts::Stage;
     if (facts.stage == Stage::refused || facts.stage == Stage::done) {
@@ -1370,6 +1370,7 @@ void PanelWindow::show(const PanelFacts& facts) {
     }
     if (at_ == phrase_field && before.voice.adding >= 0) left_say_ = before.voice.adding;
     refocus();
+    if (leaving_ && node(static_cast<int>(PanelAct::ask_history_text))) focus(static_cast<int>(PanelAct::ask_history_text), keyed_);
     if (page() == PanelPage::voice && facts_.voice.adding >= 0 && facts_.voice.adding != before.voice.adding) focus(phrase_field, keyed_);
     if (page() == PanelPage::transfer && facts_.transfer.stage != before.transfer.stage) {
         // O que mudou fica à vista, e o foco vai para a próxima escolha.
@@ -2367,6 +2368,7 @@ int PanelWindow::focused() const { return open_ && open_ == at_ ? choice0 + pick
 
 void PanelWindow::moved(int id) { if (root_) root_->raise(id, UIA_AutomationFocusChangedEventId); }
 void PanelWindow::focus(int id, bool keyed) {
+    leaving_ = false;
     if (at_ == word_spelling && id != at_) leave_word();
     const auto* n = node(id);
     if (!n || !n->enabled || (question_ && !n->above)) return;
@@ -2447,6 +2449,7 @@ void PanelWindow::scroll(float y) {
     InvalidateRect(window_, nullptr, FALSE);
 }
 void PanelWindow::go(int page) {
+    leaving_ = false;
     if (page == page_ || page < 0 || page >= panel_pages) return;
     fold();
     question_.reset();
@@ -2679,6 +2682,12 @@ void PanelWindow::act(int id) {
     if (id == static_cast<int>(PanelAct::ask_history_text))
         return confirm({L"Salvar o histórico como texto?", {{L"O arquivo fica legível para quem o abrir. O histórico cifrado continua aqui."}}, L"Escolher onde salvar", PanelAct::save_history_text});
     if (id == static_cast<int>(PanelAct::see_privacy)) return go(PanelPage::privacy);
+    if (id == static_cast<int>(PanelAct::see_history)) {
+        go(PanelPage::history);
+        focus(static_cast<int>(PanelAct::ask_history_text), keyed_);
+        leaving_ = !node(static_cast<int>(PanelAct::ask_history_text));
+        return;
+    }
     if (id == static_cast<int>(PanelAct::see_learning)) {
         go(PanelPage::privacy);
         return focus(static_cast<int>(PanelAct::keep_learning), keyed_);

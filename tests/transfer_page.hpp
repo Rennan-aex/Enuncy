@@ -94,7 +94,8 @@ bool warning() {
     // Trocar de página limpa o que a última vez deixou.
     CHECK(panel(past) && panel(carrying) && !panes::says(L"Nada foi salvo"));
 
-    CHECK(panel(past) && shown(L"pitanga de hoje"));
+    // Da página, um botão leva à saída do histórico.
+    CHECK(panel(carrying) && click(L"Ver Histórico") && shown(L"pitanga de hoje") && focused(L"Salvar como texto"));
     const int asks = asked;
     outgoing = folder->root / L"meu histórico.txt";
     CHECK(click(L"Salvar como texto") && shown(L"O arquivo fica legível para quem o abrir. O histórico cifrado continua aqui.") && focused(give_up) && asked == asks);

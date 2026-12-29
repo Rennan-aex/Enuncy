@@ -60,6 +60,8 @@ enum class PanelAct : unsigned { none, direct, rules, model, startup, suspend, p
     see_learning,
     // O histórico em um arquivo de texto. O primeiro ainda pergunta.
     ask_history_text, save_history_text,
+    // Vai a esse botão, em Histórico.
+    see_history,
     // Importar e exportar. O que vai no arquivo, na ordem de Cargo, salvar, escolher um arquivo, como importar, confirmar, e desistir ou fechar o aviso.
     pack_preferences, pack_commands, pack_places, pack_dictionary, save_transfer, open_transfer, join_items, replace_items, import_items, leave_import,
     // Os dois botões da pergunta aberta sobre a página.
@@ -615,6 +617,8 @@ private:
 
     int page_ = 0, at_ = tabs;
     bool keyed_ = false;
+    // Ver Histórico foi apertado, e a lista ainda não chegou do disco. Mexer em outra coisa desiste.
+    bool leaving_ = false;
     int open_ = nothing, pick_ = 0;
     // A primeira opção à vista em uma lista longa.
     int roll_ = 0;

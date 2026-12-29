@@ -4794,6 +4794,7 @@ levar-ok|T|268.0|428.0|67.3|20.0|Dicionário
 levar-ok|T|268.0|450.0|120.7|17.0|16 termos e variantes
 levar-ok|T|268.0|494.9|465.6|40.0|Pastas dos motores nunca vão no arquivo. O histórico tem saída própria, na página dele.
 levar-ok|T|282.0|553.8|90.2|19.0|Salvar arquivo
+levar-ok|T|408.2|553.8|81.8|19.0|Ver Histórico
 levar-ok|T|268.0|608.9|144.0|20.0|Trazer de um arquivo
 levar-ok|T|268.0|635.4|495.1|19.0|Antes de mudar qualquer coisa, esta página mostra o que entra e o que conflita.
 levar-ok|T|282.0|673.3|104.7|19.0|Escolher arquivo
@@ -4802,6 +4803,7 @@ levar-ok|C|884.0|300.8|44.0|24.0|
 levar-ok|C|884.0|368.6|44.0|24.0|
 levar-ok|C|884.0|436.5|44.0|24.0|
 levar-ok|C|268.0|545.9|118.2|36.0|
+levar-ok|C|394.2|545.9|109.8|36.0|
 levar-ok|C|268.0|665.4|132.7|36.0|
 levar-nenhum|W|0|0|960|754|
 levar-nenhum|T|268.0|62.0|209.9|32.0|Importar e exportar
@@ -4817,6 +4819,7 @@ levar-nenhum|T|268.0|428.0|67.3|20.0|Dicionário
 levar-nenhum|T|268.0|450.0|120.7|17.0|16 termos e variantes
 levar-nenhum|T|268.0|494.9|465.6|40.0|Pastas dos motores nunca vão no arquivo. O histórico tem saída própria, na página dele.
 levar-nenhum|T|282.0|553.8|90.2|19.0|Salvar arquivo
+levar-nenhum|T|408.2|553.8|81.8|19.0|Ver Histórico
 levar-nenhum|T|292.0|587.9|156.7|17.0|Escolha ao menos um item.
 levar-nenhum|T|268.0|633.7|144.0|20.0|Trazer de um arquivo
 levar-nenhum|T|268.0|660.2|495.1|19.0|Antes de mudar qualquer coisa, esta página mostra o que entra e o que conflita.
@@ -4826,6 +4829,7 @@ levar-nenhum|C|884.0|300.8|44.0|24.0|
 levar-nenhum|C|884.0|368.6|44.0|24.0|
 levar-nenhum|C|884.0|436.5|44.0|24.0|
 levar-nenhum|C|268.0|545.9|118.2|36.0|
+levar-nenhum|C|394.2|545.9|109.8|36.0|
 levar-nenhum|C|268.0|690.2|132.7|36.0|
 levar-exp|W|0|0|960|754|
 levar-exp|T|268.0|62.0|209.9|32.0|Importar e exportar
@@ -4841,6 +4845,7 @@ levar-exp|T|268.0|428.0|67.3|20.0|Dicionário
 levar-exp|T|268.0|450.0|120.7|17.0|16 termos e variantes
 levar-exp|T|268.0|494.9|465.6|40.0|Pastas dos motores nunca vão no arquivo. O histórico tem saída própria, na página dele.
 levar-exp|T|282.0|553.8|90.2|19.0|Salvar arquivo
+levar-exp|T|408.2|553.8|81.8|19.0|Ver Histórico
 levar-exp|T|292.0|587.9|300.7|17.0|Salvo em Documentos\enuncy-26-12.json, com 6 KB.
 levar-exp|T|268.0|633.7|144.0|20.0|Trazer de um arquivo
 levar-exp|T|268.0|660.2|495.1|19.0|Antes de mudar qualquer coisa, esta página mostra o que entra e o que conflita.
@@ -4850,6 +4855,7 @@ levar-exp|C|884.0|300.8|44.0|24.0|
 levar-exp|C|884.0|368.6|44.0|24.0|
 levar-exp|C|884.0|436.5|44.0|24.0|
 levar-exp|C|268.0|545.9|118.2|36.0|
+levar-exp|C|394.2|545.9|109.8|36.0|
 levar-exp|C|268.0|690.2|132.7|36.0|
 levar-prev|W|0|0|960|1091|
 levar-prev|T|268.0|62.0|209.9|32.0|Importar e exportar
@@ -4865,6 +4871,7 @@ levar-prev|T|268.0|428.0|67.3|20.0|Dicionário
 levar-prev|T|268.0|450.0|120.7|17.0|16 termos e variantes
 levar-prev|T|268.0|494.9|465.6|40.0|Pastas dos motores nunca vão no arquivo. O histórico tem saída própria, na página dele.
 levar-prev|T|282.0|553.8|90.2|19.0|Salvar arquivo
+levar-prev|T|408.2|553.8|81.8|19.0|Ver Histórico
 levar-prev|T|268.0|608.9|144.0|20.0|Trazer de um arquivo
 levar-prev|T|268.0|635.4|338.9|19.0|enuncy-notebook.json. Nada muda até você confirmar.
 levar-prev|T|300.0|677.4|42.3|20.0|Juntar
@@ -4889,6 +4896,7 @@ levar-prev|C|884.0|300.8|44.0|24.0|
 levar-prev|C|884.0|368.6|44.0|24.0|
 levar-prev|C|884.0|436.5|44.0|24.0|
 levar-prev|C|268.0|545.9|118.2|36.0|
+levar-prev|C|394.2|545.9|109.8|36.0|
 levar-prev|C|256.0|665.4|684.0|63.3|
 levar-prev|C|256.0|728.7|684.0|63.3|
 levar-prev|C|268.0|1027.2|67.4|36.0|
@@ -4907,6 +4915,7 @@ levar-troca|T|268.0|428.0|67.3|20.0|Dicionário
 levar-troca|T|268.0|450.0|120.7|17.0|16 termos e variantes
 levar-troca|T|268.0|494.9|465.6|40.0|Pastas dos motores nunca vão no arquivo. O histórico tem saída própria, na página dele.
 levar-troca|T|282.0|553.8|90.2|19.0|Salvar arquivo
+levar-troca|T|408.2|553.8|81.8|19.0|Ver Histórico
 levar-troca|T|268.0|608.9|144.0|20.0|Trazer de um arquivo
 levar-troca|T|268.0|635.4|338.9|19.0|enuncy-notebook.json. Nada muda até você confirmar.
 levar-troca|T|300.0|677.4|42.3|20.0|Juntar
@@ -4931,6 +4940,7 @@ levar-troca|C|884.0|300.8|44.0|24.0|
 levar-troca|C|884.0|368.6|44.0|24.0|
 levar-troca|C|884.0|436.5|44.0|24.0|
 levar-troca|C|268.0|545.9|118.2|36.0|
+levar-troca|C|394.2|545.9|109.8|36.0|
 levar-troca|C|256.0|665.4|684.0|63.3|
 levar-troca|C|256.0|728.7|684.0|63.3|
 levar-troca|C|268.0|1027.2|89.0|36.0|
@@ -4949,6 +4959,7 @@ levar-ruim|T|268.0|428.0|67.3|20.0|Dicionário
 levar-ruim|T|268.0|450.0|120.7|17.0|16 termos e variantes
 levar-ruim|T|268.0|494.9|465.6|40.0|Pastas dos motores nunca vão no arquivo. O histórico tem saída própria, na página dele.
 levar-ruim|T|282.0|553.8|90.2|19.0|Salvar arquivo
+levar-ruim|T|408.2|553.8|81.8|19.0|Ver Histórico
 levar-ruim|T|268.0|608.9|144.0|20.0|Trazer de um arquivo
 levar-ruim|T|314.0|657.4|119.7|20.0|Arquivo recusado
 levar-ruim|T|314.0|679.9|425.5|19.0|Ele foi feito por uma versão mais nova do Enuncy. Nada mudou aqui.
@@ -4958,6 +4969,7 @@ levar-ruim|C|884.0|300.8|44.0|24.0|
 levar-ruim|C|884.0|368.6|44.0|24.0|
 levar-ruim|C|884.0|436.5|44.0|24.0|
 levar-ruim|C|268.0|545.9|118.2|36.0|
+levar-ruim|C|394.2|545.9|109.8|36.0|
 levar-ruim|C|794.4|660.1|119.6|36.0|
 levar-fim|W|0|0|960|766|
 levar-fim|T|268.0|62.0|209.9|32.0|Importar e exportar
@@ -4973,6 +4985,7 @@ levar-fim|T|268.0|428.0|67.3|20.0|Dicionário
 levar-fim|T|268.0|450.0|120.7|17.0|16 termos e variantes
 levar-fim|T|268.0|494.9|465.6|40.0|Pastas dos motores nunca vão no arquivo. O histórico tem saída própria, na página dele.
 levar-fim|T|282.0|553.8|90.2|19.0|Salvar arquivo
+levar-fim|T|408.2|553.8|81.8|19.0|Ver Histórico
 levar-fim|T|268.0|608.9|144.0|20.0|Trazer de um arquivo
 levar-fim|T|314.0|658.4|72.5|20.0|Importado
 levar-fim|T|314.0|680.9|484.9|40.0|12 termos entraram e 3 frases mudaram. Comandos de voz e envio automático continuam desligados até você ligar.
@@ -4982,6 +4995,7 @@ levar-fim|C|884.0|300.8|44.0|24.0|
 levar-fim|C|884.0|368.6|44.0|24.0|
 levar-fim|C|884.0|436.5|44.0|24.0|
 levar-fim|C|268.0|545.9|118.2|36.0|
+levar-fim|C|394.2|545.9|109.8|36.0|
 levar-fim|C|851.3|671.6|62.7|36.0|
 levar-live|W|0|0|960|816|
 levar-live|T|268.0|62.0|209.9|32.0|Importar e exportar
@@ -4999,6 +5013,7 @@ levar-live|T|268.0|514.5|67.3|20.0|Dicionário
 levar-live|T|268.0|536.5|120.7|17.0|16 termos e variantes
 levar-live|T|268.0|581.4|465.6|40.0|Pastas dos motores nunca vão no arquivo. O histórico tem saída própria, na página dele.
 levar-live|T|282.0|640.3|90.2|19.0|Salvar arquivo
+levar-live|T|408.2|640.3|81.8|19.0|Ver Histórico
 levar-live|T|268.0|695.4|144.0|20.0|Trazer de um arquivo
 levar-live|T|268.0|721.9|495.1|19.0|Antes de mudar qualquer coisa, esta página mostra o que entra e o que conflita.
 levar-live|T|282.0|759.8|104.7|19.0|Escolher arquivo
@@ -5007,6 +5022,7 @@ levar-live|C|884.0|387.3|44.0|24.0|
 levar-live|C|884.0|455.1|44.0|24.0|
 levar-live|C|884.0|523.0|44.0|24.0|
 levar-live|C|268.0|632.4|118.2|36.0|
+levar-live|C|394.2|632.4|109.8|36.0|
 levar-live|C|268.0|751.9|132.7|36.0|
 levar-fail|W|0|0|960|815|
 levar-fail|T|268.0|62.0|209.9|32.0|Importar e exportar
@@ -5025,6 +5041,7 @@ levar-fail|T|268.0|513.5|67.3|20.0|Dicionário
 levar-fail|T|268.0|535.5|120.7|17.0|16 termos e variantes
 levar-fail|T|268.0|580.4|465.6|40.0|Pastas dos motores nunca vão no arquivo. O histórico tem saída própria, na página dele.
 levar-fail|T|282.0|639.3|90.2|19.0|Salvar arquivo
+levar-fail|T|408.2|639.3|81.8|19.0|Ver Histórico
 levar-fail|T|268.0|694.4|144.0|20.0|Trazer de um arquivo
 levar-fail|T|268.0|720.9|495.1|19.0|Antes de mudar qualquer coisa, esta página mostra o que entra e o que conflita.
 levar-fail|T|282.0|758.8|104.7|19.0|Escolher arquivo
@@ -5034,6 +5051,7 @@ levar-fail|C|884.0|386.3|44.0|24.0|
 levar-fail|C|884.0|454.1|44.0|24.0|
 levar-fail|C|884.0|522.0|44.0|24.0|
 levar-fail|C|268.0|631.4|118.2|36.0|
+levar-fail|C|394.2|631.4|109.8|36.0|
 levar-fail|C|268.0|750.9|132.7|36.0|
 levar-ok-n|W|0|0|560|725|
 levar-ok-n|T|32.0|66.5|120.6|19.0|Importar e exportar
@@ -5049,6 +5067,7 @@ levar-ok-n|T|20.0|428.0|67.3|20.0|Dicionário
 levar-ok-n|T|20.0|450.0|120.7|17.0|16 termos e variantes
 levar-ok-n|T|20.0|494.9|465.6|40.0|Pastas dos motores nunca vão no arquivo. O histórico tem saída própria, na página dele.
 levar-ok-n|T|34.0|553.8|90.2|19.0|Salvar arquivo
+levar-ok-n|T|160.2|553.8|81.8|19.0|Ver Histórico
 levar-ok-n|T|20.0|608.9|144.0|20.0|Trazer de um arquivo
 levar-ok-n|T|20.0|635.4|495.1|19.0|Antes de mudar qualquer coisa, esta página mostra o que entra e o que conflita.
 levar-ok-n|T|34.0|673.3|104.7|19.0|Escolher arquivo
@@ -5057,6 +5076,7 @@ levar-ok-n|C|496.0|300.8|44.0|24.0|
 levar-ok-n|C|496.0|368.6|44.0|24.0|
 levar-ok-n|C|496.0|436.5|44.0|24.0|
 levar-ok-n|C|20.0|545.9|118.2|36.0|
+levar-ok-n|C|146.2|545.9|109.8|36.0|
 levar-ok-n|C|20.0|665.4|132.7|36.0|
 levar-prev-n|W|0|0|560|1129|
 levar-prev-n|T|32.0|66.5|120.6|19.0|Importar e exportar
@@ -5072,6 +5092,7 @@ levar-prev-n|T|20.0|428.0|67.3|20.0|Dicionário
 levar-prev-n|T|20.0|450.0|120.7|17.0|16 termos e variantes
 levar-prev-n|T|20.0|494.9|465.6|40.0|Pastas dos motores nunca vão no arquivo. O histórico tem saída própria, na página dele.
 levar-prev-n|T|34.0|553.8|90.2|19.0|Salvar arquivo
+levar-prev-n|T|160.2|553.8|81.8|19.0|Ver Histórico
 levar-prev-n|T|20.0|608.9|144.0|20.0|Trazer de um arquivo
 levar-prev-n|T|20.0|635.4|338.9|19.0|enuncy-notebook.json. Nada muda até você confirmar.
 levar-prev-n|T|52.0|677.4|42.3|20.0|Juntar
@@ -5096,6 +5117,7 @@ levar-prev-n|C|496.0|300.8|44.0|24.0|
 levar-prev-n|C|496.0|368.6|44.0|24.0|
 levar-prev-n|C|496.0|436.5|44.0|24.0|
 levar-prev-n|C|20.0|545.9|118.2|36.0|
+levar-prev-n|C|146.2|545.9|109.8|36.0|
 levar-prev-n|C|8.0|665.4|544.0|63.3|
 levar-prev-n|C|8.0|728.7|544.0|63.3|
 levar-prev-n|C|20.0|1069.2|67.4|36.0|
@@ -5114,6 +5136,7 @@ levar-ruim-n|T|20.0|428.0|67.3|20.0|Dicionário
 levar-ruim-n|T|20.0|450.0|120.7|17.0|16 termos e variantes
 levar-ruim-n|T|20.0|494.9|465.6|40.0|Pastas dos motores nunca vão no arquivo. O histórico tem saída própria, na página dele.
 levar-ruim-n|T|34.0|553.8|90.2|19.0|Salvar arquivo
+levar-ruim-n|T|160.2|553.8|81.8|19.0|Ver Histórico
 levar-ruim-n|T|20.0|608.9|144.0|20.0|Trazer de um arquivo
 levar-ruim-n|T|66.0|657.4|119.7|20.0|Arquivo recusado
 levar-ruim-n|T|66.0|679.9|306.9|40.0|Ele foi feito por uma versão mais nova do Enuncy. Nada mudou aqui.
@@ -5123,6 +5146,7 @@ levar-ruim-n|C|496.0|300.8|44.0|24.0|
 levar-ruim-n|C|496.0|368.6|44.0|24.0|
 levar-ruim-n|C|496.0|436.5|44.0|24.0|
 levar-ruim-n|C|20.0|545.9|118.2|36.0|
+levar-ruim-n|C|146.2|545.9|109.8|36.0|
 levar-ruim-n|C|406.4|670.6|119.6|36.0|
 levar-fim-n|W|0|0|560|762|
 levar-fim-n|T|32.0|66.5|120.6|19.0|Importar e exportar
@@ -5138,6 +5162,7 @@ levar-fim-n|T|20.0|428.0|67.3|20.0|Dicionário
 levar-fim-n|T|20.0|450.0|120.7|17.0|16 termos e variantes
 levar-fim-n|T|20.0|494.9|465.6|40.0|Pastas dos motores nunca vão no arquivo. O histórico tem saída própria, na página dele.
 levar-fim-n|T|34.0|553.8|90.2|19.0|Salvar arquivo
+levar-fim-n|T|160.2|553.8|81.8|19.0|Ver Histórico
 levar-fim-n|T|20.0|608.9|144.0|20.0|Trazer de um arquivo
 levar-fim-n|T|66.0|658.4|72.5|20.0|Importado
 levar-fim-n|T|66.0|680.9|373.7|40.0|12 termos entraram e 3 frases mudaram. Comandos de voz e envio automático continuam desligados até você ligar.
@@ -5147,4 +5172,5 @@ levar-fim-n|C|496.0|300.8|44.0|24.0|
 levar-fim-n|C|496.0|368.6|44.0|24.0|
 levar-fim-n|C|496.0|436.5|44.0|24.0|
 levar-fim-n|C|20.0|545.9|118.2|36.0|
+levar-fim-n|C|146.2|545.9|109.8|36.0|
 levar-fim-n|C|463.3|671.6|62.7|36.0|

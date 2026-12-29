@@ -170,7 +170,7 @@ std::optional<std::filesystem::path> pick_folder(HWND owner) {
 }
 
 // Um arquivo para abrir, ou onde salvar um com este nome. Começa em Documentos. Vazio se a pessoa desistiu.
-std::optional<std::filesystem::path> pick_file(HWND owner, const std::wstring& name) {
+std::optional<std::filesystem::path> pick_file(HWND owner, const std::wstring& name, const std::filesystem::path& start) {
     const auto started = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
     std::optional<std::filesystem::path> chosen;
     {
@@ -186,6 +186,7 @@ std::optional<std::filesystem::path> pick_file(HWND owner, const std::wstring& n
             SUCCEEDED(dialog->SetFileTypes(1, kinds)) && SUCCEEDED(dialog->SetDefaultExtension(text ? L"txt" : L"json")) && SUCCEEDED(dialog->SetTitle(saving ? L"Salvar arquivo" : L"Escolher arquivo"))) {
             if (saving) dialog->SetFileName(name.c_str());
             if (SUCCEEDED(SHGetKnownFolderItem(FOLDERID_Documents, KF_FLAG_DEFAULT, nullptr, IID_PPV_ARGS(&home)))) dialog->SetDefaultFolder(home.Get());
+            if (ComPtr<IShellItem> given; !start.empty() && SUCCEEDED(SHCreateItemFromParsingName(start.c_str(), nullptr, IID_PPV_ARGS(&given)))) dialog->SetFolder(given.Get());
             if (SUCCEEDED(dialog->Show(owner)) && SUCCEEDED(dialog->GetResult(&item)) && SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH, &path))) {
                 chosen = path;
                 CoTaskMemFree(path);
@@ -1714,7 +1715,7 @@ struct Host {
     std::optional<std::filesystem::path> choose_file(const std::wstring& name) {
         if (std::exchange(picking, true)) return {};
         const auto owner = panel->window();
-        auto chosen = name.empty() ? shell.open_file ? shell.open_file(owner) : pick_file(owner, name) : shell.save_file ? shell.save_file(owner, name) : pick_file(owner, name);
+        auto chosen = name.empty() ? shell.open_file ? shell.open_file(owner) : pick_file(owner, name, shell.files) : shell.save_file ? shell.save_file(owner, name) : pick_file(owner, name, shell.files);
         picking = false;
         return closing || !panel->window() ? std::nullopt : chosen;
     }

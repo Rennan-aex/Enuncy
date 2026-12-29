@@ -80,6 +80,8 @@ struct Shell {
     // Escolher um arquivo de importação, e onde salvar um arquivo com este nome. Vazios usam as janelas do Windows.
     std::function<std::optional<std::filesystem::path>(HWND)> open_file{};
     std::function<std::optional<std::filesystem::path>(HWND, const std::wstring& name)> save_file{};
+    // Onde essas janelas do Windows começam. Vazio é a pasta Documentos.
+    std::filesystem::path files{};
     // Só nos testes, para ver ou completar a cena antes de ela aparecer.
     std::function<void(Scene&)> staged{};
 };

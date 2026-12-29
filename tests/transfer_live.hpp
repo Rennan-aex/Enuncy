@@ -72,7 +72,7 @@ bool tour(int screen, const RECT& area, HWND field) {
     // Um arquivo de outra versão, e depois o certo.
     CHECK(click(open_button, a_button) && answer(desk() / L"enuncy-do-futuro.json") && shown(L"Ele foi feito por uma versão mais nova do Enuncy.") && picture(window, "recusado-" + tag));
     const auto before = disk();
-    CHECK(click(L"Escolher outro", a_button) && answer(desk() / L"enuncy-notebook.json") && carrying_over::picked(join) && shown(L"a variante Tainá já é de Thayná, e a sua fica.") && picture(window, "juntar-" + tag));
+    CHECK(click(L"Escolher outro", a_button) && answer(L"enuncy-notebook.json") && carrying_over::picked(join) && shown(L"a variante Tainá já é de Thayná, e a sua fica.") && picture(window, "juntar-" + tag));
     CHECK(click(swap, a_radio) && until([] { return offers(swap); }) && picture(window, "substituir-" + tag));
     CHECK(place(520, 860) && picture(window, "estreita-" + tag) && place(960, 860) && disk() == before);
     CHECK(click(join, a_radio) && until([] { return offers(join); }) && click(join, a_button) && shown(L"3 termos entraram, 1 termo ganhou variantes, 1 frase mudou e 2 destinos entraram.") && focused(L"Certo") && picture(window, "importado-" + tag));
@@ -85,7 +85,7 @@ bool tour(int screen, const RECT& area, HWND field) {
     CHECK(resting());
     // O histórico, depois da pergunta.
     fs::remove_all(home() / L"historico");
-    CHECK(stock_up() && page(past));
+    CHECK(stock_up() && page(carrying) && click(L"Ver Histórico", a_button) && focused(L"Salvar como texto"));
     const auto again = panes::window();
     SetWindowPos(again, nullptr, area.left + 30, area.top + 20, 0, 0, SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOSIZE);
     const auto written = desk() / (L"historico-" + std::to_wstring(screen + 1) + L".txt");
@@ -94,7 +94,8 @@ bool tour(int screen, const RECT& area, HWND field) {
     PostMessageW(again, WM_CLOSE, 0, 0);
     return until([] { return !panes::window(); });
 }
-int play(const fs::path& where, bool rehearsing) {
+// Com alone, só a parte da pessoa.
+int play(const fs::path& where, bool rehearsing, bool alone = false) {
     rehearsal = rehearsing;
     out = where;
     fs::create_directories(out);
@@ -104,15 +105,16 @@ int play(const fs::path& where, bool rehearsing) {
     bool good = false;
     {
         Guide guide;
-        guide.say(L"TESTE SEM VOCÊ, por uns dois minutos.\nNão mexa no mouse nem no teclado. As janelas de arquivo abrem e fecham sozinhas.\n\nF12: parar tudo.");
+        if (!alone) guide.say(L"TESTE SEM VOCÊ, por uns dois minutos.\nNão mexa no mouse nem no teclado. As janelas de arquivo abrem e fecham sozinhas.\n\nF12: parar tudo.");
         learning::Place place(101, L"stage");
         good = place.good && stock();
         // As janelas de arquivo são as do Windows, e o relógio é o de verdade.
-        adjust = [](Shell& shell) { if (!rehearsal) shell.foreground = GetForegroundWindow, shell.hands.raise = SetForegroundWindow, shell.hands.key = GetAsyncKeyState; };
+        adjust = [](Shell& shell) { shell.files = desk(); if (!rehearsal) shell.foreground = GetForegroundWindow, shell.hands.raise = SetForegroundWindow, shell.hands.key = GetAsyncKeyState; };
         Opened app;
         const auto areas = screens();
         const auto all = [&] {
             CHECK(good && up());
+            if (alone) return stock_up();
             for (int i = 0; i < static_cast<int>(areas.size()); ++i) {
                 write_bytes(file(Store::dictionary), R"({"version":1,"terms":[{"term":"Thayná","heard":["Tainá"]},{"term":"Vila Aurora"},{"term":"GitHub"}]})");
                 write_bytes(file(Store::profiles), "{\"version\":2,\"programs\":{\"Code\":\"copy\"},\"sites\":{}}\n");
@@ -131,7 +133,7 @@ int play(const fs::path& where, bool rehearsing) {
             write_bytes(file(Store::profiles), "{\"version\":2,\"programs\":{\"Code\":\"copy\"},\"sites\":{}}\n");
             fs::remove(file(Store::phrases));
             good = page(carrying);
-            guide.say(L"AGORA É COM VOCÊ, por uns 5 minutos. Tudo aqui é inventado, e nada seu muda.\n1. Salvar arquivo, na pasta que abrir.\n2. Escolher arquivo: enuncy-notebook. Compare Juntar e Substituir e confirme.\n3. Veja o Dicionário. Tente também o enuncy-do-futuro.\n4. Histórico: Salvar como texto.");
+            guide.say(L"AGORA É COM VOCÊ, por uns 5 minutos. Tudo aqui é inventado, e nada seu muda.\n1. Salvar arquivo, na pasta que abrir.\n2. Escolher arquivo: enuncy-notebook. Compare Juntar e Substituir e confirme.\n3. Escolher arquivo de novo: enuncy-do-futuro, que é recusado.\n4. Ver Histórico, e lá, Salvar como texto.");
             guide.closable();
             if (!rehearsal && good) until([&] { return guide.ended() || stopped(); }, 1200000);
         }

@@ -551,7 +551,7 @@ Leva as suas escolhas para outro computador em um arquivo só. A página fica no
 - **O que um arquivo nunca liga.** Envio automático, revisor, comandos de voz, histórico, rascunhos, recuperação, aprendizado e início com o Windows. Um destino que enviava entra com **Inserir**. A página diz o que ficou desligado.
 - **Tudo ou nada.** Um arquivo incompleto, alterado, de versão mais nova ou com mais de 5 MB é recusado inteiro. Se o disco recusar uma gravação, todos os arquivos voltam. Se o programa cair no meio, a próxima abertura devolve todos, com a cópia `importacao`, que só existe enquanto a importação não termina.
 - **Quando vale.** Na próxima fala. O texto de um ditado aberto não muda.
-- **Histórico em texto.** Em **Histórico**, **Salvar como texto** grava os ditados guardados em um arquivo legível, depois de uma pergunta. O histórico cifrado continua no lugar.
+- **Histórico em texto.** **Ver Histórico** abre a página dele. Lá, **Salvar como texto** grava os ditados guardados em um arquivo legível, depois de uma pergunta. O histórico cifrado continua no lugar.
 
 Execute `ctest --preset win-x64-debug -L "^F12$" --no-tests=error --output-on-failure` e repita em Release. Espere 13 [cenários de F12](docs/plans/f0.md#resultado-de-f12) e 490 testes na suíte completa. Eles usam área de trabalho, pasta e chave do registro próprias, motor e microfone falsos.
 
