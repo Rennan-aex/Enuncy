@@ -1,0 +1,153 @@
+#include "tally.hpp"
+
+#include <algorithm>
+
+namespace enuncy {
+namespace {
+constexpr std::uint64_t totals[] = {50, 100, 250, 500, 750, 1'000, 2'500, 5'000, 10'000, 25'000, 50'000, 100'000, 1'000'000};
+constexpr std::uint64_t dailies[] = {250, 500, 750, 1'000, 2'500, 5'000, 10'000};
+constexpr std::uint64_t minute_ms = 60'000, hour_ms = 60 * minute_ms;
+
+void add(Sum& sum, const Sum& more) {
+    sum.words += more.words;
+    sum.dictations += more.dictations;
+    sum.speech_ms += more.speech_ms;
+    sum.effort_ms += more.effort_ms;
+}
+
+std::uint64_t beyond(std::uint64_t now, std::uint64_t before) { return now > before ? now - before : 0; }
+} // namespace
+
+Spoken spoken_in(const Draft& draft) {
+    Spoken found{draft.serial, draft.document.dictated()};
+    for (const auto& s : draft.segments)
+        if (!s.waiting && s.text.find_first_not_of(" \t\r\n\f\v") != s.text.npos) found.speech_ms += s.task.end_ms - s.task.begin_ms;
+    return found;
+}
+
+void Effort::act(Id now, bool open) {
+    if (!begun_ && !open) return;
+    if (running_ && now > last_) total_ += open_ ? now - last_ : std::min(now - last_, longest_pause);
+    last_ = running_ ? std::max(last_, now) : now;
+    begun_ = running_ = true;
+    open_ = open;
+}
+
+void Effort::stop(Id now) {
+    act(now, false);
+    running_ = false;
+}
+
+std::optional<std::uint64_t> pace(std::uint64_t words, std::uint64_t speech_ms) {
+    if (!speech_ms) return {};
+    return words * minute_ms / speech_ms;
+}
+
+std::optional<std::int64_t> saved_ms(const Sum& sum, std::uint64_t typing) {
+    if (!typing) return {};
+    return static_cast<std::int64_t>(sum.words * minute_ms / typing) - static_cast<std::int64_t>(sum.effort_ms);
+}
+
+int week_of(int day) { return day - static_cast<int>(date_of(day).weekday); }
+std::span<const std::uint64_t> total_marks() { return totals; }
+std::span<const std::uint64_t> day_marks() { return dailies; }
+
+Sum Figures::day(int day) const {
+    const auto it = days.find(day);
+    return it == days.end() ? Sum{} : it->second;
+}
+
+Sum Figures::week(int day) const {
+    const auto it = weeks.find(week_of(day));
+    return it == weeks.end() ? Sum{} : it->second;
+}
+
+std::array<std::uint64_t, 24> Figures::hours_of(int day) const { return day == hours_day ? hours : std::array<std::uint64_t, 24>{}; }
+
+std::uint64_t Figures::streak_at(int today) const { return today <= streak_day + 1 ? streak : 0; }
+
+// Soma e devolve o que foi alcançado agora.
+std::vector<Prize> Tally::apply(Figures& f, const Event& event) {
+    const int day = event.when.day;
+    auto& today = f.days[day];
+    const auto before = today.words;
+    const bool fresh = !before;
+    // Os dias com ditado antes deste.
+    const auto earlier = fresh ? f.active_days : beyond(f.active_days, 1);
+    add(f.total, event.added);
+    add(today, event.added);
+    add(f.weeks[week_of(day)], event.added);
+    if (f.hours_day != day) {
+        f.hours = {};
+        f.hours_day = day;
+    }
+    f.hours[static_cast<std::size_t>(std::clamp(event.when.minute / 60, 0, 23))] += event.added.words;
+
+    // Um dia para trás não muda nada. Mais que isso é o relógio que foi corrigido, e a sequência continua dali.
+    if (!f.streak || day > f.streak_day + 1) f.streak = 1, f.active_days += fresh, f.streak_day = day;
+    else if (day == f.streak_day + 1) ++f.streak, f.active_days += fresh, f.streak_day = day;
+    else if (day < f.streak_day - 1) f.streak_day = day;
+
+    const auto raise = [&](Best& best, std::uint64_t value) { if (value > best.value) best = {value, day}; };
+    raise(f.steady, f.streak);
+    raise(f.longest, event.words);
+    if (event.words >= 50 && event.speech_ms >= 20'000) raise(f.fastest, *pace(event.words, event.speech_ms));
+
+    std::vector<Prize> won;
+    const auto reach = [&](Mark mark, std::uint64_t value, bool there) {
+        if (there && f.reached.try_emplace({mark, value}, day).second) won.push_back({mark, value});
+    };
+    reach(Mark::first, 1, true);
+    reach(Mark::thousand, 1'000, today.words >= 1'000);
+    reach(Mark::streak, 7, f.streak >= 7);
+    reach(Mark::hour, 1, saved_ms(f.total, event.typing).value_or(0) >= static_cast<std::int64_t>(hour_ms));
+    reach(Mark::terms, 100, event.terms >= 100);
+    reach(Mark::million, 1'000'000, f.total.words >= 1'000'000);
+    for (const auto n : totals) reach(Mark::total, n, f.total.words >= n);
+    for (const auto n : dailies) if (before < n && today.words >= n) won.push_back({Mark::day, n});
+    if (today.words > f.busiest.value) {
+        if (f.busiest.day != day && earlier >= 7) won.push_back({Mark::record, today.words, f.busiest.value});
+        f.busiest = {today.words, day};
+    }
+    return won;
+}
+
+std::optional<Prize> Tally::choose(std::vector<Prize> won, Id serial, int day) {
+    // O que já foi alcançado uma vez nesta execução não avisa de novo, tenha avisado ou não.
+    std::erase_if(won, [&](const Prize& p) {
+        const bool daily = p.mark == Mark::day || p.mark == Mark::record;
+        return !seen_.emplace(p.mark, p.mark == Mark::record ? 0 : p.value, daily ? day : 0).second;
+    });
+    if (won.empty() || told_.contains(serial)) return {};
+    // Como nos dias seguidos, voltar um dia não começa outra conta.
+    if (day != given_.day && day != given_.day - 1) given_ = {day, 0};
+    if (given_.count >= prizes_a_day) return {};
+    ++given_.count;
+    told_.insert(serial);
+    return *std::ranges::min_element(won, [](const Prize& a, const Prize& b) { return a.mark != b.mark ? a.mark < b.mark : a.value > b.value; });
+}
+
+void Tally::withdraw(Id serial) {
+    if (!std::erase_if(events_, [&](const Event& e) { return e.serial == serial; })) return;
+    figures_ = base_;
+    for (const auto& event : events_) apply(figures_, event);
+}
+
+std::optional<Prize> Tally::settle(const Receipt& receipt, const Spoken& spoken, const Around& around) {
+    if (receipt.act == Act::undo) {
+        if (receipt.outcome == Outcome::undone) withdraw(spoken.serial);
+        return {};
+    }
+    if (around.secret || (receipt.outcome != Outcome::inserted && receipt.outcome != Outcome::copied && receipt.outcome != Outcome::uncertain)) return {};
+    // Reaberto, só entra o que passou do que este ditado já somou.
+    Sum had;
+    for (const auto& e : events_) if (e.serial == spoken.serial) add(had, e.added);
+    if (spoken.words <= had.words) return {};
+    Event event{spoken.serial, around.now,
+                {spoken.words - had.words, had.words ? 0u : 1u, beyond(spoken.speech_ms, had.speech_ms), beyond(around.effort_ms, had.effort_ms)},
+                spoken.words, spoken.speech_ms, around.terms, around.typing};
+    auto won = apply(figures_, event);
+    events_.push_back(std::move(event));
+    return choose(std::move(won), spoken.serial, around.now.day);
+}
+} // namespace enuncy

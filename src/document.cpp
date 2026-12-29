@@ -380,16 +380,21 @@ std::vector<Range> Document::spoken() const {
     return list;
 }
 
-// Refaz os passos do primeiro ao último e guarda, de cada trecho que a pessoa escreveu, o que havia no lugar.
-std::vector<Correction> Document::corrections() const {
-    struct Patch { std::size_t begin, end; std::wstring was; std::string voice; bool dead; };
-    if (std::ranges::none_of(done_, [](const Change& c) { return c.hand == Hand::typed; })) return {};
+std::pair<std::wstring, std::string> Document::origin() const {
     auto text = text_;
     auto voice = voice_;
     for (auto it = done_.rbegin(); it != done_.rend(); ++it) {
         text.replace(it->begin, it->after.text.size(), it->before.text);
         voice.replace(it->begin, it->after.voice.size(), it->before.voice);
     }
+    return {std::move(text), std::move(voice)};
+}
+
+// Refaz os passos do primeiro ao último e guarda, de cada trecho que a pessoa escreveu, o que havia no lugar.
+std::vector<Correction> Document::corrections() const {
+    struct Patch { std::size_t begin, end; std::wstring was; std::string voice; bool dead; };
+    if (std::ranges::none_of(done_, [](const Change& c) { return c.hand == Hand::typed; })) return {};
+    auto [text, voice] = origin();
     std::vector<Patch> list;
     // Junta em um só trecho os que estão entre begin e end, com o que havia antes entre eles.
     const auto gather = [&](std::vector<Patch>::iterator first, std::vector<Patch>::iterator last, std::size_t begin, std::size_t end) {
@@ -471,6 +476,74 @@ std::vector<Correction> Document::corrections() const {
         if (one.said != one.fixed) found.push_back(std::move(one));
     }
     return found;
+}
+
+// Dá um número a cada palavra que chega pela fala e o leva com as letras. No fim, cada número conta uma vez.
+std::size_t Document::dictated() const {
+    const auto space = [](wchar_t c) { return c == L' ' || c == L'\n' || c == L'\t' || c == L'\r'; };
+    auto [text, voice] = origin();
+    std::vector<std::uint32_t> from(text.size());
+    std::uint32_t last = 0;
+    const auto number = [&](Range part) {
+        for (auto i = part.begin; i < part.end;) {
+            if (space(text[i])) { ++i; continue; }
+            auto end = i;
+            while (end < part.end && !space(text[end])) ++end;
+            // Trocada pelo programa no meio de uma palavra, a parte nova é da mesma.
+            auto mine = i == part.begin && i && !space(text[i - 1]) ? from[i - 1] : 0;
+            if (!mine && end == part.end && end < text.size() && !space(text[end])) mine = from[end];
+            if (!mine) mine = ++last;
+            for (; i < end; ++i) if (voice[i] == '\1') from[i] = mine;
+        }
+    };
+    // O número da única palavra que há no trecho. Zero se houver outra, ou nenhuma da fala.
+    const auto alone = [&](Range part) {
+        std::uint32_t mine = 0;
+        bool over = false;
+        for (auto i = part.begin; i < part.end; ++i) {
+            if (space(text[i])) over = over || (i > part.begin && !space(text[i - 1]));
+            else if (over || (mine && from[i] && is_word(text[i]) && mine != from[i])) return std::uint32_t{};
+            else if (from[i] && is_word(text[i])) mine = from[i];
+        }
+        return mine;
+    };
+    number({0, text.size()});
+    // A palavra que a pessoa acabou de apagar, e onde. A que ela escrever ali em seguida é a correção.
+    std::uint32_t erased = 0;
+    std::size_t where = 0;
+    for (const auto& change : done_) {
+        const auto size = change.before.text.size();
+        const auto& put = change.after.text;
+        const Range out{change.begin, change.begin + size}, in{change.begin, change.begin + put.size()};
+        const bool typed = change.hand == Hand::typed;
+        const std::uint32_t heir = !typed ? 0 : !out.empty() ? alone(out) : where == in.begin ? erased : 0u;
+        erased = put.empty() ? heir : 0u;
+        where = in.begin;
+        text.replace(change.begin, size, put);
+        voice.replace(change.begin, size, change.after.voice);
+        const auto at = from.begin() + static_cast<std::ptrdiff_t>(change.begin);
+        from.insert(from.erase(at, at + static_cast<std::ptrdiff_t>(size)), put.size(), 0);
+        if (!heir) { number(in); continue; }
+        auto i = in.begin;
+        while (i < in.end && space(text[i])) ++i;
+        for (; i < in.end && !space(text[i]); ++i) from[i] = heir;
+    }
+    const auto fixed = corrections();
+    std::vector<bool> used(last + 1);
+    std::size_t count = 0;
+    for (std::size_t i = 0; i < text.size();) {
+        if (space(text[i])) { ++i; continue; }
+        const auto begin = i;
+        bool spoken = false, fresh = false;
+        for (; i < text.size() && !space(text[i]); ++i) {
+            if (!from[i] || !is_word(text[i])) continue;
+            spoken = true;
+            if (!fresh && !used[from[i]]) fresh = used[from[i]] = true;
+        }
+        // Corrigida mais tarde, depois de a pessoa mexer em outro lugar, ela não tem mais nenhuma letra da fala.
+        count += fresh || (!spoken && std::ranges::any_of(fixed, [&](const Correction& c) { return c.range.begin < i && begin < c.range.end; }));
+    }
+    return count;
 }
 
 // Troca um lado pelo outro. Um ditado que ainda espera volta ao lugar que tinha naquele texto.
