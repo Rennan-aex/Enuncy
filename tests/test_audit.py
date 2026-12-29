@@ -11,7 +11,8 @@ import os
 import sys
 import tempfile
 import unittest
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import audit  # noqa: E402
@@ -160,7 +161,8 @@ def event(number, pid, when="2026-12-28T12:00:00.0000000Z", **data):
 
 
 class Traces(unittest.TestCase):
-    HOME = Path("C:/bancada/auditoria/ligado")
+    # Os caminhos dos registros são do Windows, também quando o teste roda em outro sistema.
+    HOME = PureWindowsPath("C:/bancada/auditoria/ligado")
     OWN = r"\Device\HarddiskVolume3\bancada\auditoria\ligado\AppData\Local\Enuncy"
     PROCESSES = {10: ("ditado", "enuncy.exe"), 11: ("controle", "audit_tests.exe"), 12: ("controle", "audit_tests.exe"), 13: ("ditado", "enuncy_whisper.exe")}
     LIVES = {pid: (0, 1 << 62) for pid in PROCESSES}
@@ -224,9 +226,11 @@ class Traces(unittest.TestCase):
             with self.subTest(target):
                 self.assertFalse(self.files(False, *made, *self.written(target), saving=True))
         # Uma pasta que existe não recebe páginas, mas um tamanho qualquer reprova.
-        folder = "\\Device\\HarddiskVolume3" + str(Path(audit.__file__).parent)[2:]
-        self.assertTrue(self.files(True, *self.written(folder, size=audit.PAGE)))
-        self.assertFalse(self.files(True, *self.written(folder, size=300)))
+        folder = r"\Device\HarddiskVolume3\bancada"
+        self.assertFalse(self.files(True, *self.written(folder, size=audit.PAGE)))
+        with mock.patch.object(audit.os.path, "isdir", lambda path: str(path).endswith(r"\bancada")):
+            self.assertTrue(self.files(True, *self.written(folder, size=audit.PAGE)))
+            self.assertFalse(self.files(True, *self.written(folder, size=300)))
 
     def test_driver_folders(self):
         base = self.OWN.rsplit("\\", 2)[0]
