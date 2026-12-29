@@ -213,6 +213,19 @@ class Traces(unittest.TestCase):
         self.assertFalse(self.files(False, *self.written(self.OWN + r"\editor.json", 13)))
         self.assertFalse(self.files(False, event(26, 10, FileObject="0x5", FileName=r"\Device\HarddiskVolume3\outra\coisa.txt")))
 
+    def test_driver_folders(self):
+        base = self.OWN.rsplit("\\", 2)[0]
+        probe = base + r"\Local\0000000000006370.nvph"
+        made = [event(30, 10, FileObject=hex(90 + at), FileName=base + name) for at, name in enumerate((r"\locallow", r"\locallow\NVIDIA", r"\Local\NVIDIA"))]
+        made += [event(30, 10, FileObject="0x99", FileName=probe), event(26, 10, FileObject="0x99", FileName=probe)]
+        self.assertTrue(self.files(True, *made))
+        # Um byte escrito, outro nome, outra pasta ou outro usuário já não são o driver sondando o cache.
+        self.assertFalse(self.files(True, *made, *self.written(probe, size=1)))
+        for target in (base + r"\Local\ditado.nvph", base + r"\Local\0000000000006370.nvph.txt", base + r"\Local\NVIDIA\texto.txt", base + r"\Roaming\NVIDIA",
+                       r"\Device\HarddiskVolume3\Users\pessoa\AppData\Local\0000000000006370.nvph"):
+            with self.subTest(target):
+                self.assertFalse(self.files(True, *made, event(30, 10, FileObject="0x77", FileName=target)))
+
 
 class Accounts(unittest.TestCase):
     def setUp(self):

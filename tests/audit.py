@@ -42,6 +42,8 @@ CONTROL_BYTES = 12345
 # Registros que o próprio driver de vídeo mantém. O conteúdo deles é conferido depois.
 DRIVER = re.compile(r"\\NVIDIA Corporation\\(ShadowPlay\\CaptureCore\.log|Drs\\nvAppTimestamps)$", re.IGNORECASE)
 # O cache de sombreadores, que o driver e o Windows gravam por conta própria.
+# Em uma conta nova, o driver da NVIDIA cria a pasta do cache e um arquivo de sondagem, que ele apaga sem escrever nada.
+PROBE = re.compile(r"\\(locallow|locallow\\NVIDIA|Local\\NVIDIA|Local\\[0-9a-f]{16}\.nvph)", re.IGNORECASE)
 CACHE = r"\\(NVIDIA[^\\]*\\.*cache|D3DSCache\\)"
 PAGE = 4096
 # Os arquivos que o programa pode gravar saem de local_files(), a mesma lista da página Privacidade.
@@ -369,6 +371,10 @@ def judge_files(path, processes, lives, needed, home, off=True, wanted=(), savin
                 other.append((name, target, size))
     for (name, target, number), times in changed.items():
         if listed(name, target):
+            continue
+        # Só criar e apagar, e só na conta da rodada. Uma escrita já entrou em outras, acima.
+        at = target.lower().find(str(home / "AppData")[2:].lower())
+        if name.startswith("enuncy") and number in (26, 30) and at >= 0 and PROBE.fullmatch(target[at + len(str(home / "AppData")[2:]):]):
             continue
         if name.startswith("enuncy") and not re.search(CACHE, target, re.IGNORECASE):
             other.append((name, target, f"evento {number} x{times}"))
