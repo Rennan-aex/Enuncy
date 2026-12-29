@@ -95,7 +95,8 @@ void Destinations::work(std::shared_ptr<Desk> desk, decltype(&GetForegroundWindo
             // O cursor que volta no meio da olhada pede outra, porque aquela já não vale.
             const auto again = [&] {
                 if (waking && target == at.window && front() == at.window && (!focus || !still())) return true;
-                return seen.ok && !seen.secret && !seen.editable && still();
+                // Vale também para a consulta que falhou: ela é a única que escolhe o campo, e o Windows erra uma de vez em quando.
+                return !seen.secret && !seen.editable && still();
             };
             for (const auto end = GetTickCount64() + limits.settle; (first || at.away) && choose && again() && GetTickCount64() < end;) {
                 Sleep(25);
