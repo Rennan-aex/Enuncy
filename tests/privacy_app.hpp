@@ -463,6 +463,8 @@ bool listed_files() {
     CHECK(until([] { return fs::exists(file(Store::phrases)) && fs::exists(file(Store::look)); }));
     write_bytes(file(Store::dictionary), R"({"version":1,"terms":[{"term":"Kauê"}]})");
     write_bytes(file(Store::profiles), "{\"version\":2,\"programs\":{},\"sites\":{}}\n");
+    // Só existe no meio de uma importação.
+    write_bytes(file(Store::transfer), "cópia");
     CHECK(panel(privately) && shown(L"historico. "));
     std::map<Store, std::uint64_t> sizes;
     for (const auto& [name, bytes] : disk()) {

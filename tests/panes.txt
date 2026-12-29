@@ -3014,281 +3014,6 @@ dest-zero-n|T|32.0|66.5|53.3|19.0|Destinos
 dest-zero-n|T|20.0|133.0|458.7|40.0|O que o botão de confirmar faz em cada lugar. Quem não está na lista usa Inserir.
 dest-zero-n|T|218.3|260.5|123.5|22.0|Tudo usa Inserir
 dest-zero-n|T|48.8|290.0|462.5|40.0|Para mudar um programa ou site, clique em Destino na janela do ditado. A escolha aparece aqui.
-hist-ok|W|0|0|960|894|
-hist-ok|T|268.0|62.0|96.0|32.0|Histórico
-hist-ok|T|268.0|195.8|150.3|20.0|Hoje, 26 de dezembro
-hist-ok|T|838.5|195.9|81.5|19.0|Apagar o dia
-hist-ok|T|268.0|238.0|30.9|17.0|14:32
-hist-ok|T|332.0|236.0|475.4|42.5|Separa a tela de preferências em dois arquivos e mantém os nomes que já existem.
-hist-ok|T|332.0|283.0|36.1|17.0|Codex
-hist-ok|T|268.0|326.5|30.9|17.0|11:08
-hist-ok|T|332.0|324.5|390.7|20.0|Lista do mercado: arroz, café, tomate e duas caixas de leite.
-hist-ok|T|332.0|349.0|73.9|17.0|Google Keep
-hist-ok|T|268.0|392.5|30.9|17.0|09:41
-hist-ok|T|332.0|390.5|438.6|42.5|Oi, Marina. Vi a planta da cozinha ontem à noite e a bancada ficou ótima. Precisamos decidir o piso ainda esta semana.
-hist-ok|T|332.0|437.5|87.3|17.0|Bloco de Notas
-hist-ok|T|268.0|494.8|165.2|20.0|Ontem, 25 de dezembro
-hist-ok|T|838.5|494.9|81.5|19.0|Apagar o dia
-hist-ok|T|268.0|537.0|30.9|17.0|18:20
-hist-ok|T|332.0|535.0|280.4|20.0|Chego às oito. Levo a sobremesa e o suco.
-hist-ok|T|332.0|559.5|38.5|17.0|Firefox
-hist-ok|T|268.0|603.0|30.9|17.0|16:02
-hist-ok|T|332.0|601.0|474.7|20.0|Explica por que este teste falha só quando o computador está ocupado.
-hist-ok|T|332.0|625.5|73.3|17.0|Claude Code
-hist-ok|T|268.0|682.8|201.2|20.0|Quinta-feira, 24 de dezembro
-hist-ok|T|838.5|682.9|81.5|19.0|Apagar o dia
-hist-ok|T|268.0|725.0|30.9|17.0|10:15
-hist-ok|T|332.0|723.0|432.9|42.5|Medidas da estante: um metro e oitenta de altura por noventa de largura.
-hist-ok|T|332.0|770.0|87.3|17.0|Bloco de Notas
-hist-ok|T|268.0|813.5|30.9|17.0|08:50
-hist-ok|T|332.0|811.5|325.8|20.0|Ligar para a Marcenaria Teixeira antes do almoço.
-hist-ok|T|332.0|836.0|73.9|17.0|Google Keep
-hist-ok|T|280.0|140.5|200.1|19.0|Buscar no texto ou no programa
-hist-ok|C|268.0|132.0|660.0|36.0|
-hist-ok|C|830.5|188.0|97.5|36.0|
-hist-ok|C|820.0|235.0|36.0|34.0|
-hist-ok|C|856.0|235.0|36.0|34.0|
-hist-ok|C|892.0|235.0|36.0|34.0|
-hist-ok|C|820.0|323.5|36.0|34.0|
-hist-ok|C|856.0|323.5|36.0|34.0|
-hist-ok|C|892.0|323.5|36.0|34.0|
-hist-ok|C|820.0|389.5|36.0|34.0|
-hist-ok|C|856.0|389.5|36.0|34.0|
-hist-ok|C|892.0|389.5|36.0|34.0|
-hist-ok|C|830.5|487.0|97.5|36.0|
-hist-ok|C|820.0|534.0|36.0|34.0|
-hist-ok|C|856.0|534.0|36.0|34.0|
-hist-ok|C|892.0|534.0|36.0|34.0|
-hist-ok|C|820.0|600.0|36.0|34.0|
-hist-ok|C|856.0|600.0|36.0|34.0|
-hist-ok|C|892.0|600.0|36.0|34.0|
-hist-ok|C|830.5|675.0|97.5|36.0|
-hist-ok|C|820.0|722.0|36.0|34.0|
-hist-ok|C|856.0|722.0|36.0|34.0|
-hist-ok|C|892.0|722.0|36.0|34.0|
-hist-ok|C|820.0|810.5|36.0|34.0|
-hist-ok|C|856.0|810.5|36.0|34.0|
-hist-ok|C|892.0|810.5|36.0|34.0|
-hist-off|W|0|0|960|680|
-hist-off|T|268.0|62.0|96.0|32.0|Histórico
-hist-off|T|497.9|194.5|200.1|22.0|O histórico está desligado
-hist-off|T|349.0|224.0|497.9|40.0|Nenhum ditado vai para o disco. Ligado, o texto confirmado fica cifrado pela sua conta do Windows por 30 dias.
-hist-off|T|481.7|286.9|102.6|19.0|Ligar o histórico
-hist-off|T|616.4|286.9|97.9|19.0|Ver Privacidade
-hist-off|C|467.7|279.0|130.6|36.0|
-hist-off|C|602.4|279.0|125.9|36.0|
-hist-zero|W|0|0|960|680|
-hist-zero|T|268.0|62.0|96.0|32.0|Histórico
-hist-zero|T|497.4|194.5|201.2|22.0|Nenhum ditado guardado
-hist-zero|T|445.0|224.0|305.9|19.0|Os próximos ditados confirmados aparecem aqui.
-hist-busca|W|0|0|960|680|
-hist-busca|T|268.0|62.0|96.0|32.0|Histórico
-hist-busca|T|268.0|189.0|150.3|20.0|Hoje, 26 de dezembro
-hist-busca|T|268.0|224.5|30.9|17.0|09:41
-hist-busca|T|332.0|222.5|438.6|42.5|Oi, Marina. Vi a planta da cozinha ontem à noite e a bancada ficou ótima. Precisamos decidir o piso ainda esta semana.
-hist-busca|T|332.0|269.5|87.3|17.0|Bloco de Notas
-hist-busca|T|280.0|140.5|42.5|19.0|marina
-hist-busca|C|268.0|132.0|660.0|36.0|
-hist-busca|C|820.0|221.5|36.0|34.0|
-hist-busca|C|856.0|221.5|36.0|34.0|
-hist-busca|C|892.0|221.5|36.0|34.0|
-hist-nada|W|0|0|960|680|
-hist-nada|T|268.0|62.0|96.0|32.0|Histórico
-hist-nada|T|517.7|252.5|160.7|22.0|Nada com “xilofone”
-hist-nada|T|459.6|282.0|276.8|19.0|A busca olha o texto e o nome do programa.
-hist-nada|T|550.3|323.9|95.4|19.0|Limpar a busca
-hist-nada|T|280.0|140.5|49.2|19.0|xilofone
-hist-nada|C|268.0|132.0|660.0|36.0|
-hist-nada|C|536.3|316.0|123.4|36.0|
-hist-live|W|0|0|960|980|
-hist-live|T|268.0|62.0|96.0|32.0|Histórico
-hist-live|T|314.0|146.0|159.6|20.0|Há um ditado em curso
-hist-live|T|314.0|168.5|294.9|19.0|O que você mudar aqui já vale para este ditado.
-hist-live|T|268.0|282.2|150.3|20.0|Hoje, 26 de dezembro
-hist-live|T|838.5|282.4|81.5|19.0|Apagar o dia
-hist-live|T|268.0|324.5|30.9|17.0|14:32
-hist-live|T|332.0|322.5|475.4|42.5|Separa a tela de preferências em dois arquivos e mantém os nomes que já existem.
-hist-live|T|332.0|369.5|36.1|17.0|Codex
-hist-live|T|268.0|413.0|30.9|17.0|11:08
-hist-live|T|332.0|411.0|390.7|20.0|Lista do mercado: arroz, café, tomate e duas caixas de leite.
-hist-live|T|332.0|435.5|73.9|17.0|Google Keep
-hist-live|T|268.0|479.0|30.9|17.0|09:41
-hist-live|T|332.0|477.0|438.6|42.5|Oi, Marina. Vi a planta da cozinha ontem à noite e a bancada ficou ótima. Precisamos decidir o piso ainda esta semana.
-hist-live|T|332.0|524.0|87.3|17.0|Bloco de Notas
-hist-live|T|268.0|581.2|165.2|20.0|Ontem, 25 de dezembro
-hist-live|T|838.5|581.4|81.5|19.0|Apagar o dia
-hist-live|T|268.0|623.5|30.9|17.0|18:20
-hist-live|T|332.0|621.5|280.4|20.0|Chego às oito. Levo a sobremesa e o suco.
-hist-live|T|332.0|646.0|38.5|17.0|Firefox
-hist-live|T|268.0|689.5|30.9|17.0|16:02
-hist-live|T|332.0|687.5|474.7|20.0|Explica por que este teste falha só quando o computador está ocupado.
-hist-live|T|332.0|712.0|73.3|17.0|Claude Code
-hist-live|T|268.0|769.2|201.2|20.0|Quinta-feira, 24 de dezembro
-hist-live|T|838.5|769.4|81.5|19.0|Apagar o dia
-hist-live|T|268.0|811.5|30.9|17.0|10:15
-hist-live|T|332.0|809.5|432.9|42.5|Medidas da estante: um metro e oitenta de altura por noventa de largura.
-hist-live|T|332.0|856.5|87.3|17.0|Bloco de Notas
-hist-live|T|268.0|900.0|30.9|17.0|08:50
-hist-live|T|332.0|898.0|325.8|20.0|Ligar para a Marcenaria Teixeira antes do almoço.
-hist-live|T|332.0|922.5|73.9|17.0|Google Keep
-hist-live|T|280.0|227.0|200.1|19.0|Buscar no texto ou no programa
-hist-live|C|268.0|218.5|660.0|36.0|
-hist-live|C|830.5|274.5|97.5|36.0|
-hist-live|C|820.0|321.5|36.0|34.0|
-hist-live|C|856.0|321.5|36.0|34.0|
-hist-live|C|892.0|321.5|36.0|34.0|
-hist-live|C|820.0|410.0|36.0|34.0|
-hist-live|C|856.0|410.0|36.0|34.0|
-hist-live|C|892.0|410.0|36.0|34.0|
-hist-live|C|820.0|476.0|36.0|34.0|
-hist-live|C|856.0|476.0|36.0|34.0|
-hist-live|C|892.0|476.0|36.0|34.0|
-hist-live|C|830.5|573.5|97.5|36.0|
-hist-live|C|820.0|620.5|36.0|34.0|
-hist-live|C|856.0|620.5|36.0|34.0|
-hist-live|C|892.0|620.5|36.0|34.0|
-hist-live|C|820.0|686.5|36.0|34.0|
-hist-live|C|856.0|686.5|36.0|34.0|
-hist-live|C|892.0|686.5|36.0|34.0|
-hist-live|C|830.5|761.5|97.5|36.0|
-hist-live|C|820.0|808.5|36.0|34.0|
-hist-live|C|856.0|808.5|36.0|34.0|
-hist-live|C|892.0|808.5|36.0|34.0|
-hist-live|C|820.0|897.0|36.0|34.0|
-hist-live|C|856.0|897.0|36.0|34.0|
-hist-live|C|892.0|897.0|36.0|34.0|
-hist-lock|W|0|0|960|680|
-hist-lock|T|268.0|62.0|96.0|32.0|Histórico
-hist-lock|T|314.0|145.0|251.9|20.0|O Enuncy não entendeu settings.json
-hist-lock|T|314.0|167.5|344.7|40.0|Nada foi alterado nele. Esta página mostra os padrões e fica bloqueada até o arquivo ser corrigido.
-hist-lock|T|703.9|166.2|81.0|19.0|Abrir a pasta
-hist-lock|T|825.0|166.2|75.0|19.0|Ler de novo
-hist-lock|T|514.3|301.0|167.4|22.0|Histórico indisponível
-hist-lock|T|450.9|330.5|294.1|19.0|Os arquivos continuam na pasta, sem mudança.
-hist-lock|C|689.9|158.2|109.0|36.0|
-hist-lock|C|811.0|158.2|103.0|36.0|
-hist-fail|W|0|0|960|979|
-hist-fail|T|268.0|62.0|96.0|32.0|Histórico
-hist-fail|T|314.0|145.0|150.3|20.0|Não deu para guardar
-hist-fail|T|314.0|167.5|402.7|19.0|O disco recusou a gravação. A mudança vale até o Enuncy fechar.
-hist-fail|T|804.9|155.7|95.1|19.0|Tentar de novo
-hist-fail|T|268.0|281.2|150.3|20.0|Hoje, 26 de dezembro
-hist-fail|T|838.5|281.4|81.5|19.0|Apagar o dia
-hist-fail|T|268.0|323.5|30.9|17.0|14:32
-hist-fail|T|332.0|321.5|475.4|42.5|Separa a tela de preferências em dois arquivos e mantém os nomes que já existem.
-hist-fail|T|332.0|368.5|36.1|17.0|Codex
-hist-fail|T|268.0|412.0|30.9|17.0|11:08
-hist-fail|T|332.0|410.0|390.7|20.0|Lista do mercado: arroz, café, tomate e duas caixas de leite.
-hist-fail|T|332.0|434.5|73.9|17.0|Google Keep
-hist-fail|T|268.0|478.0|30.9|17.0|09:41
-hist-fail|T|332.0|476.0|438.6|42.5|Oi, Marina. Vi a planta da cozinha ontem à noite e a bancada ficou ótima. Precisamos decidir o piso ainda esta semana.
-hist-fail|T|332.0|523.0|87.3|17.0|Bloco de Notas
-hist-fail|T|268.0|580.2|165.2|20.0|Ontem, 25 de dezembro
-hist-fail|T|838.5|580.4|81.5|19.0|Apagar o dia
-hist-fail|T|268.0|622.5|30.9|17.0|18:20
-hist-fail|T|332.0|620.5|280.4|20.0|Chego às oito. Levo a sobremesa e o suco.
-hist-fail|T|332.0|645.0|38.5|17.0|Firefox
-hist-fail|T|268.0|688.5|30.9|17.0|16:02
-hist-fail|T|332.0|686.5|474.7|20.0|Explica por que este teste falha só quando o computador está ocupado.
-hist-fail|T|332.0|711.0|73.3|17.0|Claude Code
-hist-fail|T|268.0|768.2|201.2|20.0|Quinta-feira, 24 de dezembro
-hist-fail|T|838.5|768.4|81.5|19.0|Apagar o dia
-hist-fail|T|268.0|810.5|30.9|17.0|10:15
-hist-fail|T|332.0|808.5|432.9|42.5|Medidas da estante: um metro e oitenta de altura por noventa de largura.
-hist-fail|T|332.0|855.5|87.3|17.0|Bloco de Notas
-hist-fail|T|268.0|899.0|30.9|17.0|08:50
-hist-fail|T|332.0|897.0|325.8|20.0|Ligar para a Marcenaria Teixeira antes do almoço.
-hist-fail|T|332.0|921.5|73.9|17.0|Google Keep
-hist-fail|T|280.0|226.0|200.1|19.0|Buscar no texto ou no programa
-hist-fail|C|790.9|147.8|123.1|36.0|
-hist-fail|C|268.0|217.5|660.0|36.0|
-hist-fail|C|830.5|273.5|97.5|36.0|
-hist-fail|C|820.0|320.5|36.0|34.0|
-hist-fail|C|856.0|320.5|36.0|34.0|
-hist-fail|C|892.0|320.5|36.0|34.0|
-hist-fail|C|820.0|409.0|36.0|34.0|
-hist-fail|C|856.0|409.0|36.0|34.0|
-hist-fail|C|892.0|409.0|36.0|34.0|
-hist-fail|C|820.0|475.0|36.0|34.0|
-hist-fail|C|856.0|475.0|36.0|34.0|
-hist-fail|C|892.0|475.0|36.0|34.0|
-hist-fail|C|830.5|572.5|97.5|36.0|
-hist-fail|C|820.0|619.5|36.0|34.0|
-hist-fail|C|856.0|619.5|36.0|34.0|
-hist-fail|C|892.0|619.5|36.0|34.0|
-hist-fail|C|820.0|685.5|36.0|34.0|
-hist-fail|C|856.0|685.5|36.0|34.0|
-hist-fail|C|892.0|685.5|36.0|34.0|
-hist-fail|C|830.5|760.5|97.5|36.0|
-hist-fail|C|820.0|807.5|36.0|34.0|
-hist-fail|C|856.0|807.5|36.0|34.0|
-hist-fail|C|892.0|807.5|36.0|34.0|
-hist-fail|C|820.0|896.0|36.0|34.0|
-hist-fail|C|856.0|896.0|36.0|34.0|
-hist-fail|C|892.0|896.0|36.0|34.0|
-hist-ok-n|W|0|0|560|957|
-hist-ok-n|T|32.0|66.5|55.2|19.0|Histórico
-hist-ok-n|T|20.0|195.8|150.3|20.0|Hoje, 26 de dezembro
-hist-ok-n|T|450.5|195.9|81.5|19.0|Apagar o dia
-hist-ok-n|T|20.0|238.0|30.9|17.0|14:32
-hist-ok-n|T|84.0|236.0|319.4|42.5|Separa a tela de preferências em dois arquivos e mantém os nomes que já existem.
-hist-ok-n|T|84.0|283.0|36.1|17.0|Codex
-hist-ok-n|T|20.0|326.5|30.9|17.0|11:08
-hist-ok-n|T|84.0|324.5|334.5|42.5|Lista do mercado: arroz, café, tomate e duas caixas de leite.
-hist-ok-n|T|84.0|371.5|73.9|17.0|Google Keep
-hist-ok-n|T|20.0|415.0|30.9|17.0|09:41
-hist-ok-n|T|84.0|413.0|330.1|65.0|Oi, Marina. Vi a planta da cozinha ontem à noite e a bancada ficou ótima. Precisamos decidir o piso ainda esta semana.
-hist-ok-n|T|84.0|482.5|87.3|17.0|Bloco de Notas
-hist-ok-n|T|20.0|539.8|165.2|20.0|Ontem, 25 de dezembro
-hist-ok-n|T|450.5|539.9|81.5|19.0|Apagar o dia
-hist-ok-n|T|20.0|582.0|30.9|17.0|18:20
-hist-ok-n|T|84.0|580.0|280.4|20.0|Chego às oito. Levo a sobremesa e o suco.
-hist-ok-n|T|84.0|604.5|38.5|17.0|Firefox
-hist-ok-n|T|20.0|648.0|30.9|17.0|16:02
-hist-ok-n|T|84.0|646.0|292.4|42.5|Explica por que este teste falha só quando o computador está ocupado.
-hist-ok-n|T|84.0|693.0|73.3|17.0|Claude Code
-hist-ok-n|T|20.0|750.2|201.2|20.0|Quinta-feira, 24 de dezembro
-hist-ok-n|T|450.5|750.4|81.5|19.0|Apagar o dia
-hist-ok-n|T|20.0|792.5|30.9|17.0|10:15
-hist-ok-n|T|84.0|790.5|327.6|42.5|Medidas da estante: um metro e oitenta de altura por noventa de largura.
-hist-ok-n|T|84.0|837.5|87.3|17.0|Bloco de Notas
-hist-ok-n|T|20.0|881.0|30.9|17.0|08:50
-hist-ok-n|T|84.0|879.0|325.8|20.0|Ligar para a Marcenaria Teixeira antes do almoço.
-hist-ok-n|T|84.0|903.5|73.9|17.0|Google Keep
-hist-ok-n|T|32.0|140.5|200.1|19.0|Buscar no texto ou no programa
-hist-ok-n|C|20.0|132.0|520.0|36.0|
-hist-ok-n|C|442.5|188.0|97.5|36.0|
-hist-ok-n|C|432.0|235.0|36.0|34.0|
-hist-ok-n|C|468.0|235.0|36.0|34.0|
-hist-ok-n|C|504.0|235.0|36.0|34.0|
-hist-ok-n|C|432.0|323.5|36.0|34.0|
-hist-ok-n|C|468.0|323.5|36.0|34.0|
-hist-ok-n|C|504.0|323.5|36.0|34.0|
-hist-ok-n|C|432.0|412.0|36.0|34.0|
-hist-ok-n|C|468.0|412.0|36.0|34.0|
-hist-ok-n|C|504.0|412.0|36.0|34.0|
-hist-ok-n|C|442.5|532.0|97.5|36.0|
-hist-ok-n|C|432.0|579.0|36.0|34.0|
-hist-ok-n|C|468.0|579.0|36.0|34.0|
-hist-ok-n|C|504.0|579.0|36.0|34.0|
-hist-ok-n|C|432.0|645.0|36.0|34.0|
-hist-ok-n|C|468.0|645.0|36.0|34.0|
-hist-ok-n|C|504.0|645.0|36.0|34.0|
-hist-ok-n|C|442.5|742.5|97.5|36.0|
-hist-ok-n|C|432.0|789.5|36.0|34.0|
-hist-ok-n|C|468.0|789.5|36.0|34.0|
-hist-ok-n|C|504.0|789.5|36.0|34.0|
-hist-ok-n|C|432.0|878.0|36.0|34.0|
-hist-ok-n|C|468.0|878.0|36.0|34.0|
-hist-ok-n|C|504.0|878.0|36.0|34.0|
-hist-nada-n|W|0|0|560|680|
-hist-nada-n|T|32.0|66.5|55.2|19.0|Histórico
-hist-nada-n|T|199.7|252.5|160.7|22.0|Nada com “xilofone”
-hist-nada-n|T|141.6|282.0|276.8|19.0|A busca olha o texto e o nome do programa.
-hist-nada-n|T|232.3|323.9|95.4|19.0|Limpar a busca
-hist-nada-n|T|32.0|140.5|49.2|19.0|xilofone
-hist-nada-n|C|20.0|132.0|520.0|36.0|
-hist-nada-n|C|218.3|316.0|123.4|36.0|
 dic-ok|W|0|0|960|1102|
 dic-ok|T|268.0|62.0|109.0|32.0|Dicionário
 dic-ok|T|655.7|140.5|76.2|19.0|Mais usados
@@ -3894,7 +3619,296 @@ dic-nada-n|C|383.9|132.0|156.1|36.0|
 dic-nada-n|C|218.3|316.0|123.4|36.0|
 dic-nada-n|C|434.3|413.3|105.7|36.0|
 dic-nada-n|C|20.0|526.5|158.9|36.0|
-priv-ok|W|0|0|960|1307|
+hist-ok|W|0|0|960|894|
+hist-ok|T|268.0|62.0|96.0|32.0|Histórico
+hist-ok|T|799.5|139.9|114.5|19.0|Salvar como texto
+hist-ok|T|268.0|195.8|150.3|20.0|Hoje, 26 de dezembro
+hist-ok|T|838.5|195.9|81.5|19.0|Apagar o dia
+hist-ok|T|268.0|238.0|30.9|17.0|14:32
+hist-ok|T|332.0|236.0|475.4|42.5|Separa a tela de preferências em dois arquivos e mantém os nomes que já existem.
+hist-ok|T|332.0|283.0|36.1|17.0|Codex
+hist-ok|T|268.0|326.5|30.9|17.0|11:08
+hist-ok|T|332.0|324.5|390.7|20.0|Lista do mercado: arroz, café, tomate e duas caixas de leite.
+hist-ok|T|332.0|349.0|73.9|17.0|Google Keep
+hist-ok|T|268.0|392.5|30.9|17.0|09:41
+hist-ok|T|332.0|390.5|438.6|42.5|Oi, Marina. Vi a planta da cozinha ontem à noite e a bancada ficou ótima. Precisamos decidir o piso ainda esta semana.
+hist-ok|T|332.0|437.5|87.3|17.0|Bloco de Notas
+hist-ok|T|268.0|494.8|165.2|20.0|Ontem, 25 de dezembro
+hist-ok|T|838.5|494.9|81.5|19.0|Apagar o dia
+hist-ok|T|268.0|537.0|30.9|17.0|18:20
+hist-ok|T|332.0|535.0|280.4|20.0|Chego às oito. Levo a sobremesa e o suco.
+hist-ok|T|332.0|559.5|38.5|17.0|Firefox
+hist-ok|T|268.0|603.0|30.9|17.0|16:02
+hist-ok|T|332.0|601.0|474.7|20.0|Explica por que este teste falha só quando o computador está ocupado.
+hist-ok|T|332.0|625.5|73.3|17.0|Claude Code
+hist-ok|T|268.0|682.8|201.2|20.0|Quinta-feira, 24 de dezembro
+hist-ok|T|838.5|682.9|81.5|19.0|Apagar o dia
+hist-ok|T|268.0|725.0|30.9|17.0|10:15
+hist-ok|T|332.0|723.0|432.9|42.5|Medidas da estante: um metro e oitenta de altura por noventa de largura.
+hist-ok|T|332.0|770.0|87.3|17.0|Bloco de Notas
+hist-ok|T|268.0|813.5|30.9|17.0|08:50
+hist-ok|T|332.0|811.5|325.8|20.0|Ligar para a Marcenaria Teixeira antes do almoço.
+hist-ok|T|332.0|836.0|73.9|17.0|Google Keep
+hist-ok|T|280.0|140.5|200.1|19.0|Buscar no texto ou no programa
+hist-ok|C|268.0|132.0|509.5|36.0|
+hist-ok|C|785.5|132.0|142.5|36.0|
+hist-ok|C|830.5|188.0|97.5|36.0|
+hist-ok|C|820.0|235.0|36.0|34.0|
+hist-ok|C|856.0|235.0|36.0|34.0|
+hist-ok|C|892.0|235.0|36.0|34.0|
+hist-ok|C|820.0|323.5|36.0|34.0|
+hist-ok|C|856.0|323.5|36.0|34.0|
+hist-ok|C|892.0|323.5|36.0|34.0|
+hist-ok|C|820.0|389.5|36.0|34.0|
+hist-ok|C|856.0|389.5|36.0|34.0|
+hist-ok|C|892.0|389.5|36.0|34.0|
+hist-ok|C|830.5|487.0|97.5|36.0|
+hist-ok|C|820.0|534.0|36.0|34.0|
+hist-ok|C|856.0|534.0|36.0|34.0|
+hist-ok|C|892.0|534.0|36.0|34.0|
+hist-ok|C|820.0|600.0|36.0|34.0|
+hist-ok|C|856.0|600.0|36.0|34.0|
+hist-ok|C|892.0|600.0|36.0|34.0|
+hist-ok|C|830.5|675.0|97.5|36.0|
+hist-ok|C|820.0|722.0|36.0|34.0|
+hist-ok|C|856.0|722.0|36.0|34.0|
+hist-ok|C|892.0|722.0|36.0|34.0|
+hist-ok|C|820.0|810.5|36.0|34.0|
+hist-ok|C|856.0|810.5|36.0|34.0|
+hist-ok|C|892.0|810.5|36.0|34.0|
+hist-off|W|0|0|960|680|
+hist-off|T|268.0|62.0|96.0|32.0|Histórico
+hist-off|T|497.9|194.5|200.1|22.0|O histórico está desligado
+hist-off|T|349.0|224.0|497.9|40.0|Nenhum ditado vai para o disco. Ligado, o texto confirmado fica cifrado pela sua conta do Windows por 30 dias.
+hist-off|T|481.7|286.9|102.6|19.0|Ligar o histórico
+hist-off|T|616.4|286.9|97.9|19.0|Ver Privacidade
+hist-off|C|467.7|279.0|130.6|36.0|
+hist-off|C|602.4|279.0|125.9|36.0|
+hist-zero|W|0|0|960|680|
+hist-zero|T|268.0|62.0|96.0|32.0|Histórico
+hist-zero|T|497.4|194.5|201.2|22.0|Nenhum ditado guardado
+hist-zero|T|445.0|224.0|305.9|19.0|Os próximos ditados confirmados aparecem aqui.
+hist-busca|W|0|0|960|680|
+hist-busca|T|268.0|62.0|96.0|32.0|Histórico
+hist-busca|T|799.5|139.9|114.5|19.0|Salvar como texto
+hist-busca|T|268.0|189.0|150.3|20.0|Hoje, 26 de dezembro
+hist-busca|T|268.0|224.5|30.9|17.0|09:41
+hist-busca|T|332.0|222.5|438.6|42.5|Oi, Marina. Vi a planta da cozinha ontem à noite e a bancada ficou ótima. Precisamos decidir o piso ainda esta semana.
+hist-busca|T|332.0|269.5|87.3|17.0|Bloco de Notas
+hist-busca|T|280.0|140.5|42.5|19.0|marina
+hist-busca|C|268.0|132.0|509.5|36.0|
+hist-busca|C|785.5|132.0|142.5|36.0|
+hist-busca|C|820.0|221.5|36.0|34.0|
+hist-busca|C|856.0|221.5|36.0|34.0|
+hist-busca|C|892.0|221.5|36.0|34.0|
+hist-nada|W|0|0|960|680|
+hist-nada|T|268.0|62.0|96.0|32.0|Histórico
+hist-nada|T|799.5|139.9|114.5|19.0|Salvar como texto
+hist-nada|T|517.7|252.5|160.7|22.0|Nada com “xilofone”
+hist-nada|T|459.6|282.0|276.8|19.0|A busca olha o texto e o nome do programa.
+hist-nada|T|550.3|323.9|95.4|19.0|Limpar a busca
+hist-nada|T|280.0|140.5|49.2|19.0|xilofone
+hist-nada|C|268.0|132.0|509.5|36.0|
+hist-nada|C|785.5|132.0|142.5|36.0|
+hist-nada|C|536.3|316.0|123.4|36.0|
+hist-live|W|0|0|960|980|
+hist-live|T|268.0|62.0|96.0|32.0|Histórico
+hist-live|T|314.0|146.0|159.6|20.0|Há um ditado em curso
+hist-live|T|314.0|168.5|294.9|19.0|O que você mudar aqui já vale para este ditado.
+hist-live|T|799.5|226.4|114.5|19.0|Salvar como texto
+hist-live|T|268.0|282.2|150.3|20.0|Hoje, 26 de dezembro
+hist-live|T|838.5|282.4|81.5|19.0|Apagar o dia
+hist-live|T|268.0|324.5|30.9|17.0|14:32
+hist-live|T|332.0|322.5|475.4|42.5|Separa a tela de preferências em dois arquivos e mantém os nomes que já existem.
+hist-live|T|332.0|369.5|36.1|17.0|Codex
+hist-live|T|268.0|413.0|30.9|17.0|11:08
+hist-live|T|332.0|411.0|390.7|20.0|Lista do mercado: arroz, café, tomate e duas caixas de leite.
+hist-live|T|332.0|435.5|73.9|17.0|Google Keep
+hist-live|T|268.0|479.0|30.9|17.0|09:41
+hist-live|T|332.0|477.0|438.6|42.5|Oi, Marina. Vi a planta da cozinha ontem à noite e a bancada ficou ótima. Precisamos decidir o piso ainda esta semana.
+hist-live|T|332.0|524.0|87.3|17.0|Bloco de Notas
+hist-live|T|268.0|581.2|165.2|20.0|Ontem, 25 de dezembro
+hist-live|T|838.5|581.4|81.5|19.0|Apagar o dia
+hist-live|T|268.0|623.5|30.9|17.0|18:20
+hist-live|T|332.0|621.5|280.4|20.0|Chego às oito. Levo a sobremesa e o suco.
+hist-live|T|332.0|646.0|38.5|17.0|Firefox
+hist-live|T|268.0|689.5|30.9|17.0|16:02
+hist-live|T|332.0|687.5|474.7|20.0|Explica por que este teste falha só quando o computador está ocupado.
+hist-live|T|332.0|712.0|73.3|17.0|Claude Code
+hist-live|T|268.0|769.2|201.2|20.0|Quinta-feira, 24 de dezembro
+hist-live|T|838.5|769.4|81.5|19.0|Apagar o dia
+hist-live|T|268.0|811.5|30.9|17.0|10:15
+hist-live|T|332.0|809.5|432.9|42.5|Medidas da estante: um metro e oitenta de altura por noventa de largura.
+hist-live|T|332.0|856.5|87.3|17.0|Bloco de Notas
+hist-live|T|268.0|900.0|30.9|17.0|08:50
+hist-live|T|332.0|898.0|325.8|20.0|Ligar para a Marcenaria Teixeira antes do almoço.
+hist-live|T|332.0|922.5|73.9|17.0|Google Keep
+hist-live|T|280.0|227.0|200.1|19.0|Buscar no texto ou no programa
+hist-live|C|268.0|218.5|509.5|36.0|
+hist-live|C|785.5|218.5|142.5|36.0|
+hist-live|C|830.5|274.5|97.5|36.0|
+hist-live|C|820.0|321.5|36.0|34.0|
+hist-live|C|856.0|321.5|36.0|34.0|
+hist-live|C|892.0|321.5|36.0|34.0|
+hist-live|C|820.0|410.0|36.0|34.0|
+hist-live|C|856.0|410.0|36.0|34.0|
+hist-live|C|892.0|410.0|36.0|34.0|
+hist-live|C|820.0|476.0|36.0|34.0|
+hist-live|C|856.0|476.0|36.0|34.0|
+hist-live|C|892.0|476.0|36.0|34.0|
+hist-live|C|830.5|573.5|97.5|36.0|
+hist-live|C|820.0|620.5|36.0|34.0|
+hist-live|C|856.0|620.5|36.0|34.0|
+hist-live|C|892.0|620.5|36.0|34.0|
+hist-live|C|820.0|686.5|36.0|34.0|
+hist-live|C|856.0|686.5|36.0|34.0|
+hist-live|C|892.0|686.5|36.0|34.0|
+hist-live|C|830.5|761.5|97.5|36.0|
+hist-live|C|820.0|808.5|36.0|34.0|
+hist-live|C|856.0|808.5|36.0|34.0|
+hist-live|C|892.0|808.5|36.0|34.0|
+hist-live|C|820.0|897.0|36.0|34.0|
+hist-live|C|856.0|897.0|36.0|34.0|
+hist-live|C|892.0|897.0|36.0|34.0|
+hist-lock|W|0|0|960|680|
+hist-lock|T|268.0|62.0|96.0|32.0|Histórico
+hist-lock|T|314.0|145.0|251.9|20.0|O Enuncy não entendeu settings.json
+hist-lock|T|314.0|167.5|344.7|40.0|Nada foi alterado nele. Esta página mostra os padrões e fica bloqueada até o arquivo ser corrigido.
+hist-lock|T|703.9|166.2|81.0|19.0|Abrir a pasta
+hist-lock|T|825.0|166.2|75.0|19.0|Ler de novo
+hist-lock|T|514.3|301.0|167.4|22.0|Histórico indisponível
+hist-lock|T|450.9|330.5|294.1|19.0|Os arquivos continuam na pasta, sem mudança.
+hist-lock|C|689.9|158.2|109.0|36.0|
+hist-lock|C|811.0|158.2|103.0|36.0|
+hist-fail|W|0|0|960|979|
+hist-fail|T|268.0|62.0|96.0|32.0|Histórico
+hist-fail|T|314.0|145.0|150.3|20.0|Não deu para guardar
+hist-fail|T|314.0|167.5|402.7|19.0|O disco recusou a gravação. A mudança vale até o Enuncy fechar.
+hist-fail|T|804.9|155.7|95.1|19.0|Tentar de novo
+hist-fail|T|799.5|225.4|114.5|19.0|Salvar como texto
+hist-fail|T|268.0|281.2|150.3|20.0|Hoje, 26 de dezembro
+hist-fail|T|838.5|281.4|81.5|19.0|Apagar o dia
+hist-fail|T|268.0|323.5|30.9|17.0|14:32
+hist-fail|T|332.0|321.5|475.4|42.5|Separa a tela de preferências em dois arquivos e mantém os nomes que já existem.
+hist-fail|T|332.0|368.5|36.1|17.0|Codex
+hist-fail|T|268.0|412.0|30.9|17.0|11:08
+hist-fail|T|332.0|410.0|390.7|20.0|Lista do mercado: arroz, café, tomate e duas caixas de leite.
+hist-fail|T|332.0|434.5|73.9|17.0|Google Keep
+hist-fail|T|268.0|478.0|30.9|17.0|09:41
+hist-fail|T|332.0|476.0|438.6|42.5|Oi, Marina. Vi a planta da cozinha ontem à noite e a bancada ficou ótima. Precisamos decidir o piso ainda esta semana.
+hist-fail|T|332.0|523.0|87.3|17.0|Bloco de Notas
+hist-fail|T|268.0|580.2|165.2|20.0|Ontem, 25 de dezembro
+hist-fail|T|838.5|580.4|81.5|19.0|Apagar o dia
+hist-fail|T|268.0|622.5|30.9|17.0|18:20
+hist-fail|T|332.0|620.5|280.4|20.0|Chego às oito. Levo a sobremesa e o suco.
+hist-fail|T|332.0|645.0|38.5|17.0|Firefox
+hist-fail|T|268.0|688.5|30.9|17.0|16:02
+hist-fail|T|332.0|686.5|474.7|20.0|Explica por que este teste falha só quando o computador está ocupado.
+hist-fail|T|332.0|711.0|73.3|17.0|Claude Code
+hist-fail|T|268.0|768.2|201.2|20.0|Quinta-feira, 24 de dezembro
+hist-fail|T|838.5|768.4|81.5|19.0|Apagar o dia
+hist-fail|T|268.0|810.5|30.9|17.0|10:15
+hist-fail|T|332.0|808.5|432.9|42.5|Medidas da estante: um metro e oitenta de altura por noventa de largura.
+hist-fail|T|332.0|855.5|87.3|17.0|Bloco de Notas
+hist-fail|T|268.0|899.0|30.9|17.0|08:50
+hist-fail|T|332.0|897.0|325.8|20.0|Ligar para a Marcenaria Teixeira antes do almoço.
+hist-fail|T|332.0|921.5|73.9|17.0|Google Keep
+hist-fail|T|280.0|226.0|200.1|19.0|Buscar no texto ou no programa
+hist-fail|C|790.9|147.8|123.1|36.0|
+hist-fail|C|268.0|217.5|509.5|36.0|
+hist-fail|C|785.5|217.5|142.5|36.0|
+hist-fail|C|830.5|273.5|97.5|36.0|
+hist-fail|C|820.0|320.5|36.0|34.0|
+hist-fail|C|856.0|320.5|36.0|34.0|
+hist-fail|C|892.0|320.5|36.0|34.0|
+hist-fail|C|820.0|409.0|36.0|34.0|
+hist-fail|C|856.0|409.0|36.0|34.0|
+hist-fail|C|892.0|409.0|36.0|34.0|
+hist-fail|C|820.0|475.0|36.0|34.0|
+hist-fail|C|856.0|475.0|36.0|34.0|
+hist-fail|C|892.0|475.0|36.0|34.0|
+hist-fail|C|830.5|572.5|97.5|36.0|
+hist-fail|C|820.0|619.5|36.0|34.0|
+hist-fail|C|856.0|619.5|36.0|34.0|
+hist-fail|C|892.0|619.5|36.0|34.0|
+hist-fail|C|820.0|685.5|36.0|34.0|
+hist-fail|C|856.0|685.5|36.0|34.0|
+hist-fail|C|892.0|685.5|36.0|34.0|
+hist-fail|C|830.5|760.5|97.5|36.0|
+hist-fail|C|820.0|807.5|36.0|34.0|
+hist-fail|C|856.0|807.5|36.0|34.0|
+hist-fail|C|892.0|807.5|36.0|34.0|
+hist-fail|C|820.0|896.0|36.0|34.0|
+hist-fail|C|856.0|896.0|36.0|34.0|
+hist-fail|C|892.0|896.0|36.0|34.0|
+hist-ok-n|W|0|0|560|957|
+hist-ok-n|T|32.0|66.5|55.2|19.0|Histórico
+hist-ok-n|T|411.5|139.9|114.5|19.0|Salvar como texto
+hist-ok-n|T|20.0|195.8|150.3|20.0|Hoje, 26 de dezembro
+hist-ok-n|T|450.5|195.9|81.5|19.0|Apagar o dia
+hist-ok-n|T|20.0|238.0|30.9|17.0|14:32
+hist-ok-n|T|84.0|236.0|319.4|42.5|Separa a tela de preferências em dois arquivos e mantém os nomes que já existem.
+hist-ok-n|T|84.0|283.0|36.1|17.0|Codex
+hist-ok-n|T|20.0|326.5|30.9|17.0|11:08
+hist-ok-n|T|84.0|324.5|334.5|42.5|Lista do mercado: arroz, café, tomate e duas caixas de leite.
+hist-ok-n|T|84.0|371.5|73.9|17.0|Google Keep
+hist-ok-n|T|20.0|415.0|30.9|17.0|09:41
+hist-ok-n|T|84.0|413.0|330.1|65.0|Oi, Marina. Vi a planta da cozinha ontem à noite e a bancada ficou ótima. Precisamos decidir o piso ainda esta semana.
+hist-ok-n|T|84.0|482.5|87.3|17.0|Bloco de Notas
+hist-ok-n|T|20.0|539.8|165.2|20.0|Ontem, 25 de dezembro
+hist-ok-n|T|450.5|539.9|81.5|19.0|Apagar o dia
+hist-ok-n|T|20.0|582.0|30.9|17.0|18:20
+hist-ok-n|T|84.0|580.0|280.4|20.0|Chego às oito. Levo a sobremesa e o suco.
+hist-ok-n|T|84.0|604.5|38.5|17.0|Firefox
+hist-ok-n|T|20.0|648.0|30.9|17.0|16:02
+hist-ok-n|T|84.0|646.0|292.4|42.5|Explica por que este teste falha só quando o computador está ocupado.
+hist-ok-n|T|84.0|693.0|73.3|17.0|Claude Code
+hist-ok-n|T|20.0|750.2|201.2|20.0|Quinta-feira, 24 de dezembro
+hist-ok-n|T|450.5|750.4|81.5|19.0|Apagar o dia
+hist-ok-n|T|20.0|792.5|30.9|17.0|10:15
+hist-ok-n|T|84.0|790.5|327.6|42.5|Medidas da estante: um metro e oitenta de altura por noventa de largura.
+hist-ok-n|T|84.0|837.5|87.3|17.0|Bloco de Notas
+hist-ok-n|T|20.0|881.0|30.9|17.0|08:50
+hist-ok-n|T|84.0|879.0|325.8|20.0|Ligar para a Marcenaria Teixeira antes do almoço.
+hist-ok-n|T|84.0|903.5|73.9|17.0|Google Keep
+hist-ok-n|T|32.0|140.5|200.1|19.0|Buscar no texto ou no programa
+hist-ok-n|C|20.0|132.0|369.5|36.0|
+hist-ok-n|C|397.5|132.0|142.5|36.0|
+hist-ok-n|C|442.5|188.0|97.5|36.0|
+hist-ok-n|C|432.0|235.0|36.0|34.0|
+hist-ok-n|C|468.0|235.0|36.0|34.0|
+hist-ok-n|C|504.0|235.0|36.0|34.0|
+hist-ok-n|C|432.0|323.5|36.0|34.0|
+hist-ok-n|C|468.0|323.5|36.0|34.0|
+hist-ok-n|C|504.0|323.5|36.0|34.0|
+hist-ok-n|C|432.0|412.0|36.0|34.0|
+hist-ok-n|C|468.0|412.0|36.0|34.0|
+hist-ok-n|C|504.0|412.0|36.0|34.0|
+hist-ok-n|C|442.5|532.0|97.5|36.0|
+hist-ok-n|C|432.0|579.0|36.0|34.0|
+hist-ok-n|C|468.0|579.0|36.0|34.0|
+hist-ok-n|C|504.0|579.0|36.0|34.0|
+hist-ok-n|C|432.0|645.0|36.0|34.0|
+hist-ok-n|C|468.0|645.0|36.0|34.0|
+hist-ok-n|C|504.0|645.0|36.0|34.0|
+hist-ok-n|C|442.5|742.5|97.5|36.0|
+hist-ok-n|C|432.0|789.5|36.0|34.0|
+hist-ok-n|C|468.0|789.5|36.0|34.0|
+hist-ok-n|C|504.0|789.5|36.0|34.0|
+hist-ok-n|C|432.0|878.0|36.0|34.0|
+hist-ok-n|C|468.0|878.0|36.0|34.0|
+hist-ok-n|C|504.0|878.0|36.0|34.0|
+hist-nada-n|W|0|0|560|680|
+hist-nada-n|T|32.0|66.5|55.2|19.0|Histórico
+hist-nada-n|T|411.5|139.9|114.5|19.0|Salvar como texto
+hist-nada-n|T|199.7|252.5|160.7|22.0|Nada com “xilofone”
+hist-nada-n|T|141.6|282.0|276.8|19.0|A busca olha o texto e o nome do programa.
+hist-nada-n|T|232.3|323.9|95.4|19.0|Limpar a busca
+hist-nada-n|T|32.0|140.5|49.2|19.0|xilofone
+hist-nada-n|C|20.0|132.0|369.5|36.0|
+hist-nada-n|C|397.5|132.0|142.5|36.0|
+hist-nada-n|C|218.3|316.0|123.4|36.0|
+priv-ok|W|0|0|960|1343|
 priv-ok|T|268.0|62.0|123.1|32.0|Privacidade
 priv-ok|T|268.0|133.0|480.9|40.0|Com tudo desligado, nada do que você fala vai para o disco. Cada item é uma escolha sua.
 priv-ok|T|268.0|198.0|59.1|20.0|Histórico
@@ -3932,28 +3946,31 @@ priv-ok|T|902.7|950.9|25.3|19.0|1 KB
 priv-ok|T|268.0|986.9|89.6|19.0|dictionary.json
 priv-ok|T|380.5|986.9|129.7|19.0|Termos do dicionário
 priv-ok|T|902.7|986.9|25.3|19.0|1 KB
-priv-ok|T|268.0|1022.9|53.1|19.0|historico
-priv-ok|T|380.5|1022.9|166.2|19.0|Um arquivo cifrado por dia
+priv-ok|T|268.0|1022.9|70.4|19.0|importacao
+priv-ok|T|380.5|1022.9|415.1|19.0|Cópia dos arquivos de antes, só enquanto uma importação termina
 priv-ok|T|863.2|1022.9|64.8|19.0|Não existe
-priv-ok|T|268.0|1058.9|62.3|19.0|rascunhos
-priv-ok|T|380.5|1058.9|171.6|19.0|Rascunhos abertos, cifrados
+priv-ok|T|268.0|1058.9|53.1|19.0|historico
+priv-ok|T|380.5|1058.9|166.2|19.0|Um arquivo cifrado por dia
 priv-ok|T|863.2|1058.9|64.8|19.0|Não existe
-priv-ok|T|268.0|1094.9|75.9|19.0|recuperacao
-priv-ok|T|380.5|1094.9|151.5|19.0|Ditado em curso, cifrado
+priv-ok|T|268.0|1094.9|62.3|19.0|rascunhos
+priv-ok|T|380.5|1094.9|171.6|19.0|Rascunhos abertos, cifrados
 priv-ok|T|863.2|1094.9|64.8|19.0|Não existe
-priv-ok|T|268.0|1130.9|59.7|19.0|correcoes
-priv-ok|T|380.5|1130.9|345.3|19.0|Pares de palavras que você corrigiu ou recusou, cifrados
+priv-ok|T|268.0|1130.9|75.9|19.0|recuperacao
+priv-ok|T|380.5|1130.9|151.5|19.0|Ditado em curso, cifrado
 priv-ok|T|863.2|1130.9|64.8|19.0|Não existe
-priv-ok|T|268.0|1166.9|40.7|19.0|prazos
-priv-ok|T|380.5|1166.9|322.8|19.0|Contagem dos dias para apagar no prazo, sem texto
+priv-ok|T|268.0|1166.9|59.7|19.0|correcoes
+priv-ok|T|380.5|1166.9|345.3|19.0|Pares de palavras que você corrigiu ou recusou, cifrados
 priv-ok|T|863.2|1166.9|64.8|19.0|Não existe
-priv-ok|T|268.0|1206.9|488.8|61.0|Apagar não garante a remoção física em um SSD nem em cópias de segurança. A cifra protege contra outra conta e contra o disco copiado, não contra um programa aberto na sua conta.
+priv-ok|T|268.0|1202.9|40.7|19.0|prazos
+priv-ok|T|380.5|1202.9|322.8|19.0|Contagem dos dias para apagar no prazo, sem texto
+priv-ok|T|863.2|1202.9|64.8|19.0|Não existe
+priv-ok|T|268.0|1242.9|488.8|61.0|Apagar não garante a remoção física em um SSD nem em cópias de segurança. A cifra protege contra outra conta e contra o disco copiado, não contra um programa aberto na sua conta.
 priv-ok|C|884.0|198.0|44.0|24.0|
 priv-ok|C|884.0|284.7|44.0|24.0|
 priv-ok|C|884.0|371.4|44.0|24.0|
 priv-ok|C|884.0|458.1|44.0|24.0|
 priv-ok|C|820.0|556.6|108.0|36.0|
-priv-on|W|0|0|960|1475|
+priv-on|W|0|0|960|1511|
 priv-on|T|268.0|62.0|123.1|32.0|Privacidade
 priv-on|T|268.0|133.0|480.9|40.0|Com tudo desligado, nada do que você fala vai para o disco. Cada item é uma escolha sua.
 priv-on|T|268.0|198.0|59.1|20.0|Histórico
@@ -4004,22 +4021,25 @@ priv-on|T|902.7|1118.9|25.3|19.0|1 KB
 priv-on|T|268.0|1154.9|89.6|19.0|dictionary.json
 priv-on|T|380.5|1154.9|129.7|19.0|Termos do dicionário
 priv-on|T|902.7|1154.9|25.3|19.0|1 KB
-priv-on|T|268.0|1190.9|53.1|19.0|historico
-priv-on|T|380.5|1190.9|166.2|19.0|Um arquivo cifrado por dia
-priv-on|T|887.7|1190.9|40.3|19.0|1,2 MB
-priv-on|T|268.0|1226.9|62.3|19.0|rascunhos
-priv-on|T|380.5|1226.9|171.6|19.0|Rascunhos abertos, cifrados
-priv-on|T|895.2|1226.9|32.8|19.0|18 KB
-priv-on|T|268.0|1262.9|75.9|19.0|recuperacao
-priv-on|T|380.5|1262.9|151.5|19.0|Ditado em curso, cifrado
-priv-on|T|900.5|1262.9|27.5|19.0|6 KB
-priv-on|T|268.0|1298.9|59.7|19.0|correcoes
-priv-on|T|380.5|1298.9|345.3|19.0|Pares de palavras que você corrigiu ou recusou, cifrados
-priv-on|T|902.7|1298.9|25.3|19.0|1 KB
-priv-on|T|268.0|1334.9|40.7|19.0|prazos
-priv-on|T|380.5|1334.9|322.8|19.0|Contagem dos dias para apagar no prazo, sem texto
+priv-on|T|268.0|1190.9|70.4|19.0|importacao
+priv-on|T|380.5|1190.9|415.1|19.0|Cópia dos arquivos de antes, só enquanto uma importação termina
+priv-on|T|863.2|1190.9|64.8|19.0|Não existe
+priv-on|T|268.0|1226.9|53.1|19.0|historico
+priv-on|T|380.5|1226.9|166.2|19.0|Um arquivo cifrado por dia
+priv-on|T|887.7|1226.9|40.3|19.0|1,2 MB
+priv-on|T|268.0|1262.9|62.3|19.0|rascunhos
+priv-on|T|380.5|1262.9|171.6|19.0|Rascunhos abertos, cifrados
+priv-on|T|895.2|1262.9|32.8|19.0|18 KB
+priv-on|T|268.0|1298.9|75.9|19.0|recuperacao
+priv-on|T|380.5|1298.9|151.5|19.0|Ditado em curso, cifrado
+priv-on|T|900.5|1298.9|27.5|19.0|6 KB
+priv-on|T|268.0|1334.9|59.7|19.0|correcoes
+priv-on|T|380.5|1334.9|345.3|19.0|Pares de palavras que você corrigiu ou recusou, cifrados
 priv-on|T|902.7|1334.9|25.3|19.0|1 KB
-priv-on|T|268.0|1374.9|488.8|61.0|Apagar não garante a remoção física em um SSD nem em cópias de segurança. A cifra protege contra outra conta e contra o disco copiado, não contra um programa aberto na sua conta.
+priv-on|T|268.0|1370.9|40.7|19.0|prazos
+priv-on|T|380.5|1370.9|322.8|19.0|Contagem dos dias para apagar no prazo, sem texto
+priv-on|T|902.7|1370.9|25.3|19.0|1 KB
+priv-on|T|268.0|1410.9|488.8|61.0|Apagar não garante a remoção física em um SSD nem em cópias de segurança. A cifra protege contra outra conta e contra o disco copiado, não contra um programa aberto na sua conta.
 priv-on|C|388.9|263.7|85.9|36.0|
 priv-on|C|480.8|263.7|62.1|36.0|
 priv-on|C|788.4|198.0|87.6|36.0|
@@ -4034,7 +4054,7 @@ priv-on|C|428.6|649.8|85.9|36.0|
 priv-on|C|520.5|649.8|62.1|36.0|
 priv-on|C|884.0|584.1|44.0|24.0|
 priv-on|C|820.0|724.6|108.0|36.0|
-priv-deslig|W|0|0|960|1502|
+priv-deslig|W|0|0|960|1538|
 priv-deslig|T|268.0|62.0|123.1|32.0|Privacidade
 priv-deslig|T|268.0|133.0|480.9|40.0|Com tudo desligado, nada do que você fala vai para o disco. Cada item é uma escolha sua.
 priv-deslig|T|268.0|198.0|59.1|20.0|Histórico
@@ -4084,22 +4104,25 @@ priv-deslig|T|902.7|1145.8|25.3|19.0|1 KB
 priv-deslig|T|268.0|1181.8|89.6|19.0|dictionary.json
 priv-deslig|T|380.5|1181.8|129.7|19.0|Termos do dicionário
 priv-deslig|T|902.7|1181.8|25.3|19.0|1 KB
-priv-deslig|T|268.0|1217.8|53.1|19.0|historico
-priv-deslig|T|380.5|1217.8|166.2|19.0|Um arquivo cifrado por dia
-priv-deslig|T|887.7|1217.8|40.3|19.0|1,2 MB
-priv-deslig|T|268.0|1253.8|62.3|19.0|rascunhos
-priv-deslig|T|380.5|1253.8|171.6|19.0|Rascunhos abertos, cifrados
-priv-deslig|T|895.2|1253.8|32.8|19.0|18 KB
-priv-deslig|T|268.0|1289.8|75.9|19.0|recuperacao
-priv-deslig|T|380.5|1289.8|151.5|19.0|Ditado em curso, cifrado
-priv-deslig|T|900.5|1289.8|27.5|19.0|6 KB
-priv-deslig|T|268.0|1325.8|59.7|19.0|correcoes
-priv-deslig|T|380.5|1325.8|345.3|19.0|Pares de palavras que você corrigiu ou recusou, cifrados
-priv-deslig|T|902.7|1325.8|25.3|19.0|1 KB
-priv-deslig|T|268.0|1361.8|40.7|19.0|prazos
-priv-deslig|T|380.5|1361.8|322.8|19.0|Contagem dos dias para apagar no prazo, sem texto
+priv-deslig|T|268.0|1217.8|70.4|19.0|importacao
+priv-deslig|T|380.5|1217.8|415.1|19.0|Cópia dos arquivos de antes, só enquanto uma importação termina
+priv-deslig|T|863.2|1217.8|64.8|19.0|Não existe
+priv-deslig|T|268.0|1253.8|53.1|19.0|historico
+priv-deslig|T|380.5|1253.8|166.2|19.0|Um arquivo cifrado por dia
+priv-deslig|T|887.7|1253.8|40.3|19.0|1,2 MB
+priv-deslig|T|268.0|1289.8|62.3|19.0|rascunhos
+priv-deslig|T|380.5|1289.8|171.6|19.0|Rascunhos abertos, cifrados
+priv-deslig|T|895.2|1289.8|32.8|19.0|18 KB
+priv-deslig|T|268.0|1325.8|75.9|19.0|recuperacao
+priv-deslig|T|380.5|1325.8|151.5|19.0|Ditado em curso, cifrado
+priv-deslig|T|900.5|1325.8|27.5|19.0|6 KB
+priv-deslig|T|268.0|1361.8|59.7|19.0|correcoes
+priv-deslig|T|380.5|1361.8|345.3|19.0|Pares de palavras que você corrigiu ou recusou, cifrados
 priv-deslig|T|902.7|1361.8|25.3|19.0|1 KB
-priv-deslig|T|268.0|1401.8|488.8|61.0|Apagar não garante a remoção física em um SSD nem em cópias de segurança. A cifra protege contra outra conta e contra o disco copiado, não contra um programa aberto na sua conta.
+priv-deslig|T|268.0|1397.8|40.7|19.0|prazos
+priv-deslig|T|380.5|1397.8|322.8|19.0|Contagem dos dias para apagar no prazo, sem texto
+priv-deslig|T|902.7|1397.8|25.3|19.0|1 KB
+priv-deslig|T|268.0|1437.8|488.8|61.0|Apagar não garante a remoção física em um SSD nem em cópias de segurança. A cifra protege contra outra conta e contra o disco copiado, não contra um programa aberto na sua conta.
 priv-deslig|C|268.0|290.5|114.5|36.0|
 priv-deslig|C|388.5|290.5|139.6|36.0|
 priv-deslig|C|884.0|198.0|44.0|24.0|
@@ -4113,7 +4136,7 @@ priv-deslig|C|428.6|676.6|85.9|36.0|
 priv-deslig|C|520.5|676.6|62.1|36.0|
 priv-deslig|C|884.0|610.9|44.0|24.0|
 priv-deslig|C|820.0|751.4|108.0|36.0|
-priv-tudo|W|0|0|960|1475|
+priv-tudo|W|0|0|960|1511|
 priv-tudo|T|268.0|62.0|123.1|32.0|Privacidade
 priv-tudo|T|268.0|133.0|480.9|40.0|Com tudo desligado, nada do que você fala vai para o disco. Cada item é uma escolha sua.
 priv-tudo|T|268.0|198.0|59.1|20.0|Histórico
@@ -4164,22 +4187,25 @@ priv-tudo|T|902.7|1118.9|25.3|19.0|1 KB
 priv-tudo|T|268.0|1154.9|89.6|19.0|dictionary.json
 priv-tudo|T|380.5|1154.9|129.7|19.0|Termos do dicionário
 priv-tudo|T|902.7|1154.9|25.3|19.0|1 KB
-priv-tudo|T|268.0|1190.9|53.1|19.0|historico
-priv-tudo|T|380.5|1190.9|166.2|19.0|Um arquivo cifrado por dia
-priv-tudo|T|887.7|1190.9|40.3|19.0|1,2 MB
-priv-tudo|T|268.0|1226.9|62.3|19.0|rascunhos
-priv-tudo|T|380.5|1226.9|171.6|19.0|Rascunhos abertos, cifrados
-priv-tudo|T|895.2|1226.9|32.8|19.0|18 KB
-priv-tudo|T|268.0|1262.9|75.9|19.0|recuperacao
-priv-tudo|T|380.5|1262.9|151.5|19.0|Ditado em curso, cifrado
-priv-tudo|T|900.5|1262.9|27.5|19.0|6 KB
-priv-tudo|T|268.0|1298.9|59.7|19.0|correcoes
-priv-tudo|T|380.5|1298.9|345.3|19.0|Pares de palavras que você corrigiu ou recusou, cifrados
-priv-tudo|T|902.7|1298.9|25.3|19.0|1 KB
-priv-tudo|T|268.0|1334.9|40.7|19.0|prazos
-priv-tudo|T|380.5|1334.9|322.8|19.0|Contagem dos dias para apagar no prazo, sem texto
+priv-tudo|T|268.0|1190.9|70.4|19.0|importacao
+priv-tudo|T|380.5|1190.9|415.1|19.0|Cópia dos arquivos de antes, só enquanto uma importação termina
+priv-tudo|T|863.2|1190.9|64.8|19.0|Não existe
+priv-tudo|T|268.0|1226.9|53.1|19.0|historico
+priv-tudo|T|380.5|1226.9|166.2|19.0|Um arquivo cifrado por dia
+priv-tudo|T|887.7|1226.9|40.3|19.0|1,2 MB
+priv-tudo|T|268.0|1262.9|62.3|19.0|rascunhos
+priv-tudo|T|380.5|1262.9|171.6|19.0|Rascunhos abertos, cifrados
+priv-tudo|T|895.2|1262.9|32.8|19.0|18 KB
+priv-tudo|T|268.0|1298.9|75.9|19.0|recuperacao
+priv-tudo|T|380.5|1298.9|151.5|19.0|Ditado em curso, cifrado
+priv-tudo|T|900.5|1298.9|27.5|19.0|6 KB
+priv-tudo|T|268.0|1334.9|59.7|19.0|correcoes
+priv-tudo|T|380.5|1334.9|345.3|19.0|Pares de palavras que você corrigiu ou recusou, cifrados
 priv-tudo|T|902.7|1334.9|25.3|19.0|1 KB
-priv-tudo|T|268.0|1374.9|488.8|61.0|Apagar não garante a remoção física em um SSD nem em cópias de segurança. A cifra protege contra outra conta e contra o disco copiado, não contra um programa aberto na sua conta.
+priv-tudo|T|268.0|1370.9|40.7|19.0|prazos
+priv-tudo|T|380.5|1370.9|322.8|19.0|Contagem dos dias para apagar no prazo, sem texto
+priv-tudo|T|902.7|1370.9|25.3|19.0|1 KB
+priv-tudo|T|268.0|1410.9|488.8|61.0|Apagar não garante a remoção física em um SSD nem em cópias de segurança. A cifra protege contra outra conta e contra o disco copiado, não contra um programa aberto na sua conta.
 priv-tudo|C|388.9|263.7|85.9|36.0|
 priv-tudo|C|480.8|263.7|62.1|36.0|
 priv-tudo|C|788.4|198.0|87.6|36.0|
@@ -4194,19 +4220,19 @@ priv-tudo|C|428.6|649.8|85.9|36.0|
 priv-tudo|C|520.5|649.8|62.1|36.0|
 priv-tudo|C|884.0|584.1|44.0|24.0|
 priv-tudo|C|820.0|724.6|108.0|36.0|
-priv-tudo|T|274.0|610.8|297.2|26.0|Apagar tudo o que ficou no disco?
-priv-tudo|T|274.0|645.2|182.7|19.0|Não há como desfazer. Saem:
-priv-tudo|T|292.0|678.2|172.7|19.0|o histórico, com 214 ditados
-priv-tudo|T|292.0|699.2|306.7|19.0|2 rascunhos guardados e 1 ditado de recuperação
-priv-tudo|T|292.0|720.2|214.2|19.0|o dicionário inteiro, com 16 termos
-priv-tudo|T|292.0|741.2|192.5|19.0|a contagem das suas correções
-priv-tudo|T|274.0|776.2|378.5|40.0|As preferências, as frases de comando e os destinos ficam. As chaves desta página não mudam.
-priv-tudo|T|501.7|837.2|54.3|19.0|Cancelar
-priv-tudo|T|592.0|837.2|80.0|19.0|Apagar tudo
-priv-tudo|C|487.7|829.2|82.3|36.0|
-priv-tudo|C|578.0|829.2|108.0|36.0|
-priv-tudo|D|250.0|587.8|460.0|299.5|
-priv-preso|W|0|0|960|1571|
+priv-tudo|T|274.0|628.8|297.2|26.0|Apagar tudo o que ficou no disco?
+priv-tudo|T|274.0|663.2|182.7|19.0|Não há como desfazer. Saem:
+priv-tudo|T|292.0|696.2|172.7|19.0|o histórico, com 214 ditados
+priv-tudo|T|292.0|717.2|306.7|19.0|2 rascunhos guardados e 1 ditado de recuperação
+priv-tudo|T|292.0|738.2|214.2|19.0|o dicionário inteiro, com 16 termos
+priv-tudo|T|292.0|759.2|192.5|19.0|a contagem das suas correções
+priv-tudo|T|274.0|794.2|378.5|40.0|As preferências, as frases de comando e os destinos ficam. As chaves desta página não mudam.
+priv-tudo|T|501.7|855.2|54.3|19.0|Cancelar
+priv-tudo|T|592.0|855.2|80.0|19.0|Apagar tudo
+priv-tudo|C|487.7|847.2|82.3|36.0|
+priv-tudo|C|578.0|847.2|108.0|36.0|
+priv-tudo|D|250.0|605.8|460.0|299.5|
+priv-preso|W|0|0|960|1607|
 priv-preso|T|268.0|62.0|123.1|32.0|Privacidade
 priv-preso|T|268.0|133.0|480.9|40.0|Com tudo desligado, nada do que você fala vai para o disco. Cada item é uma escolha sua.
 priv-preso|T|314.0|201.0|195.1|20.0|Um arquivo não foi apagado
@@ -4260,22 +4286,25 @@ priv-preso|T|902.7|1215.4|25.3|19.0|1 KB
 priv-preso|T|268.0|1251.4|89.6|19.0|dictionary.json
 priv-preso|T|380.5|1251.4|129.7|19.0|Termos do dicionário
 priv-preso|T|902.7|1251.4|25.3|19.0|1 KB
-priv-preso|T|268.0|1287.4|53.1|19.0|historico
-priv-preso|T|380.5|1287.4|166.2|19.0|Um arquivo cifrado por dia
-priv-preso|T|887.7|1287.4|40.3|19.0|1,2 MB
-priv-preso|T|268.0|1323.4|62.3|19.0|rascunhos
-priv-preso|T|380.5|1323.4|171.6|19.0|Rascunhos abertos, cifrados
-priv-preso|T|895.2|1323.4|32.8|19.0|18 KB
-priv-preso|T|268.0|1359.4|75.9|19.0|recuperacao
-priv-preso|T|380.5|1359.4|151.5|19.0|Ditado em curso, cifrado
-priv-preso|T|900.5|1359.4|27.5|19.0|6 KB
-priv-preso|T|268.0|1395.4|59.7|19.0|correcoes
-priv-preso|T|380.5|1395.4|345.3|19.0|Pares de palavras que você corrigiu ou recusou, cifrados
-priv-preso|T|902.7|1395.4|25.3|19.0|1 KB
-priv-preso|T|268.0|1431.4|40.7|19.0|prazos
-priv-preso|T|380.5|1431.4|322.8|19.0|Contagem dos dias para apagar no prazo, sem texto
+priv-preso|T|268.0|1287.4|70.4|19.0|importacao
+priv-preso|T|380.5|1287.4|415.1|19.0|Cópia dos arquivos de antes, só enquanto uma importação termina
+priv-preso|T|863.2|1287.4|64.8|19.0|Não existe
+priv-preso|T|268.0|1323.4|53.1|19.0|historico
+priv-preso|T|380.5|1323.4|166.2|19.0|Um arquivo cifrado por dia
+priv-preso|T|887.7|1323.4|40.3|19.0|1,2 MB
+priv-preso|T|268.0|1359.4|62.3|19.0|rascunhos
+priv-preso|T|380.5|1359.4|171.6|19.0|Rascunhos abertos, cifrados
+priv-preso|T|895.2|1359.4|32.8|19.0|18 KB
+priv-preso|T|268.0|1395.4|75.9|19.0|recuperacao
+priv-preso|T|380.5|1395.4|151.5|19.0|Ditado em curso, cifrado
+priv-preso|T|900.5|1395.4|27.5|19.0|6 KB
+priv-preso|T|268.0|1431.4|59.7|19.0|correcoes
+priv-preso|T|380.5|1431.4|345.3|19.0|Pares de palavras que você corrigiu ou recusou, cifrados
 priv-preso|T|902.7|1431.4|25.3|19.0|1 KB
-priv-preso|T|268.0|1471.4|488.8|61.0|Apagar não garante a remoção física em um SSD nem em cópias de segurança. A cifra protege contra outra conta e contra o disco copiado, não contra um programa aberto na sua conta.
+priv-preso|T|268.0|1467.4|40.7|19.0|prazos
+priv-preso|T|380.5|1467.4|322.8|19.0|Contagem dos dias para apagar no prazo, sem texto
+priv-preso|T|902.7|1467.4|25.3|19.0|1 KB
+priv-preso|T|268.0|1507.4|488.8|61.0|Apagar não garante a remoção física em um SSD nem em cópias de segurança. A cifra protege contra outra conta e contra o disco copiado, não contra um programa aberto na sua conta.
 priv-preso|C|790.9|214.2|123.1|36.0|
 priv-preso|C|388.9|360.2|85.9|36.0|
 priv-preso|C|480.8|360.2|62.1|36.0|
@@ -4291,7 +4320,7 @@ priv-preso|C|428.6|746.2|85.9|36.0|
 priv-preso|C|520.5|746.2|62.1|36.0|
 priv-preso|C|884.0|680.6|44.0|24.0|
 priv-preso|C|820.0|821.1|108.0|36.0|
-priv-live|W|0|0|960|1393|
+priv-live|W|0|0|960|1429|
 priv-live|T|268.0|62.0|123.1|32.0|Privacidade
 priv-live|T|314.0|146.0|159.6|20.0|Há um ditado em curso
 priv-live|T|314.0|168.5|294.9|19.0|O que você mudar aqui já vale para este ditado.
@@ -4331,28 +4360,31 @@ priv-live|T|902.7|1037.4|25.3|19.0|1 KB
 priv-live|T|268.0|1073.4|89.6|19.0|dictionary.json
 priv-live|T|380.5|1073.4|129.7|19.0|Termos do dicionário
 priv-live|T|902.7|1073.4|25.3|19.0|1 KB
-priv-live|T|268.0|1109.4|53.1|19.0|historico
-priv-live|T|380.5|1109.4|166.2|19.0|Um arquivo cifrado por dia
+priv-live|T|268.0|1109.4|70.4|19.0|importacao
+priv-live|T|380.5|1109.4|415.1|19.0|Cópia dos arquivos de antes, só enquanto uma importação termina
 priv-live|T|863.2|1109.4|64.8|19.0|Não existe
-priv-live|T|268.0|1145.4|62.3|19.0|rascunhos
-priv-live|T|380.5|1145.4|171.6|19.0|Rascunhos abertos, cifrados
+priv-live|T|268.0|1145.4|53.1|19.0|historico
+priv-live|T|380.5|1145.4|166.2|19.0|Um arquivo cifrado por dia
 priv-live|T|863.2|1145.4|64.8|19.0|Não existe
-priv-live|T|268.0|1181.4|75.9|19.0|recuperacao
-priv-live|T|380.5|1181.4|151.5|19.0|Ditado em curso, cifrado
+priv-live|T|268.0|1181.4|62.3|19.0|rascunhos
+priv-live|T|380.5|1181.4|171.6|19.0|Rascunhos abertos, cifrados
 priv-live|T|863.2|1181.4|64.8|19.0|Não existe
-priv-live|T|268.0|1217.4|59.7|19.0|correcoes
-priv-live|T|380.5|1217.4|345.3|19.0|Pares de palavras que você corrigiu ou recusou, cifrados
+priv-live|T|268.0|1217.4|75.9|19.0|recuperacao
+priv-live|T|380.5|1217.4|151.5|19.0|Ditado em curso, cifrado
 priv-live|T|863.2|1217.4|64.8|19.0|Não existe
-priv-live|T|268.0|1253.4|40.7|19.0|prazos
-priv-live|T|380.5|1253.4|322.8|19.0|Contagem dos dias para apagar no prazo, sem texto
+priv-live|T|268.0|1253.4|59.7|19.0|correcoes
+priv-live|T|380.5|1253.4|345.3|19.0|Pares de palavras que você corrigiu ou recusou, cifrados
 priv-live|T|863.2|1253.4|64.8|19.0|Não existe
-priv-live|T|268.0|1293.4|488.8|61.0|Apagar não garante a remoção física em um SSD nem em cópias de segurança. A cifra protege contra outra conta e contra o disco copiado, não contra um programa aberto na sua conta.
+priv-live|T|268.0|1289.4|40.7|19.0|prazos
+priv-live|T|380.5|1289.4|322.8|19.0|Contagem dos dias para apagar no prazo, sem texto
+priv-live|T|863.2|1289.4|64.8|19.0|Não existe
+priv-live|T|268.0|1329.4|488.8|61.0|Apagar não garante a remoção física em um SSD nem em cópias de segurança. A cifra protege contra outra conta e contra o disco copiado, não contra um programa aberto na sua conta.
 priv-live|C|884.0|284.5|44.0|24.0|
 priv-live|C|884.0|371.2|44.0|24.0|
 priv-live|C|884.0|457.9|44.0|24.0|
 priv-live|C|884.0|544.6|44.0|24.0|
 priv-live|C|820.0|643.1|108.0|36.0|
-priv-lock|W|0|0|960|1413|
+priv-lock|W|0|0|960|1449|
 priv-lock|T|268.0|62.0|123.1|32.0|Privacidade
 priv-lock|T|314.0|145.0|251.9|20.0|O Enuncy não entendeu settings.json
 priv-lock|T|314.0|167.5|344.7|40.0|Nada foi alterado nele. Esta página mostra os padrões e fica bloqueada até o arquivo ser corrigido.
@@ -4394,22 +4426,25 @@ priv-lock|T|902.7|1057.4|25.3|19.0|1 KB
 priv-lock|T|268.0|1093.4|89.6|19.0|dictionary.json
 priv-lock|T|380.5|1093.4|129.7|19.0|Termos do dicionário
 priv-lock|T|902.7|1093.4|25.3|19.0|1 KB
-priv-lock|T|268.0|1129.4|53.1|19.0|historico
-priv-lock|T|380.5|1129.4|166.2|19.0|Um arquivo cifrado por dia
+priv-lock|T|268.0|1129.4|70.4|19.0|importacao
+priv-lock|T|380.5|1129.4|415.1|19.0|Cópia dos arquivos de antes, só enquanto uma importação termina
 priv-lock|T|863.2|1129.4|64.8|19.0|Não existe
-priv-lock|T|268.0|1165.4|62.3|19.0|rascunhos
-priv-lock|T|380.5|1165.4|171.6|19.0|Rascunhos abertos, cifrados
+priv-lock|T|268.0|1165.4|53.1|19.0|historico
+priv-lock|T|380.5|1165.4|166.2|19.0|Um arquivo cifrado por dia
 priv-lock|T|863.2|1165.4|64.8|19.0|Não existe
-priv-lock|T|268.0|1201.4|75.9|19.0|recuperacao
-priv-lock|T|380.5|1201.4|151.5|19.0|Ditado em curso, cifrado
+priv-lock|T|268.0|1201.4|62.3|19.0|rascunhos
+priv-lock|T|380.5|1201.4|171.6|19.0|Rascunhos abertos, cifrados
 priv-lock|T|863.2|1201.4|64.8|19.0|Não existe
-priv-lock|T|268.0|1237.4|59.7|19.0|correcoes
-priv-lock|T|380.5|1237.4|345.3|19.0|Pares de palavras que você corrigiu ou recusou, cifrados
+priv-lock|T|268.0|1237.4|75.9|19.0|recuperacao
+priv-lock|T|380.5|1237.4|151.5|19.0|Ditado em curso, cifrado
 priv-lock|T|863.2|1237.4|64.8|19.0|Não existe
-priv-lock|T|268.0|1273.4|40.7|19.0|prazos
-priv-lock|T|380.5|1273.4|322.8|19.0|Contagem dos dias para apagar no prazo, sem texto
+priv-lock|T|268.0|1273.4|59.7|19.0|correcoes
+priv-lock|T|380.5|1273.4|345.3|19.0|Pares de palavras que você corrigiu ou recusou, cifrados
 priv-lock|T|863.2|1273.4|64.8|19.0|Não existe
-priv-lock|T|268.0|1313.4|488.8|61.0|Apagar não garante a remoção física em um SSD nem em cópias de segurança. A cifra protege contra outra conta e contra o disco copiado, não contra um programa aberto na sua conta.
+priv-lock|T|268.0|1309.4|40.7|19.0|prazos
+priv-lock|T|380.5|1309.4|322.8|19.0|Contagem dos dias para apagar no prazo, sem texto
+priv-lock|T|863.2|1309.4|64.8|19.0|Não existe
+priv-lock|T|268.0|1349.4|488.8|61.0|Apagar não garante a remoção física em um SSD nem em cópias de segurança. A cifra protege contra outra conta e contra o disco copiado, não contra um programa aberto na sua conta.
 priv-lock|C|689.9|158.2|109.0|36.0|
 priv-lock|C|811.0|158.2|103.0|36.0|
 priv-lock|C|884.0|304.5|44.0|24.0|
@@ -4417,7 +4452,7 @@ priv-lock|C|884.0|391.2|44.0|24.0|
 priv-lock|C|884.0|477.9|44.0|24.0|
 priv-lock|C|884.0|564.6|44.0|24.0|
 priv-lock|C|820.0|663.1|108.0|36.0|
-priv-fail|W|0|0|960|1392|
+priv-fail|W|0|0|960|1428|
 priv-fail|T|268.0|62.0|123.1|32.0|Privacidade
 priv-fail|T|314.0|145.0|150.3|20.0|Não deu para guardar
 priv-fail|T|314.0|167.5|402.7|19.0|O disco recusou a gravação. A mudança vale até o Enuncy fechar.
@@ -4458,29 +4493,32 @@ priv-fail|T|902.7|1036.4|25.3|19.0|1 KB
 priv-fail|T|268.0|1072.4|89.6|19.0|dictionary.json
 priv-fail|T|380.5|1072.4|129.7|19.0|Termos do dicionário
 priv-fail|T|902.7|1072.4|25.3|19.0|1 KB
-priv-fail|T|268.0|1108.4|53.1|19.0|historico
-priv-fail|T|380.5|1108.4|166.2|19.0|Um arquivo cifrado por dia
+priv-fail|T|268.0|1108.4|70.4|19.0|importacao
+priv-fail|T|380.5|1108.4|415.1|19.0|Cópia dos arquivos de antes, só enquanto uma importação termina
 priv-fail|T|863.2|1108.4|64.8|19.0|Não existe
-priv-fail|T|268.0|1144.4|62.3|19.0|rascunhos
-priv-fail|T|380.5|1144.4|171.6|19.0|Rascunhos abertos, cifrados
+priv-fail|T|268.0|1144.4|53.1|19.0|historico
+priv-fail|T|380.5|1144.4|166.2|19.0|Um arquivo cifrado por dia
 priv-fail|T|863.2|1144.4|64.8|19.0|Não existe
-priv-fail|T|268.0|1180.4|75.9|19.0|recuperacao
-priv-fail|T|380.5|1180.4|151.5|19.0|Ditado em curso, cifrado
+priv-fail|T|268.0|1180.4|62.3|19.0|rascunhos
+priv-fail|T|380.5|1180.4|171.6|19.0|Rascunhos abertos, cifrados
 priv-fail|T|863.2|1180.4|64.8|19.0|Não existe
-priv-fail|T|268.0|1216.4|59.7|19.0|correcoes
-priv-fail|T|380.5|1216.4|345.3|19.0|Pares de palavras que você corrigiu ou recusou, cifrados
+priv-fail|T|268.0|1216.4|75.9|19.0|recuperacao
+priv-fail|T|380.5|1216.4|151.5|19.0|Ditado em curso, cifrado
 priv-fail|T|863.2|1216.4|64.8|19.0|Não existe
-priv-fail|T|268.0|1252.4|40.7|19.0|prazos
-priv-fail|T|380.5|1252.4|322.8|19.0|Contagem dos dias para apagar no prazo, sem texto
+priv-fail|T|268.0|1252.4|59.7|19.0|correcoes
+priv-fail|T|380.5|1252.4|345.3|19.0|Pares de palavras que você corrigiu ou recusou, cifrados
 priv-fail|T|863.2|1252.4|64.8|19.0|Não existe
-priv-fail|T|268.0|1292.4|488.8|61.0|Apagar não garante a remoção física em um SSD nem em cópias de segurança. A cifra protege contra outra conta e contra o disco copiado, não contra um programa aberto na sua conta.
+priv-fail|T|268.0|1288.4|40.7|19.0|prazos
+priv-fail|T|380.5|1288.4|322.8|19.0|Contagem dos dias para apagar no prazo, sem texto
+priv-fail|T|863.2|1288.4|64.8|19.0|Não existe
+priv-fail|T|268.0|1328.4|488.8|61.0|Apagar não garante a remoção física em um SSD nem em cópias de segurança. A cifra protege contra outra conta e contra o disco copiado, não contra um programa aberto na sua conta.
 priv-fail|C|790.9|147.8|123.1|36.0|
 priv-fail|C|884.0|283.5|44.0|24.0|
 priv-fail|C|884.0|370.2|44.0|24.0|
 priv-fail|C|884.0|456.9|44.0|24.0|
 priv-fail|C|884.0|543.6|44.0|24.0|
 priv-fail|C|820.0|642.1|108.0|36.0|
-priv-on-n|W|0|0|560|1674|
+priv-on-n|W|0|0|560|1731|
 priv-on-n|T|32.0|66.5|70.7|19.0|Privacidade
 priv-on-n|T|20.0|133.0|480.9|40.0|Com tudo desligado, nada do que você fala vai para o disco. Cada item é uma escolha sua.
 priv-on-n|T|20.0|198.0|59.1|20.0|Histórico
@@ -4531,22 +4569,25 @@ priv-on-n|T|514.7|1300.9|25.3|19.0|1 KB
 priv-on-n|T|20.0|1336.9|89.6|19.0|dictionary.json
 priv-on-n|T|128.5|1336.9|129.7|19.0|Termos do dicionário
 priv-on-n|T|514.7|1336.9|25.3|19.0|1 KB
-priv-on-n|T|20.0|1372.9|53.1|19.0|historico
-priv-on-n|T|128.5|1372.9|166.2|19.0|Um arquivo cifrado por dia
-priv-on-n|T|499.7|1372.9|40.3|19.0|1,2 MB
-priv-on-n|T|20.0|1408.9|62.3|19.0|rascunhos
-priv-on-n|T|128.5|1408.9|171.6|19.0|Rascunhos abertos, cifrados
-priv-on-n|T|507.2|1408.9|32.8|19.0|18 KB
-priv-on-n|T|20.0|1444.9|75.9|19.0|recuperacao
-priv-on-n|T|128.5|1444.9|151.5|19.0|Ditado em curso, cifrado
-priv-on-n|T|512.5|1444.9|27.5|19.0|6 KB
-priv-on-n|T|20.0|1480.9|59.7|19.0|correcoes
-priv-on-n|T|128.5|1480.9|292.9|40.0|Pares de palavras que você corrigiu ou recusou, cifrados
-priv-on-n|T|514.7|1480.9|25.3|19.0|1 KB
-priv-on-n|T|20.0|1537.9|40.7|19.0|prazos
-priv-on-n|T|128.5|1537.9|322.8|19.0|Contagem dos dias para apagar no prazo, sem texto
+priv-on-n|T|20.0|1372.9|70.4|19.0|importacao
+priv-on-n|T|128.5|1372.9|289.6|40.0|Cópia dos arquivos de antes, só enquanto uma importação termina
+priv-on-n|T|475.2|1372.9|64.8|19.0|Não existe
+priv-on-n|T|20.0|1429.9|53.1|19.0|historico
+priv-on-n|T|128.5|1429.9|166.2|19.0|Um arquivo cifrado por dia
+priv-on-n|T|499.7|1429.9|40.3|19.0|1,2 MB
+priv-on-n|T|20.0|1465.9|62.3|19.0|rascunhos
+priv-on-n|T|128.5|1465.9|171.6|19.0|Rascunhos abertos, cifrados
+priv-on-n|T|507.2|1465.9|32.8|19.0|18 KB
+priv-on-n|T|20.0|1501.9|75.9|19.0|recuperacao
+priv-on-n|T|128.5|1501.9|151.5|19.0|Ditado em curso, cifrado
+priv-on-n|T|512.5|1501.9|27.5|19.0|6 KB
+priv-on-n|T|20.0|1537.9|59.7|19.0|correcoes
+priv-on-n|T|128.5|1537.9|292.9|40.0|Pares de palavras que você corrigiu ou recusou, cifrados
 priv-on-n|T|514.7|1537.9|25.3|19.0|1 KB
-priv-on-n|T|20.0|1577.9|488.8|61.0|Apagar não garante a remoção física em um SSD nem em cópias de segurança. A cifra protege contra outra conta e contra o disco copiado, não contra um programa aberto na sua conta.
+priv-on-n|T|20.0|1594.9|40.7|19.0|prazos
+priv-on-n|T|128.5|1594.9|322.8|19.0|Contagem dos dias para apagar no prazo, sem texto
+priv-on-n|T|514.7|1594.9|25.3|19.0|1 KB
+priv-on-n|T|20.0|1634.9|488.8|61.0|Apagar não garante a remoção física em um SSD nem em cópias de segurança. A cifra protege contra outra conta e contra o disco copiado, não contra um programa aberto na sua conta.
 priv-on-n|C|140.9|263.7|85.9|36.0|
 priv-on-n|C|232.8|263.7|62.1|36.0|
 priv-on-n|C|20.0|307.7|87.6|36.0|
@@ -4561,7 +4602,7 @@ priv-on-n|C|180.6|757.8|85.9|36.0|
 priv-on-n|C|272.5|757.8|62.1|36.0|
 priv-on-n|C|20.0|801.8|44.0|24.0|
 priv-on-n|C|432.0|864.6|108.0|36.0|
-priv-deslig-n|W|0|0|560|1689|
+priv-deslig-n|W|0|0|560|1746|
 priv-deslig-n|T|32.0|66.5|70.7|19.0|Privacidade
 priv-deslig-n|T|20.0|133.0|480.9|40.0|Com tudo desligado, nada do que você fala vai para o disco. Cada item é uma escolha sua.
 priv-deslig-n|T|20.0|198.0|59.1|20.0|Histórico
@@ -4611,22 +4652,25 @@ priv-deslig-n|T|514.7|1315.8|25.3|19.0|1 KB
 priv-deslig-n|T|20.0|1351.8|89.6|19.0|dictionary.json
 priv-deslig-n|T|128.5|1351.8|129.7|19.0|Termos do dicionário
 priv-deslig-n|T|514.7|1351.8|25.3|19.0|1 KB
-priv-deslig-n|T|20.0|1387.8|53.1|19.0|historico
-priv-deslig-n|T|128.5|1387.8|166.2|19.0|Um arquivo cifrado por dia
-priv-deslig-n|T|499.7|1387.8|40.3|19.0|1,2 MB
-priv-deslig-n|T|20.0|1423.8|62.3|19.0|rascunhos
-priv-deslig-n|T|128.5|1423.8|171.6|19.0|Rascunhos abertos, cifrados
-priv-deslig-n|T|507.2|1423.8|32.8|19.0|18 KB
-priv-deslig-n|T|20.0|1459.8|75.9|19.0|recuperacao
-priv-deslig-n|T|128.5|1459.8|151.5|19.0|Ditado em curso, cifrado
-priv-deslig-n|T|512.5|1459.8|27.5|19.0|6 KB
-priv-deslig-n|T|20.0|1495.8|59.7|19.0|correcoes
-priv-deslig-n|T|128.5|1495.8|292.9|40.0|Pares de palavras que você corrigiu ou recusou, cifrados
-priv-deslig-n|T|514.7|1495.8|25.3|19.0|1 KB
-priv-deslig-n|T|20.0|1552.8|40.7|19.0|prazos
-priv-deslig-n|T|128.5|1552.8|322.8|19.0|Contagem dos dias para apagar no prazo, sem texto
+priv-deslig-n|T|20.0|1387.8|70.4|19.0|importacao
+priv-deslig-n|T|128.5|1387.8|289.6|40.0|Cópia dos arquivos de antes, só enquanto uma importação termina
+priv-deslig-n|T|475.2|1387.8|64.8|19.0|Não existe
+priv-deslig-n|T|20.0|1444.8|53.1|19.0|historico
+priv-deslig-n|T|128.5|1444.8|166.2|19.0|Um arquivo cifrado por dia
+priv-deslig-n|T|499.7|1444.8|40.3|19.0|1,2 MB
+priv-deslig-n|T|20.0|1480.8|62.3|19.0|rascunhos
+priv-deslig-n|T|128.5|1480.8|171.6|19.0|Rascunhos abertos, cifrados
+priv-deslig-n|T|507.2|1480.8|32.8|19.0|18 KB
+priv-deslig-n|T|20.0|1516.8|75.9|19.0|recuperacao
+priv-deslig-n|T|128.5|1516.8|151.5|19.0|Ditado em curso, cifrado
+priv-deslig-n|T|512.5|1516.8|27.5|19.0|6 KB
+priv-deslig-n|T|20.0|1552.8|59.7|19.0|correcoes
+priv-deslig-n|T|128.5|1552.8|292.9|40.0|Pares de palavras que você corrigiu ou recusou, cifrados
 priv-deslig-n|T|514.7|1552.8|25.3|19.0|1 KB
-priv-deslig-n|T|20.0|1592.8|488.8|61.0|Apagar não garante a remoção física em um SSD nem em cópias de segurança. A cifra protege contra outra conta e contra o disco copiado, não contra um programa aberto na sua conta.
+priv-deslig-n|T|20.0|1609.8|40.7|19.0|prazos
+priv-deslig-n|T|128.5|1609.8|322.8|19.0|Contagem dos dias para apagar no prazo, sem texto
+priv-deslig-n|T|514.7|1609.8|25.3|19.0|1 KB
+priv-deslig-n|T|20.0|1649.8|488.8|61.0|Apagar não garante a remoção física em um SSD nem em cópias de segurança. A cifra protege contra outra conta e contra o disco copiado, não contra um programa aberto na sua conta.
 priv-deslig-n|C|20.0|290.5|114.5|36.0|
 priv-deslig-n|C|140.5|290.5|139.6|36.0|
 priv-deslig-n|C|20.0|334.5|44.0|24.0|
@@ -4640,7 +4684,7 @@ priv-deslig-n|C|180.6|772.6|85.9|36.0|
 priv-deslig-n|C|272.5|772.6|62.1|36.0|
 priv-deslig-n|C|20.0|816.6|44.0|24.0|
 priv-deslig-n|C|432.0|879.4|108.0|36.0|
-priv-tudo-n|W|0|0|560|1674|
+priv-tudo-n|W|0|0|560|1731|
 priv-tudo-n|T|32.0|66.5|70.7|19.0|Privacidade
 priv-tudo-n|T|20.0|133.0|480.9|40.0|Com tudo desligado, nada do que você fala vai para o disco. Cada item é uma escolha sua.
 priv-tudo-n|T|20.0|198.0|59.1|20.0|Histórico
@@ -4691,22 +4735,25 @@ priv-tudo-n|T|514.7|1300.9|25.3|19.0|1 KB
 priv-tudo-n|T|20.0|1336.9|89.6|19.0|dictionary.json
 priv-tudo-n|T|128.5|1336.9|129.7|19.0|Termos do dicionário
 priv-tudo-n|T|514.7|1336.9|25.3|19.0|1 KB
-priv-tudo-n|T|20.0|1372.9|53.1|19.0|historico
-priv-tudo-n|T|128.5|1372.9|166.2|19.0|Um arquivo cifrado por dia
-priv-tudo-n|T|499.7|1372.9|40.3|19.0|1,2 MB
-priv-tudo-n|T|20.0|1408.9|62.3|19.0|rascunhos
-priv-tudo-n|T|128.5|1408.9|171.6|19.0|Rascunhos abertos, cifrados
-priv-tudo-n|T|507.2|1408.9|32.8|19.0|18 KB
-priv-tudo-n|T|20.0|1444.9|75.9|19.0|recuperacao
-priv-tudo-n|T|128.5|1444.9|151.5|19.0|Ditado em curso, cifrado
-priv-tudo-n|T|512.5|1444.9|27.5|19.0|6 KB
-priv-tudo-n|T|20.0|1480.9|59.7|19.0|correcoes
-priv-tudo-n|T|128.5|1480.9|292.9|40.0|Pares de palavras que você corrigiu ou recusou, cifrados
-priv-tudo-n|T|514.7|1480.9|25.3|19.0|1 KB
-priv-tudo-n|T|20.0|1537.9|40.7|19.0|prazos
-priv-tudo-n|T|128.5|1537.9|322.8|19.0|Contagem dos dias para apagar no prazo, sem texto
+priv-tudo-n|T|20.0|1372.9|70.4|19.0|importacao
+priv-tudo-n|T|128.5|1372.9|289.6|40.0|Cópia dos arquivos de antes, só enquanto uma importação termina
+priv-tudo-n|T|475.2|1372.9|64.8|19.0|Não existe
+priv-tudo-n|T|20.0|1429.9|53.1|19.0|historico
+priv-tudo-n|T|128.5|1429.9|166.2|19.0|Um arquivo cifrado por dia
+priv-tudo-n|T|499.7|1429.9|40.3|19.0|1,2 MB
+priv-tudo-n|T|20.0|1465.9|62.3|19.0|rascunhos
+priv-tudo-n|T|128.5|1465.9|171.6|19.0|Rascunhos abertos, cifrados
+priv-tudo-n|T|507.2|1465.9|32.8|19.0|18 KB
+priv-tudo-n|T|20.0|1501.9|75.9|19.0|recuperacao
+priv-tudo-n|T|128.5|1501.9|151.5|19.0|Ditado em curso, cifrado
+priv-tudo-n|T|512.5|1501.9|27.5|19.0|6 KB
+priv-tudo-n|T|20.0|1537.9|59.7|19.0|correcoes
+priv-tudo-n|T|128.5|1537.9|292.9|40.0|Pares de palavras que você corrigiu ou recusou, cifrados
 priv-tudo-n|T|514.7|1537.9|25.3|19.0|1 KB
-priv-tudo-n|T|20.0|1577.9|488.8|61.0|Apagar não garante a remoção física em um SSD nem em cópias de segurança. A cifra protege contra outra conta e contra o disco copiado, não contra um programa aberto na sua conta.
+priv-tudo-n|T|20.0|1594.9|40.7|19.0|prazos
+priv-tudo-n|T|128.5|1594.9|322.8|19.0|Contagem dos dias para apagar no prazo, sem texto
+priv-tudo-n|T|514.7|1594.9|25.3|19.0|1 KB
+priv-tudo-n|T|20.0|1634.9|488.8|61.0|Apagar não garante a remoção física em um SSD nem em cópias de segurança. A cifra protege contra outra conta e contra o disco copiado, não contra um programa aberto na sua conta.
 priv-tudo-n|C|140.9|263.7|85.9|36.0|
 priv-tudo-n|C|232.8|263.7|62.1|36.0|
 priv-tudo-n|C|20.0|307.7|87.6|36.0|
@@ -4721,15 +4768,383 @@ priv-tudo-n|C|180.6|757.8|85.9|36.0|
 priv-tudo-n|C|272.5|757.8|62.1|36.0|
 priv-tudo-n|C|20.0|801.8|44.0|24.0|
 priv-tudo-n|C|432.0|864.6|108.0|36.0|
-priv-tudo-n|T|74.0|710.2|297.2|26.0|Apagar tudo o que ficou no disco?
-priv-tudo-n|T|74.0|744.8|182.7|19.0|Não há como desfazer. Saem:
-priv-tudo-n|T|92.0|777.8|172.7|19.0|o histórico, com 214 ditados
-priv-tudo-n|T|92.0|798.8|306.7|19.0|2 rascunhos guardados e 1 ditado de recuperação
-priv-tudo-n|T|92.0|819.8|214.2|19.0|o dicionário inteiro, com 16 termos
-priv-tudo-n|T|92.0|840.8|192.5|19.0|a contagem das suas correções
-priv-tudo-n|T|74.0|875.8|378.5|40.0|As preferências, as frases de comando e os destinos ficam. As chaves desta página não mudam.
-priv-tudo-n|T|301.7|936.7|54.3|19.0|Cancelar
-priv-tudo-n|T|392.0|936.7|80.0|19.0|Apagar tudo
-priv-tudo-n|C|287.7|928.8|82.3|36.0|
-priv-tudo-n|C|378.0|928.8|108.0|36.0|
-priv-tudo-n|D|50.0|687.2|460.0|299.5|
+priv-tudo-n|T|74.0|738.8|297.2|26.0|Apagar tudo o que ficou no disco?
+priv-tudo-n|T|74.0|773.2|182.7|19.0|Não há como desfazer. Saem:
+priv-tudo-n|T|92.0|806.2|172.7|19.0|o histórico, com 214 ditados
+priv-tudo-n|T|92.0|827.2|306.7|19.0|2 rascunhos guardados e 1 ditado de recuperação
+priv-tudo-n|T|92.0|848.2|214.2|19.0|o dicionário inteiro, com 16 termos
+priv-tudo-n|T|92.0|869.2|192.5|19.0|a contagem das suas correções
+priv-tudo-n|T|74.0|904.2|378.5|40.0|As preferências, as frases de comando e os destinos ficam. As chaves desta página não mudam.
+priv-tudo-n|T|301.7|965.2|54.3|19.0|Cancelar
+priv-tudo-n|T|392.0|965.2|80.0|19.0|Apagar tudo
+priv-tudo-n|C|287.7|957.2|82.3|36.0|
+priv-tudo-n|C|378.0|957.2|108.0|36.0|
+priv-tudo-n|D|50.0|715.8|460.0|299.5|
+levar-ok|W|0|0|960|729|
+levar-ok|T|268.0|62.0|209.9|32.0|Importar e exportar
+levar-ok|T|268.0|133.0|200.4|20.0|Levar para outro computador
+levar-ok|T|268.0|159.5|492.1|40.0|O arquivo não é cifrado. Quem o abrir lê os termos e os nomes de programas e sites.
+levar-ok|T|268.0|224.5|80.1|20.0|Preferências
+levar-ok|T|268.0|246.5|225.8|17.0|Atalhos, aparência, sons e desempenho
+levar-ok|T|268.0|292.3|118.8|20.0|Comandos de voz
+levar-ok|T|268.0|314.3|118.6|17.0|8 ações e suas frases
+levar-ok|T|268.0|360.2|57.1|20.0|Destinos
+levar-ok|T|268.0|382.2|111.8|17.0|5 programas e sites
+levar-ok|T|268.0|428.0|67.3|20.0|Dicionário
+levar-ok|T|268.0|450.0|120.7|17.0|16 termos e variantes
+levar-ok|T|268.0|494.9|465.6|40.0|Pastas dos motores nunca vão no arquivo. O histórico tem saída própria, na página dele.
+levar-ok|T|282.0|553.8|90.2|19.0|Salvar arquivo
+levar-ok|T|268.0|608.9|144.0|20.0|Trazer de um arquivo
+levar-ok|T|268.0|635.4|495.1|19.0|Antes de mudar qualquer coisa, esta página mostra o que entra e o que conflita.
+levar-ok|T|282.0|673.3|104.7|19.0|Escolher arquivo
+levar-ok|C|884.0|232.9|44.0|24.0|
+levar-ok|C|884.0|300.8|44.0|24.0|
+levar-ok|C|884.0|368.6|44.0|24.0|
+levar-ok|C|884.0|436.5|44.0|24.0|
+levar-ok|C|268.0|545.9|118.2|36.0|
+levar-ok|C|268.0|665.4|132.7|36.0|
+levar-nenhum|W|0|0|960|754|
+levar-nenhum|T|268.0|62.0|209.9|32.0|Importar e exportar
+levar-nenhum|T|268.0|133.0|200.4|20.0|Levar para outro computador
+levar-nenhum|T|268.0|159.5|492.1|40.0|O arquivo não é cifrado. Quem o abrir lê os termos e os nomes de programas e sites.
+levar-nenhum|T|268.0|224.5|80.1|20.0|Preferências
+levar-nenhum|T|268.0|246.5|225.8|17.0|Atalhos, aparência, sons e desempenho
+levar-nenhum|T|268.0|292.3|118.8|20.0|Comandos de voz
+levar-nenhum|T|268.0|314.3|118.6|17.0|8 ações e suas frases
+levar-nenhum|T|268.0|360.2|57.1|20.0|Destinos
+levar-nenhum|T|268.0|382.2|111.8|17.0|5 programas e sites
+levar-nenhum|T|268.0|428.0|67.3|20.0|Dicionário
+levar-nenhum|T|268.0|450.0|120.7|17.0|16 termos e variantes
+levar-nenhum|T|268.0|494.9|465.6|40.0|Pastas dos motores nunca vão no arquivo. O histórico tem saída própria, na página dele.
+levar-nenhum|T|282.0|553.8|90.2|19.0|Salvar arquivo
+levar-nenhum|T|292.0|587.9|156.7|17.0|Escolha ao menos um item.
+levar-nenhum|T|268.0|633.7|144.0|20.0|Trazer de um arquivo
+levar-nenhum|T|268.0|660.2|495.1|19.0|Antes de mudar qualquer coisa, esta página mostra o que entra e o que conflita.
+levar-nenhum|T|282.0|698.1|104.7|19.0|Escolher arquivo
+levar-nenhum|C|884.0|232.9|44.0|24.0|
+levar-nenhum|C|884.0|300.8|44.0|24.0|
+levar-nenhum|C|884.0|368.6|44.0|24.0|
+levar-nenhum|C|884.0|436.5|44.0|24.0|
+levar-nenhum|C|268.0|545.9|118.2|36.0|
+levar-nenhum|C|268.0|690.2|132.7|36.0|
+levar-exp|W|0|0|960|754|
+levar-exp|T|268.0|62.0|209.9|32.0|Importar e exportar
+levar-exp|T|268.0|133.0|200.4|20.0|Levar para outro computador
+levar-exp|T|268.0|159.5|492.1|40.0|O arquivo não é cifrado. Quem o abrir lê os termos e os nomes de programas e sites.
+levar-exp|T|268.0|224.5|80.1|20.0|Preferências
+levar-exp|T|268.0|246.5|225.8|17.0|Atalhos, aparência, sons e desempenho
+levar-exp|T|268.0|292.3|118.8|20.0|Comandos de voz
+levar-exp|T|268.0|314.3|118.6|17.0|8 ações e suas frases
+levar-exp|T|268.0|360.2|57.1|20.0|Destinos
+levar-exp|T|268.0|382.2|111.8|17.0|5 programas e sites
+levar-exp|T|268.0|428.0|67.3|20.0|Dicionário
+levar-exp|T|268.0|450.0|120.7|17.0|16 termos e variantes
+levar-exp|T|268.0|494.9|465.6|40.0|Pastas dos motores nunca vão no arquivo. O histórico tem saída própria, na página dele.
+levar-exp|T|282.0|553.8|90.2|19.0|Salvar arquivo
+levar-exp|T|292.0|587.9|300.7|17.0|Salvo em Documentos\enuncy-26-12.json, com 6 KB.
+levar-exp|T|268.0|633.7|144.0|20.0|Trazer de um arquivo
+levar-exp|T|268.0|660.2|495.1|19.0|Antes de mudar qualquer coisa, esta página mostra o que entra e o que conflita.
+levar-exp|T|282.0|698.1|104.7|19.0|Escolher arquivo
+levar-exp|C|884.0|232.9|44.0|24.0|
+levar-exp|C|884.0|300.8|44.0|24.0|
+levar-exp|C|884.0|368.6|44.0|24.0|
+levar-exp|C|884.0|436.5|44.0|24.0|
+levar-exp|C|268.0|545.9|118.2|36.0|
+levar-exp|C|268.0|690.2|132.7|36.0|
+levar-prev|W|0|0|960|1091|
+levar-prev|T|268.0|62.0|209.9|32.0|Importar e exportar
+levar-prev|T|268.0|133.0|200.4|20.0|Levar para outro computador
+levar-prev|T|268.0|159.5|492.1|40.0|O arquivo não é cifrado. Quem o abrir lê os termos e os nomes de programas e sites.
+levar-prev|T|268.0|224.5|80.1|20.0|Preferências
+levar-prev|T|268.0|246.5|225.8|17.0|Atalhos, aparência, sons e desempenho
+levar-prev|T|268.0|292.3|118.8|20.0|Comandos de voz
+levar-prev|T|268.0|314.3|118.6|17.0|8 ações e suas frases
+levar-prev|T|268.0|360.2|57.1|20.0|Destinos
+levar-prev|T|268.0|382.2|111.8|17.0|5 programas e sites
+levar-prev|T|268.0|428.0|67.3|20.0|Dicionário
+levar-prev|T|268.0|450.0|120.7|17.0|16 termos e variantes
+levar-prev|T|268.0|494.9|465.6|40.0|Pastas dos motores nunca vão no arquivo. O histórico tem saída própria, na página dele.
+levar-prev|T|282.0|553.8|90.2|19.0|Salvar arquivo
+levar-prev|T|268.0|608.9|144.0|20.0|Trazer de um arquivo
+levar-prev|T|268.0|635.4|338.9|19.0|enuncy-notebook.json. Nada muda até você confirmar.
+levar-prev|T|300.0|677.4|42.3|20.0|Juntar
+levar-prev|T|300.0|698.9|266.8|17.0|Mantém o que você já tem e soma o que falta.
+levar-prev|T|300.0|740.7|65.4|20.0|Substituir
+levar-prev|T|300.0|762.2|253.5|17.0|Os itens do arquivo ficam no lugar dos seus.
+levar-prev|T|268.0|800.1|25.9|17.0|Item
+levar-prev|T|409.6|800.1|90.3|17.0|O que acontece
+levar-prev|T|268.0|834.6|62.8|19.0|Dicionário
+levar-prev|T|409.6|834.6|449.8|19.0|Entram 12 termos. 1 conflito: a variante Tainá já é de Thayná, e a sua fica.
+levar-prev|T|268.0|870.6|110.8|19.0|Comandos de voz
+levar-prev|T|409.6|870.6|97.6|19.0|Entram 3 frases.
+levar-prev|T|268.0|906.6|53.3|19.0|Destinos
+levar-prev|T|409.6|906.6|330.6|19.0|Entram 2 sites, com Inserir. O envio não é importado.
+levar-prev|T|268.0|942.6|74.8|19.0|Preferências
+levar-prev|T|409.6|942.6|80.1|19.0|Não mudam.
+levar-prev|T|292.0|975.6|578.3|35.8|Nunca são ligados por um arquivo: envio automático, revisor, comandos de voz, histórico, rascunhos, recuperação, aprendizado e início com o Windows.
+levar-prev|T|282.0|1035.2|39.4|19.0|Juntar
+levar-prev|T|357.4|1035.2|54.3|19.0|Cancelar
+levar-prev|C|884.0|232.9|44.0|24.0|
+levar-prev|C|884.0|300.8|44.0|24.0|
+levar-prev|C|884.0|368.6|44.0|24.0|
+levar-prev|C|884.0|436.5|44.0|24.0|
+levar-prev|C|268.0|545.9|118.2|36.0|
+levar-prev|C|256.0|665.4|684.0|63.3|
+levar-prev|C|256.0|728.7|684.0|63.3|
+levar-prev|C|268.0|1027.2|67.4|36.0|
+levar-prev|C|343.4|1027.2|82.3|36.0|
+levar-troca|W|0|0|960|1091|
+levar-troca|T|268.0|62.0|209.9|32.0|Importar e exportar
+levar-troca|T|268.0|133.0|200.4|20.0|Levar para outro computador
+levar-troca|T|268.0|159.5|492.1|40.0|O arquivo não é cifrado. Quem o abrir lê os termos e os nomes de programas e sites.
+levar-troca|T|268.0|224.5|80.1|20.0|Preferências
+levar-troca|T|268.0|246.5|225.8|17.0|Atalhos, aparência, sons e desempenho
+levar-troca|T|268.0|292.3|118.8|20.0|Comandos de voz
+levar-troca|T|268.0|314.3|118.6|17.0|8 ações e suas frases
+levar-troca|T|268.0|360.2|57.1|20.0|Destinos
+levar-troca|T|268.0|382.2|111.8|17.0|5 programas e sites
+levar-troca|T|268.0|428.0|67.3|20.0|Dicionário
+levar-troca|T|268.0|450.0|120.7|17.0|16 termos e variantes
+levar-troca|T|268.0|494.9|465.6|40.0|Pastas dos motores nunca vão no arquivo. O histórico tem saída própria, na página dele.
+levar-troca|T|282.0|553.8|90.2|19.0|Salvar arquivo
+levar-troca|T|268.0|608.9|144.0|20.0|Trazer de um arquivo
+levar-troca|T|268.0|635.4|338.9|19.0|enuncy-notebook.json. Nada muda até você confirmar.
+levar-troca|T|300.0|677.4|42.3|20.0|Juntar
+levar-troca|T|300.0|698.9|266.8|17.0|Mantém o que você já tem e soma o que falta.
+levar-troca|T|300.0|740.7|65.4|20.0|Substituir
+levar-troca|T|300.0|762.2|253.5|17.0|Os itens do arquivo ficam no lugar dos seus.
+levar-troca|T|268.0|800.1|25.9|17.0|Item
+levar-troca|T|428.4|800.1|90.3|17.0|O que acontece
+levar-troca|T|268.0|834.6|62.8|19.0|Dicionário
+levar-troca|T|428.4|834.6|199.0|19.0|Seus 16 termos saem. Entram 15.
+levar-troca|T|268.0|870.6|110.8|19.0|Comandos de voz
+levar-troca|T|428.4|870.6|228.1|19.0|As frases passam a ser as do arquivo.
+levar-troca|T|268.0|906.6|53.3|19.0|Destinos
+levar-troca|T|428.4|906.6|382.6|19.0|Seus 5 saem. Entram 3, com Inserir. O envio não é importado.
+levar-troca|T|268.0|942.6|74.8|19.0|Preferências
+levar-troca|T|428.4|942.6|278.9|19.0|Tema, teclas e perfil de desempenho mudam.
+levar-troca|T|292.0|975.6|578.3|35.8|Nunca são ligados por um arquivo: envio automático, revisor, comandos de voz, histórico, rascunhos, recuperação, aprendizado e início com o Windows.
+levar-troca|T|282.0|1035.2|61.0|19.0|Substituir
+levar-troca|T|379.0|1035.2|54.3|19.0|Cancelar
+levar-troca|C|884.0|232.9|44.0|24.0|
+levar-troca|C|884.0|300.8|44.0|24.0|
+levar-troca|C|884.0|368.6|44.0|24.0|
+levar-troca|C|884.0|436.5|44.0|24.0|
+levar-troca|C|268.0|545.9|118.2|36.0|
+levar-troca|C|256.0|665.4|684.0|63.3|
+levar-troca|C|256.0|728.7|684.0|63.3|
+levar-troca|C|268.0|1027.2|89.0|36.0|
+levar-troca|C|365.0|1027.2|82.3|36.0|
+levar-ruim|W|0|0|960|744|
+levar-ruim|T|268.0|62.0|209.9|32.0|Importar e exportar
+levar-ruim|T|268.0|133.0|200.4|20.0|Levar para outro computador
+levar-ruim|T|268.0|159.5|492.1|40.0|O arquivo não é cifrado. Quem o abrir lê os termos e os nomes de programas e sites.
+levar-ruim|T|268.0|224.5|80.1|20.0|Preferências
+levar-ruim|T|268.0|246.5|225.8|17.0|Atalhos, aparência, sons e desempenho
+levar-ruim|T|268.0|292.3|118.8|20.0|Comandos de voz
+levar-ruim|T|268.0|314.3|118.6|17.0|8 ações e suas frases
+levar-ruim|T|268.0|360.2|57.1|20.0|Destinos
+levar-ruim|T|268.0|382.2|111.8|17.0|5 programas e sites
+levar-ruim|T|268.0|428.0|67.3|20.0|Dicionário
+levar-ruim|T|268.0|450.0|120.7|17.0|16 termos e variantes
+levar-ruim|T|268.0|494.9|465.6|40.0|Pastas dos motores nunca vão no arquivo. O histórico tem saída própria, na página dele.
+levar-ruim|T|282.0|553.8|90.2|19.0|Salvar arquivo
+levar-ruim|T|268.0|608.9|144.0|20.0|Trazer de um arquivo
+levar-ruim|T|314.0|657.4|119.7|20.0|Arquivo recusado
+levar-ruim|T|314.0|679.9|425.5|19.0|Ele foi feito por uma versão mais nova do Enuncy. Nada mudou aqui.
+levar-ruim|T|808.4|668.0|91.6|19.0|Escolher outro
+levar-ruim|C|884.0|232.9|44.0|24.0|
+levar-ruim|C|884.0|300.8|44.0|24.0|
+levar-ruim|C|884.0|368.6|44.0|24.0|
+levar-ruim|C|884.0|436.5|44.0|24.0|
+levar-ruim|C|268.0|545.9|118.2|36.0|
+levar-ruim|C|794.4|660.1|119.6|36.0|
+levar-fim|W|0|0|960|766|
+levar-fim|T|268.0|62.0|209.9|32.0|Importar e exportar
+levar-fim|T|268.0|133.0|200.4|20.0|Levar para outro computador
+levar-fim|T|268.0|159.5|492.1|40.0|O arquivo não é cifrado. Quem o abrir lê os termos e os nomes de programas e sites.
+levar-fim|T|268.0|224.5|80.1|20.0|Preferências
+levar-fim|T|268.0|246.5|225.8|17.0|Atalhos, aparência, sons e desempenho
+levar-fim|T|268.0|292.3|118.8|20.0|Comandos de voz
+levar-fim|T|268.0|314.3|118.6|17.0|8 ações e suas frases
+levar-fim|T|268.0|360.2|57.1|20.0|Destinos
+levar-fim|T|268.0|382.2|111.8|17.0|5 programas e sites
+levar-fim|T|268.0|428.0|67.3|20.0|Dicionário
+levar-fim|T|268.0|450.0|120.7|17.0|16 termos e variantes
+levar-fim|T|268.0|494.9|465.6|40.0|Pastas dos motores nunca vão no arquivo. O histórico tem saída própria, na página dele.
+levar-fim|T|282.0|553.8|90.2|19.0|Salvar arquivo
+levar-fim|T|268.0|608.9|144.0|20.0|Trazer de um arquivo
+levar-fim|T|314.0|658.4|72.5|20.0|Importado
+levar-fim|T|314.0|680.9|484.9|40.0|12 termos entraram e 3 frases mudaram. Comandos de voz e envio automático continuam desligados até você ligar.
+levar-fim|T|865.3|679.5|34.7|19.0|Certo
+levar-fim|C|884.0|232.9|44.0|24.0|
+levar-fim|C|884.0|300.8|44.0|24.0|
+levar-fim|C|884.0|368.6|44.0|24.0|
+levar-fim|C|884.0|436.5|44.0|24.0|
+levar-fim|C|268.0|545.9|118.2|36.0|
+levar-fim|C|851.3|671.6|62.7|36.0|
+levar-live|W|0|0|960|816|
+levar-live|T|268.0|62.0|209.9|32.0|Importar e exportar
+levar-live|T|314.0|146.0|159.6|20.0|Há um ditado em curso
+levar-live|T|314.0|168.5|323.6|19.0|O que você mudar aqui vale a partir da próxima fala.
+levar-live|T|268.0|219.5|200.4|20.0|Levar para outro computador
+levar-live|T|268.0|246.0|492.1|40.0|O arquivo não é cifrado. Quem o abrir lê os termos e os nomes de programas e sites.
+levar-live|T|268.0|311.0|80.1|20.0|Preferências
+levar-live|T|268.0|333.0|225.8|17.0|Atalhos, aparência, sons e desempenho
+levar-live|T|268.0|378.8|118.8|20.0|Comandos de voz
+levar-live|T|268.0|400.8|118.6|17.0|8 ações e suas frases
+levar-live|T|268.0|446.7|57.1|20.0|Destinos
+levar-live|T|268.0|468.7|111.8|17.0|5 programas e sites
+levar-live|T|268.0|514.5|67.3|20.0|Dicionário
+levar-live|T|268.0|536.5|120.7|17.0|16 termos e variantes
+levar-live|T|268.0|581.4|465.6|40.0|Pastas dos motores nunca vão no arquivo. O histórico tem saída própria, na página dele.
+levar-live|T|282.0|640.3|90.2|19.0|Salvar arquivo
+levar-live|T|268.0|695.4|144.0|20.0|Trazer de um arquivo
+levar-live|T|268.0|721.9|495.1|19.0|Antes de mudar qualquer coisa, esta página mostra o que entra e o que conflita.
+levar-live|T|282.0|759.8|104.7|19.0|Escolher arquivo
+levar-live|C|884.0|319.4|44.0|24.0|
+levar-live|C|884.0|387.3|44.0|24.0|
+levar-live|C|884.0|455.1|44.0|24.0|
+levar-live|C|884.0|523.0|44.0|24.0|
+levar-live|C|268.0|632.4|118.2|36.0|
+levar-live|C|268.0|751.9|132.7|36.0|
+levar-fail|W|0|0|960|815|
+levar-fail|T|268.0|62.0|209.9|32.0|Importar e exportar
+levar-fail|T|314.0|145.0|150.3|20.0|Não deu para guardar
+levar-fail|T|314.0|167.5|402.7|19.0|O disco recusou a gravação. A mudança vale até o Enuncy fechar.
+levar-fail|T|804.9|155.7|95.1|19.0|Tentar de novo
+levar-fail|T|268.0|218.5|200.4|20.0|Levar para outro computador
+levar-fail|T|268.0|245.0|492.1|40.0|O arquivo não é cifrado. Quem o abrir lê os termos e os nomes de programas e sites.
+levar-fail|T|268.0|310.0|80.1|20.0|Preferências
+levar-fail|T|268.0|332.0|225.8|17.0|Atalhos, aparência, sons e desempenho
+levar-fail|T|268.0|377.8|118.8|20.0|Comandos de voz
+levar-fail|T|268.0|399.8|118.6|17.0|8 ações e suas frases
+levar-fail|T|268.0|445.7|57.1|20.0|Destinos
+levar-fail|T|268.0|467.7|111.8|17.0|5 programas e sites
+levar-fail|T|268.0|513.5|67.3|20.0|Dicionário
+levar-fail|T|268.0|535.5|120.7|17.0|16 termos e variantes
+levar-fail|T|268.0|580.4|465.6|40.0|Pastas dos motores nunca vão no arquivo. O histórico tem saída própria, na página dele.
+levar-fail|T|282.0|639.3|90.2|19.0|Salvar arquivo
+levar-fail|T|268.0|694.4|144.0|20.0|Trazer de um arquivo
+levar-fail|T|268.0|720.9|495.1|19.0|Antes de mudar qualquer coisa, esta página mostra o que entra e o que conflita.
+levar-fail|T|282.0|758.8|104.7|19.0|Escolher arquivo
+levar-fail|C|790.9|147.8|123.1|36.0|
+levar-fail|C|884.0|318.4|44.0|24.0|
+levar-fail|C|884.0|386.3|44.0|24.0|
+levar-fail|C|884.0|454.1|44.0|24.0|
+levar-fail|C|884.0|522.0|44.0|24.0|
+levar-fail|C|268.0|631.4|118.2|36.0|
+levar-fail|C|268.0|750.9|132.7|36.0|
+levar-ok-n|W|0|0|560|725|
+levar-ok-n|T|32.0|66.5|120.6|19.0|Importar e exportar
+levar-ok-n|T|20.0|133.0|200.4|20.0|Levar para outro computador
+levar-ok-n|T|20.0|159.5|492.1|40.0|O arquivo não é cifrado. Quem o abrir lê os termos e os nomes de programas e sites.
+levar-ok-n|T|20.0|224.5|80.1|20.0|Preferências
+levar-ok-n|T|20.0|246.5|225.8|17.0|Atalhos, aparência, sons e desempenho
+levar-ok-n|T|20.0|292.3|118.8|20.0|Comandos de voz
+levar-ok-n|T|20.0|314.3|118.6|17.0|8 ações e suas frases
+levar-ok-n|T|20.0|360.2|57.1|20.0|Destinos
+levar-ok-n|T|20.0|382.2|111.8|17.0|5 programas e sites
+levar-ok-n|T|20.0|428.0|67.3|20.0|Dicionário
+levar-ok-n|T|20.0|450.0|120.7|17.0|16 termos e variantes
+levar-ok-n|T|20.0|494.9|465.6|40.0|Pastas dos motores nunca vão no arquivo. O histórico tem saída própria, na página dele.
+levar-ok-n|T|34.0|553.8|90.2|19.0|Salvar arquivo
+levar-ok-n|T|20.0|608.9|144.0|20.0|Trazer de um arquivo
+levar-ok-n|T|20.0|635.4|495.1|19.0|Antes de mudar qualquer coisa, esta página mostra o que entra e o que conflita.
+levar-ok-n|T|34.0|673.3|104.7|19.0|Escolher arquivo
+levar-ok-n|C|496.0|232.9|44.0|24.0|
+levar-ok-n|C|496.0|300.8|44.0|24.0|
+levar-ok-n|C|496.0|368.6|44.0|24.0|
+levar-ok-n|C|496.0|436.5|44.0|24.0|
+levar-ok-n|C|20.0|545.9|118.2|36.0|
+levar-ok-n|C|20.0|665.4|132.7|36.0|
+levar-prev-n|W|0|0|560|1129|
+levar-prev-n|T|32.0|66.5|120.6|19.0|Importar e exportar
+levar-prev-n|T|20.0|133.0|200.4|20.0|Levar para outro computador
+levar-prev-n|T|20.0|159.5|492.1|40.0|O arquivo não é cifrado. Quem o abrir lê os termos e os nomes de programas e sites.
+levar-prev-n|T|20.0|224.5|80.1|20.0|Preferências
+levar-prev-n|T|20.0|246.5|225.8|17.0|Atalhos, aparência, sons e desempenho
+levar-prev-n|T|20.0|292.3|118.8|20.0|Comandos de voz
+levar-prev-n|T|20.0|314.3|118.6|17.0|8 ações e suas frases
+levar-prev-n|T|20.0|360.2|57.1|20.0|Destinos
+levar-prev-n|T|20.0|382.2|111.8|17.0|5 programas e sites
+levar-prev-n|T|20.0|428.0|67.3|20.0|Dicionário
+levar-prev-n|T|20.0|450.0|120.7|17.0|16 termos e variantes
+levar-prev-n|T|20.0|494.9|465.6|40.0|Pastas dos motores nunca vão no arquivo. O histórico tem saída própria, na página dele.
+levar-prev-n|T|34.0|553.8|90.2|19.0|Salvar arquivo
+levar-prev-n|T|20.0|608.9|144.0|20.0|Trazer de um arquivo
+levar-prev-n|T|20.0|635.4|338.9|19.0|enuncy-notebook.json. Nada muda até você confirmar.
+levar-prev-n|T|52.0|677.4|42.3|20.0|Juntar
+levar-prev-n|T|52.0|698.9|266.8|17.0|Mantém o que você já tem e soma o que falta.
+levar-prev-n|T|52.0|740.7|65.4|20.0|Substituir
+levar-prev-n|T|52.0|762.2|253.5|17.0|Os itens do arquivo ficam no lugar dos seus.
+levar-prev-n|T|20.0|800.1|25.9|17.0|Item
+levar-prev-n|T|138.3|800.1|90.3|17.0|O que acontece
+levar-prev-n|T|20.0|834.6|62.8|19.0|Dicionário
+levar-prev-n|T|138.3|834.6|396.8|40.0|Entram 12 termos. 1 conflito: a variante Tainá já é de Thayná, e a sua fica.
+levar-prev-n|T|20.0|891.6|85.8|40.0|Comandos de voz
+levar-prev-n|T|138.3|891.6|97.6|19.0|Entram 3 frases.
+levar-prev-n|T|20.0|948.6|53.3|19.0|Destinos
+levar-prev-n|T|138.3|948.6|330.6|19.0|Entram 2 sites, com Inserir. O envio não é importado.
+levar-prev-n|T|20.0|984.6|74.8|19.0|Preferências
+levar-prev-n|T|138.3|984.6|80.1|19.0|Não mudam.
+levar-prev-n|T|44.0|1017.6|458.3|35.8|Nunca são ligados por um arquivo: envio automático, revisor, comandos de voz, histórico, rascunhos, recuperação, aprendizado e início com o Windows.
+levar-prev-n|T|34.0|1077.2|39.4|19.0|Juntar
+levar-prev-n|T|109.4|1077.2|54.3|19.0|Cancelar
+levar-prev-n|C|496.0|232.9|44.0|24.0|
+levar-prev-n|C|496.0|300.8|44.0|24.0|
+levar-prev-n|C|496.0|368.6|44.0|24.0|
+levar-prev-n|C|496.0|436.5|44.0|24.0|
+levar-prev-n|C|20.0|545.9|118.2|36.0|
+levar-prev-n|C|8.0|665.4|544.0|63.3|
+levar-prev-n|C|8.0|728.7|544.0|63.3|
+levar-prev-n|C|20.0|1069.2|67.4|36.0|
+levar-prev-n|C|95.4|1069.2|82.3|36.0|
+levar-ruim-n|W|0|0|560|761|
+levar-ruim-n|T|32.0|66.5|120.6|19.0|Importar e exportar
+levar-ruim-n|T|20.0|133.0|200.4|20.0|Levar para outro computador
+levar-ruim-n|T|20.0|159.5|492.1|40.0|O arquivo não é cifrado. Quem o abrir lê os termos e os nomes de programas e sites.
+levar-ruim-n|T|20.0|224.5|80.1|20.0|Preferências
+levar-ruim-n|T|20.0|246.5|225.8|17.0|Atalhos, aparência, sons e desempenho
+levar-ruim-n|T|20.0|292.3|118.8|20.0|Comandos de voz
+levar-ruim-n|T|20.0|314.3|118.6|17.0|8 ações e suas frases
+levar-ruim-n|T|20.0|360.2|57.1|20.0|Destinos
+levar-ruim-n|T|20.0|382.2|111.8|17.0|5 programas e sites
+levar-ruim-n|T|20.0|428.0|67.3|20.0|Dicionário
+levar-ruim-n|T|20.0|450.0|120.7|17.0|16 termos e variantes
+levar-ruim-n|T|20.0|494.9|465.6|40.0|Pastas dos motores nunca vão no arquivo. O histórico tem saída própria, na página dele.
+levar-ruim-n|T|34.0|553.8|90.2|19.0|Salvar arquivo
+levar-ruim-n|T|20.0|608.9|144.0|20.0|Trazer de um arquivo
+levar-ruim-n|T|66.0|657.4|119.7|20.0|Arquivo recusado
+levar-ruim-n|T|66.0|679.9|306.9|40.0|Ele foi feito por uma versão mais nova do Enuncy. Nada mudou aqui.
+levar-ruim-n|T|420.4|678.5|91.6|19.0|Escolher outro
+levar-ruim-n|C|496.0|232.9|44.0|24.0|
+levar-ruim-n|C|496.0|300.8|44.0|24.0|
+levar-ruim-n|C|496.0|368.6|44.0|24.0|
+levar-ruim-n|C|496.0|436.5|44.0|24.0|
+levar-ruim-n|C|20.0|545.9|118.2|36.0|
+levar-ruim-n|C|406.4|670.6|119.6|36.0|
+levar-fim-n|W|0|0|560|762|
+levar-fim-n|T|32.0|66.5|120.6|19.0|Importar e exportar
+levar-fim-n|T|20.0|133.0|200.4|20.0|Levar para outro computador
+levar-fim-n|T|20.0|159.5|492.1|40.0|O arquivo não é cifrado. Quem o abrir lê os termos e os nomes de programas e sites.
+levar-fim-n|T|20.0|224.5|80.1|20.0|Preferências
+levar-fim-n|T|20.0|246.5|225.8|17.0|Atalhos, aparência, sons e desempenho
+levar-fim-n|T|20.0|292.3|118.8|20.0|Comandos de voz
+levar-fim-n|T|20.0|314.3|118.6|17.0|8 ações e suas frases
+levar-fim-n|T|20.0|360.2|57.1|20.0|Destinos
+levar-fim-n|T|20.0|382.2|111.8|17.0|5 programas e sites
+levar-fim-n|T|20.0|428.0|67.3|20.0|Dicionário
+levar-fim-n|T|20.0|450.0|120.7|17.0|16 termos e variantes
+levar-fim-n|T|20.0|494.9|465.6|40.0|Pastas dos motores nunca vão no arquivo. O histórico tem saída própria, na página dele.
+levar-fim-n|T|34.0|553.8|90.2|19.0|Salvar arquivo
+levar-fim-n|T|20.0|608.9|144.0|20.0|Trazer de um arquivo
+levar-fim-n|T|66.0|658.4|72.5|20.0|Importado
+levar-fim-n|T|66.0|680.9|373.7|40.0|12 termos entraram e 3 frases mudaram. Comandos de voz e envio automático continuam desligados até você ligar.
+levar-fim-n|T|477.3|679.5|34.7|19.0|Certo
+levar-fim-n|C|496.0|232.9|44.0|24.0|
+levar-fim-n|C|496.0|300.8|44.0|24.0|
+levar-fim-n|C|496.0|368.6|44.0|24.0|
+levar-fim-n|C|496.0|436.5|44.0|24.0|
+levar-fim-n|C|20.0|545.9|118.2|36.0|
+levar-fim-n|C|463.3|671.6|62.7|36.0|

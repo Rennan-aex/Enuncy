@@ -1909,7 +1909,7 @@ std::pair<float, float> PanelWindow::measure(const std::wstring& text, Type type
     const auto made = kit_.layout(text, type, wide, wide > 0);
     DWRITE_TEXT_METRICS metrics{};
     if (!made) return {};
-    for (const auto& one : bold) made->SetFontWeight(DWRITE_FONT_WEIGHT_SEMI_BOLD, {static_cast<UINT32>(one.begin), static_cast<UINT32>(one.end - one.begin)});
+    for (const auto& one : bold) made->SetFontWeight(DWRITE_FONT_WEIGHT_BOLD, {static_cast<UINT32>(one.begin), static_cast<UINT32>(one.end - one.begin)});
     made->GetMetrics(&metrics);
     return {metrics.widthIncludingTrailingWhitespace, metrics.height};
 }
@@ -3192,7 +3192,7 @@ void PanelWindow::write(Pen& pen, const std::wstring& text, const Box& box, Type
     if (closer && SUCCEEDED(made.As(&spaced))) spaced->SetCharacterSpacing(0, -closer, 0, {0, static_cast<UINT32>(text.size())});
     const auto bold = strong.end > strong.begin ? text.substr(strong.begin, strong.end - strong.begin) : std::wstring{};
     const float wider = said_ && !bold.empty() ? kit_.width(bold, {Face::strong, type.size}) - kit_.width(bold, type) : 0;
-    if (said_) said_->push_back({text, box, kit_.width(text, type) + wider - closer * text.size(), (style & wrapped) ? kit_.height(text, type, box.w) : type.size * 1.2f, (style & wrapped) != 0, (style & flowing) != 0});
+    if (said_) said_->push_back({text, box, (more.empty() ? kit_.width(text, type) : measure(text, type, 0, more).first) + wider - closer * text.size(), !(style & wrapped) ? type.size * 1.2f : more.empty() ? kit_.height(text, type, box.w) : measure(text, type, box.w, more).second, (style & wrapped) != 0, (style & flowing) != 0});
     made->SetMaxHeight(std::max(1.f, box.h));
     if (style & struck) made->SetStrikethrough(TRUE, {0, static_cast<UINT32>(text.size())});
     if (!(style & wrapped)) made->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
@@ -3202,7 +3202,7 @@ void PanelWindow::write(Pen& pen, const std::wstring& text, const Box& box, Type
         made->SetFontWeight(DWRITE_FONT_WEIGHT_SEMI_BOLD, range);
         made->SetDrawingEffect(pen.brush(tint(palette_.ink, opacity)).Get(), range);
     }
-    for (const auto& one : more) made->SetFontWeight(DWRITE_FONT_WEIGHT_SEMI_BOLD, {static_cast<UINT32>(one.begin), static_cast<UINT32>(one.end - one.begin)});
+    for (const auto& one : more) made->SetFontWeight(DWRITE_FONT_WEIGHT_BOLD, {static_cast<UINT32>(one.begin), static_cast<UINT32>(one.end - one.begin)});
     pen.target()->DrawTextLayout({box.x, box.y}, made.Get(), pen.brush(tint(color, opacity)).Get(), D2D1_DRAW_TEXT_OPTIONS_NONE);
 }
 void PanelWindow::ring(Pen& pen, const Box& box, float radius, float gap) {
