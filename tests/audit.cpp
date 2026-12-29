@@ -866,6 +866,8 @@ LRESULT CALLBACK guide_proc(HWND window, UINT message, WPARAM w, LPARAM l) {
         return 0;
     }
     if (message == WM_CLOSE) { ShowWindow(window, SW_MINIMIZE); return 0; }
+    // Quando o menu do Enuncy fecha, o Windows devolve o teclado à janela, e não ao campo dentro dela.
+    if (guide && message == WM_SETFOCUS) { SetFocus(guide->field); return 0; }
     return DefWindowProcW(window, message, w, l);
 }
 bool build(Guide& g) {

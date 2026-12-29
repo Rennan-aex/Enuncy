@@ -210,8 +210,8 @@ struct Bench {
     }
     bool settles(Barrier barrier, Id serial = 1) { return until([&] { return at(serial).checked && at(serial).barrier == barrier; }); }
     // Duas conferências inteiras depois, o resultado é o mesmo.
-    bool stays(Barrier barrier) {
-        for (const auto end = GetTickCount64() + 300; GetTickCount64() < end; Sleep(2)) { step(); if (at().barrier != barrier) return false; }
+    bool stays(Barrier barrier, Id serial = 1) {
+        for (const auto end = GetTickCount64() + 300; GetTickCount64() < end; Sleep(2)) { step(); if (at(serial).barrier != barrier) return false; }
         return true;
     }
 };
@@ -303,6 +303,30 @@ bool refused() {
     CHECK(child.ask(focus, second));
     bench.all.follow(1, child.window, true);
     CHECK(bench.settles(Barrier::none) && bench.at().focus == child.item(second));
+    return true;
+}
+// Quando o menu da bandeja fecha, a janela da pessoa volta para a frente e só depois devolve o cursor ao campo.
+bool waking() {
+    Child child;
+    CHECK(child.window);
+    facing = child.window;
+    // Folga para o computador ocupado nos casos em que o campo volta. Sem campo, vale o prazo do produto.
+    Bench roomy({2000, 5000, 20000, 0, 20}), usual;
+    for (Id serial = 1; serial <= 3; ++serial) {
+        auto& bench = serial == 3 ? usual : roomy;
+        bench.shown = serial;
+        child.ask(focus, 0);
+        bench.all.follow(serial, child.window, true);
+        CHECK(!bench.at(serial).checked && bench.at(serial).focus == child.window);
+        // O campo volta antes da consulta, durante ela, e nunca.
+        if (serial == 1) CHECK(child.ask(focus, first));
+        bench.step();
+        if (serial == 2) { Sleep(60); CHECK(child.ask(focus, first)); }
+        if (serial == 3) {
+            // Sem cursor em lugar nenhum, continua sem campo, e um que apareça depois não é escolhido sozinho.
+            CHECK(bench.settles(Barrier::unsupported, serial) && child.ask(focus, first) && bench.stays(Barrier::unsupported, serial) && bench.at(serial).field.empty());
+        } else CHECK(bench.settles(Barrier::none, serial) && !bench.at(serial).field.empty() && bench.at(serial).focus == child.item(first));
+    }
     return true;
 }
 // O navegador recém-ligado mostra o campo um pouco depois.
@@ -537,7 +561,7 @@ int wmain(int argc, wchar_t** argv) {
         return static_cast<int>(code);
     }
     if (argc != 3) return 2;
-    const std::pair<std::wstring_view, bool (*)()> scenarios[] = {{L"same", same}, {L"refused", refused}, {L"late", late}, {L"closed", closed},
+    const std::pair<std::wstring_view, bool (*)()> scenarios[] = {{L"same", same}, {L"refused", refused}, {L"late", late}, {L"waking", waking}, {L"closed", closed},
         {L"hung", hung}, {L"stuck", stuck}, {L"drafts", drafts}, {L"elevated", elevated}, {L"list", list}, {L"suggested", suggested}, {L"dozing", dozing}, {L"spot", spot}};
     for (const auto& [key, scenario] : scenarios) if (key == argv[2]) {
         const bool ok = scenario();

@@ -387,7 +387,13 @@ inline bool pages(const Desk& desk, std::function<std::wstring()> heard) {
         CHECK(met.size() == all.size());
     }
     CHECK(tap({VK_ESCAPE}) && until([] { return !panes::window(); }));
-    CHECK(on_disk() == before && device.attempts == attempts);
+    // O selo de cada pasta é gravado quando a conferência dela termina, e não é escolha da pessoa.
+    auto after = on_disk();
+    std::printf("selos gravados: fala %d, revisor %d\n", after.engine.seal != before.engine.seal, after.reviewer.seal != before.reviewer.seal);
+    after.engine.seal = before.engine.seal;
+    after.reviewer.seal = before.reviewer.seal;
+    CHECK(after == before);
+    CHECK(device.attempts == attempts);
     std::printf("páginas: %zu, em %zu monitores, problemas %d\n", all.size(), areas.size(), wrong);
     return !wrong;
 }
