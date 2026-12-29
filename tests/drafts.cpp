@@ -1132,7 +1132,7 @@ bool after_notes(bool tiny, const wchar_t* pictures) {
         CHECK(said.empty() && find(fresh));
         d.click(name, {r.right - 50, r.bottom / 2});
         CHECK(said == std::vector{std::pair(Command::unlearn, Id{7})} && !find(fresh) && GetFocus() == front);
-        CHECK(d.wait([&] { return find(tired) != nullptr; }, 1500) && d.wait([&] { return still(find(tired)); }, 3000) && box(find(tired)).top == first.top && EqualRect(&second, &(r = box(question))) && snap(find(tired), "pausa"));
+        CHECK(d.wait([&] { return find(tired) != nullptr; }, 1500) && d.wait([&] { return find(tired) && box(find(tired)).top == first.top; }, 3000) && EqualRect(&second, &(r = box(question))) && snap(find(tired), "pausa"));
         // Apertar em um botão e soltar no outro não responde nada.
         GetClientRect(question, &r);
         const POINT no{r.right - 40, r.bottom / 2}, yes{r.right - 110, r.bottom / 2};
@@ -1146,6 +1146,9 @@ bool after_notes(bool tiny, const wchar_t* pictures) {
         CHECK(none());
         d.editor.after(doubt, 11);
         CHECK(d.wait([&] { return find(doubt) != nullptr; }, 1500));
+        // Um atraso no meio da descida não a deixa pela metade.
+        Sleep(1600);
+        CHECK(d.wait([&] { return find(doubt) && box(find(doubt)).top == first.top; }, 500));
         d.click(find(doubt), yes);
         CHECK(said.size() == 3 && said.back() == std::pair(Command::always, Id{11}) && none());
         // Um ditado novo tira todas. O que pede resposta volta depois do próximo resultado. O nome, não.

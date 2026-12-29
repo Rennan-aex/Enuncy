@@ -454,6 +454,8 @@ struct EditorWindow::Aside {
     Id id = 0;
     double since = 0;
     float room = 0;
+    // O desenho já chegou ao lugar final. Um atraso no meio da descida não a deixa pela metade.
+    bool settled = false;
     bool pressed = false, second = false;
 };
 
@@ -2635,7 +2637,7 @@ bool EditorWindow::raise_aside(Aside& at, Note note, Id id) {
     at.id = id;
     at.room = room;
     at.since = now();
-    at.pressed = at.second = false;
+    at.settled = at.pressed = at.second = false;
     shape_note(*at.bubble, *at.note, room, x, y);
     SetWindowTextW(at.bubble->window, at.note->title.c_str());
     root_->tell((at.note->title + L". " + at.note->detail + (at.note->button.empty() ? L"" : at.note->other.empty() ? L". " + at.note->button + L" também fica na bandeja" : L". Responda também pela bandeja")).c_str());
@@ -2692,7 +2694,11 @@ void EditorWindow::tick_asides() {
         if (after_.empty() && age > stay - .1 && age < stay + .05 && WindowFromPoint(p) == one->bubble->window) one->since = now() - stay + .1;
         else if (age > stay + toast_move) { end_aside(*one); continue; }
         any = true;
-        if (age < 1.3 || age > stay - .1) paint_aside(*one), moving = true;
+        if (!one->settled || age > stay - .1) {
+            paint_aside(*one);
+            one->settled = age > 1.3;
+            moving = true;
+        }
     }
     if (any) SetTimer(window_, aside_timer, moving ? 15 : 60, nullptr);
     else KillTimer(window_, aside_timer);
@@ -2743,6 +2749,7 @@ void EditorWindow::raise_offer() {
         offer_->other = {};
     }
     offered_at_ = now();
+    offer_settled_ = false;
     root_->tell(notice_ ? (notice_->title + L". " + notice_->detail).c_str() : (farewell_ + L". Dá para reabrir pela bandeja").c_str());
     paint_offer();
     SetTimer(window_, offer_timer, 15, nullptr);
@@ -3235,8 +3242,9 @@ LRESULT EditorWindow::handle(UINT message, WPARAM w, LPARAM l) {
                 end_offer();
                 return 0;
             }
-            const bool still_now = age > (notice_ ? 1.3 : toast_move + .05) && age < stay - .1;
+            const bool still_now = offer_settled_ && age < stay - .1;
             if (!still_now) paint_offer();
+            offer_settled_ = age > (notice_ ? 1.3 : toast_move + .05);
             SetTimer(window_, offer_timer, still_now ? 60 : 15, nullptr);
             return 0;
         }

@@ -21,7 +21,10 @@ bool say(const wchar_t* extra, unsigned action = start) {
 }
 bool confirmed() {
     for (int i = 0; i < 5; ++i) press(confirm);
-    return until([] { return scene().note && scene().rest; }) && resting();
+    if (until([] { return scene().note && scene().rest; }) && resting()) return true;
+    const auto now = scene();
+    std::fprintf(stderr, "não confirmou: situação %d, %s, %s, à vista: %s\n", static_cast<int>(now.mood), narrow(now.hint).c_str(), now.card ? narrow(now.card->title).c_str() : "sem cartão", narrow(now.text).c_str());
+    return false;
 }
 std::set<Store> kept_kinds() {
     std::set<Store> all;

@@ -29,7 +29,7 @@ bool begin(const std::map<std::string, std::string>& chosen = {{"learning", "tru
     return ready(chosen);
 }
 bool talk(const wchar_t* expected = heard_text) {
-    if (!dictate()) return false;
+    if (!dictate()) { std::fprintf(stderr, "não gravou\n"); return false; }
     press(pause);
     if (!paused() || !waiting_text() || !until([&] { return scene().text.find(expected) != std::wstring::npos; })) { std::fprintf(stderr, "à vista: %s\n", narrow(scene().text).c_str()); return false; }
     return true;
@@ -41,12 +41,14 @@ bool fix(std::wstring_view said, std::wstring_view fixed) {
     if (at == before.npos) return false;
     const auto end = at + said.size(), now = scene().selection.end;
     for (auto i = (std::min)(now, end); i < (std::max)(now, end); ++i) PostMessageW(::editor, WM_KEYDOWN, now > end ? VK_LEFT : VK_RIGHT, 1);
-    if (!until([&] { return scene().selection.begin == end; })) return false;
+    if (!until([&] { return scene().selection.begin == end; })) { std::fprintf(stderr, "cursor em %zu, e não em %zu, saindo de %zu\n", scene().selection.begin, end, now); return false; }
     for (std::size_t i = 0; i < said.size(); ++i) PostMessageW(::editor, WM_KEYDOWN, VK_BACK, 1);
     letters(fixed);
     auto after = before;
     after.replace(at, said.size(), fixed);
-    return until([&] { return scene().text == after; });
+    if (until([&] { return scene().text == after; })) return true;
+    std::fprintf(stderr, "escrito: %s\n", narrow(scene().text).c_str());
+    return false;
 }
 bool lesson(std::wstring_view said, std::wstring_view fixed, const wchar_t* expected = heard_text) { return talk(expected) && fix(said, fixed) && confirmed(); }
 // O que o cofre leria da contagem, sem o número de cada item.

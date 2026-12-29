@@ -326,6 +326,8 @@ private:
     // O modo pequeno mostra o resultado no lugar do fio.
     Id parked_ = 0;
     std::optional<double> offered_at_;
+    // O desenho já chegou ao estado final. Sem isto, um atraso no meio da animação a deixaria pela metade.
+    bool offer_settled_ = false;
     std::wstring farewell_, said_;
     float room_ = 0;
     bool pressed_ = false, second_ = false;
