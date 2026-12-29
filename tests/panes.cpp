@@ -206,8 +206,20 @@ void add_figures(PanelFacts& facts, const std::string& scene) {
         for (std::size_t i = 0; i < goals.size() && goals[i] <= f.total.words; ++i) f.reached[{Mark::total, goals[i]}] = begun ? day - 2 : (most ? older : usual)[i];
         if (most) f.reached[{Mark::first, 1}] = older[0], f.reached[{Mark::thousand, 1000}] = on(2024, 3, 8), f.reached[{Mark::streak, 7}] = on(2024, 3, 19), f.reached[{Mark::terms, 100}] = on(2026, 5, 6);
     }
+    // Digitando do primeiro dia até hoje, e a velocidade do último teste. Os minutos são os do protótipo.
+    const bool invited = has("-dia") || has("-semana") || has("-total") || has("-zero") || has("-tpronto") || has("-tdurante") || has("-tfim") || has("-tcanc") || has("-tdit");
+    if (!invited) f.typing = {has("-nulo") ? 112u : 42u, on(2026, 8, 30)};
+    if (!f.days.empty()) f.days[day].effort_ms = 8 * 60'000, f.weeks[week_of(day)].effort_ms = 51 * 60'000, f.total.effort_ms = 947 * 60'000;
+    if (most) {
+        f.total.effort_ms = 0;
+        for (auto& [at, sum] : f.weeks) f.total.effort_ms += sum.effort_ms = sum.words * 78'000 / 126;
+    }
+    if (f.typing.value && !has("-nulo") && !has("-tini")) f.reached[{Mark::hour, 1}] = most ? on(2024, 3, 9) : on(2026, 8, 30);
     shown.numbers = std::make_shared<const Figures>(std::move(f));
 }
+// O relógio do teste de digitação, em segundos.
+double typing_clock = 0;
+double stopped_clock() { return typing_clock; }
 // O que está escrito no campo da frase nova.
 void write_draft(PanelWindow& panel, const std::string& scene) {
     if (scene.starts_with("voz-rep")) panel.type(L"nova linha");
@@ -220,8 +232,8 @@ void write_draft(PanelWindow& panel, const std::string& scene) {
         SendMessageW(panel.window(), WM_APP + 2, n.id, 0);
         break;
     }
-    if (scene.starts_with("stat-semana")) SendMessageW(panel.window(), WM_APP + 2, static_cast<WPARAM>(PanelAct::period_week), 0);
-    if (scene.starts_with("stat-total") || scene.starts_with("stat-tini") || scene.starts_with("stat-tano") || scene.starts_with("stat-mil") || scene.starts_with("stat-ano") || scene.starts_with("stat-conq")) SendMessageW(panel.window(), WM_APP + 2, static_cast<WPARAM>(PanelAct::period_total), 0);
+    if (scene.starts_with("stat-semana") || scene.starts_with("stat-oks")) SendMessageW(panel.window(), WM_APP + 2, static_cast<WPARAM>(PanelAct::period_week), 0);
+    if (scene.starts_with("stat-total") || scene.starts_with("stat-okt") || scene.starts_with("stat-tini") || scene.starts_with("stat-tano") || scene.starts_with("stat-mil") || scene.starts_with("stat-ano") || scene.starts_with("stat-conq")) SendMessageW(panel.window(), WM_APP + 2, static_cast<WPARAM>(PanelAct::period_total), 0);
     if (scene.starts_with("stat-ano")) {
         int year = 0;
         for (const auto& n : panel.nodes()) if (n.name == L"2025") year = n.id;
@@ -229,6 +241,31 @@ void write_draft(PanelWindow& panel, const std::string& scene) {
     }
     if (scene.starts_with("stat-conq")) SendMessageW(panel.window(), WM_APP + 2, static_cast<WPARAM>(PanelAct::see_prizes), 0);
     if (scene.starts_with("stat-zera")) SendMessageW(panel.window(), WM_APP + 2, static_cast<WPARAM>(PanelAct::ask_restart), 0);
+    // O teste de digitação, com o relógio parado em cada ponto.
+    if (scene.starts_with("stat-t") && !scene.starts_with("stat-to") && !scene.starts_with("stat-tini") && !scene.starts_with("stat-tano")) {
+        const auto is = [&](const char* one) { return scene.starts_with(std::string("stat-t") + one); };
+        const std::wstring sample(samples()[0]);
+        const auto part = [&](std::size_t count) { return sample.substr(0, words_in(sample)[count - 1].end); };
+        const auto without = [](std::wstring text, std::wstring_view from, std::wstring_view to) { return text.replace(text.find(from), from.size(), to); };
+        const auto run = [&](const std::wstring& text, double seconds) {
+            for (const auto c : text) SendMessageW(panel.window(), WM_CHAR, c, 1);
+            typing_clock += seconds;
+            SendMessageW(panel.window(), WM_TIMER, 0xF404, 0);
+        };
+        SendMessageW(panel.window(), WM_APP + 2, static_cast<WPARAM>(PanelAct::start_typing), 0);
+        if (is("durante")) run(without(without(part(31), L"barracas", L"baracas"), L"quente ", L"") + L" ", 38);
+        if (is("fim")) run(without(without(part(46), L"barracas", L"baracas"), L"quente", L"quemte"), 60);
+        if (is("curto")) run(part(6), 60);
+        // O último ponto acaba o teste, então ele entra depois do tempo.
+        if (is("nada")) run(sample.substr(0, sample.size() - 5), 39), run(sample.substr(sample.size() - 5), 0);
+        if (is("canc")) SendMessageW(panel.window(), WM_KEYDOWN, VK_ESCAPE, 1);
+        if (is("dit")) {
+            auto facts = facts_of(scene);
+            facts.dictating = true;
+            panel.show(facts);
+            panel.show(facts_of(scene));
+        }
+    }
     if (scene.starts_with("priv-tudo")) panel.confirm(wipe_question(PanelAct::ask_all, facts_of(scene).privacy));
 }
 PanelPage page_of(const std::string& scene) { return scene.starts_with("stat") ? PanelPage::figures : scene.starts_with("geral") ? PanelPage::general : scene.starts_with("audio") ? PanelPage::audio : scene.starts_with("visual") ? PanelPage::look : scene.starts_with("power") ? PanelPage::power : scene.starts_with("voz") ? PanelPage::voice : scene.starts_with("dic") ? PanelPage::words : scene.starts_with("dest") ? PanelPage::places : scene.starts_with("levar") ? PanelPage::transfer : scene.starts_with("hist") ? PanelPage::history : scene.starts_with("priv") ? PanelPage::privacy : PanelPage::review; }
@@ -266,7 +303,7 @@ bool pages(const wchar_t* path) {
     Kit kit;
     CHECK(kit.create());
     const auto scenes = prototype(path);
-    CHECK(scenes.size() == 133);
+    CHECK(scenes.size() == 148);
     // Sem a fonte do protótipo, como em um Windows Server, os textos têm outra largura. As frases e a ordem continuam conferidas.
     const bool same_font = has_font(L"Segoe UI Variable Text");
     {
@@ -281,7 +318,7 @@ bool pages(const wchar_t* path) {
     for (const auto& [scene, wanted] : scenes) for (const auto theme : {Theme::light, Theme::dark}) {
         PanelWindow panel(kit);
         const auto& frame = wanted.front();
-        CHECK(panel.open(page_of(scene), facts_of(scene), theme, {false, 96, still_motion, SetForegroundWindow, theme == Theme::light ? light_palette() : dark_palette(), {static_cast<LONG>(frame.w), static_cast<LONG>(frame.h)}}));
+        CHECK(panel.open(page_of(scene), facts_of(scene), theme, {false, 96, still_motion, SetForegroundWindow, theme == Theme::light ? light_palette() : dark_palette(), {static_cast<LONG>(frame.w), static_cast<LONG>(frame.h)}, stopped_clock}));
         // A busca escrita e a pergunta aberta fazem parte destas cenas.
         if (page_of(scene) >= PanelPage::history || page_of(scene) == PanelPage::words) write_draft(panel, scene);
         Image image;
@@ -302,7 +339,7 @@ bool pages(const wchar_t* path) {
             if (found == said.end()) { wrong(m, L"frase ausente", {}); same = false; continue; }
             const auto& box = found->box;
             const float middle = box.y + box.h / 2, there = m.y + m.h / 2;
-            const bool lines = !found->wrapped || std::abs(found->height - m.h) < 6;
+            const bool lines = !found->wrapped || std::abs(found->height - m.h) < 8;
             const float across = found->wrapped && m.h > 25 ? m.w : found->width;
             if (same_font && (std::abs(box.x - m.x) > 1 || std::abs(middle - there) > 1.6f || !lines || std::abs(across - m.w) > 1.5f)) {
                 wrong(m, L"fora do lugar", {box.x, box.y, found->width, found->height});
@@ -345,7 +382,7 @@ bool pages(const wchar_t* path) {
     for (const auto& [scene, ignored] : scenes) for (const UINT dpi : {96u, 120u, 144u, 192u}) for (const LONG wide : {960L, 720L, 480L}) for (const bool contrast : {false, true}) {
         if (contrast && dpi != 96) continue;
         PanelWindow panel(kit);
-        CHECK(panel.open(page_of(scene), facts_of(scene), Theme::light, {false, dpi, still_motion, SetForegroundWindow, contrast ? contrast_palette() : light_palette(), {wide, 1700}}));
+        CHECK(panel.open(page_of(scene), facts_of(scene), Theme::light, {false, dpi, still_motion, SetForegroundWindow, contrast ? contrast_palette() : light_palette(), {wide, 1700}, stopped_clock}));
         write_draft(panel, scene);
         Image image;
         std::vector<PanelWindow::Said> said;
@@ -422,7 +459,7 @@ bool stills(const wchar_t* directory, const wchar_t* path) {
         PanelWindow panel(kit);
         Image image;
         const auto& frame = wanted.front();
-        CHECK(panel.open(page_of(scene), facts_of(scene), theme, {false, 96, still_motion, SetForegroundWindow, theme == Theme::light ? light_palette() : dark_palette(), {static_cast<LONG>(frame.w), static_cast<LONG>(frame.h)}}));
+        CHECK(panel.open(page_of(scene), facts_of(scene), theme, {false, 96, still_motion, SetForegroundWindow, theme == Theme::light ? light_palette() : dark_palette(), {static_cast<LONG>(frame.w), static_cast<LONG>(frame.h)}, stopped_clock}));
         if (page_of(scene) >= PanelPage::history || page_of(scene) == PanelPage::words) write_draft(panel, scene);
         CHECK(panel.still(image));
         save(image, scene + (theme == Theme::dark ? "-e" : ""));

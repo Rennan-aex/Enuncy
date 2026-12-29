@@ -46,7 +46,8 @@ bool fix(std::wstring_view said, std::wstring_view fixed) {
     const auto end = at + said.size(), now = scene().selection.end;
     for (auto i = (std::min)(now, end); i < (std::max)(now, end); ++i) PostMessageW(::editor, WM_KEYDOWN, now > end ? VK_LEFT : VK_RIGHT, 1);
     if (!until([&] { return scene().selection.begin == end; })) { std::fprintf(stderr, "cursor em %zu, e não em %zu, saindo de %zu\n", scene().selection.begin, end, now); return false; }
-    for (std::size_t i = 0; i < said.size(); ++i) PostMessageW(::editor, WM_KEYDOWN, VK_BACK, 1);
+    // Direto à janela, sem a tradução do Windows. Um acento que alguém deixou pendente em outro programa entraria aqui.
+    for (std::size_t i = 0; i < said.size(); ++i) SendMessageW(::editor, WM_KEYDOWN, VK_BACK, 1);
     letters(fixed);
     auto after = before;
     after.replace(at, said.size(), fixed);

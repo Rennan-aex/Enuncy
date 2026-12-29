@@ -86,6 +86,8 @@ struct Figures {
     int streak_day = 0;
     // Palavras em um ditado, palavras por minuto, palavras em um dia e dias seguidos.
     Best longest, fastest, busiest, steady;
+    // Palavras por minuto no último teste de digitação, e o dia dele. Nada do que foi digitado.
+    Best typing;
     // Os marcos de uma vez na vida e os do total, com o dia. Os do dia saem das palavras do dia.
     std::map<std::pair<Mark, std::uint64_t>, int> reached;
     // O dia do primeiro ditado contado. Zero sem nenhum.
@@ -149,6 +151,8 @@ public:
     void clear();
     // O arquivo sumiu. O que ainda não tinha ido para lá continua valendo.
     void lose();
+    // Um teste de digitação. Vale o último, em toda a conta. O que já passou de uma hora poupada vira o marco agora, sem aviso.
+    void test(const Best& typing);
 
 private:
     // O que uma confirmação somou.
@@ -164,6 +168,7 @@ private:
         // live: soma por cima de base_. sunk: já está dentro de base_. lost: saiu com o arquivo, e só evita contar outra vez.
         enum class Place { live, sunk, lost } place = Place::live;
     };
+    static void apply_test(Figures& figures, const Best& typing);
     static std::vector<Prize> apply(Figures& figures, const Event& event);
     std::optional<Prize> choose(std::vector<Prize> won, Id serial, int day);
     void withdraw(Id serial);
@@ -176,6 +181,8 @@ private:
     std::vector<Event> events_;
     // Desfeitos que o disco ainda soma, com o número de quando saíram.
     std::vector<std::pair<Event, Id>> undone_;
+    // O teste feito nesta execução, com o número dele. Vazio se vale o de base_.
+    std::optional<std::pair<Best, Id>> tested_;
     Id step_ = 0, wrote_ = 0;
     struct Term { Id count = 0; int today = 0, weeks = 0; };
     std::optional<Term> term_;

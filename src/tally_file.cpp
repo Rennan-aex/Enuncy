@@ -11,6 +11,8 @@ using namespace plain;
 using Wide = std::wstring_view;
 // Trinta anos em milissegundos. Acima disto não é uma contagem de verdade, e as contas não passam do limite do número.
 constexpr std::uint64_t most = 1'000'000'000'000;
+// Palavras por minuto. Ninguém digita tão depressa.
+constexpr std::uint64_t fastest_typing = 10'000;
 
 // As primeiras vezes, com o nome no arquivo e o número do marco.
 struct First { Mark mark; std::uint64_t value; const char* name; };
@@ -104,6 +106,7 @@ std::optional<Record> decode_record(std::string_view bytes) {
             }
             return false;
         });
+        if (name == L"typing") return object(in, [&](Wide one) { return one == L"speed" ? number(in, f.typing.value, fastest_typing) : one == L"day" && date(in, f.typing.day); }) && f.typing.value && f.typing.day;
         if (name == L"firsts") return object(in, [&](Wide one) {
             const auto first = std::ranges::find_if(firsts, [&](const First& known) { return same(one, known.name); });
             return first != std::end(firsts) && date(in, f.reached[{first->mark, first->value}]);
@@ -144,6 +147,7 @@ std::string encode_record(const Record& record) {
     std::string inside;
     for (std::size_t i = 0; i < 4; ++i) if (const auto& best = f.*best_fields[i]; best.value && best.day) inside += std::format(",\"{}\":{{\"value\":{},\"day\":\"{}\"}}", best_names[i], best.value, write_day(best.day));
     list("records", inside);
+    if (f.typing.value && f.typing.day) out += std::format(",\n\"typing\":{{\"speed\":{},\"day\":\"{}\"}}", std::min(f.typing.value, fastest_typing), write_day(f.typing.day));
     inside.clear();
     for (const auto& first : firsts) if (const auto at = f.reached.find({first.mark, first.value}); at != f.reached.end()) inside += std::format(",\"{}\":\"{}\"", first.name, write_day(at->second));
     list("firsts", inside);

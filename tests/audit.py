@@ -177,6 +177,7 @@ def numbers(rest):
     optional = {
         "since": date, "activeDays": count, "streak": lambda v: fields(v, {"days": count, "day": date}),
         "records": lambda v: fields(v, {name: lambda one: fields(one, best) for name in ("longest", "fastest", "busiest", "steady")}, False),
+        "typing": lambda v: fields(v, {"speed": count, "day": date}),
         "firsts": lambda v: fields(v, dict.fromkeys(("first", "thousand", "streak", "hour", "terms", "million"), date), False),
         "marks": lambda v: fields(v, marks, False), "notices": lambda v: fields(v, {"day": date, "count": count}),
         "today": lambda v: fields(v, {"day": date, "hours": lambda h: type(h) is list and len(h) == 24 and all(map(count, h))}),

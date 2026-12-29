@@ -109,6 +109,7 @@ void Keeper::apply(const Settings& settings, Shortcuts& input) {
         ++edition_;
         tally_.reset();
         halted_ = writing_ = false;
+        testing_.reset();
         counting_.clear();
         paces_.clear();
         shelf_.unsaved = false;
@@ -311,9 +312,17 @@ void Keeper::add_up(const See& see, Id now) {
         // Sem resposta do campo, conta depois da mesma espera do histórico. É só um número.
         if (!one.around.secret && !sight.ready && now < one.since + unknown_ms) return false;
         if (learned) one.around.terms = learned();
+        one.around.typing = tally_->figures().typing.value;
         tally_->settle(one.receipt, one.spoken, one.around);
         return true;
     });
+}
+
+bool Keeper::test(std::uint64_t speed) {
+    if (!tally_ || halted_ || !speed) return false;
+    tally_->test({speed, clock_().day});
+    testing_ = tally_->step();
+    return true;
 }
 
 void Keeper::save_numbers(Id now) {
@@ -355,7 +364,7 @@ void Keeper::take(const Vault::Numbers& numbers, Id step) {
     if (step) rest_ms_ = numbers.kept == Kept::held ? relief_ms : numbers.kept == Kept::changed ? 0 : breath_ms;
     if (numbers.kept == Kept::foreign) { halted_ = true; shelf_.unsaved = false; return; }
     if (numbers.kept == Kept::held) { if (step) shelf_.unsaved = true; return; }
-    if (numbers.kept == Kept::wrote) { shelf_.unsaved = false; saved_ = step; tally_->wrote(step); return; }
+    if (numbers.kept == Kept::wrote) { shelf_.unsaved = false; saved_ = step; tally_->wrote(step); if (testing_ && *testing_ <= step) testing_.reset(), tested_ = true; return; }
     if (numbers.kept == Kept::same) { halted_ = false; return; }
     halted_ = false;
     if (numbers.found) {
@@ -431,6 +440,7 @@ void Keeper::bar(Keep kind) {
         ++edition_;
         counting_.clear();
         halted_ = writing_ = shelf_.unsaved = false;
+        testing_.reset();
         if (tally_) { tally_->clear(); saved_ = tally_->step(); }
         return;
     }

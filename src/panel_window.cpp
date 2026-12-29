@@ -16,7 +16,7 @@
 namespace enuncy {
 namespace {
 constexpr wchar_t window_class[] = L"Enuncy.Paineis";
-constexpr UINT_PTR frame_timer = 0xF401, toast_timer = 0xF402, blink_timer = 0xF403;
+constexpr UINT_PTR frame_timer = 0xF401, toast_timer = 0xF402, blink_timer = 0xF403, typing_timer = 0xF404;
 constexpr UINT invoked = WM_APP + 2, slid = WM_APP + 3;
 // Opções à vista de uma lista aberta.
 constexpr int longest_list = 8;
@@ -28,6 +28,11 @@ constexpr float slider_width = 220, output_width = 44, cue_width = 92;
 constexpr int opacity_least = 50, opacity_most = 100;
 // Largura da janela em cada opção, e quanto o exemplo mostra dela.
 constexpr std::array<int, 3> widths{380, 660, 900};
+// O texto do teste de digitação e o campo dele, com as margens do campo.
+constexpr Type passage_type{Face::text, 18, 30.6f}, copy_type{Face::text, 18, 28.8f};
+constexpr float copy_side = 14, copy_top = 10, copy_height = 106.4f;
+// Quem ainda digita quando o teste acaba não aperta o botão do resultado sem querer.
+constexpr double calm = .8;
 constexpr Type past_type{Face::text, 15, 22.5f}, question_type{Face::strong, 19, 28.5f};
 constexpr std::array<int, 6> idles{0, 60, 300, 900, 3600, -1};
 // Cada grupo de páginas começa um pouco abaixo do anterior.
@@ -858,7 +863,8 @@ Block total_chart(const Figures& figures, int today) {
 void what_is_kept(std::vector<Block>& page) {
     auto title = heading(L"O que fica guardado");
     Block table{.kind = Block::Kind::table, .pairs = {{L"Só números e datas", L"Por quanto tempo"}, {L"Palavras em cada hora de hoje", L"Até o dia virar"}, {L"Um resumo por dia", L"8 semanas"},
-        {L"Um resumo por semana", L"Até você apagar, ou 12 meses"}, {L"Total, recordes, marcos e dias seguidos", L"Até você apagar"}}, .share = 62};
+        {L"Um resumo por semana", L"Até você apagar, ou 12 meses"}, {L"Total, recordes, marcos e dias seguidos", L"Até você apagar"},
+        {L"Sua velocidade no teste de digitação, se você fizer", L"Até você apagar ou refazer"}}, .share = 62};
     auto text = paragraph(L"Nenhuma palavra, nome de programa ou site. Tudo fica neste computador, em statistics.json, um arquivo que você pode ler. Ele não é cifrado: quem usa a sua conta do Windows consegue ver quanto e em que horas você ditou.");
     text.after = true;
     for (auto* one : {&title, &table, &text}) { one->slim = true; page.push_back(std::move(*one)); }
@@ -891,10 +897,11 @@ Prizes word_prizes(const Figures& figures, int today) {
     }
     return list;
 }
-// O que acontece uma vez na vida. O milhão já é um marco de palavras, e a hora poupada depende do teste de digitação.
+// O que acontece uma vez na vida. O milhão já é um marco de palavras.
 Prizes first_prizes(const Figures& figures, int today, std::optional<std::size_t> learned) {
     Prizes list;
-    constexpr std::tuple<Mark, Glyph, const wchar_t*> once[]{{Mark::first, Glyph::speech, L"Primeiro ditado"}, {Mark::thousand, Glyph::sun, L"Mil palavras em um dia"}, {Mark::streak, Glyph::calendar, L"Sete dias seguidos"}, {Mark::terms, Glyph::letters, L"Cem termos aprendidos"}};
+    constexpr std::tuple<Mark, Glyph, const wchar_t*> once[]{{Mark::first, Glyph::speech, L"Primeiro ditado"}, {Mark::thousand, Glyph::sun, L"Mil palavras em um dia"}, {Mark::streak, Glyph::calendar, L"Sete dias seguidos"},
+        {Mark::hour, Glyph::hour, L"Primeira hora poupada"}, {Mark::terms, Glyph::letters, L"Cem termos aprendidos"}};
     for (const auto& [mark, glyph, name] : once) {
         const auto found = std::ranges::find_if(figures.reached, [&](const auto& one) { return one.first.first == mark; });
         const bool got = found != figures.reached.end();
@@ -904,7 +911,9 @@ Prizes first_prizes(const Figures& figures, int today, std::optional<std::size_t
             const std::uint64_t goal = mark == Mark::streak ? 7 : 100;
             if (so_far < goal) note = std::to_wstring(so_far) + L" de " + std::to_wstring(goal);
         }
-        list.push_back({.glyph = glyph, .title = name, .note = std::move(note), .state = got ? PanelPrize::State::got : PanelPrize::State::later});
+        // Sempre como estimativa.
+        if (mark == Mark::hour && !got && !figures.typing.value) note = L"Precisa do teste de digitação";
+        list.push_back({.glyph = glyph, .title = name, .detail = got && mark == Mark::hour ? L"Em estimativa" : L"", .note = std::move(note), .state = got ? PanelPrize::State::got : PanelPrize::State::later});
     }
     return list;
 }
@@ -920,6 +929,70 @@ void prizes(std::vector<Block>& page, const Figures& figures, int today, std::op
     page.push_back({.kind = Block::Kind::prizes, .prizes = std::move(marks)});
     page.push_back(heading(L"Primeiras vezes"));
     page.push_back({.kind = Block::Kind::prizes, .prizes = std::move(firsts)});
+}
+
+// O tempo poupado, sempre arredondado: o minuto até dez minutos, de cinco em cinco até dez horas, e depois a hora.
+std::wstring spared(std::int64_t ms) {
+    const double minutes = static_cast<double>(ms) / 60'000;
+    if (minutes < 10) return std::to_wstring(std::llround(minutes)) + L" min";
+    if (minutes >= 600) return thousands(static_cast<std::uint64_t>(std::llround(minutes / 60))) + L" h";
+    const auto near_five = std::llround(minutes / 5) * 5, hours = near_five / 60, rest = near_five % 60;
+    if (!hours) return std::to_wstring(near_five) + L" min";
+    return std::to_wstring(hours) + L" h" + (rest ? (rest < 10 ? L" 0" : L" ") + std::to_wstring(rest) + L" min" : L"");
+}
+// Menos de um minuto não é ganho.
+bool gains(std::optional<std::int64_t> ms) { return ms && *ms >= 60'000; }
+std::wstring typed_pace(std::uint64_t speed) { return many(speed, L" palavra por minuto", L" palavras por minuto"); }
+
+// O convite, ou a velocidade do último teste. O teste não começa com um ditado aberto.
+Block typing_row(const PanelFacts& all, const Trial& trial) {
+    const auto& typing = all.figures.numbers->typing;
+    const bool made = typing.value && typing.day, today = typing.day == all.figures.today;
+    return {.kind = Block::Kind::row, .title = made ? L"Teste de digitação" : L"Faça o teste para estimar o tempo poupado",
+        .detail = made ? typed_pace(typing.value) + (today ? L", hoje" : L", em " + dated(typing.day, all.figures.today)) + L". Vale o último teste." : L"Você copia um texto curto por um minuto. É opcional, e o que você digitar não é guardado.",
+        .buttons = {{PanelAct::start_typing, made ? L"Refazer o teste" : L"Fazer o teste", Button::Look::normal, Glyph::none, !all.dictating && !all.look.listening}},
+        .note = trial.stopped() == Trial::Stopped::dictation ? L"Um ditado começou, e o teste foi cancelado. Nada foi guardado." : trial.stopped() == Trial::Stopped::person ? L"Teste cancelado. Nada foi guardado." : L"",
+        .folding = true};
+}
+// Do convite aceito até o resultado, o teste ocupa a página.
+void typing_test(std::vector<Block>& page, const Figures& figures, const Trial& trial) {
+    using Stage = Trial::Stage;
+    const auto& copied = trial.copied();
+    if (trial.stage() == Stage::short_one) {
+        page.push_back(heading(L"Poucas palavras para medir"));
+        auto told = copied.correct == 0 ? std::wstring(L"Nenhuma palavra saiu certa") : copied.correct == 1 ? std::wstring(L"Uma palavra saiu certa") : std::to_wstring(copied.correct) + L" palavras saíram certas";
+        told += L", e o teste precisa de pelo menos dez. Nada foi guardado.";
+        if (figures.typing.value) told += L" O resultado anterior, de " + typed_pace(figures.typing.value) + L", continua valendo.";
+        page.push_back(paragraph(told.c_str()));
+        page.push_back({.kind = Block::Kind::actions, .buttons = {{PanelAct::start_typing, L"Refazer o teste", Button::Look::primary}, {PanelAct::leave_typing, L"Voltar"}}, .after = true});
+        return;
+    }
+    page.push_back(heading(L"Teste de digitação"));
+    if (trial.stage() == Stage::done) {
+        page.push_back({.kind = Block::Kind::big, .title = thousands(trial.speed()), .detail = trial.speed() == 1 ? L"palavra certa por minuto." : L"palavras certas por minuto."});
+        const auto wrong = copied.wrong();
+        page.push_back(paragraph(((wrong == 0 ? std::wstring(L"Nenhuma palavra com erro.") : wrong == 1 ? std::wstring(L"Uma palavra com erro ficou fora da conta.") : std::to_wstring(wrong) + L" palavras com erro ficaram fora da conta.") +
+            L" Vale o último teste, e o que você digitou já sumiu.").c_str()));
+        const auto saved = saved_ms(figures.total, trial.speed());
+        std::wstring strong, rest = L"A estimativa do tempo poupado aparece depois do primeiro ditado.";
+        if (figures.total.words && gains(saved)) strong = L"Cerca de " + spared(*saved) + L" poupados até agora, em estimativa.", rest = L" É a diferença entre digitar nessa velocidade tudo o que você já ditou e o tempo dos seus ditados.";
+        else if (figures.total.words) strong = L"Ainda sem tempo poupado.", rest = L" Pela estimativa, digitar nessa velocidade teria levado o mesmo tempo que ditar, ou menos.";
+        page.push_back({.kind = Block::Kind::paragraph, .detail = strong + rest, .strong = {0, strong.size()}});
+        page.push_back({.kind = Block::Kind::actions, .buttons = {{PanelAct::leave_typing, L"Ver estatísticas", Button::Look::primary}, {PanelAct::start_typing, L"Refazer o teste"}}, .after = true});
+        return;
+    }
+    page.push_back(paragraph(L"Copie o texto no seu ritmo normal. O minuto começa na primeira tecla. O que você digitar some no fim, e o microfone continua fechado."));
+    const bool running = trial.stage() == Stage::running;
+    const auto left = trial.seconds_left();
+    page.push_back({.kind = Block::Kind::clock, .title = running ? L"Tempo restante" : L"O tempo ainda não começou", .detail = left == 60 ? L"1:00" : (left < 10 ? L"0:0" : L"0:") + std::to_wstring(left), .alarm = running && left <= 10,
+        .along = static_cast<float>(trial.spent()) / Trial::whole_ms});
+    Block text{.kind = Block::Kind::passage, .detail = std::wstring(trial.sample())};
+    const auto words = words_in(trial.sample());
+    for (std::size_t i = 0; i < words.size() && i < copied.at; ++i) (copied.right[i] ? text.faint : text.marred).push_back(words[i]);
+    if (copied.at < words.size()) text.found = words[copied.at];
+    page.push_back(std::move(text));
+    page.push_back({.kind = Block::Kind::copy, .title = L"Digite aqui o texto acima", .detail = std::wstring(trial.sample()), .note = trial.pasted() ? L"Colar não vale. O teste mede a sua digitação." : L"", .alarm = true});
+    page.push_back({.kind = Block::Kind::actions, .buttons = {{PanelAct::cancel_typing, L"Cancelar"}}, .after = true});
 }
 
 // Só mostra o que já foi contado. Nada aqui muda uma entrega ou abre o microfone.
@@ -945,12 +1018,15 @@ void statistics(std::vector<Block>& page, const PanelFacts& all, const FiguresVi
         page.push_back({.kind = Block::Kind::empty, .title = L"Estatísticas indisponíveis", .detail = L"O arquivo continua na pasta, sem mudança."});
         return;
     }
-    if (facts.unsaved) page.push_back({.kind = Block::Kind::banner, .title = L"Não deu para guardar", .detail = L"O disco recusou a gravação. Os números desta página valem até o Enuncy fechar.",
+    // Enquanto a pessoa digita, nada aparece em cima do texto.
+    if (facts.unsaved && !view.trial.open()) page.push_back({.kind = Block::Kind::banner, .title = L"Não deu para guardar", .detail = L"O disco recusou a gravação. Os números desta página valem até o Enuncy fechar.",
         .buttons = {{PanelAct::keep_again, L"Tentar de novo"}}, .alarm = true, .glyph = Glyph::warn});
     const auto& figures = *facts.numbers;
     const int today = facts.today;
+    if (view.trial.stage() != Trial::Stage::none) return typing_test(page, figures, view.trial);
     if (!figures.total.words) {
         page.push_back({.kind = Block::Kind::empty, .title = L"Ainda sem números", .detail = L"A contagem começa no primeiro ditado confirmado."});
+        page.push_back(typing_row(all, view.trial));
         return how_it_counts(page);
     }
     const auto learned_in = [&](const auto& when) { return all.words.list ? std::optional(static_cast<std::size_t>(std::ranges::count_if(all.words.list->list(), [&](const Term& term) { return term.learned && when(term.learned); }))) : std::nullopt; };
@@ -963,7 +1039,7 @@ void statistics(std::vector<Block>& page, const PanelFacts& all, const FiguresVi
     auto sum = period == Period::today ? figures.day(today) : period == Period::week ? figures.week(today) : figures.total;
     if (year) {
         sum = {};
-        for (const auto& [week, part] : figures.weeks) if (year_of(week, today) == year) sum.words += part.words, sum.dictations += part.dictations, sum.speech_ms += part.speech_ms;
+        for (const auto& [week, part] : figures.weeks) if (year_of(week, today) == year) sum.words += part.words, sum.dictations += part.dictations, sum.speech_ms += part.speech_ms, sum.effort_ms += part.effort_ms;
     }
     auto when = std::wstring(sum.words == 1 ? L"palavra " : L"palavras ");
     if (period == Period::today) when += L"hoje.";
@@ -987,7 +1063,13 @@ void statistics(std::vector<Block>& page, const PanelFacts& all, const FiguresVi
     numbers.pairs.push_back({thousands(sum.dictations), sum.dictations == 1 ? L"ditado" : L"ditados"});
     if (const auto learned = learned_in([&](int day) { return year ? date_of(day).year == year : period == Period::total || (period == Period::today ? day == today : week_of(day) == week_of(today)); }))
         numbers.pairs.push_back({thousands(*learned), *learned == 1 ? L"termo aprendido" : L"termos aprendidos"});
+    // Sem palavras no período não há o que comparar.
+    const auto saved = sum.words ? saved_ms(sum, figures.typing.value) : std::nullopt;
+    if (gains(saved)) numbers.pairs.push_back({spared(*saved), L"poupados, em estimativa"});
     page.push_back(std::move(numbers));
+    if (gains(saved)) page.push_back(paragraph(L"O tempo poupado compara os seus ditados com o tempo de digitar as mesmas palavras, na velocidade do seu teste. É uma estimativa."));
+    else if (saved) page.push_back({.kind = Block::Kind::no_gain, .title = L"Ainda sem tempo poupado", .detail = L"Pela estimativa, digitar essas palavras teria levado o mesmo tempo que ditar, ou menos."});
+    page.push_back(typing_row(all, view.trial));
 
     page.push_back(heading(L"Recordes"));
     Block records{.kind = Block::Kind::records};
@@ -1304,6 +1386,8 @@ public:
         if (owner->question_) return UIA_E_ELEMENTNOTENABLED;
         if (kind_ == Kind::field) {
             if (!alive()) return UIA_E_ELEMENTNOTAVAILABLE;
+            // O texto inteiro de uma vez não é digitação.
+            if (id_ == PanelWindow::copy_field) { owner->refuse_paste(); return UIA_E_INVALIDOPERATION; }
             if (!value || wcslen(value) > PanelWindow::longest(id_)) return E_INVALIDARG;
             owner->write(id_, value);
             return S_OK;
@@ -1558,6 +1642,7 @@ void PanelWindow::close() {
     leave_word();
     if (GetCapture() == window_) ReleaseCapture();
     if (moving_) KillTimer(window_, frame_timer);
+    KillTimer(window_, typing_timer);
     moving_ = false;
     if (root_) {
         root_->detach();
@@ -1572,10 +1657,13 @@ void PanelWindow::close() {
     std::vector<PanelBlock>().swap(blocks_);
     std::vector<Slot>().swap(slots_);
     numbers_.clear();
+    wipe_typing();
     empty_field();
     past_ = {};
     words_ = {};
-    shown_ = {};
+    // O próximo teste continua usando outro texto.
+    shown_.trial.leave();
+    shown_ = {.trial = shown_.trial};
     bar_ = nothing;
     question_.reset();
     asked_from_ = nothing;
@@ -1609,7 +1697,7 @@ void PanelWindow::animate() {
     if (!window_) return;
     const double time = now();
     // "Guardado" some sozinho mesmo sem animações.
-    const bool wanted = options_.screen && (time - saved_ < 1.65 || (motion_ && ((facts_.audio.testing && page() == PanelPage::audio) || time - switched_ < .35 || time - paged_ < .5 || time - unfolded_ < .27 || time - asked_ < .35 || (cue_ && time - cued_ < cue_length(*cue_) + .1))));
+    const bool wanted = options_.screen && (time - saved_ < 1.65 || (motion_ && ((facts_.audio.testing && page() == PanelPage::audio) || time - switched_ < .35 || time - paged_ < .5 || time - unfolded_ < .27 || time - asked_ < .35 || time - refused_ < .35 || (cue_ && time - cued_ < cue_length(*cue_) + .1))));
     if (wanted && !moving_) SetTimer(window_, frame_timer, 15, nullptr);
     if (!wanted && moving_) KillTimer(window_, frame_timer);
     moving_ = wanted;
@@ -1663,6 +1751,10 @@ void PanelWindow::show(const PanelFacts& facts) {
     }
     if (facts_.history.list != before.history.list) past_.sure_day.reset();
     if (facts_.words != before.words) follow_word();
+    // Um ditado, ou o fim da contagem, encerra o teste de digitação.
+    const bool interrupted = shown_.trial.open() && (facts_.dictating || facts_.look.listening);
+    if (interrupted) wipe_typing(), shown_.trial.stop(Trial::Stopped::dictation);
+    else if (!facts_.figures.on || !facts_.figures.numbers || facts_.locked) wipe_typing(), shown_.trial.leave();
     auto next = compose_page(page(), facts_, past_, words_, shown_);
     if (next == blocks_) return;
     const auto was_blocks = std::exchange(blocks_, std::move(next));
@@ -1715,6 +1807,11 @@ void PanelWindow::show(const PanelFacts& facts) {
             if (is.unsaved && !was.unsaved) tell(L"Não deu para guardar. Os números desta página valem até o Enuncy fechar.");
             if (!is.numbers && was.numbers) tell(L"O Enuncy não entendeu statistics.json. A contagem parou.");
         }
+        if (interrupted && page() == PanelPage::figures) {
+            // O aviso fica à vista.
+            if (node(static_cast<int>(PanelAct::start_typing))) reveal(view(static_cast<int>(PanelAct::start_typing)));
+            tell(L"Um ditado começou, e o teste foi cancelado.");
+        }
         animate();
         return;
     }
@@ -1745,11 +1842,11 @@ void PanelWindow::show(const PanelFacts& facts) {
     if (facts_.failed && !before.failed) tell(L"Não deu para guardar. A mudança vale até o Enuncy fechar.");
     animate();
 }
-void PanelWindow::saved(const std::wstring& text) {
+void PanelWindow::saved(const std::wstring& text, bool aloud) {
     if (!window_) return;
     saved_ = now();
     praise_ = text;
-    tell(text);
+    if (aloud) tell(text);
     animate();
 }
 void PanelWindow::sift() {
@@ -2103,6 +2200,42 @@ void PanelWindow::lay(const PanelBlock& block, float left, float wide, float& y,
         lay_years(block, left, wide, y);
         return;
     }
+    if (block.kind == K::no_gain) {
+        space(4);
+        marks_.push_back({.what = Mark::What::glyph, .box = {left, y + 1, 20, 20}, .color = &Palette::dim, .glyph = Glyph::info});
+        const float top = y;
+        y += lay_text(block.title, {left + 30, y, wide - 30, 0}, heading_type, &Palette::ink);
+        y += lay_text(block.detail, {left + 30, y, wide - 30, 0}, body_type, &Palette::dim);
+        said(Kind::text, block.title + L". " + block.detail, {left, top, wide, y - top});
+        pending = 10;
+        return;
+    }
+    if (block.kind == K::clock) {
+        space(14);
+        lay_clock(block, left, wide, y);
+        pending = 6;
+        return;
+    }
+    if (block.kind == K::passage) {
+        space(14);
+        const float h = kit_.height(block.detail, passage_type, wide);
+        marks_.push_back({.what = Mark::What::passage, .box = {left, y, wide, h}, .text = block.detail, .type = passage_type, .found = block.found, .faint = block.faint, .marred = block.marred});
+        said(Kind::text, block.detail, {left, y, wide, h});
+        y += h;
+        pending = 14;
+        return;
+    }
+    if (block.kind == K::copy) {
+        space(0);
+        nodes_.push_back({.id = copy_field, .kind = Kind::field, .box = {left, y, wide, copy_height}, .flow = true, .name = block.title, .help = block.detail});
+        y += copy_height;
+        if (!block.note.empty()) {
+            const float from = y;
+            y += lay_warning(block.note, block.alarm, left, y, wide);
+            said(Kind::text, block.note, {left, from + 6, wide, y - from - 6});
+        }
+        return;
+    }
     if (block.kind == K::marks) {
         space(10);
         lay_marks(block, left, wide, y);
@@ -2415,7 +2548,7 @@ void PanelWindow::lay_prizes(const PanelBlock& block, float left, float wide, fl
             float at = y + 78;
             at += put(one.title, name(one), at, one.state == PanelPrize::State::later ? &Palette::dim : &Palette::ink) + 2;
             for (const auto* line : {&one.detail, &one.note}) if (!line->empty()) at += put(*line, small_print, at, &Palette::dim);
-            const auto said = one.title + (one.detail.empty() ? L"" : L" palavras. " + one.detail) + (one.note.empty() ? L"" : L". " + one.note) + (one.state == PanelPrize::State::got ? L". Conquistada" : one.state == PanelPrize::State::next ? L", " + std::to_wstring(one.percent) + L"% do caminho" : L"");
+            const auto said = one.title + (one.detail.empty() ? L"" : (iswdigit(one.title[0]) ? L" palavras. " : L". ") + one.detail) + (one.note.empty() ? L"" : L". " + one.note) + (one.state == PanelPrize::State::got ? L". Conquistada" : one.state == PanelPrize::State::next ? L", " + std::to_wstring(one.percent) + L"% do caminho" : L"");
             nodes_.push_back({.id = text0 + static_cast<int>(nodes_.size()), .kind = Kind::text, .box = {x, y, w, tall}, .flow = true, .name = said});
         }
         y += tall + (i + across < count ? 10 : 0);
@@ -2455,6 +2588,18 @@ void PanelWindow::lay_records(const PanelBlock& block, float left, float wide, f
         nodes_.push_back({.id = text0 + static_cast<int>(nodes_.size()), .kind = Kind::text, .box = {left, top, wide, tall}, .flow = true, .name = row[0] + (row[1].empty() ? L"" : L". " + row[1]) + L". " + row[2]});
         y = top + tall + 7;
     }
+}
+
+// O nome à esquerda e o tempo à direita, na mesma linha de base, e o fio do minuto embaixo.
+void PanelWindow::lay_clock(const PanelBlock& block, float left, float wide, float& y) {
+    constexpr Type digits{Face::strong, 20, 30, true};
+    const float w = kit_.width(block.detail, digits), name = std::max(1.f, wide - w - 12);
+    lay_text(block.title, {left, y + 6, name, 0}, body_type, &Palette::dim);
+    lay_text(block.detail, {left + wide - w, y, w + 1, 0}, digits, block.alarm ? &Palette::attention : &Palette::ink);
+    nodes_.push_back({.id = text0 + static_cast<int>(nodes_.size()), .kind = Kind::text, .box = {left, y, wide, 30}, .flow = true, .name = block.title + L", " + block.detail});
+    y += 30 + 12;
+    marks_.push_back({.what = Mark::What::gauge, .box = {left, y, wide, 3}, .along = block.along});
+    y += 3;
 }
 
 float PanelWindow::lay_warning(const std::wstring& note, bool alarm, float left, float top, float wide) {
@@ -3036,12 +3181,17 @@ void PanelWindow::show_prizes(bool shown) {
 }
 void PanelWindow::go(int page) {
     leaving_ = false;
-    // A tela de conquistas é de Estatísticas, e a lista volta para ela.
+    // A tela de conquistas e o teste de digitação são de Estatísticas, e a lista volta para ela.
+    if (page == page_ && shown_.trial.open()) return stop_typing(Trial::Stopped::person);
+    if (page == page_ && shown_.trial.stage() != Trial::Stage::none) return leave_typing();
     if (page == page_ && shown_.prizes) return show_prizes(false);
     if (page == page_ || page < 0 || page >= panel_pages) return;
     fold();
     question_.reset();
     leave_word();
+    // Sair da página cancela o teste, sem guardar nada.
+    wipe_typing();
+    shown_.trial.leave();
     empty_field();
     past_ = {};
     words_ = {.by_name = words_.by_name};
@@ -3282,12 +3432,15 @@ void PanelWindow::act(int id) {
         {{L"Saem todos os números guardados nele, mesmo os que o Enuncy não entendeu. A conta recomeça do zero no próximo ditado. Não há como desfazer."}}, L"Apagar e recomeçar", PanelAct::wipe_statistics});
     if (id >= static_cast<int>(PanelAct::period_today) && id <= static_cast<int>(PanelAct::period_total)) {
         if (n->on) return;
-        shown_ = {.period = static_cast<Period>(id - static_cast<int>(PanelAct::period_today))};
+        shown_ = {.period = static_cast<Period>(id - static_cast<int>(PanelAct::period_today)), .trial = shown_.trial};
         bar_ = nothing;
         sift();
         root_->raise(id, UIA_SelectionItem_ElementSelectedEventId);
         return;
     }
+    if (id == static_cast<int>(PanelAct::start_typing)) return start_typing();
+    if (id == static_cast<int>(PanelAct::cancel_typing)) return stop_typing(Trial::Stopped::person);
+    if (id == static_cast<int>(PanelAct::leave_typing)) return leave_typing();
     if (id == static_cast<int>(PanelAct::see_prizes) || id == static_cast<int>(PanelAct::leave_prizes)) return show_prizes(id == static_cast<int>(PanelAct::see_prizes));
     if (id == static_cast<int>(PanelAct::see_keeping)) {
         go(PanelPage::privacy);
@@ -3371,6 +3524,7 @@ bool PanelWindow::command(WPARAM key) {
         InvalidateRect(window_, nullptr, FALSE);
         return true;
     }
+    if (now() - last_key_ < calm && !shown_.trial.open() && shown_.trial.stage() != Trial::Stage::none && !ctrl && !alt && key != VK_ESCAPE && key != VK_TAB) { last_key_ = now(); return true; }
     if (key == VK_TAB && !ctrl && !alt) { step(shift); return true; }
     if (at_ == field() && node(at_) && edit(key, ctrl, alt, shift)) return true;
     // O campo da frase nova fecha antes da janela.
@@ -3400,6 +3554,8 @@ bool PanelWindow::command(WPARAM key) {
     if (key == VK_ESCAPE && facts_.audio.testing && page() == PanelPage::audio) { if (ask) ask(PanelAct::test_stop); return true; }
     // A prévia de uma importação também.
     if (key == VK_ESCAPE && facts_.transfer.stage == TransferFacts::Stage::preview && page() == PanelPage::transfer) { if (ask) ask(PanelAct::leave_import); return true; }
+    // O teste de digitação para, ou o resultado dele sai, antes de a janela fechar.
+    if (key == VK_ESCAPE && page() == PanelPage::figures && shown_.trial.stage() != Trial::Stage::none) { shown_.trial.open() ? stop_typing(Trial::Stopped::person) : leave_typing(); return true; }
     // Conquistas volta para a página antes de a janela fechar.
     if (key == VK_ESCAPE && shown_.prizes) { show_prizes(false); return true; }
     if (key == VK_ESCAPE) { PostMessageW(window_, WM_CLOSE, 0, 0); return true; }
@@ -3453,6 +3609,13 @@ void PanelWindow::blink() {
     // O cursor do Windows, sem aparecer, diz à lupa e ao teclado de outros idiomas onde a pessoa escreve.
     DestroyCaret();
     if (!here) return;
+    if (field() == copy_field) {
+        const auto box = view(copy_field), at = copy_caret();
+        const float s = unit();
+        CreateCaret(window_, nullptr, 1, static_cast<int>(at.h * s));
+        SetCaretPos(static_cast<int>((box.x + copy_side + at.x) * s), static_cast<int>((box.y + copy_top + at.y - climb_) * s));
+        return;
+    }
     const auto box = view(field());
     const float s = unit(), x = box.x + 12 - shift_ + kit_.width(typed_.substr(0, caret_), control_type);
     CreateCaret(window_, nullptr, 1, static_cast<int>(18 * s));
@@ -3461,6 +3624,19 @@ void PanelWindow::blink() {
 void PanelWindow::place_caret(std::size_t at, bool keep) {
     caret_ = std::min(at, typed_.size());
     if (!keep) anchor_ = caret_;
+    if (field() == copy_field) {
+        // O campo rola com o cursor, sem folga embaixo.
+        const auto here = copy_caret();
+        const float seen = copy_height - 2 * copy_top;
+        float whole = here.y + here.h;
+        DWRITE_TEXT_METRICS metrics{};
+        if (const auto made = copy_layout(); made && SUCCEEDED(made->GetMetrics(&metrics))) whole = std::max(whole, metrics.height);
+        climb_ = std::clamp(climb_, here.y + here.h - seen, here.y);
+        climb_ = std::clamp(climb_, 0.f, std::max(0.f, whole - seen));
+        blink();
+        InvalidateRect(window_, nullptr, FALSE);
+        return;
+    }
     // Uma frase maior que o campo anda com o cursor.
     const float seen = view(field()).w - 24, x = kit_.width(typed_.substr(0, caret_), control_type), all = kit_.width(typed_, control_type);
     shift_ = std::clamp(shift_, x - seen + 1, x);
@@ -3486,6 +3662,13 @@ void PanelWindow::type(const std::wstring& text) {
     typed_.replace(begin, end - begin, text, 0, longest(field()) - (typed_.size() - (end - begin)));
     place_caret(std::min(begin + text.size(), typed_.size()), false);
     root_->raise(field(), UIA_Text_TextChangedEventId);
+    if (field() == copy_field) {
+        last_key_ = now();
+        const bool ready = shown_.trial.stage() == Trial::Stage::ready;
+        if (shown_.trial.write(typed_, typing_now())) return end_typing();
+        if (ready && shown_.trial.stage() == Trial::Stage::running) SetTimer(window_, typing_timer, 250, nullptr);
+        return redraw_typing();
+    }
     if (page() == PanelPage::words && field() != search_field) { if (field() == word_spelling) tried_.clear(); return; }
     if (page() == PanelPage::words && typed_ != words_.query) {
         words_.query = typed_;
@@ -3507,6 +3690,7 @@ void PanelWindow::type(const std::wstring& text) {
 }
 bool PanelWindow::edit(WPARAM key, bool ctrl, bool alt, bool shift) {
     if (alt) return false;
+    if (field() == copy_field) return edit_copy(key, ctrl, shift);
     const auto [begin, end] = typing();
     const auto word = [&](bool forward) {
         auto at = caret_;
@@ -3567,6 +3751,141 @@ bool PanelWindow::edit(WPARAM key, bool ctrl, bool alt, bool shift) {
         type(text);
         return true;
     }
+    default: return false;
+    }
+}
+
+// ---------- o teste de digitação ----------
+
+void PanelWindow::start_typing() {
+    fold();
+    wipe_typing();
+    // O campo não troca de lugar na memória, então nada do que foi digitado fica em um pedaço antigo dela.
+    typed_.reserve(longest_copy + 1);
+    shown_.prizes = false;
+    shown_.trial.begin();
+    offset_ = 0;
+    paged_ = now();
+    sift();
+    focus(copy_field, keyed_);
+    animate();
+}
+void PanelWindow::wipe_typing() {
+    if (window_) KillTimer(window_, typing_timer);
+    warned_ = false;
+    if (page() != PanelPage::figures) return;
+    typed_.resize(typed_.capacity());
+    SecureZeroMemory(typed_.data(), typed_.size() * sizeof(wchar_t));
+    typed_.clear();
+    caret_ = anchor_ = 0;
+    climb_ = 0;
+}
+void PanelWindow::redraw_typing() {
+    auto next = compose_page(page(), facts_, past_, words_, shown_);
+    if (next == blocks_) return;
+    const auto before = nodes_.size();
+    blocks_ = std::move(next);
+    arrange();
+    if (nodes_.size() != before) root_->renewed();
+}
+void PanelWindow::tick_typing() {
+    if (shown_.trial.tick(typing_now())) return end_typing();
+    if (shown_.trial.stage() != Trial::Stage::running) { KillTimer(window_, typing_timer); return; }
+    if (shown_.trial.seconds_left() <= 10 && !std::exchange(warned_, true)) tell(L"Faltam dez segundos");
+    redraw_typing();
+}
+void PanelWindow::end_typing() {
+    wipe_typing();
+    const bool done = shown_.trial.stage() == Trial::Stage::done;
+    const auto speed = shown_.trial.speed();
+    offset_ = 0;
+    paged_ = now();
+    sift();
+    focus(static_cast<int>(done ? PanelAct::leave_typing : PanelAct::start_typing), keyed_);
+    std::wstring told;
+    for (const auto& block : blocks_) if (block.kind != Block::Kind::actions && block.kind != Block::Kind::banner) told += (told.empty() ? L"" : L" ") + block.title + (block.kind == Block::Kind::heading ? L"." : block.title.empty() ? L"" : L" ") + block.detail;
+    tell(told);
+    animate();
+    if (done && typed_speed) typed_speed(speed);
+}
+void PanelWindow::stop_typing(Trial::Stopped why) {
+    if (!shown_.trial.open()) return;
+    wipe_typing();
+    shown_.trial.stop(why);
+    offset_ = 0;
+    paged_ = now();
+    sift();
+    focus(static_cast<int>(PanelAct::start_typing), keyed_);
+    tell(L"Teste cancelado.");
+    animate();
+}
+void PanelWindow::leave_typing() {
+    if (shown_.trial.open()) return;
+    shown_.trial.leave();
+    offset_ = 0;
+    paged_ = now();
+    sift();
+    const int period = static_cast<int>(PanelAct::period_today) + static_cast<int>(shown_.period);
+    focus(node(period) ? period : static_cast<int>(PanelAct::start_typing), keyed_);
+    animate();
+}
+void PanelWindow::refuse_paste() {
+    if (!shown_.trial.open()) return;
+    shown_.trial.refuse_paste();
+    refused_ = now();
+    redraw_typing();
+    tell(L"Colar não vale.");
+    animate();
+}
+ComPtr<IDWriteTextLayout> PanelWindow::copy_layout() const { return kit_.layout(typed_, copy_type, std::max(1.f, view(copy_field).w - 2 * copy_side), true); }
+Box PanelWindow::copy_caret() const {
+    const auto made = copy_layout();
+    DWRITE_HIT_TEST_METRICS metrics{};
+    float x = 0, y = 0;
+    if (made) made->HitTestTextPosition(static_cast<UINT32>(caret_), FALSE, &x, &y, &metrics);
+    // Os espaços no fim de uma linha passam da largura dela.
+    return {std::min(x, std::max(1.f, view(copy_field).w - 2 * copy_side)), y, 1.5f, copy_type.line};
+}
+std::size_t PanelWindow::copy_at(float x, float y) const {
+    const auto made = copy_layout();
+    const auto box = view(copy_field);
+    BOOL after = FALSE, inside = FALSE;
+    DWRITE_HIT_TEST_METRICS metrics{};
+    if (!made || FAILED(made->HitTestPoint(x - box.x - copy_side, y - box.y - copy_top + climb_, &after, &inside, &metrics))) return typed_.size();
+    return std::min<std::size_t>(metrics.textPosition + (after ? metrics.length : 0), typed_.size());
+}
+// Nada sai deste campo pela área de transferência, e nada entra por ela.
+bool PanelWindow::edit_copy(WPARAM key, bool ctrl, bool shift) {
+    const auto [begin, end] = typing();
+    const auto word = [&](bool forward) {
+        auto at = caret_;
+        if (forward) {
+            while (at < typed_.size() && typed_[at] != L' ') ++at;
+            while (at < typed_.size() && typed_[at] == L' ') ++at;
+        } else {
+            while (at && typed_[at - 1] == L' ') --at;
+            while (at && typed_[at - 1] != L' ') --at;
+        }
+        return at;
+    };
+    const auto cut = [&](std::size_t from, std::size_t to) { anchor_ = from; caret_ = to; type({}); };
+    const auto box = view(copy_field);
+    const auto here = [&] { const auto at = copy_caret(); return D2D1_POINT_2F{box.x + copy_side + at.x, box.y + copy_top + at.y - climb_ + at.h / 2}; };
+    switch (key) {
+    // Quem copia pode apertar Enter no fim da linha. Vale um espaço.
+    case VK_RETURN: if (!ctrl) type(L" "); return true;
+    case VK_LEFT: place_caret(ctrl ? word(false) : !shift && begin < end ? begin : caret_ ? caret_ - 1 : 0, shift); return true;
+    case VK_RIGHT: place_caret(ctrl ? word(true) : !shift && begin < end ? end : caret_ + 1, shift); return true;
+    case VK_UP: case VK_DOWN: { const auto at = here(); place_caret(copy_at(at.x, at.y + (key == VK_UP ? -1 : 1) * copy_type.line), shift); return true; }
+    case VK_HOME: place_caret(ctrl ? 0 : copy_at(box.x, here().y), shift); return true;
+    case VK_END: place_caret(ctrl ? typed_.size() : copy_at(box.x + box.w, here().y), shift); return true;
+    case VK_BACK: if (begin < end) cut(begin, end); else if (caret_) cut(ctrl ? word(false) : caret_ - 1, caret_); return true;
+    case VK_DELETE: if (begin < end) cut(begin, end); else if (caret_ < typed_.size()) cut(caret_, ctrl ? word(true) : caret_ + 1); return true;
+    case VK_SPACE: return true;
+    case 'A': if (!ctrl) return false; anchor_ = 0; place_caret(typed_.size(), true); return true;
+    case 'C': case 'X': case 'Z': return ctrl;
+    case 'V': if (!ctrl) return false; refuse_paste(); return true;
+    case VK_INSERT: if (shift) refuse_paste(); return true;
     default: return false;
     }
 }
@@ -3709,6 +4028,7 @@ LRESULT PanelWindow::handle(UINT message, WPARAM w, LPARAM l) {
     case invoked: act(static_cast<int>(w)); return 0;
     case slid: settle(static_cast<int>(w)); return 0;
     case WM_TIMER:
+        if (w == typing_timer) { tick_typing(); return 0; }
         if (w == blink_timer) { dark_ = !dark_; InvalidateRect(window_, nullptr, FALSE); return 0; }
         if (w == toast_timer) { untoast(); if (lapsed) lapsed(); return 0; } if (w == frame_timer) { animate(); return 0; } return standard();
     case WM_MOUSEWHEEL: {
@@ -3742,7 +4062,7 @@ LRESULT PanelWindow::handle(UINT message, WPARAM w, LPARAM l) {
         else if (const auto* n = node(id); n && (n->kind == Kind::pages || n->kind == Kind::radio || n->kind == Kind::toggle || n->kind == Kind::button || n->kind == Kind::slider || n->kind == Kind::press || n->kind == Kind::field || n->kind == Kind::drawer || n->kind == Kind::bar)) focus(id, false);
         if (id == field() && node(id)) {
             if (message == WM_LBUTTONDBLCLK) { anchor_ = 0; place_caret(typed_.size(), true); }
-            else { dragging_ = true; place_caret(caret_at(x), down(VK_SHIFT)); }
+            else { dragging_ = true; place_caret(id == copy_field ? copy_at(x, y) : caret_at(x), down(VK_SHIFT)); }
         }
         if (const auto* n = node(id); n && n->kind == Kind::slider && n->enabled) { sliding_ = true; slide(x); }
         InvalidateRect(window_, nullptr, FALSE);
@@ -3752,7 +4072,7 @@ LRESULT PanelWindow::handle(UINT message, WPARAM w, LPARAM l) {
         const auto [x, y] = place(false);
         if (grab_) { drag(y); return 0; }
         if (sliding_) { slide(x); return 0; }
-        if (dragging_) { place_caret(caret_at(x), true); return 0; }
+        if (dragging_) { place_caret(field() == copy_field ? copy_at(x, y) : caret_at(x), true); return 0; }
         const int id = hit(x, y);
         if (id != over_) {
             over_ = id;
@@ -3936,7 +4256,7 @@ void PanelWindow::paint_page(Pen& pen, bool inside) {
     }
     for (const auto& n : nodes_) if (n.kind != Kind::radio && !n.beside && n.inside == inside && n.flow && visible(view(n.id))) paint_node(pen, n);
     if (const auto* n = node(at_); n && n->flow && n->inside == inside && keyed_ && ours() && !open_)
-        ring(pen, view(at_), n->look == Button::Look::cross ? 8.f : n->kind == Kind::toggle ? 12.f : n->beside ? 8.f : n->kind == Kind::radio ? 10.f : n->kind == Kind::bar ? 6.f : 9.f, n->kind == Kind::radio && !n->beside ? 0.f : 2.f);
+        ring(pen, view(at_), n->look == Button::Look::cross ? 8.f : n->kind == Kind::toggle ? 12.f : n->beside ? 8.f : n->kind == Kind::radio ? 10.f : n->kind == Kind::bar ? 6.f : n->id == copy_field ? 12.f : 9.f, n->kind == Kind::radio && !n->beside ? 0.f : 2.f);
     if (inside) return;
     // A nota de uma barra fica sobre as vizinhas. A do mouse vence a do teclado.
     const auto* tipped = node(over_);
@@ -3978,6 +4298,11 @@ void PanelWindow::paint_mark(Pen& pen, const Mark& mark, const Box& box) {
         if (mark.state != PanelPrize::State::got || palette_.contrast) outline(pen, box, 11.5f, tint(palette_.contrast ? edge_ : palette_.line));
         break;
     case Mark::What::seal: paint_seal(pen, mark, box); break;
+    case Mark::What::gauge:
+        pen.fill(box, tint(palette_.line), 2);
+        if (mark.along > 0) pen.fill({box.x, box.y, box.w * std::min(1.f, mark.along), box.h}, tint(palette_.live), 2);
+        break;
+    case Mark::What::passage: paint_passage(pen, mark, box); break;
     case Mark::What::cord: paint_cord(pen, box, .5f, 1.3, edge_); break;
     case Mark::What::chip:
         pen.fill(box, tint(palette_.button), 8);
@@ -4300,7 +4625,61 @@ void PanelWindow::paint_word(Pen& pen, const Node& n) {
     pen.icon(Glyph::down, at.x - 8, at.y - 8, 16, tint(palette_.dim));
     pen.target()->SetTransform(before);
 }
+// O que já saiu certo esmaece, o que não saiu ganha um risco ondulado, e a palavra de agora tem fundo.
+void PanelWindow::paint_passage(Pen& pen, const Mark& mark, const Box& box) {
+    const auto made = kit_.layout(mark.text, mark.type, std::max(1.f, box.w), true);
+    if (!made) return;
+    if (said_) said_->push_back({mark.text, box, kit_.widest(mark.text, mark.type, box.w), box.h, true, true});
+    const auto each = [&](const Range& range, auto&& draw) {
+        std::array<DWRITE_HIT_TEST_METRICS, 4> parts{};
+        UINT32 count = 0;
+        if (range.empty() || FAILED(made->HitTestTextRange(static_cast<UINT32>(range.begin), static_cast<UINT32>(range.end - range.begin), box.x, box.y, parts.data(), static_cast<UINT32>(parts.size()), &count))) return;
+        for (UINT32 i = 0; i < count; ++i) draw(parts[i]);
+    };
+    each(mark.found, [&](const DWRITE_HIT_TEST_METRICS& at) {
+        // A altura da letra, e não a da entrelinha.
+        const Box lit{at.left - 3, at.top + (at.height - mark.type.size * 1.33f) / 2 - 3, at.width + 6, mark.type.size * 1.33f + 6};
+        if (palette_.contrast) outline(pen, lit, 5, tint(palette_.blue), 2);
+        else pen.fill(lit, tint(palette_.selection), 5);
+    });
+    const auto quiet = pen.brush(tint(palette_.dim)), wave = pen.brush(tint(palette_.attention));
+    for (const auto& one : mark.faint) made->SetDrawingEffect(quiet.Get(), {static_cast<UINT32>(one.begin), static_cast<UINT32>(one.end - one.begin)});
+    pen.target()->DrawTextLayout({box.x, box.y}, made.Get(), pen.brush(tint(palette_.ink)).Get(), D2D1_DRAW_TEXT_OPTIONS_NONE);
+    const float base = (mark.type.line - mark.type.size * 1.33f) / 2 + mark.type.size * 1.079f + 6;
+    for (const auto& one : mark.marred) each(one, [&](const DWRITE_HIT_TEST_METRICS& at) {
+        const auto high = [&](float x) { return at.top + base + 1.4f * std::sin(x * 6.2832f / 6.5f); };
+        for (float x = 0; x < at.width; x += 1) pen.target()->DrawLine({at.left + x, high(x)}, {at.left + std::min(at.width, x + 1.2f), high(x + 1.2f)}, wave.Get(), 1.5f);
+    });
+}
+void PanelWindow::paint_copy(Pen& pen, const Node& n) {
+    auto box = view(n.id);
+    const bool here = at_ == n.id && ours();
+    // Um texto colado faz o campo dizer que não.
+    if (const float p = progress(refused_, .3); p < 1) box.x += 5 * (p < .25f ? -4 * p : p < .75f ? -1 + 4 * (p - .25f) : 4 * (1 - p));
+    outline(pen, box, 11.5f, tint(edge_));
+    if (here && !keyed_) ring(pen, box, 12);
+    const Box inner{box.x + copy_side, box.y + copy_top, box.w - 2 * copy_side, box.h - 2 * copy_top};
+    if (typed_.empty()) write(pen, L"Digite aqui", {inner.x, inner.y, inner.w, copy_type.line}, copy_type, palette_.dim, flowing);
+    const auto made = copy_layout();
+    if (!made) return;
+    pen.target()->PushAxisAlignedClip({box.x + 1, inner.y - 4, box.x + box.w - 1, inner.y + inner.h + 4}, D2D1_ANTIALIAS_MODE_ALIASED);
+    const auto [begin, end] = typing();
+    if (begin < end && here) {
+        std::vector<DWRITE_HIT_TEST_METRICS> parts(64);
+        UINT32 count = 0;
+        if (SUCCEEDED(made->HitTestTextRange(static_cast<UINT32>(begin), static_cast<UINT32>(end - begin), inner.x, inner.y - climb_, parts.data(), static_cast<UINT32>(parts.size()), &count)))
+            for (UINT32 i = 0; i < count; ++i) pen.fill({parts[i].left, parts[i].top + 2, parts[i].width, parts[i].height - 4}, tint(palette_.selection));
+        if (palette_.contrast) made->SetDrawingEffect(pen.brush(tint(palette_.selected)).Get(), {static_cast<UINT32>(begin), static_cast<UINT32>(end - begin)});
+    }
+    pen.target()->DrawTextLayout({inner.x, inner.y - climb_}, made.Get(), pen.brush(tint(palette_.ink)).Get(), D2D1_DRAW_TEXT_OPTIONS_NONE);
+    if (here && !dark_ && begin == end) {
+        const auto at = copy_caret();
+        pen.fill({inner.x + at.x, inner.y + at.y - climb_ + 3, 1.5f, at.h - 6}, tint(palette_.ink));
+    }
+    pen.target()->PopAxisAlignedClip();
+}
 void PanelWindow::paint_field(Pen& pen, const Node& n) {
+    if (n.id == copy_field) return paint_copy(pen, n);
     const auto box = view(n.id);
     const Box inner{box.x + 12, box.y, box.w - 24, box.h};
     const float pad = (box.h - 18) / 2;

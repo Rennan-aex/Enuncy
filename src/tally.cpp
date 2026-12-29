@@ -124,6 +124,20 @@ std::vector<Prize> Tally::apply(Figures& f, const Event& event) {
     return won;
 }
 
+void Tally::apply_test(Figures& f, const Best& typing) {
+    f.typing = typing;
+    if (saved_ms(f.total, typing.value).value_or(0) >= static_cast<std::int64_t>(hour_ms)) f.reached.try_emplace({Mark::hour, 1}, typing.day);
+}
+
+void Tally::test(const Best& typing) {
+    if (!typing.value || !typing.day) return;
+    const bool had = figures_.reached.contains({Mark::hour, 1});
+    tested_ = std::pair{typing, ++step_};
+    apply_test(figures_, typing);
+    // Alcançada aqui, ela não avisa em um ditado depois.
+    if (!had && figures_.reached.contains({Mark::hour, 1})) seen_.emplace(Mark::hour, 1, 0);
+}
+
 std::optional<Prize> Tally::choose(std::vector<Prize> won, Id serial, int day) {
     // O que já foi alcançado uma vez nesta execução não avisa de novo, tenha avisado ou não.
     std::erase_if(won, [&](const Prize& p) {
@@ -160,7 +174,13 @@ void Tally::subtract(Figures& f, const Event& event) {
 
 void Tally::refresh() {
     figures_ = base_;
-    for (const auto& event : events_) if (event.place == Event::Place::live) apply(figures_, event);
+    // O teste entra na vez dele, entre os ditados.
+    bool waiting = tested_.has_value();
+    for (const auto& event : events_) {
+        if (waiting && event.step > tested_->second) apply_test(figures_, tested_->first), waiting = false;
+        if (event.place == Event::Place::live) apply(figures_, event);
+    }
+    if (waiting) apply_test(figures_, tested_->first);
     if (term_) enuncy::expire(figures_, term_->count, term_->today, term_->weeks);
 }
 
@@ -195,6 +215,7 @@ void Tally::rebase(Figures figures, Given given) {
     given_ = given;
     for (auto& event : events_) if (event.place == Event::Place::live && event.step <= wrote_) event.place = Event::Place::sunk;
     for (const auto& [event, step] : undone_) if (event.step <= wrote_) subtract(base_, event);
+    if (tested_ && tested_->second <= wrote_) tested_.reset();
     ++step_;
     refresh();
 }
@@ -203,11 +224,13 @@ void Tally::clear() {
     for (auto& event : events_) event.place = Event::Place::lost;
     base_ = {};
     undone_.clear();
+    tested_.reset();
     ++step_;
     refresh();
 }
 
 void Tally::lose() {
+    if (tested_ && tested_->second <= wrote_) tested_.reset();
     for (auto& event : events_) if (event.step <= wrote_) event.place = Event::Place::lost;
     base_ = {};
     undone_.clear();

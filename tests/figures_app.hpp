@@ -53,9 +53,9 @@ bool page() {
     CHECK(now[0].title == L"Ainda sem números" && !block(now, Kind::chart) && !block(now, Kind::records));
     facts.figures.unsaved = true;
     CHECK(composed(facts)[0].title == L"Não deu para guardar" && offers(composed(facts), PanelAct::keep_again));
-    // Nada de G5 ou G6, nem um atalho para apagar tudo.
+    // Sem o teste de digitação, só o convite dele, e nenhum tempo poupado. Nada de G6, nem um atalho para apagar tudo.
     for (const auto period : {Period::today, Period::week, Period::total}) for (const auto& one : composed(facts_with(stats::sample(1'234'567).figures), period)) {
-        for (const auto* part : {L"poupad", L"Avisar", L"digitação", L"Apagar tudo"}) CHECK(one.title.find(part) == one.title.npos && one.detail.find(part) == one.detail.npos);
+        for (const auto* part : {L"Avisar", L"Apagar tudo", L"poupado"}) CHECK((one.title.find(part) == one.title.npos && one.detail.find(part) == one.detail.npos) || (one.title == L"Faça o teste para estimar o tempo poupado" && one.kind == Kind::row));
         CHECK(!std::ranges::any_of(one.buttons, [](const auto& b) { return b.act == PanelAct::ask_all || b.act == PanelAct::wipe_statistics; }));
     }
 
@@ -121,12 +121,11 @@ bool prizes() {
         for (std::size_t k = 0; k < list.size(); ++k) CHECK(list[k].state == (k < got ? State::got : k == got ? State::next : State::later) && !list[k].detail.empty() && !list[k].note.empty());
         if (got) CHECK(two[0].state == State::got && two[0].note == L"Último marco, em " + list[got - 1].note && two[0].title.starts_with(list[got - 1].title) && two[0].glyph == list[got - 1].glyph);
         if (got < goals.size()) CHECK(two.back().state == State::next && two.back().note == (goals[got] - words == 1 ? L"Falta 1" : L"Faltam " + dots(goals[got] - words)) && two.back().percent < 100);
-        const auto count = std::to_wstring(got + 2) + L" de 17";
+        const auto count = std::to_wstring(got + 2) + L" de 18";
         CHECK(std::ranges::any_of(page, [&](const auto& one) { return !one.buttons.empty() && one.buttons[0].act == PanelAct::see_prizes && one.buttons[0].text == L"Ver conquistas, " + count; }));
         CHECK(all[0].kind == Kind::prizes_top && all[0].title == count + L" conquistas" && all[0].buttons[0].act == PanelAct::leave_prizes);
         const auto& firsts = block(all, Kind::prizes, 1)->prizes;
-        CHECK(firsts.size() == 4 && firsts[0].state == State::got && firsts[1].note == L"Ainda não" && firsts[2].note == L"19 de novembro de 2025" && firsts[3].state == State::later);
-        for (const auto& one : all) for (const auto* part : {L"poupad", L"digitação"}) CHECK(one.title.find(part) == one.title.npos);
+        CHECK(firsts.size() == 5 && firsts[0].state == State::got && firsts[1].note == L"Ainda não" && firsts[2].note == L"19 de novembro de 2025" && firsts[3].state == State::later && firsts[3].note == L"Precisa do teste de digitação" && firsts[4].state == State::later);
     }
     // Um arquivo mudado à mão pode não ter a data.
     std::erase_if(f.reached, [](const auto& one) { return one.first.first == Mark::total; });
@@ -330,7 +329,9 @@ bool reader() {
         CHECK(on_bar(final_one));
         // Depois de sair e voltar, vale a última barra.
         key(VK_TAB);
-        CHECK(focused(L"Ver conquistas, 8 de 17"));
+        CHECK(focused(L"Fazer o teste"));
+        key(VK_TAB);
+        CHECK(focused(L"Ver conquistas, 8 de 18"));
         key(VK_TAB);
         CHECK(focused(L"Guardar e apagar, em Privacidade"));
     }

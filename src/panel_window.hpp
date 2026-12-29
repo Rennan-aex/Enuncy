@@ -7,6 +7,7 @@
 #include "sound.hpp"
 #include "surface.hpp"
 #include "tally.hpp"
+#include "typing.hpp"
 #include "vault.hpp"
 #include "voice.hpp"
 #include "words.hpp"
@@ -68,6 +69,8 @@ enum class PanelAct : unsigned { none, direct, rules, model, startup, suspend, p
     figures_on, see_keeping, period_today, period_week, period_total, ask_restart,
     // A tela de conquistas, e a volta dela.
     see_prizes, leave_prizes,
+    // O teste de digitação: começar, desistir e voltar do resultado.
+    start_typing, cancel_typing, leave_typing,
     // Os dois botões da pergunta aberta sobre a página.
     refuse, accept, count };
 
@@ -274,7 +277,9 @@ struct PanelBlock {
         // Das estatísticas: o período, o número grande, o desenho, os números menores, uma tabela sem títulos e o próximo marco.
         period, big, chart, metrics, records,
         // Os anos do Total, o último marco com o próximo, o alto da tela de conquistas e as conquistas.
-        years, marks, prizes_top, prizes } kind = Kind::paragraph;
+        years, marks, prizes_top, prizes,
+        // Sem tempo poupado, e o teste de digitação: o tempo que falta, o texto para copiar e o campo.
+        no_gain, clock, passage, copy } kind = Kind::paragraph;
     PanelAct act = PanelAct::none;
     std::wstring title{}, detail{};
     std::vector<PanelButton> buttons{};
@@ -336,6 +341,9 @@ struct PanelBlock {
     // Os anos que podem ser abertos sozinhos, com o aberto em day. Zero é todos.
     std::vector<int> years{};
     std::vector<PanelPrize> prizes{};
+    // Quanto do minuto já passou, de 0 a 1. No texto para copiar, o que já saiu certo e o que não. found é a palavra de agora.
+    float along = 0;
+    std::vector<Range> faint{}, marred{};
     bool enabled = true;
     bool operator==(const PanelBlock&) const = default;
 };
@@ -368,6 +376,8 @@ struct FiguresView {
     int year = 0;
     // A tela de conquistas no lugar da página.
     bool prizes = false;
+    // O teste de digitação. O que a pessoa digita não passa por aqui.
+    Trial trial{};
 };
 // Sem maiúsculas e acentos, com o mesmo número de letras.
 std::wstring fold_text(std::wstring_view text);
@@ -400,6 +410,8 @@ public:
         // Cores no lugar das do Windows, para ver o alto contraste sem mudar o computador.
         std::optional<Palette> colors{};
         SIZE size{960, 680};
+        // O relógio do teste de digitação, em segundos. Nulo é o de verdade.
+        double (*clock)() = nullptr;
     };
     // press é um botão que fica apertado, field, o campo de uma linha, e drawer, uma linha que abre embaixo dela.
     // bar é uma barra do desenho, que só mostra o número dela.
@@ -433,8 +445,8 @@ public:
     // Cada texto desenhado: o espaço que pedia e o que recebeu.
     struct Said { std::wstring text; Box box; float width, height; bool wrapped, flow; };
     enum : int { nothing = 0, tabs = 150, title, pages, group, engine_progress, reviewer_progress, microphone, level_meter,
-        theme_group, width_group, place_group, motion_group, opacity, idle, example, ram_bar, video_bar, phrase_field, search_field, term, question, word_spelling, word_heard, word_order, word_place, week_term, period_group, year_group, chart_group, next_mark, tab0 = 200, choice0 = 300, text0 = 1000, slot0 = 100000 };
-    static constexpr std::size_t longest_phrase = 40, longest_search = 100;
+        theme_group, width_group, place_group, motion_group, opacity, idle, example, ram_bar, video_bar, phrase_field, search_field, term, question, word_spelling, word_heard, word_order, word_place, week_term, period_group, year_group, chart_group, next_mark, copy_field, tab0 = 200, choice0 = 300, text0 = 1000, slot0 = 100000 };
+    static constexpr std::size_t longest_phrase = 40, longest_search = 100, longest_copy = 1000;
     static_assert(static_cast<int>(PanelAct::count) <= tabs);
 
     explicit PanelWindow(Kit& kit) : kit_(kit), surface_(kit) {}
@@ -462,6 +474,8 @@ public:
     enum class Past { copy, reopen, erase };
     std::function<void(const Entry&, Past)> past;
     std::function<void(int day)> drop_day;
+    // Um teste de digitação acabou, com a velocidade em palavras por minuto. O que foi digitado já sumiu.
+    std::function<void(std::uint64_t)> typed_speed;
     // A pessoa foi para outra página.
     std::function<void()> turned;
 
@@ -475,7 +489,7 @@ public:
     void theme(Theme value);
     void go(PanelPage page) { go(static_cast<int>(page)); }
     // O vermelho passa pelo fio e "Guardado" aparece.
-    void saved(const std::wstring& text = L"Guardado");
+    void saved(const std::wstring& text = L"Guardado", bool aloud = true);
     // Abre a pergunta. A resposta sim chega como o pedido dela.
     void confirm(const PanelQuestion& question);
     bool asking() const { return question_.has_value(); }
@@ -511,6 +525,7 @@ public:
     // O mesmo em um campo que pode não ser o que está em uso.
     void write(int id, const std::wstring& text) { use_field(id); write(text); }
     const std::wstring& written(int id) const;
+    const Trial& trial() const { return shown_.trial; }
     void scroll(float y);
     bool celebrating() const { return now() - saved_ < 1.6; }
     bool moving() const { return moving_; }
@@ -524,7 +539,9 @@ private:
     struct Mark {
         enum class What { text, glyph, rule, sheet, tag, cue, square, chip, cord, dot,
             // O fundo de uma conquista, cheio ou só o contorno, e o selo dela, com percent no anel do próximo marco.
-            card, seal } what = What::text;
+            card, seal,
+            // O fio do minuto, com along, e o texto para copiar.
+            gauge, passage } what = What::text;
         Box box{};
         std::wstring text{};
         Type type{};
@@ -542,6 +559,8 @@ private:
         unsigned percent = 0;
         // Um texto que leva o mouse a este controle, como o ano embaixo do desenho.
         int link = nothing;
+        float along = 0;
+        std::vector<Range> faint{}, marred{};
     };
     static LRESULT CALLBACK route(HWND window, UINT message, WPARAM w, LPARAM l);
     LRESULT handle(UINT message, WPARAM w, LPARAM l);
@@ -570,6 +589,7 @@ private:
     void lay_entry(const PanelBlock& block, float left, float wide, float& y);
     void lay_keep(const PanelBlock& block, float left, float wide, float& y);
     void lay_question();
+    void lay_clock(const PanelBlock& block, float left, float wide, float& y);
     float lay_warning(const std::wstring& note, bool alarm, float left, float top, float wide);
     // Largura e altura de um texto com trechos em negrito.
     std::pair<float, float> measure(const std::wstring& text, Type type, float wide, const std::vector<Range>& bold);
@@ -594,6 +614,8 @@ private:
     void paint_memory(Pen& pen, const Box& box, const Burden::Part& part);
     void paint_cord(Pen& pen, const Box& box, float swing, double t, COLORREF color);
     void paint_field(Pen& pen, const Node& node);
+    void paint_passage(Pen& pen, const Mark& mark, const Box& box);
+    void paint_copy(Pen& pen, const Node& node);
     void paint_word(Pen& pen, const Node& node);
     void paint_bar(Pen& pen, const Node& node);
     void paint_tip(Pen& pen, const Node& node);
@@ -651,8 +673,8 @@ private:
     void sift();
     void answer(bool yes);
     // O campo em uso nesta página, e quanto cabe em um campo.
-    int field() const { return page() == PanelPage::words ? field_ : page() == PanelPage::history ? search_field : phrase_field; }
-    static std::size_t longest(int id) { return id == search_field ? longest_search : id == phrase_field ? longest_phrase : term_letters; }
+    int field() const { return page() == PanelPage::words ? field_ : page() == PanelPage::history ? search_field : page() == PanelPage::figures ? copy_field : phrase_field; }
+    static std::size_t longest(int id) { return id == search_field ? longest_search : id == phrase_field ? longest_phrase : id == copy_field ? longest_copy : term_letters; }
     // O Dicionário tem três campos. O que está escrito nos outros dois espera em parked_.
     void use_field(int id);
     void fill_field(int id, const std::wstring& text);
@@ -668,6 +690,22 @@ private:
     void follow_word();
     bool act_word(int id);
     void empty_field();
+    // O teste de digitação. O que foi digitado some da memória quando ele acaba, por qualquer motivo.
+    void start_typing();
+    void stop_typing(Trial::Stopped why);
+    void end_typing();
+    void leave_typing();
+    void wipe_typing();
+    // Refaz a página sem dizer ao leitor de tela que ela é outra.
+    void redraw_typing();
+    void tick_typing();
+    void refuse_paste();
+    std::uint64_t typing_now() const { return static_cast<std::uint64_t>((options_.clock ? options_.clock() : now()) * 1000); }
+    bool edit_copy(WPARAM key, bool ctrl, bool shift);
+    ComPtr<IDWriteTextLayout> copy_layout() const;
+    // O cursor dentro do texto do campo, sem a rolagem dele, e a letra mais perto de um ponto.
+    Box copy_caret() const;
+    std::size_t copy_at(float x, float y) const;
     bool edit(WPARAM key, bool ctrl, bool alt, bool shift);
     void place_caret(std::size_t at, bool keep);
     std::size_t caret_at(float x) const;
@@ -741,6 +779,10 @@ private:
     std::wstring typed_;
     std::size_t caret_ = 0, anchor_ = 0;
     float shift_ = 0;
+    // O campo do teste de digitação: quanto ele rolou, quando recusou um texto colado, e a última tecla.
+    float climb_ = 0;
+    double refused_ = -1e9, last_key_ = -1e9;
+    bool warned_ = false;
     bool dragging_ = false, dark_ = false;
     // Onde estava na lista o que acabou de sair, para o foco ficar perto.
     int left_row_ = 0;

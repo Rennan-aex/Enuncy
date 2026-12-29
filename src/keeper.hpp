@@ -70,6 +70,10 @@ public:
     const Figures* figures() const { return tally_ && !halted_ ? &tally_->figures() : nullptr; }
     // Quantos termos o dicionário aprendeu. Só é chamado quando um ditado entra na conta.
     std::function<std::size_t()> learned;
+    // A velocidade em um teste de digitação, em palavras por minuto. Vale o último. Falso se a contagem está parada.
+    bool test(std::uint64_t speed);
+    // O último teste chegou ao disco. A resposta vem uma vez.
+    bool take_tested() { return std::exchange(tested_, false); }
 
     // Lê o que há no disco para as páginas, ou solta tudo.
     void watch(bool open);
@@ -169,6 +173,9 @@ private:
     Id older_ = 0;
     // O número da conta que está no disco. Outro pedido de apagar torna velha a resposta de uma gravação anterior.
     Id saved_ = 0, tried_ms_ = 0, rest_ms_ = 0;
+    // O número da conta com o último teste de digitação, enquanto ele não chega ao disco.
+    std::optional<Id> testing_;
+    bool tested_ = false;
     unsigned edition_ = 0;
     std::vector<Counting> counting_;
     std::map<Id, Pace> paces_;

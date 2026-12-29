@@ -52,6 +52,8 @@ Record sample(std::uint64_t words = 1600) {
     tally.settle({.order = 1, .act = Act::insert, .outcome = Outcome::inserted}, {1, words - 100, 600'000}, around);
     around.now = {eve, 630}, around.count = 4;
     tally.settle({.order = 2, .act = Act::insert, .outcome = Outcome::inserted}, {2, 100, 40'000}, around);
+    // As quedas também passam por guardar a velocidade de um teste de digitação, e outra por cima.
+    if (words == 1700 || words == 1800) tally.test({words / 40, eve});
     return {tally.figures(), tally.given()};
 }
 
@@ -103,7 +105,7 @@ bool kept() {
     CHECK(f.since == eve && f.active_days == 1 && f.streak == 1 && f.longest == (Best{said, eve}) && f.day(eve) == f.total && f.week(eve) == f.total && f.hours_of(eve)[10] == 2 * said);
     CHECK(f.total.speech_ms > 0 && f.total.effort_ms > 0 && f.reached.at({Mark::first, 1}) == eve);
     static const std::set<std::string> names{"version", "since", "words", "dictations", "speechMs", "effortMs", "activeDays", "streak", "days", "day", "records", "longest", "fastest", "busiest", "steady", "value",
-        "firsts", "first", "marks", "50", "notices", "count", "today", "hours", "weeks"};
+        "typing", "speed", "firsts", "first", "marks", "50", "notices", "count", "today", "hours", "weeks"};
     const auto text = bytes_now();
     for (std::size_t at = 0; (at = text.find('"', at)) != text.npos;) {
         const auto end = text.find('"', at + 1);

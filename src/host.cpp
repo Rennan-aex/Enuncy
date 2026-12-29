@@ -1542,6 +1542,8 @@ struct Host {
                 if (*read) panel->saved(L"Arquivo lido");
                 else panel->tell(L"O arquivo ainda não foi entendido");
             }
+            // Só depois de o disco aceitar. O leitor de tela já disse o resultado.
+            if (keeper->take_tested() && panel && panel->window() && panel->page() == PanelPage::figures) panel->saved(L"Guardado", false);
             if (const auto gone = keeper->take_erased(); gone && panel && panel->window()) {
                 // O que não saiu volta para a lista.
                 if (!*gone) leaving.clear();
@@ -1557,6 +1559,7 @@ struct Host {
         if (!panel) {
             panel = std::make_unique<PanelWindow>(editor->kit());
             panel->ask = [window = icon.hWnd](PanelAct act) { PostMessageW(window, panel_request, static_cast<WPARAM>(act), 0); };
+            panel->typed_speed = [this](std::uint64_t speed) { if (keeper && !closing && keeper->test(speed)) update_worker(); };
             panel->pick = [this](const std::string& chosen) { use_microphone(chosen); };
             panel->add_phrase = [this](const std::wstring& text) { add_phrase(text); };
             panel->drop_phrase = [this](const std::wstring& text) { remove_phrase(text); };

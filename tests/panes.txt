@@ -5680,7 +5680,7 @@ levar-fim-n|C|496.0|436.5|44.0|24.0|
 levar-fim-n|C|20.0|545.9|118.2|36.0|
 levar-fim-n|C|146.2|545.9|109.8|36.0|
 levar-fim-n|C|463.3|671.6|62.7|36.0|
-stat-dia|W|0|0|960|1019|
+stat-dia|W|0|0|960|1118|
 stat-dia|T|268.0|62.0|115.5|32.0|Estatísticas
 stat-dia|T|285.0|141.5|29.7|19.0|Hoje
 stat-dia|T|344.7|141.5|49.0|19.0|Semana
@@ -5702,28 +5702,31 @@ stat-dia|T|608.0|399.4|16.2|27.0|11
 stat-dia|T|608.0|431.4|42.6|17.0|ditados
 stat-dia|T|778.0|399.4|11.1|27.0|2
 stat-dia|T|778.0|431.4|108.1|17.0|termos aprendidos
-stat-dia|T|268.0|477.9|61.9|20.0|Recordes
-stat-dia|T|268.0|512.4|80.0|19.0|Maior ditado
-stat-dia|T|458.0|512.4|80.6|19.0|612 palavras
-stat-dia|T|833.7|512.4|94.3|19.0|9 de novembro
-stat-dia|T|268.0|548.4|106.4|19.0|Maior velocidade
-stat-dia|T|458.0|548.4|157.0|19.0|171 palavras por minuto
-stat-dia|T|834.6|548.4|93.4|19.0|2 de dezembro
-stat-dia|T|268.0|584.4|66.9|19.0|Melhor dia
-stat-dia|T|458.0|584.4|92.5|19.0|1.940 palavras
-stat-dia|T|828.4|584.4|99.6|19.0|18 de novembro
-stat-dia|T|268.0|620.4|85.3|19.0|Dias seguidos
-stat-dia|T|458.0|620.4|38.3|19.0|9 dias
-stat-dia|T|804.1|620.4|123.9|19.0|até 23 de dezembro
-stat-dia|T|268.0|674.4|49.7|20.0|Marcos
-stat-dia|T|346.0|723.5|105.5|20.0|50.000 palavras
-stat-dia|T|346.0|745.5|193.5|17.0|Último marco, em 8 de novembro
-stat-dia|T|681.0|718.5|111.5|20.0|100.000 palavras
-stat-dia|T|681.0|740.5|77.2|17.0|Faltam 12.340
-stat-dia|T|282.0|801.8|150.1|19.0|Ver conquistas, 14 de 17
-stat-dia|T|268.0|856.9|141.1|20.0|Como a conta é feita
-stat-dia|T|268.0|883.4|482.7|61.0|Só conta o que veio da sua fala e ficou no texto, mesmo corrigido. O que você digita não entra. Por isso o número pode ser menor que o do aviso depois de inserir. Desfazer a inserção tira as palavras da conta.
-stat-dia|T|276.0|963.3|214.7|19.0|Guardar e apagar, em Privacidade
+stat-dia|T|268.0|476.9|289.2|20.0|Faça o teste para estimar o tempo poupado
+stat-dia|T|268.0|498.9|386.3|35.8|Você copia um texto curto por um minuto. É opcional, e o que você digitar não é guardado.
+stat-dia|T|833.9|496.6|80.1|19.0|Fazer o teste
+stat-dia|T|268.0|576.6|61.9|20.0|Recordes
+stat-dia|T|268.0|611.1|80.0|19.0|Maior ditado
+stat-dia|T|458.0|611.1|80.6|19.0|612 palavras
+stat-dia|T|833.7|611.1|94.3|19.0|9 de novembro
+stat-dia|T|268.0|647.1|106.4|19.0|Maior velocidade
+stat-dia|T|458.0|647.1|157.0|19.0|171 palavras por minuto
+stat-dia|T|834.6|647.1|93.4|19.0|2 de dezembro
+stat-dia|T|268.0|683.1|66.9|19.0|Melhor dia
+stat-dia|T|458.0|683.1|92.5|19.0|1.940 palavras
+stat-dia|T|828.4|683.1|99.6|19.0|18 de novembro
+stat-dia|T|268.0|719.1|85.3|19.0|Dias seguidos
+stat-dia|T|458.0|719.1|38.3|19.0|9 dias
+stat-dia|T|804.1|719.1|123.9|19.0|até 23 de dezembro
+stat-dia|T|268.0|773.1|49.7|20.0|Marcos
+stat-dia|T|346.0|822.2|105.5|20.0|50.000 palavras
+stat-dia|T|346.0|844.2|193.5|17.0|Último marco, em 8 de novembro
+stat-dia|T|681.0|817.2|111.5|20.0|100.000 palavras
+stat-dia|T|681.0|839.2|77.2|17.0|Faltam 12.340
+stat-dia|T|282.0|900.5|150.3|19.0|Ver conquistas, 14 de 18
+stat-dia|T|268.0|955.6|141.1|20.0|Como a conta é feita
+stat-dia|T|268.0|982.1|482.7|61.0|Só conta o que veio da sua fala e ficou no texto, mesmo corrigido. O que você digita não entra. Por isso o número pode ser menor que o do aviso depois de inserir. Desfazer a inserção tira as palavras da conta.
+stat-dia|T|276.0|1062.0|214.7|19.0|Guardar e apagar, em Privacidade
 stat-dia|C|271.0|135.0|57.7|32.0|
 stat-dia|C|330.7|135.0|77.0|32.0|
 stat-dia|C|409.7|135.0|57.4|32.0|
@@ -5741,10 +5744,11 @@ stat-dia|C|739.4|248.4|47.1|120.0|
 stat-dia|C|786.6|248.4|47.1|120.0|
 stat-dia|C|833.7|248.4|47.1|120.0|
 stat-dia|C|880.9|248.4|47.1|120.0|
-stat-dia|C|681.0|766.3|231.0|3.0|
-stat-dia|C|268.0|793.9|178.1|36.0|
-stat-dia|C|268.0|955.4|230.7|36.0|
-stat-semana|W|0|0|960|1019|
+stat-dia|C|819.9|488.7|108.1|36.0|
+stat-dia|C|681.0|865.0|231.0|3.0|
+stat-dia|C|268.0|892.6|178.3|36.0|
+stat-dia|C|268.0|1054.1|230.7|36.0|
+stat-semana|W|0|0|960|1118|
 stat-semana|T|268.0|62.0|115.5|32.0|Estatísticas
 stat-semana|T|285.0|141.5|28.9|19.0|Hoje
 stat-semana|T|343.9|141.5|50.2|19.0|Semana
@@ -5766,28 +5770,31 @@ stat-semana|T|608.0|399.4|22.3|27.0|63
 stat-semana|T|608.0|431.4|42.6|17.0|ditados
 stat-semana|T|778.0|399.4|11.2|27.0|6
 stat-semana|T|778.0|431.4|108.1|17.0|termos aprendidos
-stat-semana|T|268.0|477.9|61.9|20.0|Recordes
-stat-semana|T|268.0|512.4|80.0|19.0|Maior ditado
-stat-semana|T|458.0|512.4|80.6|19.0|612 palavras
-stat-semana|T|833.7|512.4|94.3|19.0|9 de novembro
-stat-semana|T|268.0|548.4|106.4|19.0|Maior velocidade
-stat-semana|T|458.0|548.4|157.0|19.0|171 palavras por minuto
-stat-semana|T|834.6|548.4|93.4|19.0|2 de dezembro
-stat-semana|T|268.0|584.4|66.9|19.0|Melhor dia
-stat-semana|T|458.0|584.4|92.5|19.0|1.940 palavras
-stat-semana|T|828.4|584.4|99.6|19.0|18 de novembro
-stat-semana|T|268.0|620.4|85.3|19.0|Dias seguidos
-stat-semana|T|458.0|620.4|38.3|19.0|9 dias
-stat-semana|T|804.1|620.4|123.9|19.0|até 23 de dezembro
-stat-semana|T|268.0|674.4|49.7|20.0|Marcos
-stat-semana|T|346.0|723.5|105.5|20.0|50.000 palavras
-stat-semana|T|346.0|745.5|193.5|17.0|Último marco, em 8 de novembro
-stat-semana|T|681.0|718.5|111.5|20.0|100.000 palavras
-stat-semana|T|681.0|740.5|77.2|17.0|Faltam 12.340
-stat-semana|T|282.0|801.8|150.1|19.0|Ver conquistas, 14 de 17
-stat-semana|T|268.0|856.9|141.1|20.0|Como a conta é feita
-stat-semana|T|268.0|883.4|482.7|61.0|Só conta o que veio da sua fala e ficou no texto, mesmo corrigido. O que você digita não entra. Por isso o número pode ser menor que o do aviso depois de inserir. Desfazer a inserção tira as palavras da conta.
-stat-semana|T|276.0|963.3|214.7|19.0|Guardar e apagar, em Privacidade
+stat-semana|T|268.0|476.9|289.2|20.0|Faça o teste para estimar o tempo poupado
+stat-semana|T|268.0|498.9|386.3|35.8|Você copia um texto curto por um minuto. É opcional, e o que você digitar não é guardado.
+stat-semana|T|833.9|496.6|80.1|19.0|Fazer o teste
+stat-semana|T|268.0|576.6|61.9|20.0|Recordes
+stat-semana|T|268.0|611.1|80.0|19.0|Maior ditado
+stat-semana|T|458.0|611.1|80.6|19.0|612 palavras
+stat-semana|T|833.7|611.1|94.3|19.0|9 de novembro
+stat-semana|T|268.0|647.1|106.4|19.0|Maior velocidade
+stat-semana|T|458.0|647.1|157.0|19.0|171 palavras por minuto
+stat-semana|T|834.6|647.1|93.4|19.0|2 de dezembro
+stat-semana|T|268.0|683.1|66.9|19.0|Melhor dia
+stat-semana|T|458.0|683.1|92.5|19.0|1.940 palavras
+stat-semana|T|828.4|683.1|99.6|19.0|18 de novembro
+stat-semana|T|268.0|719.1|85.3|19.0|Dias seguidos
+stat-semana|T|458.0|719.1|38.3|19.0|9 dias
+stat-semana|T|804.1|719.1|123.9|19.0|até 23 de dezembro
+stat-semana|T|268.0|773.1|49.7|20.0|Marcos
+stat-semana|T|346.0|822.2|105.5|20.0|50.000 palavras
+stat-semana|T|346.0|844.2|193.5|17.0|Último marco, em 8 de novembro
+stat-semana|T|681.0|817.2|111.5|20.0|100.000 palavras
+stat-semana|T|681.0|839.2|77.2|17.0|Faltam 12.340
+stat-semana|T|282.0|900.5|150.3|19.0|Ver conquistas, 14 de 18
+stat-semana|T|268.0|955.6|141.1|20.0|Como a conta é feita
+stat-semana|T|268.0|982.1|482.7|61.0|Só conta o que veio da sua fala e ficou no texto, mesmo corrigido. O que você digita não entra. Por isso o número pode ser menor que o do aviso depois de inserir. Desfazer a inserção tira as palavras da conta.
+stat-semana|T|276.0|1062.0|214.7|19.0|Guardar e apagar, em Privacidade
 stat-semana|C|271.0|135.0|56.9|32.0|
 stat-semana|C|329.9|135.0|78.2|32.0|
 stat-semana|C|410.1|135.0|57.4|32.0|
@@ -5798,10 +5805,11 @@ stat-semana|C|550.9|248.4|94.3|120.0|
 stat-semana|C|645.2|248.4|94.3|120.0|
 stat-semana|C|739.4|248.4|94.3|120.0|
 stat-semana|C|833.7|248.4|94.3|120.0|
-stat-semana|C|681.0|766.3|231.0|3.0|
-stat-semana|C|268.0|793.9|178.1|36.0|
-stat-semana|C|268.0|955.4|230.7|36.0|
-stat-total|W|0|0|960|1043|
+stat-semana|C|819.9|488.7|108.1|36.0|
+stat-semana|C|681.0|865.0|231.0|3.0|
+stat-semana|C|268.0|892.6|178.3|36.0|
+stat-semana|C|268.0|1054.1|230.7|36.0|
+stat-total|W|0|0|960|1142|
 stat-total|T|268.0|62.0|115.5|32.0|Estatísticas
 stat-total|T|285.0|141.5|28.9|19.0|Hoje
 stat-total|T|343.9|141.5|49.0|19.0|Semana
@@ -5822,28 +5830,31 @@ stat-total|T|608.0|422.9|43.6|27.0|1.143
 stat-total|T|608.0|454.9|42.6|17.0|ditados
 stat-total|T|778.0|422.9|19.2|27.0|16
 stat-total|T|778.0|454.9|108.1|17.0|termos aprendidos
-stat-total|T|268.0|501.4|61.9|20.0|Recordes
-stat-total|T|268.0|535.9|80.0|19.0|Maior ditado
-stat-total|T|458.0|535.9|80.6|19.0|612 palavras
-stat-total|T|833.7|535.9|94.3|19.0|9 de novembro
-stat-total|T|268.0|571.9|106.4|19.0|Maior velocidade
-stat-total|T|458.0|571.9|157.0|19.0|171 palavras por minuto
-stat-total|T|834.6|571.9|93.4|19.0|2 de dezembro
-stat-total|T|268.0|607.9|66.9|19.0|Melhor dia
-stat-total|T|458.0|607.9|92.5|19.0|1.940 palavras
-stat-total|T|828.4|607.9|99.6|19.0|18 de novembro
-stat-total|T|268.0|643.9|85.3|19.0|Dias seguidos
-stat-total|T|458.0|643.9|38.3|19.0|9 dias
-stat-total|T|804.1|643.9|123.9|19.0|até 23 de dezembro
-stat-total|T|268.0|697.9|49.7|20.0|Marcos
-stat-total|T|346.0|747.0|105.5|20.0|50.000 palavras
-stat-total|T|346.0|769.0|193.5|17.0|Último marco, em 8 de novembro
-stat-total|T|681.0|742.0|111.5|20.0|100.000 palavras
-stat-total|T|681.0|764.0|77.2|17.0|Faltam 12.340
-stat-total|T|282.0|825.3|150.1|19.0|Ver conquistas, 14 de 17
-stat-total|T|268.0|880.4|141.1|20.0|Como a conta é feita
-stat-total|T|268.0|906.9|482.7|61.0|Só conta o que veio da sua fala e ficou no texto, mesmo corrigido. O que você digita não entra. Por isso o número pode ser menor que o do aviso depois de inserir. Desfazer a inserção tira as palavras da conta.
-stat-total|T|276.0|986.8|214.7|19.0|Guardar e apagar, em Privacidade
+stat-total|T|268.0|500.4|289.2|20.0|Faça o teste para estimar o tempo poupado
+stat-total|T|268.0|522.4|386.3|35.8|Você copia um texto curto por um minuto. É opcional, e o que você digitar não é guardado.
+stat-total|T|833.9|520.1|80.1|19.0|Fazer o teste
+stat-total|T|268.0|600.1|61.9|20.0|Recordes
+stat-total|T|268.0|634.6|80.0|19.0|Maior ditado
+stat-total|T|458.0|634.6|80.6|19.0|612 palavras
+stat-total|T|833.7|634.6|94.3|19.0|9 de novembro
+stat-total|T|268.0|670.6|106.4|19.0|Maior velocidade
+stat-total|T|458.0|670.6|157.0|19.0|171 palavras por minuto
+stat-total|T|834.6|670.6|93.4|19.0|2 de dezembro
+stat-total|T|268.0|706.6|66.9|19.0|Melhor dia
+stat-total|T|458.0|706.6|92.5|19.0|1.940 palavras
+stat-total|T|828.4|706.6|99.6|19.0|18 de novembro
+stat-total|T|268.0|742.6|85.3|19.0|Dias seguidos
+stat-total|T|458.0|742.6|38.3|19.0|9 dias
+stat-total|T|804.1|742.6|123.9|19.0|até 23 de dezembro
+stat-total|T|268.0|796.6|49.7|20.0|Marcos
+stat-total|T|346.0|845.7|105.5|20.0|50.000 palavras
+stat-total|T|346.0|867.7|193.5|17.0|Último marco, em 8 de novembro
+stat-total|T|681.0|840.7|111.5|20.0|100.000 palavras
+stat-total|T|681.0|862.7|77.2|17.0|Faltam 12.340
+stat-total|T|282.0|924.0|150.3|19.0|Ver conquistas, 14 de 18
+stat-total|T|268.0|979.1|141.1|20.0|Como a conta é feita
+stat-total|T|268.0|1005.6|482.7|61.0|Só conta o que veio da sua fala e ficou no texto, mesmo corrigido. O que você digita não entra. Por isso o número pode ser menor que o do aviso depois de inserir. Desfazer a inserção tira as palavras da conta.
+stat-total|T|276.0|1085.5|214.7|19.0|Guardar e apagar, em Privacidade
 stat-total|C|271.0|135.0|56.9|32.0|
 stat-total|C|329.9|135.0|77.0|32.0|
 stat-total|C|408.9|135.0|58.8|32.0|
@@ -5867,10 +5878,11 @@ stat-total|C|796.0|248.4|33.0|120.0|
 stat-total|C|829.0|248.4|33.0|120.0|
 stat-total|C|862.0|248.4|33.0|120.0|
 stat-total|C|895.0|248.4|33.0|120.0|
-stat-total|C|681.0|789.8|231.0|3.0|
-stat-total|C|268.0|817.4|178.1|36.0|
-stat-total|C|268.0|978.9|230.7|36.0|
-stat-tini|W|0|0|960|1089|
+stat-total|C|819.9|512.2|108.1|36.0|
+stat-total|C|681.0|888.5|231.0|3.0|
+stat-total|C|268.0|916.1|178.3|36.0|
+stat-total|C|268.0|1077.6|230.7|36.0|
+stat-tini|W|0|0|960|1222|
 stat-tini|T|268.0|62.0|115.5|32.0|Estatísticas
 stat-tini|T|285.0|141.5|28.9|19.0|Hoje
 stat-tini|T|343.9|141.5|49.0|19.0|Semana
@@ -5888,28 +5900,33 @@ stat-tini|T|608.0|468.9|22.6|27.0|84
 stat-tini|T|608.0|500.9|42.6|17.0|ditados
 stat-tini|T|778.0|468.9|19.2|27.0|16
 stat-tini|T|778.0|500.9|108.1|17.0|termos aprendidos
-stat-tini|T|268.0|547.4|61.9|20.0|Recordes
-stat-tini|T|268.0|581.9|80.0|19.0|Maior ditado
-stat-tini|T|458.0|581.9|80.6|19.0|612 palavras
-stat-tini|T|833.7|581.9|94.3|19.0|9 de novembro
-stat-tini|T|268.0|617.9|106.4|19.0|Maior velocidade
-stat-tini|T|458.0|617.9|157.0|19.0|171 palavras por minuto
-stat-tini|T|834.6|617.9|93.4|19.0|2 de dezembro
-stat-tini|T|268.0|653.9|66.9|19.0|Melhor dia
-stat-tini|T|458.0|653.9|92.5|19.0|1.940 palavras
-stat-tini|T|828.4|653.9|99.6|19.0|18 de novembro
-stat-tini|T|268.0|689.9|85.3|19.0|Dias seguidos
-stat-tini|T|458.0|689.9|38.3|19.0|9 dias
-stat-tini|T|804.1|689.9|123.9|19.0|até 23 de dezembro
-stat-tini|T|268.0|743.9|49.7|20.0|Marcos
-stat-tini|T|346.0|793.0|97.1|20.0|5.000 palavras
-stat-tini|T|346.0|815.0|199.6|17.0|Último marco, em 24 de dezembro
-stat-tini|T|681.0|788.0|103.2|20.0|10.000 palavras
-stat-tini|T|681.0|810.0|72.3|17.0|Faltam 3.870
-stat-tini|T|282.0|871.3|147.7|19.0|Ver conquistas, 11 de 17
-stat-tini|T|268.0|926.4|141.1|20.0|Como a conta é feita
-stat-tini|T|268.0|952.9|482.7|61.0|Só conta o que veio da sua fala e ficou no texto, mesmo corrigido. O que você digita não entra. Por isso o número pode ser menor que o do aviso depois de inserir. Desfazer a inserção tira as palavras da conta.
-stat-tini|T|276.0|1032.8|214.7|19.0|Guardar e apagar, em Privacidade
+stat-tini|T|298.0|533.4|186.0|20.0|Ainda sem tempo poupado
+stat-tini|T|298.0|555.9|541.6|19.0|Pela estimativa, digitar essas palavras teria levado o mesmo tempo que ditar, ou menos.
+stat-tini|T|268.0|599.9|119.4|20.0|Teste de digitação
+stat-tini|T|268.0|621.9|351.4|17.0|42 palavras por minuto, em 30 de agosto. Vale o último teste.
+stat-tini|T|819.9|610.2|94.1|19.0|Refazer o teste
+stat-tini|T|268.0|680.7|61.9|20.0|Recordes
+stat-tini|T|268.0|715.2|80.0|19.0|Maior ditado
+stat-tini|T|458.0|715.2|80.6|19.0|612 palavras
+stat-tini|T|833.7|715.2|94.3|19.0|9 de novembro
+stat-tini|T|268.0|751.2|106.4|19.0|Maior velocidade
+stat-tini|T|458.0|751.2|157.0|19.0|171 palavras por minuto
+stat-tini|T|834.6|751.2|93.4|19.0|2 de dezembro
+stat-tini|T|268.0|787.2|66.9|19.0|Melhor dia
+stat-tini|T|458.0|787.2|92.5|19.0|1.940 palavras
+stat-tini|T|828.4|787.2|99.6|19.0|18 de novembro
+stat-tini|T|268.0|823.2|85.3|19.0|Dias seguidos
+stat-tini|T|458.0|823.2|38.3|19.0|9 dias
+stat-tini|T|804.1|823.2|123.9|19.0|até 23 de dezembro
+stat-tini|T|268.0|877.2|49.7|20.0|Marcos
+stat-tini|T|346.0|926.3|97.1|20.0|5.000 palavras
+stat-tini|T|346.0|948.3|199.6|17.0|Último marco, em 24 de dezembro
+stat-tini|T|681.0|921.3|103.2|20.0|10.000 palavras
+stat-tini|T|681.0|943.3|72.3|17.0|Faltam 3.870
+stat-tini|T|282.0|1004.6|147.9|19.0|Ver conquistas, 11 de 18
+stat-tini|T|268.0|1059.7|141.1|20.0|Como a conta é feita
+stat-tini|T|268.0|1086.2|482.7|61.0|Só conta o que veio da sua fala e ficou no texto, mesmo corrigido. O que você digita não entra. Por isso o número pode ser menor que o do aviso depois de inserir. Desfazer a inserção tira as palavras da conta.
+stat-tini|T|276.0|1166.1|214.7|19.0|Guardar e apagar, em Privacidade
 stat-tini|C|271.0|135.0|56.9|32.0|
 stat-tini|C|329.9|135.0|77.0|32.0|
 stat-tini|C|408.9|135.0|58.8|32.0|
@@ -5930,10 +5947,11 @@ stat-tini|C|772.7|274.9|38.8|120.0|
 stat-tini|C|811.5|274.9|38.8|120.0|
 stat-tini|C|850.3|274.9|38.8|120.0|
 stat-tini|C|889.2|274.9|38.8|120.0|
-stat-tini|C|681.0|835.8|231.0|3.0|
-stat-tini|C|268.0|863.4|175.7|36.0|
-stat-tini|C|268.0|1024.9|230.7|36.0|
-stat-tano|W|0|0|960|1115|
+stat-tini|C|805.9|602.3|122.1|36.0|
+stat-tini|C|681.0|969.2|231.0|3.0|
+stat-tini|C|268.0|996.7|175.9|36.0|
+stat-tini|C|268.0|1158.2|230.7|36.0|
+stat-tano|W|0|0|960|1314|
 stat-tano|T|268.0|62.0|115.5|32.0|Estatísticas
 stat-tano|T|285.0|141.5|28.9|19.0|Hoje
 stat-tano|T|343.9|141.5|49.0|19.0|Semana
@@ -5959,28 +5977,34 @@ stat-tano|T|608.0|495.4|22.6|27.0|84
 stat-tano|T|608.0|527.4|42.6|17.0|ditados
 stat-tano|T|778.0|495.4|19.2|27.0|16
 stat-tano|T|778.0|527.4|108.1|17.0|termos aprendidos
-stat-tano|T|268.0|573.9|61.9|20.0|Recordes
-stat-tano|T|268.0|608.4|80.0|19.0|Maior ditado
-stat-tano|T|458.0|608.4|80.6|19.0|612 palavras
-stat-tano|T|833.7|608.4|94.3|19.0|9 de novembro
-stat-tano|T|268.0|644.4|106.4|19.0|Maior velocidade
-stat-tano|T|458.0|644.4|157.0|19.0|171 palavras por minuto
-stat-tano|T|834.6|644.4|93.4|19.0|2 de dezembro
-stat-tano|T|268.0|680.4|66.9|19.0|Melhor dia
-stat-tano|T|458.0|680.4|92.5|19.0|1.940 palavras
-stat-tano|T|828.4|680.4|99.6|19.0|18 de novembro
-stat-tano|T|268.0|716.4|85.3|19.0|Dias seguidos
-stat-tano|T|458.0|716.4|38.3|19.0|9 dias
-stat-tano|T|804.1|716.4|123.9|19.0|até 23 de dezembro
-stat-tano|T|268.0|770.4|49.7|20.0|Marcos
-stat-tano|T|346.0|819.5|111.5|20.0|100.000 palavras
-stat-tano|T|346.0|841.5|170.4|17.0|Último marco, em 8 de março
-stat-tano|T|681.0|814.5|138.2|20.0|1 milhão de palavras
-stat-tano|T|681.0|836.5|86.3|17.0|Faltam 722.000
-stat-tano|T|282.0|897.8|149.8|19.0|Ver conquistas, 15 de 17
-stat-tano|T|268.0|952.9|141.1|20.0|Como a conta é feita
-stat-tano|T|268.0|979.4|482.7|61.0|Só conta o que veio da sua fala e ficou no texto, mesmo corrigido. O que você digita não entra. Por isso o número pode ser menor que o do aviso depois de inserir. Desfazer a inserção tira as palavras da conta.
-stat-tano|T|276.0|1059.3|214.7|19.0|Guardar e apagar, em Privacidade
+stat-tano|T|268.0|561.9|39.4|27.0|95 h
+stat-tano|T|268.0|593.9|143.7|17.0|poupados, em estimativa
+stat-tano|T|268.0|626.4|492.9|40.0|O tempo poupado compara os seus ditados com o tempo de digitar as mesmas palavras, na velocidade do seu teste. É uma estimativa.
+stat-tano|T|268.0|691.4|119.4|20.0|Teste de digitação
+stat-tano|T|268.0|713.4|351.4|17.0|42 palavras por minuto, em 30 de agosto. Vale o último teste.
+stat-tano|T|819.9|701.7|94.1|19.0|Refazer o teste
+stat-tano|T|268.0|772.2|61.9|20.0|Recordes
+stat-tano|T|268.0|806.7|80.0|19.0|Maior ditado
+stat-tano|T|458.0|806.7|80.6|19.0|612 palavras
+stat-tano|T|833.7|806.7|94.3|19.0|9 de novembro
+stat-tano|T|268.0|842.7|106.4|19.0|Maior velocidade
+stat-tano|T|458.0|842.7|157.0|19.0|171 palavras por minuto
+stat-tano|T|834.6|842.7|93.4|19.0|2 de dezembro
+stat-tano|T|268.0|878.7|66.9|19.0|Melhor dia
+stat-tano|T|458.0|878.7|92.5|19.0|1.940 palavras
+stat-tano|T|828.4|878.7|99.6|19.0|18 de novembro
+stat-tano|T|268.0|914.7|85.3|19.0|Dias seguidos
+stat-tano|T|458.0|914.7|38.3|19.0|9 dias
+stat-tano|T|804.1|914.7|123.9|19.0|até 23 de dezembro
+stat-tano|T|268.0|968.7|49.7|20.0|Marcos
+stat-tano|T|346.0|1017.8|111.5|20.0|100.000 palavras
+stat-tano|T|346.0|1039.8|170.4|17.0|Último marco, em 8 de março
+stat-tano|T|681.0|1012.8|138.2|20.0|1 milhão de palavras
+stat-tano|T|681.0|1034.8|86.3|17.0|Faltam 722.000
+stat-tano|T|282.0|1096.1|150.1|19.0|Ver conquistas, 16 de 18
+stat-tano|T|268.0|1151.2|141.1|20.0|Como a conta é feita
+stat-tano|T|268.0|1177.7|482.7|61.0|Só conta o que veio da sua fala e ficou no texto, mesmo corrigido. O que você digita não entra. Por isso o número pode ser menor que o do aviso depois de inserir. Desfazer a inserção tira as palavras da conta.
+stat-tano|T|276.0|1257.6|214.7|19.0|Guardar e apagar, em Privacidade
 stat-tano|C|271.0|135.0|56.9|32.0|
 stat-tano|C|329.9|135.0|77.0|32.0|
 stat-tano|C|408.9|135.0|58.8|32.0|
@@ -6022,10 +6046,11 @@ stat-tano|C|852.6|320.9|18.9|120.0|
 stat-tano|C|871.4|320.9|18.9|120.0|
 stat-tano|C|890.3|320.9|18.9|120.0|
 stat-tano|C|909.1|320.9|18.9|120.0|
-stat-tano|C|681.0|862.3|231.0|3.0|
-stat-tano|C|268.0|889.9|177.8|36.0|
-stat-tano|C|268.0|1051.4|230.7|36.0|
-stat-off|W|0|0|960|680|
+stat-tano|C|805.9|693.8|122.1|36.0|
+stat-tano|C|681.0|1060.7|231.0|3.0|
+stat-tano|C|268.0|1088.2|178.1|36.0|
+stat-tano|C|268.0|1249.7|230.7|36.0|
+stat-off|W|0|0|960|716|
 stat-off|T|268.0|62.0|115.5|32.0|Estatísticas
 stat-off|T|478.3|194.5|239.4|22.0|As estatísticas estão desligadas
 stat-off|T|359.8|224.0|476.5|40.0|Nada é contado. Ligadas, elas somam as palavras que você ditar daqui para a frente.
@@ -6042,7 +6067,9 @@ stat-off|T|278.0|504.0|148.3|19.0|Um resumo por semana
 stat-off|T|674.8|504.0|182.3|19.0|Até você apagar, ou 12 meses
 stat-off|T|278.0|540.0|239.8|19.0|Total, recordes, marcos e dias seguidos
 stat-off|T|674.8|540.0|100.2|19.0|Até você apagar
-stat-off|T|278.0|580.0|487.7|61.0|Nenhuma palavra, nome de programa ou site. Tudo fica neste computador, em statistics.json, um arquivo que você pode ler. Ele não é cifrado: quem usa a sua conta do Windows consegue ver quanto e em que horas você ditou.
+stat-off|T|278.0|576.0|309.6|19.0|Sua velocidade no teste de digitação, se você fizer
+stat-off|T|674.8|576.0|166.2|19.0|Até você apagar ou refazer
+stat-off|T|278.0|616.0|487.7|61.0|Nenhuma palavra, nome de programa ou site. Tudo fica neste computador, em statistics.json, um arquivo que você pode ler. Ele não é cifrado: quem usa a sua conta do Windows consegue ver quanto e em que horas você ditou.
 stat-off|C|466.7|279.0|132.5|36.0|
 stat-off|C|603.4|279.0|125.9|36.0|
 stat-mant|W|0|0|960|680|
@@ -6057,10 +6084,14 @@ stat-zero|W|0|0|960|680|
 stat-zero|T|268.0|62.0|115.5|32.0|Estatísticas
 stat-zero|T|521.3|194.5|153.4|22.0|Ainda sem números
 stat-zero|T|436.0|224.0|324.1|19.0|A contagem começa no primeiro ditado confirmado.
-stat-zero|T|268.0|319.0|141.1|20.0|Como a conta é feita
-stat-zero|T|268.0|345.5|482.7|61.0|Só conta o que veio da sua fala e ficou no texto, mesmo corrigido. O que você digita não entra. Por isso o número pode ser menor que o do aviso depois de inserir. Desfazer a inserção tira as palavras da conta.
-stat-zero|T|276.0|425.4|214.7|19.0|Guardar e apagar, em Privacidade
-stat-zero|C|268.0|417.5|230.7|36.0|
+stat-zero|T|268.0|306.0|289.2|20.0|Faça o teste para estimar o tempo poupado
+stat-zero|T|268.0|328.0|386.3|35.8|Você copia um texto curto por um minuto. É opcional, e o que você digitar não é guardado.
+stat-zero|T|833.9|325.8|80.1|19.0|Fazer o teste
+stat-zero|T|268.0|405.7|141.1|20.0|Como a conta é feita
+stat-zero|T|268.0|432.2|482.7|61.0|Só conta o que veio da sua fala e ficou no texto, mesmo corrigido. O que você digita não entra. Por isso o número pode ser menor que o do aviso depois de inserir. Desfazer a inserção tira as palavras da conta.
+stat-zero|T|276.0|512.1|214.7|19.0|Guardar e apagar, em Privacidade
+stat-zero|C|819.9|317.8|108.1|36.0|
+stat-zero|C|268.0|504.2|230.7|36.0|
 stat-lock|W|0|0|960|680|
 stat-lock|T|268.0|62.0|115.5|32.0|Estatísticas
 stat-lock|T|314.0|145.0|256.8|20.0|O Enuncy não entendeu statistics.json
@@ -6073,7 +6104,7 @@ stat-lock|T|462.9|378.5|270.2|19.0|O arquivo continua na pasta, sem mudança.
 stat-lock|C|314.0|220.5|109.0|36.0|
 stat-lock|C|431.0|220.5|103.0|36.0|
 stat-lock|C|542.1|220.5|155.7|36.0|
-stat-fail|W|0|0|960|1122|
+stat-fail|W|0|0|960|1320|
 stat-fail|T|268.0|62.0|115.5|32.0|Estatísticas
 stat-fail|T|314.0|145.0|150.3|20.0|Não deu para guardar
 stat-fail|T|314.0|167.5|457.7|40.0|O disco recusou a gravação. Os números desta página valem até o Enuncy fechar.
@@ -6098,28 +6129,34 @@ stat-fail|T|608.0|501.9|16.2|27.0|11
 stat-fail|T|608.0|533.9|42.6|17.0|ditados
 stat-fail|T|778.0|501.9|11.1|27.0|2
 stat-fail|T|778.0|533.9|108.1|17.0|termos aprendidos
-stat-fail|T|268.0|580.4|61.9|20.0|Recordes
-stat-fail|T|268.0|614.9|80.0|19.0|Maior ditado
-stat-fail|T|458.0|614.9|80.6|19.0|612 palavras
-stat-fail|T|833.7|614.9|94.3|19.0|9 de novembro
-stat-fail|T|268.0|650.9|106.4|19.0|Maior velocidade
-stat-fail|T|458.0|650.9|157.0|19.0|171 palavras por minuto
-stat-fail|T|834.6|650.9|93.4|19.0|2 de dezembro
-stat-fail|T|268.0|686.9|66.9|19.0|Melhor dia
-stat-fail|T|458.0|686.9|92.5|19.0|1.940 palavras
-stat-fail|T|828.4|686.9|99.6|19.0|18 de novembro
-stat-fail|T|268.0|722.9|85.3|19.0|Dias seguidos
-stat-fail|T|458.0|722.9|38.3|19.0|9 dias
-stat-fail|T|804.1|722.9|123.9|19.0|até 23 de dezembro
-stat-fail|T|268.0|776.9|49.7|20.0|Marcos
-stat-fail|T|346.0|826.0|105.5|20.0|50.000 palavras
-stat-fail|T|346.0|848.0|193.5|17.0|Último marco, em 8 de novembro
-stat-fail|T|681.0|821.0|111.5|20.0|100.000 palavras
-stat-fail|T|681.0|843.0|77.2|17.0|Faltam 12.340
-stat-fail|T|282.0|904.3|150.1|19.0|Ver conquistas, 14 de 17
-stat-fail|T|268.0|959.4|141.1|20.0|Como a conta é feita
-stat-fail|T|268.0|985.9|482.7|61.0|Só conta o que veio da sua fala e ficou no texto, mesmo corrigido. O que você digita não entra. Por isso o número pode ser menor que o do aviso depois de inserir. Desfazer a inserção tira as palavras da conta.
-stat-fail|T|276.0|1065.8|214.7|19.0|Guardar e apagar, em Privacidade
+stat-fail|T|268.0|568.4|59.3|27.0|10 min
+stat-fail|T|268.0|600.4|143.7|17.0|poupados, em estimativa
+stat-fail|T|268.0|632.9|492.9|40.0|O tempo poupado compara os seus ditados com o tempo de digitar as mesmas palavras, na velocidade do seu teste. É uma estimativa.
+stat-fail|T|268.0|697.9|119.4|20.0|Teste de digitação
+stat-fail|T|268.0|719.9|351.4|17.0|42 palavras por minuto, em 30 de agosto. Vale o último teste.
+stat-fail|T|819.9|708.2|94.1|19.0|Refazer o teste
+stat-fail|T|268.0|778.7|61.9|20.0|Recordes
+stat-fail|T|268.0|813.2|80.0|19.0|Maior ditado
+stat-fail|T|458.0|813.2|80.6|19.0|612 palavras
+stat-fail|T|833.7|813.2|94.3|19.0|9 de novembro
+stat-fail|T|268.0|849.2|106.4|19.0|Maior velocidade
+stat-fail|T|458.0|849.2|157.0|19.0|171 palavras por minuto
+stat-fail|T|834.6|849.2|93.4|19.0|2 de dezembro
+stat-fail|T|268.0|885.2|66.9|19.0|Melhor dia
+stat-fail|T|458.0|885.2|92.5|19.0|1.940 palavras
+stat-fail|T|828.4|885.2|99.6|19.0|18 de novembro
+stat-fail|T|268.0|921.2|85.3|19.0|Dias seguidos
+stat-fail|T|458.0|921.2|38.3|19.0|9 dias
+stat-fail|T|804.1|921.2|123.9|19.0|até 23 de dezembro
+stat-fail|T|268.0|975.2|49.7|20.0|Marcos
+stat-fail|T|346.0|1024.3|105.5|20.0|50.000 palavras
+stat-fail|T|346.0|1046.3|193.5|17.0|Último marco, em 8 de novembro
+stat-fail|T|681.0|1019.3|111.5|20.0|100.000 palavras
+stat-fail|T|681.0|1041.3|77.2|17.0|Faltam 12.340
+stat-fail|T|282.0|1102.6|150.0|19.0|Ver conquistas, 15 de 18
+stat-fail|T|268.0|1157.7|141.1|20.0|Como a conta é feita
+stat-fail|T|268.0|1184.2|482.7|61.0|Só conta o que veio da sua fala e ficou no texto, mesmo corrigido. O que você digita não entra. Por isso o número pode ser menor que o do aviso depois de inserir. Desfazer a inserção tira as palavras da conta.
+stat-fail|T|276.0|1264.1|214.7|19.0|Guardar e apagar, em Privacidade
 stat-fail|C|790.9|158.2|123.1|36.0|
 stat-fail|C|271.0|237.5|57.7|32.0|
 stat-fail|C|330.7|237.5|77.0|32.0|
@@ -6138,9 +6175,10 @@ stat-fail|C|739.4|350.9|47.1|120.0|
 stat-fail|C|786.6|350.9|47.1|120.0|
 stat-fail|C|833.7|350.9|47.1|120.0|
 stat-fail|C|880.9|350.9|47.1|120.0|
-stat-fail|C|681.0|868.8|231.0|3.0|
-stat-fail|C|268.0|896.4|178.1|36.0|
-stat-fail|C|268.0|1057.9|230.7|36.0|
+stat-fail|C|805.9|700.3|122.1|36.0|
+stat-fail|C|681.0|1067.2|231.0|3.0|
+stat-fail|C|268.0|1094.7|178.0|36.0|
+stat-fail|C|268.0|1256.2|230.7|36.0|
 stat-zera|W|0|0|960|680|
 stat-zera|T|268.0|62.0|115.5|32.0|Estatísticas
 stat-zera|T|314.0|145.0|256.8|20.0|O Enuncy não entendeu statistics.json
@@ -6160,7 +6198,7 @@ stat-zera|T|544.3|384.7|127.7|19.0|Apagar e recomeçar
 stat-zera|C|440.0|376.8|82.3|36.0|
 stat-zera|C|530.3|376.8|155.7|36.0|
 stat-zera|D|250.0|245.2|460.0|189.5|
-stat-dia-n|W|0|0|560|1116|
+stat-dia-n|W|0|0|560|1259|
 stat-dia-n|T|32.0|66.5|66.6|19.0|Estatísticas
 stat-dia-n|T|37.0|141.5|29.7|19.0|Hoje
 stat-dia-n|T|96.7|141.5|49.0|19.0|Semana
@@ -6182,28 +6220,31 @@ stat-dia-n|T|380.0|425.9|16.2|27.0|11
 stat-dia-n|T|380.0|457.9|42.6|17.0|ditados
 stat-dia-n|T|20.0|492.4|11.1|27.0|2
 stat-dia-n|T|20.0|524.4|108.1|17.0|termos aprendidos
-stat-dia-n|T|20.0|570.9|61.9|20.0|Recordes
-stat-dia-n|T|20.0|605.4|80.0|19.0|Maior ditado
-stat-dia-n|T|169.7|605.4|80.6|19.0|612 palavras
-stat-dia-n|T|445.7|605.4|94.3|19.0|9 de novembro
-stat-dia-n|T|20.0|641.4|106.4|19.0|Maior velocidade
-stat-dia-n|T|169.7|641.4|157.0|19.0|171 palavras por minuto
-stat-dia-n|T|446.6|641.4|93.4|19.0|2 de dezembro
-stat-dia-n|T|20.0|677.4|66.9|19.0|Melhor dia
-stat-dia-n|T|169.7|677.4|92.5|19.0|1.940 palavras
-stat-dia-n|T|440.4|677.4|99.6|19.0|18 de novembro
-stat-dia-n|T|20.0|713.4|85.3|19.0|Dias seguidos
-stat-dia-n|T|169.7|713.4|38.3|19.0|9 dias
-stat-dia-n|T|416.1|713.4|123.9|19.0|até 23 de dezembro
-stat-dia-n|T|20.0|767.4|49.7|20.0|Marcos
-stat-dia-n|T|98.0|810.9|105.5|20.0|50.000 palavras
-stat-dia-n|T|98.0|832.9|130.9|35.8|Último marco, em 8 de novembro
-stat-dia-n|T|363.0|815.3|111.5|20.0|100.000 palavras
-stat-dia-n|T|363.0|837.3|77.2|17.0|Faltam 12.340
-stat-dia-n|T|34.0|902.5|150.1|19.0|Ver conquistas, 14 de 17
-stat-dia-n|T|20.0|957.6|141.1|20.0|Como a conta é feita
-stat-dia-n|T|20.0|984.1|482.7|61.0|Só conta o que veio da sua fala e ficou no texto, mesmo corrigido. O que você digita não entra. Por isso o número pode ser menor que o do aviso depois de inserir. Desfazer a inserção tira as palavras da conta.
-stat-dia-n|T|28.0|1064.0|214.7|19.0|Guardar e apagar, em Privacidade
+stat-dia-n|T|20.0|569.9|289.2|20.0|Faça o teste para estimar o tempo poupado
+stat-dia-n|T|20.0|591.9|386.3|35.8|Você copia um texto curto por um minuto. É opcional, e o que você digitar não é guardado.
+stat-dia-n|T|34.0|645.5|80.1|19.0|Fazer o teste
+stat-dia-n|T|20.0|713.6|61.9|20.0|Recordes
+stat-dia-n|T|20.0|748.1|80.0|19.0|Maior ditado
+stat-dia-n|T|169.7|748.1|80.6|19.0|612 palavras
+stat-dia-n|T|445.7|748.1|94.3|19.0|9 de novembro
+stat-dia-n|T|20.0|784.1|106.4|19.0|Maior velocidade
+stat-dia-n|T|169.7|784.1|157.0|19.0|171 palavras por minuto
+stat-dia-n|T|446.6|784.1|93.4|19.0|2 de dezembro
+stat-dia-n|T|20.0|820.1|66.9|19.0|Melhor dia
+stat-dia-n|T|169.7|820.1|92.5|19.0|1.940 palavras
+stat-dia-n|T|440.4|820.1|99.6|19.0|18 de novembro
+stat-dia-n|T|20.0|856.1|85.3|19.0|Dias seguidos
+stat-dia-n|T|169.7|856.1|38.3|19.0|9 dias
+stat-dia-n|T|416.1|856.1|123.9|19.0|até 23 de dezembro
+stat-dia-n|T|20.0|910.1|49.7|20.0|Marcos
+stat-dia-n|T|98.0|953.6|105.5|20.0|50.000 palavras
+stat-dia-n|T|98.0|975.6|130.9|35.8|Último marco, em 8 de novembro
+stat-dia-n|T|363.0|958.0|111.5|20.0|100.000 palavras
+stat-dia-n|T|363.0|980.0|77.2|17.0|Faltam 12.340
+stat-dia-n|T|34.0|1045.2|150.3|19.0|Ver conquistas, 14 de 18
+stat-dia-n|T|20.0|1100.3|141.1|20.0|Como a conta é feita
+stat-dia-n|T|20.0|1126.8|482.7|61.0|Só conta o que veio da sua fala e ficou no texto, mesmo corrigido. O que você digita não entra. Por isso o número pode ser menor que o do aviso depois de inserir. Desfazer a inserção tira as palavras da conta.
+stat-dia-n|T|28.0|1206.7|214.7|19.0|Guardar e apagar, em Privacidade
 stat-dia-n|C|23.0|135.0|57.7|32.0|
 stat-dia-n|C|82.7|135.0|77.0|32.0|
 stat-dia-n|C|161.7|135.0|57.4|32.0|
@@ -6221,10 +6262,11 @@ stat-dia-n|C|391.4|274.9|37.1|120.0|
 stat-dia-n|C|428.6|274.9|37.1|120.0|
 stat-dia-n|C|465.7|274.9|37.1|120.0|
 stat-dia-n|C|502.9|274.9|37.1|120.0|
-stat-dia-n|C|363.0|863.2|161.0|3.0|
-stat-dia-n|C|20.0|894.6|178.1|36.0|
-stat-dia-n|C|20.0|1056.1|230.7|36.0|
-stat-total-n|W|0|0|560|1140|
+stat-dia-n|C|20.0|637.6|108.1|36.0|
+stat-dia-n|C|363.0|1005.8|161.0|3.0|
+stat-dia-n|C|20.0|1037.3|178.3|36.0|
+stat-dia-n|C|20.0|1198.8|230.7|36.0|
+stat-total-n|W|0|0|560|1282|
 stat-total-n|T|32.0|66.5|66.6|19.0|Estatísticas
 stat-total-n|T|37.0|141.5|28.9|19.0|Hoje
 stat-total-n|T|95.9|141.5|49.0|19.0|Semana
@@ -6245,28 +6287,31 @@ stat-total-n|T|380.0|449.4|43.6|27.0|1.143
 stat-total-n|T|380.0|481.4|42.6|17.0|ditados
 stat-total-n|T|20.0|515.9|19.2|27.0|16
 stat-total-n|T|20.0|547.9|108.1|17.0|termos aprendidos
-stat-total-n|T|20.0|594.4|61.9|20.0|Recordes
-stat-total-n|T|20.0|628.9|80.0|19.0|Maior ditado
-stat-total-n|T|169.7|628.9|80.6|19.0|612 palavras
-stat-total-n|T|445.7|628.9|94.3|19.0|9 de novembro
-stat-total-n|T|20.0|664.9|106.4|19.0|Maior velocidade
-stat-total-n|T|169.7|664.9|157.0|19.0|171 palavras por minuto
-stat-total-n|T|446.6|664.9|93.4|19.0|2 de dezembro
-stat-total-n|T|20.0|700.9|66.9|19.0|Melhor dia
-stat-total-n|T|169.7|700.9|92.5|19.0|1.940 palavras
-stat-total-n|T|440.4|700.9|99.6|19.0|18 de novembro
-stat-total-n|T|20.0|736.9|85.3|19.0|Dias seguidos
-stat-total-n|T|169.7|736.9|38.3|19.0|9 dias
-stat-total-n|T|416.1|736.9|123.9|19.0|até 23 de dezembro
-stat-total-n|T|20.0|790.9|49.7|20.0|Marcos
-stat-total-n|T|98.0|834.4|105.5|20.0|50.000 palavras
-stat-total-n|T|98.0|856.4|130.9|35.8|Último marco, em 8 de novembro
-stat-total-n|T|363.0|838.8|111.5|20.0|100.000 palavras
-stat-total-n|T|363.0|860.8|77.2|17.0|Faltam 12.340
-stat-total-n|T|34.0|926.0|150.1|19.0|Ver conquistas, 14 de 17
-stat-total-n|T|20.0|981.1|141.1|20.0|Como a conta é feita
-stat-total-n|T|20.0|1007.6|482.7|61.0|Só conta o que veio da sua fala e ficou no texto, mesmo corrigido. O que você digita não entra. Por isso o número pode ser menor que o do aviso depois de inserir. Desfazer a inserção tira as palavras da conta.
-stat-total-n|T|28.0|1087.5|214.7|19.0|Guardar e apagar, em Privacidade
+stat-total-n|T|20.0|593.4|289.2|20.0|Faça o teste para estimar o tempo poupado
+stat-total-n|T|20.0|615.4|386.3|35.8|Você copia um texto curto por um minuto. É opcional, e o que você digitar não é guardado.
+stat-total-n|T|34.0|669.0|80.1|19.0|Fazer o teste
+stat-total-n|T|20.0|737.1|61.9|20.0|Recordes
+stat-total-n|T|20.0|771.6|80.0|19.0|Maior ditado
+stat-total-n|T|169.7|771.6|80.6|19.0|612 palavras
+stat-total-n|T|445.7|771.6|94.3|19.0|9 de novembro
+stat-total-n|T|20.0|807.6|106.4|19.0|Maior velocidade
+stat-total-n|T|169.7|807.6|157.0|19.0|171 palavras por minuto
+stat-total-n|T|446.6|807.6|93.4|19.0|2 de dezembro
+stat-total-n|T|20.0|843.6|66.9|19.0|Melhor dia
+stat-total-n|T|169.7|843.6|92.5|19.0|1.940 palavras
+stat-total-n|T|440.4|843.6|99.6|19.0|18 de novembro
+stat-total-n|T|20.0|879.6|85.3|19.0|Dias seguidos
+stat-total-n|T|169.7|879.6|38.3|19.0|9 dias
+stat-total-n|T|416.1|879.6|123.9|19.0|até 23 de dezembro
+stat-total-n|T|20.0|933.6|49.7|20.0|Marcos
+stat-total-n|T|98.0|977.1|105.5|20.0|50.000 palavras
+stat-total-n|T|98.0|999.1|130.9|35.8|Último marco, em 8 de novembro
+stat-total-n|T|363.0|981.5|111.5|20.0|100.000 palavras
+stat-total-n|T|363.0|1003.5|77.2|17.0|Faltam 12.340
+stat-total-n|T|34.0|1068.7|150.3|19.0|Ver conquistas, 14 de 18
+stat-total-n|T|20.0|1123.8|141.1|20.0|Como a conta é feita
+stat-total-n|T|20.0|1150.3|482.7|61.0|Só conta o que veio da sua fala e ficou no texto, mesmo corrigido. O que você digita não entra. Por isso o número pode ser menor que o do aviso depois de inserir. Desfazer a inserção tira as palavras da conta.
+stat-total-n|T|28.0|1230.2|214.7|19.0|Guardar e apagar, em Privacidade
 stat-total-n|C|23.0|135.0|56.9|32.0|
 stat-total-n|C|81.9|135.0|77.0|32.0|
 stat-total-n|C|160.9|135.0|58.8|32.0|
@@ -6290,10 +6335,11 @@ stat-total-n|C|436.0|274.9|26.0|120.0|
 stat-total-n|C|462.0|274.9|26.0|120.0|
 stat-total-n|C|488.0|274.9|26.0|120.0|
 stat-total-n|C|514.0|274.9|26.0|120.0|
-stat-total-n|C|363.0|886.7|161.0|3.0|
-stat-total-n|C|20.0|918.1|178.1|36.0|
-stat-total-n|C|20.0|1079.6|230.7|36.0|
-stat-off-n|W|0|0|560|680|
+stat-total-n|C|20.0|661.1|108.1|36.0|
+stat-total-n|C|363.0|1029.3|161.0|3.0|
+stat-total-n|C|20.0|1060.8|178.3|36.0|
+stat-total-n|C|20.0|1222.3|230.7|36.0|
+stat-off-n|W|0|0|560|712|
 stat-off-n|T|32.0|66.5|66.6|19.0|Estatísticas
 stat-off-n|T|160.3|194.5|239.4|22.0|As estatísticas estão desligadas
 stat-off-n|T|41.8|224.0|476.5|40.0|Nada é contado. Ligadas, elas somam as palavras que você ditar daqui para a frente.
@@ -6310,7 +6356,9 @@ stat-off-n|T|20.0|504.0|148.3|19.0|Um resumo por semana
 stat-off-n|T|342.4|504.0|182.3|19.0|Até você apagar, ou 12 meses
 stat-off-n|T|20.0|540.0|239.8|19.0|Total, recordes, marcos e dias seguidos
 stat-off-n|T|342.4|540.0|100.2|19.0|Até você apagar
-stat-off-n|T|20.0|580.0|487.7|61.0|Nenhuma palavra, nome de programa ou site. Tudo fica neste computador, em statistics.json, um arquivo que você pode ler. Ele não é cifrado: quem usa a sua conta do Windows consegue ver quanto e em que horas você ditou.
+stat-off-n|T|20.0|576.0|309.6|19.0|Sua velocidade no teste de digitação, se você fizer
+stat-off-n|T|342.4|576.0|166.2|19.0|Até você apagar ou refazer
+stat-off-n|T|20.0|616.0|487.7|61.0|Nenhuma palavra, nome de programa ou site. Tudo fica neste computador, em statistics.json, um arquivo que você pode ler. Ele não é cifrado: quem usa a sua conta do Windows consegue ver quanto e em que horas você ditou.
 stat-off-n|C|148.7|279.0|132.5|36.0|
 stat-off-n|C|285.4|279.0|125.9|36.0|
 stat-lock-n|W|0|0|560|680|
@@ -6325,7 +6373,7 @@ stat-lock-n|T|144.9|378.5|270.2|19.0|O arquivo continua na pasta, sem mudança.
 stat-lock-n|C|66.0|220.5|109.0|36.0|
 stat-lock-n|C|183.0|220.5|103.0|36.0|
 stat-lock-n|C|294.1|220.5|155.7|36.0|
-stat-mil|W|0|0|960|1115|
+stat-mil|W|0|0|960|1314|
 stat-mil|T|268.0|62.0|115.5|32.0|Estatísticas
 stat-mil|T|285.0|141.5|28.9|19.0|Hoje
 stat-mil|T|343.9|141.5|49.0|19.0|Semana
@@ -6348,28 +6396,34 @@ stat-mil|T|608.0|495.4|45.8|27.0|7.813
 stat-mil|T|608.0|527.4|42.6|17.0|ditados
 stat-mil|T|778.0|495.4|30.3|27.0|120
 stat-mil|T|778.0|527.4|108.1|17.0|termos aprendidos
-stat-mil|T|268.0|573.9|61.9|20.0|Recordes
-stat-mil|T|268.0|608.4|80.0|19.0|Maior ditado
-stat-mil|T|458.0|608.4|80.6|19.0|612 palavras
-stat-mil|T|833.7|608.4|94.3|19.0|9 de novembro
-stat-mil|T|268.0|644.4|106.4|19.0|Maior velocidade
-stat-mil|T|458.0|644.4|157.0|19.0|171 palavras por minuto
-stat-mil|T|834.6|644.4|93.4|19.0|2 de dezembro
-stat-mil|T|268.0|680.4|66.9|19.0|Melhor dia
-stat-mil|T|458.0|680.4|92.5|19.0|1.940 palavras
-stat-mil|T|828.4|680.4|99.6|19.0|18 de novembro
-stat-mil|T|268.0|716.4|85.3|19.0|Dias seguidos
-stat-mil|T|458.0|716.4|38.3|19.0|9 dias
-stat-mil|T|804.1|716.4|123.9|19.0|até 23 de dezembro
-stat-mil|T|268.0|770.4|49.7|20.0|Marcos
-stat-mil|T|346.0|819.5|111.5|20.0|100.000 palavras
-stat-mil|T|346.0|841.5|223.5|17.0|Último marco, em 8 de agosto de 2024
-stat-mil|T|681.0|814.5|138.2|20.0|1 milhão de palavras
-stat-mil|T|681.0|836.5|79.3|17.0|Faltam 77.870
-stat-mil|T|282.0|897.8|149.8|19.0|Ver conquistas, 16 de 17
-stat-mil|T|268.0|952.9|141.1|20.0|Como a conta é feita
-stat-mil|T|268.0|979.4|482.7|61.0|Só conta o que veio da sua fala e ficou no texto, mesmo corrigido. O que você digita não entra. Por isso o número pode ser menor que o do aviso depois de inserir. Desfazer a inserção tira as palavras da conta.
-stat-mil|T|276.0|1059.3|214.7|19.0|Guardar e apagar, em Privacidade
+stat-mil|T|268.0|561.9|50.1|27.0|207 h
+stat-mil|T|268.0|593.9|143.7|17.0|poupados, em estimativa
+stat-mil|T|268.0|626.4|492.9|40.0|O tempo poupado compara os seus ditados com o tempo de digitar as mesmas palavras, na velocidade do seu teste. É uma estimativa.
+stat-mil|T|268.0|691.4|119.4|20.0|Teste de digitação
+stat-mil|T|268.0|713.4|351.4|17.0|42 palavras por minuto, em 30 de agosto. Vale o último teste.
+stat-mil|T|819.9|701.7|94.1|19.0|Refazer o teste
+stat-mil|T|268.0|772.2|61.9|20.0|Recordes
+stat-mil|T|268.0|806.7|80.0|19.0|Maior ditado
+stat-mil|T|458.0|806.7|80.6|19.0|612 palavras
+stat-mil|T|833.7|806.7|94.3|19.0|9 de novembro
+stat-mil|T|268.0|842.7|106.4|19.0|Maior velocidade
+stat-mil|T|458.0|842.7|157.0|19.0|171 palavras por minuto
+stat-mil|T|834.6|842.7|93.4|19.0|2 de dezembro
+stat-mil|T|268.0|878.7|66.9|19.0|Melhor dia
+stat-mil|T|458.0|878.7|92.5|19.0|1.940 palavras
+stat-mil|T|828.4|878.7|99.6|19.0|18 de novembro
+stat-mil|T|268.0|914.7|85.3|19.0|Dias seguidos
+stat-mil|T|458.0|914.7|38.3|19.0|9 dias
+stat-mil|T|804.1|914.7|123.9|19.0|até 23 de dezembro
+stat-mil|T|268.0|968.7|49.7|20.0|Marcos
+stat-mil|T|346.0|1017.8|111.5|20.0|100.000 palavras
+stat-mil|T|346.0|1039.8|223.5|17.0|Último marco, em 8 de agosto de 2024
+stat-mil|T|681.0|1012.8|138.2|20.0|1 milhão de palavras
+stat-mil|T|681.0|1034.8|79.3|17.0|Faltam 77.870
+stat-mil|T|282.0|1096.1|149.8|19.0|Ver conquistas, 17 de 18
+stat-mil|T|268.0|1151.2|141.1|20.0|Como a conta é feita
+stat-mil|T|268.0|1177.7|482.7|61.0|Só conta o que veio da sua fala e ficou no texto, mesmo corrigido. O que você digita não entra. Por isso o número pode ser menor que o do aviso depois de inserir. Desfazer a inserção tira as palavras da conta.
+stat-mil|T|276.0|1257.6|214.7|19.0|Guardar e apagar, em Privacidade
 stat-mil|C|271.0|135.0|56.9|32.0|
 stat-mil|C|329.9|135.0|77.0|32.0|
 stat-mil|C|408.9|135.0|58.8|32.0|
@@ -6427,10 +6481,11 @@ stat-mil|C|875.2|320.9|13.2|120.0|
 stat-mil|C|888.4|320.9|13.2|120.0|
 stat-mil|C|901.6|320.9|13.2|120.0|
 stat-mil|C|914.8|320.9|13.2|120.0|
-stat-mil|C|681.0|862.3|231.0|3.0|
-stat-mil|C|268.0|889.9|177.8|36.0|
-stat-mil|C|268.0|1051.4|230.7|36.0|
-stat-ano|W|0|0|960|1089|
+stat-mil|C|805.9|693.8|122.1|36.0|
+stat-mil|C|681.0|1060.7|231.0|3.0|
+stat-mil|C|268.0|1088.2|177.8|36.0|
+stat-mil|C|268.0|1249.7|230.7|36.0|
+stat-ano|W|0|0|960|1287|
 stat-ano|T|268.0|62.0|115.5|32.0|Estatísticas
 stat-ano|T|285.0|141.5|28.9|19.0|Hoje
 stat-ano|T|343.9|141.5|49.0|19.0|Semana
@@ -6462,28 +6517,34 @@ stat-ano|T|608.0|468.9|48.9|27.0|2.723
 stat-ano|T|608.0|500.9|42.6|17.0|ditados
 stat-ano|T|778.0|468.9|22.2|27.0|52
 stat-ano|T|778.0|500.9|108.1|17.0|termos aprendidos
-stat-ano|T|268.0|547.4|61.9|20.0|Recordes
-stat-ano|T|268.0|581.9|80.0|19.0|Maior ditado
-stat-ano|T|458.0|581.9|80.6|19.0|612 palavras
-stat-ano|T|833.7|581.9|94.3|19.0|9 de novembro
-stat-ano|T|268.0|617.9|106.4|19.0|Maior velocidade
-stat-ano|T|458.0|617.9|157.0|19.0|171 palavras por minuto
-stat-ano|T|834.6|617.9|93.4|19.0|2 de dezembro
-stat-ano|T|268.0|653.9|66.9|19.0|Melhor dia
-stat-ano|T|458.0|653.9|92.5|19.0|1.940 palavras
-stat-ano|T|828.4|653.9|99.6|19.0|18 de novembro
-stat-ano|T|268.0|689.9|85.3|19.0|Dias seguidos
-stat-ano|T|458.0|689.9|38.3|19.0|9 dias
-stat-ano|T|804.1|689.9|123.9|19.0|até 23 de dezembro
-stat-ano|T|268.0|743.9|49.7|20.0|Marcos
-stat-ano|T|346.0|793.0|111.5|20.0|100.000 palavras
-stat-ano|T|346.0|815.0|223.5|17.0|Último marco, em 8 de agosto de 2024
-stat-ano|T|681.0|788.0|138.2|20.0|1 milhão de palavras
-stat-ano|T|681.0|810.0|79.3|17.0|Faltam 77.870
-stat-ano|T|282.0|871.3|149.8|19.0|Ver conquistas, 16 de 17
-stat-ano|T|268.0|926.4|141.1|20.0|Como a conta é feita
-stat-ano|T|268.0|952.9|482.7|61.0|Só conta o que veio da sua fala e ficou no texto, mesmo corrigido. O que você digita não entra. Por isso o número pode ser menor que o do aviso depois de inserir. Desfazer a inserção tira as palavras da conta.
-stat-ano|T|276.0|1032.8|214.7|19.0|Guardar e apagar, em Privacidade
+stat-ano|T|268.0|535.4|39.0|27.0|72 h
+stat-ano|T|268.0|567.4|143.7|17.0|poupados, em estimativa
+stat-ano|T|268.0|599.9|492.9|40.0|O tempo poupado compara os seus ditados com o tempo de digitar as mesmas palavras, na velocidade do seu teste. É uma estimativa.
+stat-ano|T|268.0|664.9|119.4|20.0|Teste de digitação
+stat-ano|T|268.0|686.9|351.4|17.0|42 palavras por minuto, em 30 de agosto. Vale o último teste.
+stat-ano|T|819.9|675.2|94.1|19.0|Refazer o teste
+stat-ano|T|268.0|745.7|61.9|20.0|Recordes
+stat-ano|T|268.0|780.2|80.0|19.0|Maior ditado
+stat-ano|T|458.0|780.2|80.6|19.0|612 palavras
+stat-ano|T|833.7|780.2|94.3|19.0|9 de novembro
+stat-ano|T|268.0|816.2|106.4|19.0|Maior velocidade
+stat-ano|T|458.0|816.2|157.0|19.0|171 palavras por minuto
+stat-ano|T|834.6|816.2|93.4|19.0|2 de dezembro
+stat-ano|T|268.0|852.2|66.9|19.0|Melhor dia
+stat-ano|T|458.0|852.2|92.5|19.0|1.940 palavras
+stat-ano|T|828.4|852.2|99.6|19.0|18 de novembro
+stat-ano|T|268.0|888.2|85.3|19.0|Dias seguidos
+stat-ano|T|458.0|888.2|38.3|19.0|9 dias
+stat-ano|T|804.1|888.2|123.9|19.0|até 23 de dezembro
+stat-ano|T|268.0|942.2|49.7|20.0|Marcos
+stat-ano|T|346.0|991.3|111.5|20.0|100.000 palavras
+stat-ano|T|346.0|1013.3|223.5|17.0|Último marco, em 8 de agosto de 2024
+stat-ano|T|681.0|986.3|138.2|20.0|1 milhão de palavras
+stat-ano|T|681.0|1008.3|79.3|17.0|Faltam 77.870
+stat-ano|T|282.0|1069.6|149.8|19.0|Ver conquistas, 17 de 18
+stat-ano|T|268.0|1124.7|141.1|20.0|Como a conta é feita
+stat-ano|T|268.0|1151.2|482.7|61.0|Só conta o que veio da sua fala e ficou no texto, mesmo corrigido. O que você digita não entra. Por isso o número pode ser menor que o do aviso depois de inserir. Desfazer a inserção tira as palavras da conta.
+stat-ano|T|276.0|1231.1|214.7|19.0|Guardar e apagar, em Privacidade
 stat-ano|C|271.0|135.0|56.9|32.0|
 stat-ano|C|329.9|135.0|77.0|32.0|
 stat-ano|C|408.9|135.0|58.8|32.0|
@@ -6543,10 +6604,11 @@ stat-ano|C|877.2|294.4|12.7|120.0|
 stat-ano|C|889.9|294.4|12.7|120.0|
 stat-ano|C|902.6|294.4|12.7|120.0|
 stat-ano|C|915.3|294.4|12.7|120.0|
-stat-ano|C|681.0|835.8|231.0|3.0|
-stat-ano|C|268.0|863.4|177.8|36.0|
-stat-ano|C|268.0|1024.9|230.7|36.0|
-stat-ano-n|W|0|0|560|1186|
+stat-ano|C|805.9|667.3|122.1|36.0|
+stat-ano|C|681.0|1034.2|231.0|3.0|
+stat-ano|C|268.0|1061.7|177.8|36.0|
+stat-ano|C|268.0|1223.2|230.7|36.0|
+stat-ano-n|W|0|0|560|1361|
 stat-ano-n|T|32.0|66.5|66.6|19.0|Estatísticas
 stat-ano-n|T|37.0|141.5|28.9|19.0|Hoje
 stat-ano-n|T|95.9|141.5|49.0|19.0|Semana
@@ -6578,28 +6640,34 @@ stat-ano-n|T|380.0|495.4|48.9|27.0|2.723
 stat-ano-n|T|380.0|527.4|42.6|17.0|ditados
 stat-ano-n|T|20.0|561.9|22.2|27.0|52
 stat-ano-n|T|20.0|593.9|108.1|17.0|termos aprendidos
-stat-ano-n|T|20.0|640.4|61.9|20.0|Recordes
-stat-ano-n|T|20.0|674.9|80.0|19.0|Maior ditado
-stat-ano-n|T|169.7|674.9|80.6|19.0|612 palavras
-stat-ano-n|T|445.7|674.9|94.3|19.0|9 de novembro
-stat-ano-n|T|20.0|710.9|106.4|19.0|Maior velocidade
-stat-ano-n|T|169.7|710.9|157.0|19.0|171 palavras por minuto
-stat-ano-n|T|446.6|710.9|93.4|19.0|2 de dezembro
-stat-ano-n|T|20.0|746.9|66.9|19.0|Melhor dia
-stat-ano-n|T|169.7|746.9|92.5|19.0|1.940 palavras
-stat-ano-n|T|440.4|746.9|99.6|19.0|18 de novembro
-stat-ano-n|T|20.0|782.9|85.3|19.0|Dias seguidos
-stat-ano-n|T|169.7|782.9|38.3|19.0|9 dias
-stat-ano-n|T|416.1|782.9|123.9|19.0|até 23 de dezembro
-stat-ano-n|T|20.0|836.9|49.7|20.0|Marcos
-stat-ano-n|T|98.0|880.4|111.5|20.0|100.000 palavras
-stat-ano-n|T|98.0|902.4|130.9|35.8|Último marco, em 8 de agosto de 2024
-stat-ano-n|T|363.0|884.8|138.2|20.0|1 milhão de palavras
-stat-ano-n|T|363.0|906.8|79.3|17.0|Faltam 77.870
-stat-ano-n|T|34.0|972.0|149.8|19.0|Ver conquistas, 16 de 17
-stat-ano-n|T|20.0|1027.1|141.1|20.0|Como a conta é feita
-stat-ano-n|T|20.0|1053.6|482.7|61.0|Só conta o que veio da sua fala e ficou no texto, mesmo corrigido. O que você digita não entra. Por isso o número pode ser menor que o do aviso depois de inserir. Desfazer a inserção tira as palavras da conta.
-stat-ano-n|T|28.0|1133.5|214.7|19.0|Guardar e apagar, em Privacidade
+stat-ano-n|T|200.0|561.9|39.0|27.0|72 h
+stat-ano-n|T|200.0|593.9|143.7|17.0|poupados, em estimativa
+stat-ano-n|T|20.0|626.4|492.9|40.0|O tempo poupado compara os seus ditados com o tempo de digitar as mesmas palavras, na velocidade do seu teste. É uma estimativa.
+stat-ano-n|T|20.0|691.4|119.4|20.0|Teste de digitação
+stat-ano-n|T|20.0|713.4|351.4|17.0|42 palavras por minuto, em 30 de agosto. Vale o último teste.
+stat-ano-n|T|34.0|748.1|94.1|19.0|Refazer o teste
+stat-ano-n|T|20.0|816.2|61.9|20.0|Recordes
+stat-ano-n|T|20.0|850.7|80.0|19.0|Maior ditado
+stat-ano-n|T|169.7|850.7|80.6|19.0|612 palavras
+stat-ano-n|T|445.7|850.7|94.3|19.0|9 de novembro
+stat-ano-n|T|20.0|886.7|106.4|19.0|Maior velocidade
+stat-ano-n|T|169.7|886.7|157.0|19.0|171 palavras por minuto
+stat-ano-n|T|446.6|886.7|93.4|19.0|2 de dezembro
+stat-ano-n|T|20.0|922.7|66.9|19.0|Melhor dia
+stat-ano-n|T|169.7|922.7|92.5|19.0|1.940 palavras
+stat-ano-n|T|440.4|922.7|99.6|19.0|18 de novembro
+stat-ano-n|T|20.0|958.7|85.3|19.0|Dias seguidos
+stat-ano-n|T|169.7|958.7|38.3|19.0|9 dias
+stat-ano-n|T|416.1|958.7|123.9|19.0|até 23 de dezembro
+stat-ano-n|T|20.0|1012.7|49.7|20.0|Marcos
+stat-ano-n|T|98.0|1056.2|111.5|20.0|100.000 palavras
+stat-ano-n|T|98.0|1078.2|130.9|35.8|Último marco, em 8 de agosto de 2024
+stat-ano-n|T|363.0|1060.7|138.2|20.0|1 milhão de palavras
+stat-ano-n|T|363.0|1082.7|79.3|17.0|Faltam 77.870
+stat-ano-n|T|34.0|1147.8|149.8|19.0|Ver conquistas, 17 de 18
+stat-ano-n|T|20.0|1202.9|141.1|20.0|Como a conta é feita
+stat-ano-n|T|20.0|1229.4|482.7|61.0|Só conta o que veio da sua fala e ficou no texto, mesmo corrigido. O que você digita não entra. Por isso o número pode ser menor que o do aviso depois de inserir. Desfazer a inserção tira as palavras da conta.
+stat-ano-n|T|28.0|1309.3|214.7|19.0|Guardar e apagar, em Privacidade
 stat-ano-n|C|23.0|135.0|56.9|32.0|
 stat-ano-n|C|81.9|135.0|77.0|32.0|
 stat-ano-n|C|160.9|135.0|58.8|32.0|
@@ -6659,13 +6727,14 @@ stat-ano-n|C|500.0|320.9|10.0|120.0|
 stat-ano-n|C|510.0|320.9|10.0|120.0|
 stat-ano-n|C|520.0|320.9|10.0|120.0|
 stat-ano-n|C|530.0|320.9|10.0|120.0|
-stat-ano-n|C|363.0|932.7|161.0|3.0|
-stat-ano-n|C|20.0|964.1|177.8|36.0|
-stat-ano-n|C|20.0|1125.6|230.7|36.0|
-stat-conq|W|0|0|960|1114|
+stat-ano-n|C|20.0|740.2|122.1|36.0|
+stat-ano-n|C|363.0|1108.5|161.0|3.0|
+stat-ano-n|C|20.0|1139.9|177.8|36.0|
+stat-ano-n|C|20.0|1301.4|230.7|36.0|
+stat-conq|W|0|0|960|1296|
 stat-conq|T|268.0|62.0|117.5|32.0|Conquistas
 stat-conq|T|282.0|137.9|37.7|19.0|Voltar
-stat-conq|T|345.7|138.5|122.1|19.0|14 de 17 conquistas
+stat-conq|T|345.7|138.5|122.1|19.0|15 de 18 conquistas
 stat-conq|T|268.0|193.0|109.0|20.0|Palavras ditadas
 stat-conq|T|338.4|303.5|16.7|20.0|50
 stat-conq|T|316.5|327.0|60.6|16.0|Um bilhete
@@ -6713,13 +6782,16 @@ stat-conq|T|447.5|1005.9|133.5|42.5|Mil palavras em um dia
 stat-conq|T|474.3|1051.9|79.9|16.0|2 de setembro
 stat-conq|T|618.9|1005.9|125.6|20.0|Sete dias seguidos
 stat-conq|T|639.4|1029.4|84.6|16.0|21 de setembro
-stat-conq|T|809.0|1005.9|80.4|42.5|Cem termos aprendidos
-stat-conq|T|824.0|1051.9|50.4|16.0|16 de 100
+stat-conq|T|803.2|1005.9|92.0|42.5|Primeira hora poupada
+stat-conq|T|811.1|1051.9|76.4|16.0|Em estimativa
+stat-conq|T|813.2|1068.8|72.1|16.0|30 de agosto
+stat-conq|T|306.5|1187.6|80.4|42.5|Cem termos aprendidos
+stat-conq|T|321.5|1233.6|50.4|16.0|16 de 100
 stat-conq|C|268.0|130.0|65.7|36.0|
-stat-conq-n|W|0|0|560|1417|
+stat-conq-n|W|0|0|560|1434|
 stat-conq-n|T|32.0|66.5|66.6|19.0|Estatísticas
 stat-conq-n|T|34.0|137.9|37.7|19.0|Voltar
-stat-conq-n|T|97.7|138.5|122.1|19.0|14 de 17 conquistas
+stat-conq-n|T|97.7|138.5|122.1|19.0|15 de 18 conquistas
 stat-conq-n|T|20.0|193.0|109.0|20.0|Palavras ditadas
 stat-conq-n|T|95.0|303.5|16.7|20.0|50
 stat-conq-n|T|73.0|327.0|60.6|16.0|Um bilhete
@@ -6767,13 +6839,16 @@ stat-conq-n|T|213.3|1148.2|133.5|42.5|Mil palavras em um dia
 stat-conq-n|T|240.0|1194.2|79.9|16.0|2 de setembro
 stat-conq-n|T|393.8|1148.2|125.6|20.0|Sete dias seguidos
 stat-conq-n|T|414.3|1171.8|84.6|16.0|21 de setembro
-stat-conq-n|T|63.1|1313.1|80.4|42.5|Cem termos aprendidos
-stat-conq-n|T|78.1|1359.1|50.4|16.0|16 de 100
+stat-conq-n|T|57.3|1313.1|92.0|42.5|Primeira hora poupada
+stat-conq-n|T|65.1|1359.1|76.4|16.0|Em estimativa
+stat-conq-n|T|67.2|1376.0|72.1|16.0|30 de agosto
+stat-conq-n|T|239.8|1313.1|80.4|42.5|Cem termos aprendidos
+stat-conq-n|T|254.8|1359.1|50.4|16.0|16 de 100
 stat-conq-n|C|20.0|130.0|65.7|36.0|
-stat-conqm|W|0|0|960|1114|
+stat-conqm|W|0|0|960|1296|
 stat-conqm|T|268.0|62.0|117.5|32.0|Conquistas
 stat-conqm|T|282.0|137.9|37.7|19.0|Voltar
-stat-conqm|T|345.7|138.5|121.9|19.0|16 de 17 conquistas
+stat-conqm|T|345.7|138.5|121.8|19.0|17 de 18 conquistas
 stat-conqm|T|268.0|193.0|109.0|20.0|Palavras ditadas
 stat-conqm|T|338.4|303.5|16.7|20.0|50
 stat-conqm|T|316.5|327.0|60.6|16.0|Um bilhete
@@ -6821,6 +6896,641 @@ stat-conqm|T|447.5|1005.9|133.5|42.5|Mil palavras em um dia
 stat-conqm|T|459.4|1051.9|109.8|16.0|8 de março de 2024
 stat-conqm|T|618.9|1005.9|125.6|20.0|Sete dias seguidos
 stat-conqm|T|624.5|1029.4|114.5|16.0|19 de março de 2024
-stat-conqm|T|808.0|1005.9|82.4|42.5|Cem termos aprendidos
-stat-conqm|T|821.8|1051.9|55.0|16.0|6 de maio
+stat-conqm|T|803.2|1005.9|92.0|42.5|Primeira hora poupada
+stat-conqm|T|811.1|1051.9|76.4|16.0|Em estimativa
+stat-conqm|T|794.4|1068.8|109.8|16.0|9 de março de 2024
+stat-conqm|T|305.5|1187.6|82.4|42.5|Cem termos aprendidos
+stat-conqm|T|319.3|1233.6|55.0|16.0|6 de maio
 stat-conqm|C|268.0|130.0|65.7|36.0|
+stat-okd|W|0|0|960|1218|
+stat-okd|T|268.0|62.0|115.5|32.0|Estatísticas
+stat-okd|T|285.0|141.5|29.7|19.0|Hoje
+stat-okd|T|344.7|141.5|49.0|19.0|Semana
+stat-okd|T|423.7|141.5|29.4|19.0|Total
+stat-okd|T|268.0|185.8|69.8|48.4|750
+stat-okd|T|349.8|212.0|482.0|20.0|palavras hoje. Cerca de um artigo de jornal, em comparação aproximada.
+stat-okd|T|284.9|369.4|13.3|16.0|7h
+stat-okd|T|379.2|369.4|13.3|16.0|9h
+stat-okd|T|472.2|369.4|15.9|16.0|11h
+stat-okd|T|565.5|369.4|17.8|16.0|13h
+stat-okd|T|659.8|369.4|17.8|16.0|15h
+stat-okd|T|754.1|369.4|17.8|16.0|17h
+stat-okd|T|848.4|369.4|17.8|16.0|19h
+stat-okd|T|268.0|399.4|51.3|27.0|6 min
+stat-okd|T|268.0|431.4|43.1|17.0|falando
+stat-okd|T|438.0|399.4|30.3|27.0|128
+stat-okd|T|438.0|431.4|114.9|17.0|palavras por minuto
+stat-okd|T|608.0|399.4|16.2|27.0|11
+stat-okd|T|608.0|431.4|42.6|17.0|ditados
+stat-okd|T|778.0|399.4|11.1|27.0|2
+stat-okd|T|778.0|431.4|108.1|17.0|termos aprendidos
+stat-okd|T|268.0|465.9|59.3|27.0|10 min
+stat-okd|T|268.0|497.9|143.7|17.0|poupados, em estimativa
+stat-okd|T|268.0|530.4|492.9|40.0|O tempo poupado compara os seus ditados com o tempo de digitar as mesmas palavras, na velocidade do seu teste. É uma estimativa.
+stat-okd|T|268.0|595.4|119.4|20.0|Teste de digitação
+stat-okd|T|268.0|617.4|351.4|17.0|42 palavras por minuto, em 30 de agosto. Vale o último teste.
+stat-okd|T|819.9|605.7|94.1|19.0|Refazer o teste
+stat-okd|T|268.0|676.2|61.9|20.0|Recordes
+stat-okd|T|268.0|710.7|80.0|19.0|Maior ditado
+stat-okd|T|458.0|710.7|80.6|19.0|612 palavras
+stat-okd|T|833.7|710.7|94.3|19.0|9 de novembro
+stat-okd|T|268.0|746.7|106.4|19.0|Maior velocidade
+stat-okd|T|458.0|746.7|157.0|19.0|171 palavras por minuto
+stat-okd|T|834.6|746.7|93.4|19.0|2 de dezembro
+stat-okd|T|268.0|782.7|66.9|19.0|Melhor dia
+stat-okd|T|458.0|782.7|92.5|19.0|1.940 palavras
+stat-okd|T|828.4|782.7|99.6|19.0|18 de novembro
+stat-okd|T|268.0|818.7|85.3|19.0|Dias seguidos
+stat-okd|T|458.0|818.7|38.3|19.0|9 dias
+stat-okd|T|804.1|818.7|123.9|19.0|até 23 de dezembro
+stat-okd|T|268.0|872.7|49.7|20.0|Marcos
+stat-okd|T|346.0|921.8|105.5|20.0|50.000 palavras
+stat-okd|T|346.0|943.8|193.5|17.0|Último marco, em 8 de novembro
+stat-okd|T|681.0|916.8|111.5|20.0|100.000 palavras
+stat-okd|T|681.0|938.8|77.2|17.0|Faltam 12.340
+stat-okd|T|282.0|1000.1|150.0|19.0|Ver conquistas, 15 de 18
+stat-okd|T|268.0|1055.2|141.1|20.0|Como a conta é feita
+stat-okd|T|268.0|1081.7|482.7|61.0|Só conta o que veio da sua fala e ficou no texto, mesmo corrigido. O que você digita não entra. Por isso o número pode ser menor que o do aviso depois de inserir. Desfazer a inserção tira as palavras da conta.
+stat-okd|T|276.0|1161.6|214.7|19.0|Guardar e apagar, em Privacidade
+stat-okd|C|271.0|135.0|57.7|32.0|
+stat-okd|C|330.7|135.0|77.0|32.0|
+stat-okd|C|409.7|135.0|57.4|32.0|
+stat-okd|C|268.0|248.4|47.1|120.0|
+stat-okd|C|315.1|248.4|47.2|120.0|
+stat-okd|C|362.3|248.4|47.1|120.0|
+stat-okd|C|409.4|248.4|47.2|120.0|
+stat-okd|C|456.6|248.4|47.1|120.0|
+stat-okd|C|503.7|248.4|47.1|120.0|
+stat-okd|C|550.9|248.4|47.1|120.0|
+stat-okd|C|598.0|248.4|47.1|120.0|
+stat-okd|C|645.2|248.4|47.1|120.0|
+stat-okd|C|692.3|248.4|47.1|120.0|
+stat-okd|C|739.4|248.4|47.1|120.0|
+stat-okd|C|786.6|248.4|47.1|120.0|
+stat-okd|C|833.7|248.4|47.1|120.0|
+stat-okd|C|880.9|248.4|47.1|120.0|
+stat-okd|C|805.9|597.8|122.1|36.0|
+stat-okd|C|681.0|964.7|231.0|3.0|
+stat-okd|C|268.0|992.2|178.0|36.0|
+stat-okd|C|268.0|1153.7|230.7|36.0|
+stat-oks|W|0|0|960|1218|
+stat-oks|T|268.0|62.0|115.5|32.0|Estatísticas
+stat-oks|T|285.0|141.5|28.9|19.0|Hoje
+stat-oks|T|343.9|141.5|50.2|19.0|Semana
+stat-oks|T|424.1|141.5|29.4|19.0|Total
+stat-oks|T|268.0|185.8|104.0|48.4|4.870
+stat-oks|T|384.0|212.0|518.9|20.0|palavras nesta semana. Cerca de um conto curto, em comparação aproximada.
+stat-oks|T|302.2|369.4|25.8|16.0|Dom
+stat-oks|T|399.6|369.4|19.7|16.0|Seg
+stat-oks|T|495.9|369.4|15.6|16.0|Ter
+stat-oks|T|587.0|369.4|22.0|16.0|Qua
+stat-oks|T|682.9|369.4|18.8|16.0|Qui
+stat-oks|T|777.5|369.4|18.2|16.0|Sex
+stat-oks|T|871.1|369.4|19.5|16.0|Sáb
+stat-oks|T|268.0|399.4|62.4|27.0|39 min
+stat-oks|T|268.0|431.4|43.1|17.0|falando
+stat-oks|T|438.0|399.4|30.3|27.0|125
+stat-oks|T|438.0|431.4|114.9|17.0|palavras por minuto
+stat-oks|T|608.0|399.4|22.3|27.0|63
+stat-oks|T|608.0|431.4|42.6|17.0|ditados
+stat-oks|T|778.0|399.4|11.2|27.0|6
+stat-oks|T|778.0|431.4|108.1|17.0|termos aprendidos
+stat-oks|T|268.0|465.9|93.0|27.0|1 h 05 min
+stat-oks|T|268.0|497.9|143.7|17.0|poupados, em estimativa
+stat-oks|T|268.0|530.4|492.9|40.0|O tempo poupado compara os seus ditados com o tempo de digitar as mesmas palavras, na velocidade do seu teste. É uma estimativa.
+stat-oks|T|268.0|595.4|119.4|20.0|Teste de digitação
+stat-oks|T|268.0|617.4|351.4|17.0|42 palavras por minuto, em 30 de agosto. Vale o último teste.
+stat-oks|T|819.9|605.7|94.1|19.0|Refazer o teste
+stat-oks|T|268.0|676.2|61.9|20.0|Recordes
+stat-oks|T|268.0|710.7|80.0|19.0|Maior ditado
+stat-oks|T|458.0|710.7|80.6|19.0|612 palavras
+stat-oks|T|833.7|710.7|94.3|19.0|9 de novembro
+stat-oks|T|268.0|746.7|106.4|19.0|Maior velocidade
+stat-oks|T|458.0|746.7|157.0|19.0|171 palavras por minuto
+stat-oks|T|834.6|746.7|93.4|19.0|2 de dezembro
+stat-oks|T|268.0|782.7|66.9|19.0|Melhor dia
+stat-oks|T|458.0|782.7|92.5|19.0|1.940 palavras
+stat-oks|T|828.4|782.7|99.6|19.0|18 de novembro
+stat-oks|T|268.0|818.7|85.3|19.0|Dias seguidos
+stat-oks|T|458.0|818.7|38.3|19.0|9 dias
+stat-oks|T|804.1|818.7|123.9|19.0|até 23 de dezembro
+stat-oks|T|268.0|872.7|49.7|20.0|Marcos
+stat-oks|T|346.0|921.8|105.5|20.0|50.000 palavras
+stat-oks|T|346.0|943.8|193.5|17.0|Último marco, em 8 de novembro
+stat-oks|T|681.0|916.8|111.5|20.0|100.000 palavras
+stat-oks|T|681.0|938.8|77.2|17.0|Faltam 12.340
+stat-oks|T|282.0|1000.1|150.0|19.0|Ver conquistas, 15 de 18
+stat-oks|T|268.0|1055.2|141.1|20.0|Como a conta é feita
+stat-oks|T|268.0|1081.7|482.7|61.0|Só conta o que veio da sua fala e ficou no texto, mesmo corrigido. O que você digita não entra. Por isso o número pode ser menor que o do aviso depois de inserir. Desfazer a inserção tira as palavras da conta.
+stat-oks|T|276.0|1161.6|214.7|19.0|Guardar e apagar, em Privacidade
+stat-oks|C|271.0|135.0|56.9|32.0|
+stat-oks|C|329.9|135.0|78.2|32.0|
+stat-oks|C|410.1|135.0|57.4|32.0|
+stat-oks|C|268.0|248.4|94.3|120.0|
+stat-oks|C|362.3|248.4|94.3|120.0|
+stat-oks|C|456.6|248.4|94.3|120.0|
+stat-oks|C|550.9|248.4|94.3|120.0|
+stat-oks|C|645.2|248.4|94.3|120.0|
+stat-oks|C|739.4|248.4|94.3|120.0|
+stat-oks|C|833.7|248.4|94.3|120.0|
+stat-oks|C|805.9|597.8|122.1|36.0|
+stat-oks|C|681.0|964.7|231.0|3.0|
+stat-oks|C|268.0|992.2|178.0|36.0|
+stat-oks|C|268.0|1153.7|230.7|36.0|
+stat-okt|W|0|0|960|1241|
+stat-okt|T|268.0|62.0|115.5|32.0|Estatísticas
+stat-okt|T|285.0|141.5|28.9|19.0|Hoje
+stat-okt|T|343.9|141.5|49.0|19.0|Semana
+stat-okt|T|422.9|141.5|30.8|19.0|Total
+stat-okt|T|268.0|185.8|126.9|48.4|87.660
+stat-okt|T|406.9|212.0|498.9|20.0|palavras desde agosto. Cerca de um romance, em comparação aproximada.
+stat-okt|T|272.0|369.4|21.8|16.0|Ago
+stat-okt|T|371.0|369.4|16.7|16.0|Set
+stat-okt|T|503.0|369.4|19.9|16.0|Out
+stat-okt|T|668.0|369.4|21.8|16.0|Nov
+stat-okt|T|800.0|369.4|20.1|16.0|Dez
+stat-okt|T|268.0|391.4|308.2|17.0|Cada barra soma uma semana, de domingo a sábado.
+stat-okt|T|268.0|422.9|101.5|27.0|11 h 48 min
+stat-okt|T|268.0|454.9|43.1|17.0|falando
+stat-okt|T|438.0|422.9|30.3|27.0|123
+stat-okt|T|438.0|454.9|114.9|17.0|palavras por minuto
+stat-okt|T|608.0|422.9|43.6|27.0|1.143
+stat-okt|T|608.0|454.9|42.6|17.0|ditados
+stat-okt|T|778.0|422.9|19.2|27.0|16
+stat-okt|T|778.0|454.9|108.1|17.0|termos aprendidos
+stat-okt|T|268.0|489.4|36.4|27.0|19 h
+stat-okt|T|268.0|521.4|143.7|17.0|poupados, em estimativa
+stat-okt|T|268.0|553.9|492.9|40.0|O tempo poupado compara os seus ditados com o tempo de digitar as mesmas palavras, na velocidade do seu teste. É uma estimativa.
+stat-okt|T|268.0|618.9|119.4|20.0|Teste de digitação
+stat-okt|T|268.0|640.9|351.4|17.0|42 palavras por minuto, em 30 de agosto. Vale o último teste.
+stat-okt|T|819.9|629.2|94.1|19.0|Refazer o teste
+stat-okt|T|268.0|699.7|61.9|20.0|Recordes
+stat-okt|T|268.0|734.2|80.0|19.0|Maior ditado
+stat-okt|T|458.0|734.2|80.6|19.0|612 palavras
+stat-okt|T|833.7|734.2|94.3|19.0|9 de novembro
+stat-okt|T|268.0|770.2|106.4|19.0|Maior velocidade
+stat-okt|T|458.0|770.2|157.0|19.0|171 palavras por minuto
+stat-okt|T|834.6|770.2|93.4|19.0|2 de dezembro
+stat-okt|T|268.0|806.2|66.9|19.0|Melhor dia
+stat-okt|T|458.0|806.2|92.5|19.0|1.940 palavras
+stat-okt|T|828.4|806.2|99.6|19.0|18 de novembro
+stat-okt|T|268.0|842.2|85.3|19.0|Dias seguidos
+stat-okt|T|458.0|842.2|38.3|19.0|9 dias
+stat-okt|T|804.1|842.2|123.9|19.0|até 23 de dezembro
+stat-okt|T|268.0|896.2|49.7|20.0|Marcos
+stat-okt|T|346.0|945.3|105.5|20.0|50.000 palavras
+stat-okt|T|346.0|967.3|193.5|17.0|Último marco, em 8 de novembro
+stat-okt|T|681.0|940.3|111.5|20.0|100.000 palavras
+stat-okt|T|681.0|962.3|77.2|17.0|Faltam 12.340
+stat-okt|T|282.0|1023.6|150.0|19.0|Ver conquistas, 15 de 18
+stat-okt|T|268.0|1078.7|141.1|20.0|Como a conta é feita
+stat-okt|T|268.0|1105.2|482.7|61.0|Só conta o que veio da sua fala e ficou no texto, mesmo corrigido. O que você digita não entra. Por isso o número pode ser menor que o do aviso depois de inserir. Desfazer a inserção tira as palavras da conta.
+stat-okt|T|276.0|1185.1|214.7|19.0|Guardar e apagar, em Privacidade
+stat-okt|C|271.0|135.0|56.9|32.0|
+stat-okt|C|329.9|135.0|77.0|32.0|
+stat-okt|C|408.9|135.0|58.8|32.0|
+stat-okt|C|268.0|248.4|33.0|120.0|
+stat-okt|C|301.0|248.4|33.0|120.0|
+stat-okt|C|334.0|248.4|33.0|120.0|
+stat-okt|C|367.0|248.4|33.0|120.0|
+stat-okt|C|400.0|248.4|33.0|120.0|
+stat-okt|C|433.0|248.4|33.0|120.0|
+stat-okt|C|466.0|248.4|33.0|120.0|
+stat-okt|C|499.0|248.4|33.0|120.0|
+stat-okt|C|532.0|248.4|33.0|120.0|
+stat-okt|C|565.0|248.4|33.0|120.0|
+stat-okt|C|598.0|248.4|33.0|120.0|
+stat-okt|C|631.0|248.4|33.0|120.0|
+stat-okt|C|664.0|248.4|33.0|120.0|
+stat-okt|C|697.0|248.4|33.0|120.0|
+stat-okt|C|730.0|248.4|33.0|120.0|
+stat-okt|C|763.0|248.4|33.0|120.0|
+stat-okt|C|796.0|248.4|33.0|120.0|
+stat-okt|C|829.0|248.4|33.0|120.0|
+stat-okt|C|862.0|248.4|33.0|120.0|
+stat-okt|C|895.0|248.4|33.0|120.0|
+stat-okt|C|805.9|621.3|122.1|36.0|
+stat-okt|C|681.0|988.2|231.0|3.0|
+stat-okt|C|268.0|1015.7|178.0|36.0|
+stat-okt|C|268.0|1177.2|230.7|36.0|
+stat-okd-n|W|0|0|560|1292|
+stat-okd-n|T|32.0|66.5|66.6|19.0|Estatísticas
+stat-okd-n|T|37.0|141.5|29.7|19.0|Hoje
+stat-okd-n|T|96.7|141.5|49.0|19.0|Semana
+stat-okd-n|T|175.7|141.5|29.4|19.0|Total
+stat-okd-n|T|20.0|185.8|69.8|48.4|750
+stat-okd-n|T|20.0|239.4|482.0|20.0|palavras hoje. Cerca de um artigo de jornal, em comparação aproximada.
+stat-okd-n|T|31.9|395.9|13.3|16.0|7h
+stat-okd-n|T|106.2|395.9|13.3|16.0|9h
+stat-okd-n|T|179.2|395.9|15.9|16.0|11h
+stat-okd-n|T|252.5|395.9|17.8|16.0|13h
+stat-okd-n|T|326.8|395.9|17.8|16.0|15h
+stat-okd-n|T|401.1|395.9|17.8|16.0|17h
+stat-okd-n|T|475.4|395.9|17.8|16.0|19h
+stat-okd-n|T|20.0|425.9|51.3|27.0|6 min
+stat-okd-n|T|20.0|457.9|43.1|17.0|falando
+stat-okd-n|T|200.0|425.9|30.3|27.0|128
+stat-okd-n|T|200.0|457.9|114.9|17.0|palavras por minuto
+stat-okd-n|T|380.0|425.9|16.2|27.0|11
+stat-okd-n|T|380.0|457.9|42.6|17.0|ditados
+stat-okd-n|T|20.0|492.4|11.1|27.0|2
+stat-okd-n|T|20.0|524.4|108.1|17.0|termos aprendidos
+stat-okd-n|T|200.0|492.4|59.3|27.0|10 min
+stat-okd-n|T|200.0|524.4|143.7|17.0|poupados, em estimativa
+stat-okd-n|T|20.0|556.9|492.9|40.0|O tempo poupado compara os seus ditados com o tempo de digitar as mesmas palavras, na velocidade do seu teste. É uma estimativa.
+stat-okd-n|T|20.0|621.9|119.4|20.0|Teste de digitação
+stat-okd-n|T|20.0|643.9|351.4|17.0|42 palavras por minuto, em 30 de agosto. Vale o último teste.
+stat-okd-n|T|34.0|678.6|94.1|19.0|Refazer o teste
+stat-okd-n|T|20.0|746.7|61.9|20.0|Recordes
+stat-okd-n|T|20.0|781.2|80.0|19.0|Maior ditado
+stat-okd-n|T|169.7|781.2|80.6|19.0|612 palavras
+stat-okd-n|T|445.7|781.2|94.3|19.0|9 de novembro
+stat-okd-n|T|20.0|817.2|106.4|19.0|Maior velocidade
+stat-okd-n|T|169.7|817.2|157.0|19.0|171 palavras por minuto
+stat-okd-n|T|446.6|817.2|93.4|19.0|2 de dezembro
+stat-okd-n|T|20.0|853.2|66.9|19.0|Melhor dia
+stat-okd-n|T|169.7|853.2|92.5|19.0|1.940 palavras
+stat-okd-n|T|440.4|853.2|99.6|19.0|18 de novembro
+stat-okd-n|T|20.0|889.2|85.3|19.0|Dias seguidos
+stat-okd-n|T|169.7|889.2|38.3|19.0|9 dias
+stat-okd-n|T|416.1|889.2|123.9|19.0|até 23 de dezembro
+stat-okd-n|T|20.0|943.2|49.7|20.0|Marcos
+stat-okd-n|T|98.0|986.7|105.5|20.0|50.000 palavras
+stat-okd-n|T|98.0|1008.7|130.9|35.8|Último marco, em 8 de novembro
+stat-okd-n|T|363.0|991.2|111.5|20.0|100.000 palavras
+stat-okd-n|T|363.0|1013.2|77.2|17.0|Faltam 12.340
+stat-okd-n|T|34.0|1078.3|150.0|19.0|Ver conquistas, 15 de 18
+stat-okd-n|T|20.0|1133.4|141.1|20.0|Como a conta é feita
+stat-okd-n|T|20.0|1159.9|482.7|61.0|Só conta o que veio da sua fala e ficou no texto, mesmo corrigido. O que você digita não entra. Por isso o número pode ser menor que o do aviso depois de inserir. Desfazer a inserção tira as palavras da conta.
+stat-okd-n|T|28.0|1239.8|214.7|19.0|Guardar e apagar, em Privacidade
+stat-okd-n|C|23.0|135.0|57.7|32.0|
+stat-okd-n|C|82.7|135.0|77.0|32.0|
+stat-okd-n|C|161.7|135.0|57.4|32.0|
+stat-okd-n|C|20.0|274.9|37.1|120.0|
+stat-okd-n|C|57.1|274.9|37.2|120.0|
+stat-okd-n|C|94.3|274.9|37.1|120.0|
+stat-okd-n|C|131.4|274.9|37.2|120.0|
+stat-okd-n|C|168.6|274.9|37.1|120.0|
+stat-okd-n|C|205.7|274.9|37.1|120.0|
+stat-okd-n|C|242.9|274.9|37.1|120.0|
+stat-okd-n|C|280.0|274.9|37.1|120.0|
+stat-okd-n|C|317.2|274.9|37.1|120.0|
+stat-okd-n|C|354.3|274.9|37.1|120.0|
+stat-okd-n|C|391.4|274.9|37.1|120.0|
+stat-okd-n|C|428.6|274.9|37.1|120.0|
+stat-okd-n|C|465.7|274.9|37.1|120.0|
+stat-okd-n|C|502.9|274.9|37.1|120.0|
+stat-okd-n|C|20.0|670.7|122.1|36.0|
+stat-okd-n|C|363.0|1039.0|161.0|3.0|
+stat-okd-n|C|20.0|1070.4|178.0|36.0|
+stat-okd-n|C|20.0|1231.9|230.7|36.0|
+stat-nulo|W|0|0|960|1153|
+stat-nulo|T|268.0|62.0|115.5|32.0|Estatísticas
+stat-nulo|T|285.0|141.5|29.7|19.0|Hoje
+stat-nulo|T|344.7|141.5|49.0|19.0|Semana
+stat-nulo|T|423.7|141.5|29.4|19.0|Total
+stat-nulo|T|268.0|185.8|69.8|48.4|750
+stat-nulo|T|349.8|212.0|482.0|20.0|palavras hoje. Cerca de um artigo de jornal, em comparação aproximada.
+stat-nulo|T|284.9|369.4|13.3|16.0|7h
+stat-nulo|T|379.2|369.4|13.3|16.0|9h
+stat-nulo|T|472.2|369.4|15.9|16.0|11h
+stat-nulo|T|565.5|369.4|17.8|16.0|13h
+stat-nulo|T|659.8|369.4|17.8|16.0|15h
+stat-nulo|T|754.1|369.4|17.8|16.0|17h
+stat-nulo|T|848.4|369.4|17.8|16.0|19h
+stat-nulo|T|268.0|399.4|51.3|27.0|6 min
+stat-nulo|T|268.0|431.4|43.1|17.0|falando
+stat-nulo|T|438.0|399.4|30.3|27.0|128
+stat-nulo|T|438.0|431.4|114.9|17.0|palavras por minuto
+stat-nulo|T|608.0|399.4|16.2|27.0|11
+stat-nulo|T|608.0|431.4|42.6|17.0|ditados
+stat-nulo|T|778.0|399.4|11.1|27.0|2
+stat-nulo|T|778.0|431.4|108.1|17.0|termos aprendidos
+stat-nulo|T|298.0|463.9|186.0|20.0|Ainda sem tempo poupado
+stat-nulo|T|298.0|486.4|541.6|19.0|Pela estimativa, digitar essas palavras teria levado o mesmo tempo que ditar, ou menos.
+stat-nulo|T|268.0|530.4|119.4|20.0|Teste de digitação
+stat-nulo|T|268.0|552.4|354.2|17.0|112 palavras por minuto, em 30 de agosto. Vale o último teste.
+stat-nulo|T|819.9|540.7|94.1|19.0|Refazer o teste
+stat-nulo|T|268.0|611.2|61.9|20.0|Recordes
+stat-nulo|T|268.0|645.7|80.0|19.0|Maior ditado
+stat-nulo|T|458.0|645.7|80.6|19.0|612 palavras
+stat-nulo|T|833.7|645.7|94.3|19.0|9 de novembro
+stat-nulo|T|268.0|681.7|106.4|19.0|Maior velocidade
+stat-nulo|T|458.0|681.7|157.0|19.0|171 palavras por minuto
+stat-nulo|T|834.6|681.7|93.4|19.0|2 de dezembro
+stat-nulo|T|268.0|717.7|66.9|19.0|Melhor dia
+stat-nulo|T|458.0|717.7|92.5|19.0|1.940 palavras
+stat-nulo|T|828.4|717.7|99.6|19.0|18 de novembro
+stat-nulo|T|268.0|753.7|85.3|19.0|Dias seguidos
+stat-nulo|T|458.0|753.7|38.3|19.0|9 dias
+stat-nulo|T|804.1|753.7|123.9|19.0|até 23 de dezembro
+stat-nulo|T|268.0|807.7|49.7|20.0|Marcos
+stat-nulo|T|346.0|856.8|105.5|20.0|50.000 palavras
+stat-nulo|T|346.0|878.8|193.5|17.0|Último marco, em 8 de novembro
+stat-nulo|T|681.0|851.8|111.5|20.0|100.000 palavras
+stat-nulo|T|681.0|873.8|77.2|17.0|Faltam 12.340
+stat-nulo|T|282.0|935.1|150.3|19.0|Ver conquistas, 14 de 18
+stat-nulo|T|268.0|990.2|141.1|20.0|Como a conta é feita
+stat-nulo|T|268.0|1016.7|482.7|61.0|Só conta o que veio da sua fala e ficou no texto, mesmo corrigido. O que você digita não entra. Por isso o número pode ser menor que o do aviso depois de inserir. Desfazer a inserção tira as palavras da conta.
+stat-nulo|T|276.0|1096.6|214.7|19.0|Guardar e apagar, em Privacidade
+stat-nulo|C|271.0|135.0|57.7|32.0|
+stat-nulo|C|330.7|135.0|77.0|32.0|
+stat-nulo|C|409.7|135.0|57.4|32.0|
+stat-nulo|C|268.0|248.4|47.1|120.0|
+stat-nulo|C|315.1|248.4|47.2|120.0|
+stat-nulo|C|362.3|248.4|47.1|120.0|
+stat-nulo|C|409.4|248.4|47.2|120.0|
+stat-nulo|C|456.6|248.4|47.1|120.0|
+stat-nulo|C|503.7|248.4|47.1|120.0|
+stat-nulo|C|550.9|248.4|47.1|120.0|
+stat-nulo|C|598.0|248.4|47.1|120.0|
+stat-nulo|C|645.2|248.4|47.1|120.0|
+stat-nulo|C|692.3|248.4|47.1|120.0|
+stat-nulo|C|739.4|248.4|47.1|120.0|
+stat-nulo|C|786.6|248.4|47.1|120.0|
+stat-nulo|C|833.7|248.4|47.1|120.0|
+stat-nulo|C|880.9|248.4|47.1|120.0|
+stat-nulo|C|805.9|532.8|122.1|36.0|
+stat-nulo|C|681.0|899.7|231.0|3.0|
+stat-nulo|C|268.0|927.2|178.3|36.0|
+stat-nulo|C|268.0|1088.7|230.7|36.0|
+stat-nulo-n|W|0|0|560|1314|
+stat-nulo-n|T|32.0|66.5|66.6|19.0|Estatísticas
+stat-nulo-n|T|37.0|141.5|29.7|19.0|Hoje
+stat-nulo-n|T|96.7|141.5|49.0|19.0|Semana
+stat-nulo-n|T|175.7|141.5|29.4|19.0|Total
+stat-nulo-n|T|20.0|185.8|69.8|48.4|750
+stat-nulo-n|T|20.0|239.4|482.0|20.0|palavras hoje. Cerca de um artigo de jornal, em comparação aproximada.
+stat-nulo-n|T|31.9|395.9|13.3|16.0|7h
+stat-nulo-n|T|106.2|395.9|13.3|16.0|9h
+stat-nulo-n|T|179.2|395.9|15.9|16.0|11h
+stat-nulo-n|T|252.5|395.9|17.8|16.0|13h
+stat-nulo-n|T|326.8|395.9|17.8|16.0|15h
+stat-nulo-n|T|401.1|395.9|17.8|16.0|17h
+stat-nulo-n|T|475.4|395.9|17.8|16.0|19h
+stat-nulo-n|T|20.0|425.9|51.3|27.0|6 min
+stat-nulo-n|T|20.0|457.9|43.1|17.0|falando
+stat-nulo-n|T|200.0|425.9|30.3|27.0|128
+stat-nulo-n|T|200.0|457.9|114.9|17.0|palavras por minuto
+stat-nulo-n|T|380.0|425.9|16.2|27.0|11
+stat-nulo-n|T|380.0|457.9|42.6|17.0|ditados
+stat-nulo-n|T|20.0|492.4|11.1|27.0|2
+stat-nulo-n|T|20.0|524.4|108.1|17.0|termos aprendidos
+stat-nulo-n|T|50.0|556.9|186.0|20.0|Ainda sem tempo poupado
+stat-nulo-n|T|50.0|579.4|473.4|40.0|Pela estimativa, digitar essas palavras teria levado o mesmo tempo que ditar, ou menos.
+stat-nulo-n|T|20.0|644.4|119.4|20.0|Teste de digitação
+stat-nulo-n|T|20.0|666.4|354.2|17.0|112 palavras por minuto, em 30 de agosto. Vale o último teste.
+stat-nulo-n|T|34.0|701.1|94.1|19.0|Refazer o teste
+stat-nulo-n|T|20.0|769.2|61.9|20.0|Recordes
+stat-nulo-n|T|20.0|803.7|80.0|19.0|Maior ditado
+stat-nulo-n|T|169.7|803.7|80.6|19.0|612 palavras
+stat-nulo-n|T|445.7|803.7|94.3|19.0|9 de novembro
+stat-nulo-n|T|20.0|839.7|106.4|19.0|Maior velocidade
+stat-nulo-n|T|169.7|839.7|157.0|19.0|171 palavras por minuto
+stat-nulo-n|T|446.6|839.7|93.4|19.0|2 de dezembro
+stat-nulo-n|T|20.0|875.7|66.9|19.0|Melhor dia
+stat-nulo-n|T|169.7|875.7|92.5|19.0|1.940 palavras
+stat-nulo-n|T|440.4|875.7|99.6|19.0|18 de novembro
+stat-nulo-n|T|20.0|911.7|85.3|19.0|Dias seguidos
+stat-nulo-n|T|169.7|911.7|38.3|19.0|9 dias
+stat-nulo-n|T|416.1|911.7|123.9|19.0|até 23 de dezembro
+stat-nulo-n|T|20.0|965.7|49.7|20.0|Marcos
+stat-nulo-n|T|98.0|1009.2|105.5|20.0|50.000 palavras
+stat-nulo-n|T|98.0|1031.2|130.9|35.8|Último marco, em 8 de novembro
+stat-nulo-n|T|363.0|1013.7|111.5|20.0|100.000 palavras
+stat-nulo-n|T|363.0|1035.7|77.2|17.0|Faltam 12.340
+stat-nulo-n|T|34.0|1100.8|150.3|19.0|Ver conquistas, 14 de 18
+stat-nulo-n|T|20.0|1155.9|141.1|20.0|Como a conta é feita
+stat-nulo-n|T|20.0|1182.4|482.7|61.0|Só conta o que veio da sua fala e ficou no texto, mesmo corrigido. O que você digita não entra. Por isso o número pode ser menor que o do aviso depois de inserir. Desfazer a inserção tira as palavras da conta.
+stat-nulo-n|T|28.0|1262.3|214.7|19.0|Guardar e apagar, em Privacidade
+stat-nulo-n|C|23.0|135.0|57.7|32.0|
+stat-nulo-n|C|82.7|135.0|77.0|32.0|
+stat-nulo-n|C|161.7|135.0|57.4|32.0|
+stat-nulo-n|C|20.0|274.9|37.1|120.0|
+stat-nulo-n|C|57.1|274.9|37.2|120.0|
+stat-nulo-n|C|94.3|274.9|37.1|120.0|
+stat-nulo-n|C|131.4|274.9|37.2|120.0|
+stat-nulo-n|C|168.6|274.9|37.1|120.0|
+stat-nulo-n|C|205.7|274.9|37.1|120.0|
+stat-nulo-n|C|242.9|274.9|37.1|120.0|
+stat-nulo-n|C|280.0|274.9|37.1|120.0|
+stat-nulo-n|C|317.2|274.9|37.1|120.0|
+stat-nulo-n|C|354.3|274.9|37.1|120.0|
+stat-nulo-n|C|391.4|274.9|37.1|120.0|
+stat-nulo-n|C|428.6|274.9|37.1|120.0|
+stat-nulo-n|C|465.7|274.9|37.1|120.0|
+stat-nulo-n|C|502.9|274.9|37.1|120.0|
+stat-nulo-n|C|20.0|693.2|122.1|36.0|
+stat-nulo-n|C|363.0|1061.5|161.0|3.0|
+stat-nulo-n|C|20.0|1092.9|178.3|36.0|
+stat-nulo-n|C|20.0|1254.4|230.7|36.0|
+stat-tpronto|W|0|0|960|680|
+stat-tpronto|T|268.0|62.0|115.5|32.0|Estatísticas
+stat-tpronto|T|268.0|133.0|122.9|20.0|Teste de digitação
+stat-tpronto|T|268.0|159.5|481.2|40.0|Copie o texto no seu ritmo normal. O minuto começa na primeira tecla. O que você digitar some no fim, e o microfone continua fechado.
+stat-tpronto|T|268.0|222.5|180.2|19.0|O tempo ainda não começou
+stat-tpronto|T|889.9|215.5|38.1|27.0|1:00
+stat-tpronto|T|268.0|276.5|657.5|146.4|A feira da praça começa cedo. Às seis da manhã, as barracas já estão montadas e o cheiro de pão quente chega até a esquina. Marina compra tomate, queijo e um maço de coentro. Depois senta no banco perto da fonte e toma um café com leite. Quando o sol aparece por cima dos telhados, a praça inteira já está cheia de gente conversando, e ninguém parece ter pressa de voltar para casa.
+stat-tpronto|T|282.0|568.8|54.3|19.0|Cancelar
+stat-tpronto|C|268.0|440.5|660.0|106.4|
+stat-tpronto|T|282.0|450.5|86.7|28.8|Digite aqui
+stat-tpronto|C|268.0|560.9|82.3|36.0|
+stat-tdurante|W|0|0|960|680|
+stat-tdurante|T|268.0|62.0|115.5|32.0|Estatísticas
+stat-tdurante|T|268.0|133.0|122.9|20.0|Teste de digitação
+stat-tdurante|T|268.0|159.5|481.2|40.0|Copie o texto no seu ritmo normal. O minuto começa na primeira tecla. O que você digitar some no fim, e o microfone continua fechado.
+stat-tdurante|T|268.0|222.5|95.6|19.0|Tempo restante
+stat-tdurante|T|889.9|215.5|38.1|27.0|0:22
+stat-tdurante|T|268.0|276.5|657.5|146.4|A feira da praça começa cedo. Às seis da manhã, as barracas já estão montadas e o cheiro de pão quente chega até a esquina. Marina compra tomate, queijo e um maço de coentro. Depois senta no banco perto da fonte e toma um café com leite. Quando o sol aparece por cima dos telhados, a praça inteira já está cheia de gente conversando, e ninguém parece ter pressa de voltar para casa.
+stat-tdurante|T|282.0|568.8|54.3|19.0|Cancelar
+stat-tdurante|C|268.0|440.5|660.0|106.4|
+stat-tdurante|C|268.0|560.9|82.3|36.0|
+stat-tfim|W|0|0|960|680|
+stat-tfim|T|268.0|62.0|115.5|32.0|Estatísticas
+stat-tfim|T|268.0|133.0|122.9|20.0|Teste de digitação
+stat-tfim|T|268.0|170.3|49.0|48.4|44
+stat-tfim|T|329.0|196.5|179.0|20.0|palavras certas por minuto.
+stat-tfim|T|268.0|223.9|464.7|40.0|2 palavras com erro ficaram fora da conta. Vale o último teste, e o que você digitou já sumiu.
+stat-tfim|T|268.0|275.9|477.3|40.0|Cerca de 17 h poupados até agora, em estimativa. É a diferença entre digitar nessa velocidade tudo o que você já ditou e o tempo dos seus ditados.
+stat-tfim|T|282.0|338.8|93.8|19.0|Ver estatísticas
+stat-tfim|T|411.8|338.8|94.1|19.0|Refazer o teste
+stat-tfim|C|268.0|330.9|121.8|36.0|
+stat-tfim|C|397.8|330.9|122.1|36.0|
+stat-tnada|W|0|0|960|680|
+stat-tnada|T|268.0|62.0|115.5|32.0|Estatísticas
+stat-tnada|T|268.0|133.0|122.9|20.0|Teste de digitação
+stat-tnada|T|268.0|170.3|57.4|48.4|112
+stat-tnada|T|337.4|196.5|179.0|20.0|palavras certas por minuto.
+stat-tnada|T|268.0|223.9|483.2|19.0|Nenhuma palavra com erro. Vale o último teste, e o que você digitou já sumiu.
+stat-tnada|T|268.0|254.9|458.8|40.0|Ainda sem tempo poupado. Pela estimativa, digitar nessa velocidade teria levado o mesmo tempo que ditar, ou menos.
+stat-tnada|T|282.0|317.8|93.8|19.0|Ver estatísticas
+stat-tnada|T|411.8|317.8|94.1|19.0|Refazer o teste
+stat-tnada|C|268.0|309.9|121.8|36.0|
+stat-tnada|C|397.8|309.9|122.1|36.0|
+stat-tcurto|W|0|0|960|680|
+stat-tcurto|T|268.0|62.0|115.5|32.0|Estatísticas
+stat-tcurto|T|268.0|133.0|185.7|20.0|Poucas palavras para medir
+stat-tcurto|T|268.0|159.5|476.5|40.0|6 palavras saíram certas, e o teste precisa de pelo menos dez. Nada foi guardado. O resultado anterior, de 42 palavras por minuto, continua valendo.
+stat-tcurto|T|282.0|222.4|94.1|19.0|Refazer o teste
+stat-tcurto|T|412.1|222.4|37.7|19.0|Voltar
+stat-tcurto|C|268.0|214.5|122.1|36.0|
+stat-tcurto|C|398.1|214.5|65.7|36.0|
+stat-tcanc|W|0|0|960|1143|
+stat-tcanc|T|268.0|62.0|115.5|32.0|Estatísticas
+stat-tcanc|T|285.0|141.5|29.7|19.0|Hoje
+stat-tcanc|T|344.7|141.5|49.0|19.0|Semana
+stat-tcanc|T|423.7|141.5|29.4|19.0|Total
+stat-tcanc|T|268.0|185.8|69.8|48.4|750
+stat-tcanc|T|349.8|212.0|482.0|20.0|palavras hoje. Cerca de um artigo de jornal, em comparação aproximada.
+stat-tcanc|T|284.9|369.4|13.3|16.0|7h
+stat-tcanc|T|379.2|369.4|13.3|16.0|9h
+stat-tcanc|T|472.2|369.4|15.9|16.0|11h
+stat-tcanc|T|565.5|369.4|17.8|16.0|13h
+stat-tcanc|T|659.8|369.4|17.8|16.0|15h
+stat-tcanc|T|754.1|369.4|17.8|16.0|17h
+stat-tcanc|T|848.4|369.4|17.8|16.0|19h
+stat-tcanc|T|268.0|399.4|51.3|27.0|6 min
+stat-tcanc|T|268.0|431.4|43.1|17.0|falando
+stat-tcanc|T|438.0|399.4|30.3|27.0|128
+stat-tcanc|T|438.0|431.4|114.9|17.0|palavras por minuto
+stat-tcanc|T|608.0|399.4|16.2|27.0|11
+stat-tcanc|T|608.0|431.4|42.6|17.0|ditados
+stat-tcanc|T|778.0|399.4|11.1|27.0|2
+stat-tcanc|T|778.0|431.4|108.1|17.0|termos aprendidos
+stat-tcanc|T|268.0|476.9|289.2|20.0|Faça o teste para estimar o tempo poupado
+stat-tcanc|T|268.0|498.9|386.3|35.8|Você copia um texto curto por um minuto. É opcional, e o que você digitar não é guardado.
+stat-tcanc|T|292.0|542.6|207.9|17.0|Teste cancelado. Nada foi guardado.
+stat-tcanc|T|833.9|509.1|80.1|19.0|Fazer o teste
+stat-tcanc|T|268.0|601.4|61.9|20.0|Recordes
+stat-tcanc|T|268.0|635.9|80.0|19.0|Maior ditado
+stat-tcanc|T|458.0|635.9|80.6|19.0|612 palavras
+stat-tcanc|T|833.7|635.9|94.3|19.0|9 de novembro
+stat-tcanc|T|268.0|671.9|106.4|19.0|Maior velocidade
+stat-tcanc|T|458.0|671.9|157.0|19.0|171 palavras por minuto
+stat-tcanc|T|834.6|671.9|93.4|19.0|2 de dezembro
+stat-tcanc|T|268.0|707.9|66.9|19.0|Melhor dia
+stat-tcanc|T|458.0|707.9|92.5|19.0|1.940 palavras
+stat-tcanc|T|828.4|707.9|99.6|19.0|18 de novembro
+stat-tcanc|T|268.0|743.9|85.3|19.0|Dias seguidos
+stat-tcanc|T|458.0|743.9|38.3|19.0|9 dias
+stat-tcanc|T|804.1|743.9|123.9|19.0|até 23 de dezembro
+stat-tcanc|T|268.0|797.9|49.7|20.0|Marcos
+stat-tcanc|T|346.0|847.0|105.5|20.0|50.000 palavras
+stat-tcanc|T|346.0|869.0|193.5|17.0|Último marco, em 8 de novembro
+stat-tcanc|T|681.0|842.0|111.5|20.0|100.000 palavras
+stat-tcanc|T|681.0|864.0|77.2|17.0|Faltam 12.340
+stat-tcanc|T|282.0|925.3|150.3|19.0|Ver conquistas, 14 de 18
+stat-tcanc|T|268.0|980.4|141.1|20.0|Como a conta é feita
+stat-tcanc|T|268.0|1006.9|482.7|61.0|Só conta o que veio da sua fala e ficou no texto, mesmo corrigido. O que você digita não entra. Por isso o número pode ser menor que o do aviso depois de inserir. Desfazer a inserção tira as palavras da conta.
+stat-tcanc|T|276.0|1086.8|214.7|19.0|Guardar e apagar, em Privacidade
+stat-tcanc|C|271.0|135.0|57.7|32.0|
+stat-tcanc|C|330.7|135.0|77.0|32.0|
+stat-tcanc|C|409.7|135.0|57.4|32.0|
+stat-tcanc|C|268.0|248.4|47.1|120.0|
+stat-tcanc|C|315.1|248.4|47.2|120.0|
+stat-tcanc|C|362.3|248.4|47.1|120.0|
+stat-tcanc|C|409.4|248.4|47.2|120.0|
+stat-tcanc|C|456.6|248.4|47.1|120.0|
+stat-tcanc|C|503.7|248.4|47.1|120.0|
+stat-tcanc|C|550.9|248.4|47.1|120.0|
+stat-tcanc|C|598.0|248.4|47.1|120.0|
+stat-tcanc|C|645.2|248.4|47.1|120.0|
+stat-tcanc|C|692.3|248.4|47.1|120.0|
+stat-tcanc|C|739.4|248.4|47.1|120.0|
+stat-tcanc|C|786.6|248.4|47.1|120.0|
+stat-tcanc|C|833.7|248.4|47.1|120.0|
+stat-tcanc|C|880.9|248.4|47.1|120.0|
+stat-tcanc|C|819.9|501.2|108.1|36.0|
+stat-tcanc|C|681.0|889.8|231.0|3.0|
+stat-tcanc|C|268.0|917.4|178.3|36.0|
+stat-tcanc|C|268.0|1078.9|230.7|36.0|
+stat-tdit|W|0|0|960|1143|
+stat-tdit|T|268.0|62.0|115.5|32.0|Estatísticas
+stat-tdit|T|285.0|141.5|29.7|19.0|Hoje
+stat-tdit|T|344.7|141.5|49.0|19.0|Semana
+stat-tdit|T|423.7|141.5|29.4|19.0|Total
+stat-tdit|T|268.0|185.8|69.8|48.4|750
+stat-tdit|T|349.8|212.0|482.0|20.0|palavras hoje. Cerca de um artigo de jornal, em comparação aproximada.
+stat-tdit|T|284.9|369.4|13.3|16.0|7h
+stat-tdit|T|379.2|369.4|13.3|16.0|9h
+stat-tdit|T|472.2|369.4|15.9|16.0|11h
+stat-tdit|T|565.5|369.4|17.8|16.0|13h
+stat-tdit|T|659.8|369.4|17.8|16.0|15h
+stat-tdit|T|754.1|369.4|17.8|16.0|17h
+stat-tdit|T|848.4|369.4|17.8|16.0|19h
+stat-tdit|T|268.0|399.4|51.3|27.0|6 min
+stat-tdit|T|268.0|431.4|43.1|17.0|falando
+stat-tdit|T|438.0|399.4|30.3|27.0|128
+stat-tdit|T|438.0|431.4|114.9|17.0|palavras por minuto
+stat-tdit|T|608.0|399.4|16.2|27.0|11
+stat-tdit|T|608.0|431.4|42.6|17.0|ditados
+stat-tdit|T|778.0|399.4|11.1|27.0|2
+stat-tdit|T|778.0|431.4|108.1|17.0|termos aprendidos
+stat-tdit|T|268.0|476.9|289.2|20.0|Faça o teste para estimar o tempo poupado
+stat-tdit|T|268.0|498.9|386.3|35.8|Você copia um texto curto por um minuto. É opcional, e o que você digitar não é guardado.
+stat-tdit|T|292.0|542.6|370.0|17.0|Um ditado começou, e o teste foi cancelado. Nada foi guardado.
+stat-tdit|T|833.9|509.1|80.1|19.0|Fazer o teste
+stat-tdit|T|268.0|601.4|61.9|20.0|Recordes
+stat-tdit|T|268.0|635.9|80.0|19.0|Maior ditado
+stat-tdit|T|458.0|635.9|80.6|19.0|612 palavras
+stat-tdit|T|833.7|635.9|94.3|19.0|9 de novembro
+stat-tdit|T|268.0|671.9|106.4|19.0|Maior velocidade
+stat-tdit|T|458.0|671.9|157.0|19.0|171 palavras por minuto
+stat-tdit|T|834.6|671.9|93.4|19.0|2 de dezembro
+stat-tdit|T|268.0|707.9|66.9|19.0|Melhor dia
+stat-tdit|T|458.0|707.9|92.5|19.0|1.940 palavras
+stat-tdit|T|828.4|707.9|99.6|19.0|18 de novembro
+stat-tdit|T|268.0|743.9|85.3|19.0|Dias seguidos
+stat-tdit|T|458.0|743.9|38.3|19.0|9 dias
+stat-tdit|T|804.1|743.9|123.9|19.0|até 23 de dezembro
+stat-tdit|T|268.0|797.9|49.7|20.0|Marcos
+stat-tdit|T|346.0|847.0|105.5|20.0|50.000 palavras
+stat-tdit|T|346.0|869.0|193.5|17.0|Último marco, em 8 de novembro
+stat-tdit|T|681.0|842.0|111.5|20.0|100.000 palavras
+stat-tdit|T|681.0|864.0|77.2|17.0|Faltam 12.340
+stat-tdit|T|282.0|925.3|150.3|19.0|Ver conquistas, 14 de 18
+stat-tdit|T|268.0|980.4|141.1|20.0|Como a conta é feita
+stat-tdit|T|268.0|1006.9|482.7|61.0|Só conta o que veio da sua fala e ficou no texto, mesmo corrigido. O que você digita não entra. Por isso o número pode ser menor que o do aviso depois de inserir. Desfazer a inserção tira as palavras da conta.
+stat-tdit|T|276.0|1086.8|214.7|19.0|Guardar e apagar, em Privacidade
+stat-tdit|C|271.0|135.0|57.7|32.0|
+stat-tdit|C|330.7|135.0|77.0|32.0|
+stat-tdit|C|409.7|135.0|57.4|32.0|
+stat-tdit|C|268.0|248.4|47.1|120.0|
+stat-tdit|C|315.1|248.4|47.2|120.0|
+stat-tdit|C|362.3|248.4|47.1|120.0|
+stat-tdit|C|409.4|248.4|47.2|120.0|
+stat-tdit|C|456.6|248.4|47.1|120.0|
+stat-tdit|C|503.7|248.4|47.1|120.0|
+stat-tdit|C|550.9|248.4|47.1|120.0|
+stat-tdit|C|598.0|248.4|47.1|120.0|
+stat-tdit|C|645.2|248.4|47.1|120.0|
+stat-tdit|C|692.3|248.4|47.1|120.0|
+stat-tdit|C|739.4|248.4|47.1|120.0|
+stat-tdit|C|786.6|248.4|47.1|120.0|
+stat-tdit|C|833.7|248.4|47.1|120.0|
+stat-tdit|C|880.9|248.4|47.1|120.0|
+stat-tdit|C|819.9|501.2|108.1|36.0|
+stat-tdit|C|681.0|889.8|231.0|3.0|
+stat-tdit|C|268.0|917.4|178.3|36.0|
+stat-tdit|C|268.0|1078.9|230.7|36.0|
+stat-tdurante-n|W|0|0|560|686|
+stat-tdurante-n|T|32.0|66.5|66.6|19.0|Estatísticas
+stat-tdurante-n|T|20.0|133.0|122.9|20.0|Teste de digitação
+stat-tdurante-n|T|20.0|159.5|481.2|40.0|Copie o texto no seu ritmo normal. O minuto começa na primeira tecla. O que você digitar some no fim, e o microfone continua fechado.
+stat-tdurante-n|T|20.0|222.5|95.6|19.0|Tempo restante
+stat-tdurante-n|T|501.9|215.5|38.1|27.0|0:22
+stat-tdurante-n|T|20.0|276.5|519.7|207.6|A feira da praça começa cedo. Às seis da manhã, as barracas já estão montadas e o cheiro de pão quente chega até a esquina. Marina compra tomate, queijo e um maço de coentro. Depois senta no banco perto da fonte e toma um café com leite. Quando o sol aparece por cima dos telhados, a praça inteira já está cheia de gente conversando, e ninguém parece ter pressa de voltar para casa.
+stat-tdurante-n|T|34.0|630.0|54.3|19.0|Cancelar
+stat-tdurante-n|C|20.0|501.7|520.0|106.4|
+stat-tdurante-n|C|20.0|622.0|82.3|36.0|
+stat-tfim-n|W|0|0|560|680|
+stat-tfim-n|T|32.0|66.5|66.6|19.0|Estatísticas
+stat-tfim-n|T|20.0|133.0|122.9|20.0|Teste de digitação
+stat-tfim-n|T|20.0|170.3|49.0|48.4|44
+stat-tfim-n|T|81.0|196.5|179.0|20.0|palavras certas por minuto.
+stat-tfim-n|T|20.0|223.9|464.7|40.0|2 palavras com erro ficaram fora da conta. Vale o último teste, e o que você digitou já sumiu.
+stat-tfim-n|T|20.0|275.9|477.3|40.0|Cerca de 17 h poupados até agora, em estimativa. É a diferença entre digitar nessa velocidade tudo o que você já ditou e o tempo dos seus ditados.
+stat-tfim-n|T|34.0|338.8|93.8|19.0|Ver estatísticas
+stat-tfim-n|T|163.8|338.8|94.1|19.0|Refazer o teste
+stat-tfim-n|C|20.0|330.9|121.8|36.0|
+stat-tfim-n|C|149.8|330.9|122.1|36.0|
