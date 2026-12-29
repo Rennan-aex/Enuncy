@@ -88,6 +88,10 @@ struct Figures {
     Best longest, fastest, busiest, steady;
     // Os marcos de uma vez na vida e os do total, com o dia. Os do dia saem das palavras do dia.
     std::map<std::pair<Mark, std::uint64_t>, int> reached;
+    // O dia do primeiro ditado contado. Zero sem nenhum.
+    int since = 0;
+    // A contagem de dias, a do cofre, na última soma de cada dia e de cada semana. Decide o que já passou do prazo.
+    std::map<int, Id> day_counts, week_counts;
 
     Sum day(int day) const;
     Sum week(int day) const;
@@ -96,6 +100,10 @@ struct Figures {
     std::uint64_t streak_at(int today) const;
     bool operator==(const Figures&) const = default;
 };
+// Um dia dura isto, e uma semana, o prazo que a pessoa escolheu, contados da última soma. Zero é até ela apagar.
+constexpr Id day_term = 56;
+// Tira o que passou do prazo, e as horas de um dia que não é hoje. O total, os recordes e os marcos ficam.
+void expire(Figures& figures, Id count, int today, int week_term);
 
 // Os avisos dados em um dia.
 struct Given {
@@ -116,6 +124,8 @@ struct Around {
     std::uint64_t terms = 0;
     // Palavras por minuto no teste de digitação. Zero sem ele.
     std::uint64_t typing = 0;
+    // A contagem de dias do cofre.
+    Id count = 0;
 };
 
 // Um para cada execução do programa. O número de um ditado não pode se repetir enquanto ele vive.
@@ -127,6 +137,19 @@ public:
     const Figures& figures() const { return figures_; }
     const Given& given() const { return given_; }
 
+    // O prazo de agora. Vale também para o que for refeito depois.
+    void expire(Id count, int today, int week_term);
+    // Muda a cada soma, desfazer ou prazo que tirou algo. O que está no disco é o de um destes números.
+    Id step() const { return step_; }
+    // O disco ficou com a conta como estava neste número.
+    void wrote(Id step);
+    // O arquivo mudou por fora, e vale o que está nele. O que ainda não tinha ido para lá soma por cima.
+    void rebase(Figures figures, Given given);
+    // A pessoa apagou os números. Um ditado já contado não conta de novo por ser reaberto.
+    void clear();
+    // O arquivo sumiu. O que ainda não tinha ido para lá continua valendo.
+    void lose();
+
 private:
     // O que uma confirmação somou.
     struct Event {
@@ -137,14 +160,25 @@ private:
         std::uint64_t words = 0;
         Id speech_ms = 0;
         std::uint64_t terms = 0, typing = 0;
+        Id count = 0, step = 0;
+        // live: soma por cima de base_. sunk: já está dentro de base_. lost: saiu com o arquivo, e só evita contar outra vez.
+        enum class Place { live, sunk, lost } place = Place::live;
     };
     static std::vector<Prize> apply(Figures& figures, const Event& event);
     std::optional<Prize> choose(std::vector<Prize> won, Id serial, int day);
     void withdraw(Id serial);
+    static void subtract(Figures& figures, const Event& event);
+    // base_ mais os eventos, com o prazo.
+    void refresh();
 
-    // figures_ é sempre base_ mais os eventos, na ordem. Desfazer tira os de um ditado e refaz a conta.
+    // figures_ é sempre base_ mais os eventos vivos, na ordem. Desfazer tira os de um ditado e refaz a conta.
     Figures base_, figures_;
     std::vector<Event> events_;
+    // Desfeitos que o disco ainda soma, com o número de quando saíram.
+    std::vector<std::pair<Event, Id>> undone_;
+    Id step_ = 0, wrote_ = 0;
+    struct Term { Id count = 0; int today = 0, weeks = 0; };
+    std::optional<Term> term_;
     // Desfazer não devolve um aviso já dado.
     Given given_;
     std::set<Id> told_;

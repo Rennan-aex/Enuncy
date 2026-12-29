@@ -1,6 +1,7 @@
 #pragma once
 #include "learning.hpp"
 #include "shortcuts.hpp"
+#include "tally_file.hpp"
 #include "vault.hpp"
 
 #include <condition_variable>
@@ -33,6 +34,8 @@ public:
         Vault::Left busy;
         // Uma gravação não ficou no disco.
         bool failed = false;
+        // Os números das estatísticas é que não ficaram.
+        bool unsaved = false;
     };
 
     // told avisa, de outra thread, que há resultado para poll.
@@ -47,7 +50,7 @@ public:
     // Uma volta da janela. Grava só o que mudou.
     void follow(Shortcuts& input, const See& see, Id now);
     // Há o que gravar, então a janela precisa continuar chamando follow.
-    bool pending() const { return dirty_ || flying_ || !awaiting_.empty(); }
+    bool pending() const { return dirty_ || flying_ || !awaiting_.empty() || !counting_.empty() || owing(); }
     // A entrega viu um campo de senha.
     void refuse(Id serial) { notes_[serial].secret = true; }
     // Antes de os rascunhos saírem da memória. asked diz que a pessoa mandou sair, e não que o Windows está desligando.
@@ -63,10 +66,15 @@ public:
     // A contagem de dias de hoje, que não confia em um salto do relógio.
     Id day() const { return count_; }
 
+    // Os números das estatísticas. Vazio com a chave desligada, ou enquanto o arquivo não se entende.
+    const Figures* figures() const { return tally_ && !halted_ ? &tally_->figures() : nullptr; }
+    // Quantos termos o dicionário aprendeu. Só é chamado quando um ditado entra na conta.
+    std::function<std::size_t()> learned;
+
     // Lê o que há no disco para as páginas, ou solta tudo.
     void watch(bool open);
     // Algum arquivo mudou fora daqui, como settings.json.
-    void look() { push([](Done&) {}, true); }
+    void look() { read_numbers(); push([](Done&) {}, true); }
     // Recolhe o que a outra thread terminou. Falso se nada mudou.
     bool poll();
     const Shelf& shelf() const { return shelf_; }
@@ -98,16 +106,37 @@ private:
         std::optional<std::wstring> barred;
     };
     struct Lists { std::vector<Stowed> drafts, recovery; bool operator==(const Lists&) const = default; };
-    struct Done { std::optional<bool> wrote; std::optional<Id> count; std::optional<Shelf> shelf; std::optional<Vault::Left> left; std::optional<bool> failed; unsigned epoch = 0; };
+    struct Done { std::optional<bool> wrote; std::optional<Id> count; std::optional<Shelf> shelf; std::optional<Vault::Left> left; std::optional<bool> failed; unsigned epoch = 0;
+        // De statistics.json. step é o da conta que foi gravada, e zero de uma leitura.
+        std::optional<Vault::Numbers> numbers; Id step = 0; bool freed = false; };
     struct Awaiting { Id serial; Entry entry; Id since; };
+    // Uma confirmação que ainda não entrou na conta.
+    struct Counting { Receipt receipt; Spoken spoken; Around around; Id since; };
+    // O tempo de um ditado, visto daqui.
+    struct Pace { Effort effort; Id version = 0; bool open = false; };
     Lists gather(Shortcuts& input, const See& see, bool leaving, bool asked);
     void note(Shortcuts& input, const See& see, Id now);
     void send(const Lists& next, Id now);
     void push(std::function<void(Done&)> job, bool history = false);
     void work();
     void bar(Keep kind);
+    // O tempo do ditado aberto, só com as estatísticas ligadas.
+    void time(const Shortcuts& input, Id now);
+    void count(const Conclusion& done, const Shortcuts& input, Id now);
+    // Leva à conta o que já pode entrar nela.
+    void add_up(const See& see, Id now);
+    // Há números que ainda não chegaram ao disco.
+    bool owing() const { return tally_ && !halted_ && (writing_ || tally_->step() != saved_); }
+    // Leva os números ao disco, ou só olha o arquivo.
+    void save_numbers(Id now);
+    void read_numbers();
+    // Espera os números chegarem ao disco, sem insistir com um arquivo em uso.
+    void flush_numbers();
+    void take(const Vault::Numbers& numbers, Id step);
     // Na outra thread.
     void clear(Done& done, bool whole, std::function<Vault::Left()> job);
+    // Tenta outra vez cada pedido de apagar que ficou para trás.
+    Vault::Left finish_erasing();
 
     Vault vault_;
     std::function<Moment()> clock_;
@@ -129,6 +158,18 @@ private:
     // O item de cada ditado no histórico, para o desfazer.
     std::map<Id, Entry> filed_;
     Id order_ = 0, undone_ = 0;
+    // As estatísticas. halted_: o arquivo não se entende, e a contagem parou.
+    std::optional<Tally> tally_;
+    bool halted_ = false, writing_ = false;
+    int weeks_ = 0;
+    // Os ditados até este já existiam quando a chave foi ligada.
+    Id older_ = 0;
+    // O número da conta que está no disco. Outro pedido de apagar torna velha a resposta de uma gravação anterior.
+    Id saved_ = 0, tried_ms_ = 0, rest_ms_ = 0;
+    unsigned edition_ = 0;
+    std::vector<Counting> counting_;
+    std::map<Id, Pace> paces_;
+    Id pacing_ = 0;
     Shelf shelf_;
     std::optional<bool> erased_;
 

@@ -905,9 +905,10 @@ struct Host {
         facts.privacy.terms = words.current() ? words.current()->list().size() : 0;
         facts.places.locked = !profiles.readable();
         const Settings& kept = settings;
-        facts.privacy.on = {kept.history, kept.drafts, kept.recovery, kept.learning};
+        facts.privacy.on = {kept.history, kept.drafts, kept.recovery, kept.learning, kept.statistics};
         facts.privacy.asking = asking;
         facts.privacy.days = facts.history.days = kept.history_days;
+        facts.privacy.weeks = kept.statistics_days;
         facts.history.on = kept.history;
         facts.history.today = today();
         if (keeper) {
@@ -921,6 +922,7 @@ struct Host {
             facts.privacy.sizes = shelf.sizes;
             facts.privacy.busy = shelf.busy;
             facts.privacy.failed = shelf.failed;
+            facts.privacy.unsaved = shelf.unsaved;
         }
         facts.transfer = transfer_facts();
         if (profiles.readable()) for (const auto& one : profiles.places()) facts.places.list.push_back({one.name, one.site, one.wish, unsendable_there(one.name, one.site)});
@@ -956,7 +958,7 @@ struct Host {
     int today() const { return (shell.vault.clock ? shell.vault.clock() : local_moment()).day; }
     // Uma chave do que fica no disco. Desligar com algo guardado pergunta o que fazer com ele.
     void switch_keep(Keep kind) {
-        constexpr bool Settings::* fields[]{&Settings::history, &Settings::drafts, &Settings::recovery, &Settings::learning};
+        constexpr bool Settings::* fields[]{&Settings::history, &Settings::drafts, &Settings::recovery, &Settings::learning, &Settings::statistics};
         const auto i = static_cast<std::size_t>(kind);
         const bool on = !(settings.*fields[i]);
         change(fields[i], on);
@@ -980,6 +982,18 @@ struct Host {
         if (!out) return use_term(days);
         shorter = days;
         panel->confirm({L"Guardar só os últimos " + std::to_wstring(days) + L" dias?", {{std::to_wstring(out) + (out == 1 ? L" ditado mais antigo sai agora." : L" ditados mais antigos saem agora.") + L" Não há como desfazer."}}, L"Apagar e mudar", PanelAct::shorten});
+    }
+    // O prazo do resumo de cada semana. O total e os recordes não mudam, então não pergunta.
+    void choose_weeks(int days) {
+        if (unread || days == settings.statistics_days || std::ranges::find(statistics_terms, days) == std::end(statistics_terms)) return;
+        change(&Settings::statistics_days, days);
+        // De volta a “Até eu apagar”, o aviso deixou de valer.
+        if (panel) days ? panel->toast(L"Semanas com mais de um ano saem do desenho. O total não muda") : panel->untoast();
+        if (keeper) {
+            keeper->apply(settings, input);
+            keeper->expire();
+        }
+        update_worker();
     }
     // Histórico e Privacidade. Falso se act é de outra página.
     bool choose_keep(PanelAct act) {
@@ -1524,6 +1538,7 @@ struct Host {
             panel->set = [this](int id, int value, bool settled) {
                 if (id == PanelWindow::opacity) restyle(&Look::opacity, value, settled);
                 else if (id == PanelWindow::term) choose_term(value);
+                else if (id == PanelWindow::week_term) choose_weeks(value);
                 else if (id == PanelWindow::idle && !unread) {
                     tune([&] { settings.idle_seconds = value; });
                     update_worker();
@@ -2685,6 +2700,7 @@ int serve(Host& host, HINSTANCE module) {
             else {
                 if (host.editor) {
                     host.keeper = std::make_unique<Keeper>(host.shell.directory, host.shell.vault, [window] { PostMessageW(window, stowed, 0, 0); });
+                    host.keeper->learned = [&host] { return host.lore().items; };
                     // Os rascunhos do disco voltam aqui, sem abrir a janela.
                     host.keeper->apply(host.settings, host.input);
                     SetTimer(window, day_timer, 30 * 60 * 1000, nullptr);

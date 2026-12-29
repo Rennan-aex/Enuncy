@@ -1,5 +1,6 @@
 #include "vault.hpp"
 #include "disk.hpp"
+#include "tally_file.hpp"
 #include <windows.h>
 #include <bcrypt.h>
 #include <dpapi.h>
@@ -17,6 +18,7 @@ constexpr DWORD page_limit = 64u * 1024 * 1024;
 constexpr auto head = "ENUNCY1"sv;
 // Nomes ao lado de um arquivo que não abre.
 constexpr int besides = 99;
+const std::wstring statistics = L"statistics.json";
 
 // O texto sem cifra não fica na memória depois do uso.
 struct Wipe {
@@ -118,7 +120,9 @@ void Vault::allow(const Settings& settings) {
     allowed_[1] = settings.drafts;
     allowed_[2] = settings.recovery;
     allowed_[3] = settings.learning;
+    allowed_[4] = settings.statistics;
     days_ = settings.history_days;
+    weeks_ = settings.statistics_days;
 }
 
 // ---------- arquivos ----------
@@ -267,6 +271,7 @@ Id Vault::today() {
             for (const auto& file : files(Store::history)) if (!temporary(file.name)) if (const auto p = page(file.name); p && !p->entries.empty() && p->birth >= made.count) made = {p->birth, p->entries.front().day, 0};
             for (const auto kind : {Keep::drafts, Keep::recovery, Keep::learning}) for (const auto& file : files(store_of(kind))) if (!temporary(file.name))
                 if (const auto list = shelf(file.name, kind)) for (const auto& kept : *list) if (kept.count > made.count) made = {kept.count, now, 0};
+            if (const auto record = ledger(statistics)) for (const auto* counts : {&record->figures.day_counts, &record->figures.week_counts}) for (const auto& [day, count] : *counts) if (count > made.count) made = {count, now, 0};
             terms = made;
         }
     }
@@ -285,7 +290,7 @@ Id Vault::today() {
 // A contagem só existe no disco se houver o que contar.
 void Vault::settle() {
     if (!terms_) return;
-    const bool wanted = std::ranges::any_of(allowed_, [](const auto& on) { return on.load(); }) || !files(Store::history).empty() || !files(Store::drafts).empty() || !files(Store::recovery).empty() || !files(Store::lessons).empty();
+    const bool wanted = std::ranges::any_of(allowed_, [](const auto& on) { return on.load(); }) || !files(Store::history).empty() || !files(Store::drafts).empty() || !files(Store::recovery).empty() || !files(Store::lessons).empty() || !files(Store::statistics).empty();
     const auto text = std::format("{{\"version\":1,\"count\":{},\"day\":{},\"doubt\":{}}}\n", terms_->count, terms_->day, terms_->doubt);
     for (int i = 1; i <= besides; ++i) {
         const auto name = beside(L"prazos", i);
@@ -323,6 +328,15 @@ Id Vault::sweep() {
         for (const auto& kept : *list) { out.number(kept.id); out.number(kept.count); out.text(kept.text); }
         const auto bytes = seal(mark_of(kind), std::move(out.out));
         if (list->empty() ? remove(file.name) : !bytes.empty() && replace_file(at(file.name), bytes)) if (ours) { if (list->empty()) mine.erase(known); else known->second = bytes; }
+    }
+    std::string bytes;
+    if (auto record = ledger(statistics, &bytes)) {
+        const auto before = record->figures;
+        expire(record->figures, count, setup_.clock().day, weeks_.load());
+        if (record->figures != before) {
+            auto next = encode_record(*record);
+            if (const bool ours = numbers_ == bytes; replace_file(at(statistics), next) && ours) numbers_ = std::move(next);
+        }
     }
     settle();
     return count;
@@ -489,12 +503,56 @@ bool Vault::write(Keep kind, const std::vector<Stowed>& list) {
     return clean;
 }
 
+// ---------- estatísticas ----------
+
+std::optional<Record> Vault::ledger(const std::wstring& name, std::string* plain) {
+    std::optional<std::string> bytes;
+    if (!read_file(at(name), bytes, static_cast<DWORD>(record_limit)) || !bytes) return {};
+    auto record = decode_record(*bytes);
+    if (plain) *plain = std::move(*bytes);
+    return record;
+}
+
+Vault::Numbers Vault::numbers(const Record* next, bool again) {
+    const std::lock_guard guard(lock_);
+    if (again) known_ = false;
+    if (!allowed(Keep::statistics) || directory_.empty()) return {};
+    if (next) today();
+    const auto path = at(statistics);
+    // A pessoa mandou apagar, e outro programa segurava o arquivo. Nada vai para ele antes de ele sair.
+    if (condemned_.contains(statistics)) return {Kept::held, {}};
+    WIN32_FILE_ATTRIBUTE_DATA about{};
+    if (GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &about) && (about.nFileSizeHigh || about.nFileSizeLow > record_limit)) return {Kept::foreign, {}};
+    std::optional<std::string> bytes;
+    if (!read_file(path, bytes, static_cast<DWORD>(record_limit))) return {Kept::held, {}};
+    if (!known_ || bytes != numbers_) {
+        std::shared_ptr<const Record> found;
+        if (bytes) {
+            auto record = decode_record(*bytes);
+            if (!record) return {Kept::foreign, {}};
+            found = std::make_shared<const Record>(std::move(*record));
+        }
+        known_ = true;
+        numbers_ = std::move(bytes);
+        return {Kept::changed, std::move(found)};
+    }
+    if (!next) return {};
+    auto text = encode_record(*next);
+    if (text == numbers_) return {Kept::wrote, {}};
+    if (!allowed(Keep::statistics)) return {};
+    if (text.size() > record_limit || !replace_file(path, text)) return {Kept::held, {}};
+    numbers_ = std::move(text);
+    settle();
+    return {Kept::wrote, {}};
+}
+
 // ---------- apagar e medir ----------
 
 Vault::Left Vault::erase(Keep kind) {
     const std::lock_guard guard(lock_);
     Left left;
     for (const auto& file : files(store_of(kind))) condemn(file.name, left);
+    if (kind == Keep::statistics) numbers_.reset(), known_ = true;
     if (kind == Keep::history) RemoveDirectoryW(at(L"historico").c_str());
     settle();
     return left;
@@ -503,7 +561,10 @@ Vault::Left Vault::erase(Keep kind) {
 Vault::Left Vault::erase(const Left& names) {
     const std::lock_guard guard(lock_);
     Left left;
-    for (const auto& name : names) if (const auto store = recognize(name); store && *store >= Store::history) condemn(name, left);
+    for (const auto& name : names) if (const auto store = recognize(name); store && *store >= Store::history) {
+        condemn(name, left);
+        if (*store == Store::statistics) numbers_.reset(), known_ = true;
+    }
     RemoveDirectoryW(at(L"historico").c_str());
     settle();
     return left;
@@ -522,7 +583,8 @@ Stock Vault::stock(Keep kind) {
         stock.bytes += file.size;
         if (temporary(file.name)) continue;
         std::optional<std::size_t> size;
-        if (kind == Keep::history) { if (const auto page = this->page(file.name)) size = page->entries.size(); }
+        if (kind == Keep::statistics) { if (const auto record = ledger(file.name)) size = static_cast<std::size_t>(record->figures.total.words); }
+        else if (kind == Keep::history) { if (const auto page = this->page(file.name)) size = page->entries.size(); }
         else if (const auto list = shelf(file.name, kind)) size = list->size();
         if (size) stock.items += *size;
         else ++stock.shut;

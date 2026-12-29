@@ -46,9 +46,14 @@ struct Settings {
     bool learning = false;
     // Dias que o histórico dura. Zero é até a pessoa apagar.
     int history_days = 30;
+    // Os números das estatísticas, sem nenhum texto. Também só por escolha dela.
+    bool statistics = false;
+    // Dias que o resumo de cada semana dura. Zero é até a pessoa apagar.
+    int statistics_days = 0;
     bool operator==(const Settings&) const = default;
 };
 constexpr int history_terms[]{7, 30, 90, 0};
+constexpr int statistics_terms[]{365, 0};
 // O perfil que tem exatamente os quatro valores em uso. custom se nenhum tem.
 Power power_of(const Settings& settings);
 // Põe os quatro valores do perfil. custom não muda nenhum.
@@ -193,7 +198,7 @@ struct Profile {
 Profile user_profile();
 
 // Tudo que o Enuncy guarda no computador, em uma lista só. Um arquivo novo entra aqui antes de existir.
-enum class Store { settings, previous, look, profiles, phrases, dictionary, transfer, history, drafts, recovery, lessons, terms };
+enum class Store { settings, previous, look, profiles, phrases, dictionary, transfer, history, drafts, recovery, lessons, statistics, terms };
 struct LocalFile {
     Store id;
     const wchar_t* name;

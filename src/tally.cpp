@@ -66,6 +66,16 @@ std::array<std::uint64_t, 24> Figures::hours_of(int day) const { return day == h
 
 std::uint64_t Figures::streak_at(int today) const { return today <= streak_day + 1 ? streak : 0; }
 
+void expire(Figures& f, Id count, int today, int week_term) {
+    const auto purge = [&](std::map<int, Sum>& sums, std::map<int, Id>& counts, Id term) {
+        std::erase_if(sums, [&](const auto& one) { const auto at = counts.find(one.first); return at != counts.end() && count >= at->second + term; });
+        std::erase_if(counts, [&](const auto& one) { return !sums.contains(one.first); });
+    };
+    purge(f.days, f.day_counts, day_term);
+    if (week_term) purge(f.weeks, f.week_counts, static_cast<Id>(week_term));
+    if (f.hours_day && f.hours_day != today) f.hours = {}, f.hours_day = 0;
+}
+
 // Soma e devolve o que foi alcançado agora.
 std::vector<Prize> Tally::apply(Figures& f, const Event& event) {
     const int day = event.when.day;
@@ -77,6 +87,8 @@ std::vector<Prize> Tally::apply(Figures& f, const Event& event) {
     add(f.total, event.added);
     add(today, event.added);
     add(f.weeks[week_of(day)], event.added);
+    if (!f.since) f.since = day;
+    for (auto* count : {&f.day_counts[day], &f.week_counts[week_of(day)]}) *count = std::max(*count, event.count);
     if (f.hours_day != day) {
         f.hours = {};
         f.hours_day = day;
@@ -127,10 +139,80 @@ std::optional<Prize> Tally::choose(std::vector<Prize> won, Id serial, int day) {
     return *std::ranges::min_element(won, [](const Prize& a, const Prize& b) { return a.mark != b.mark ? a.mark < b.mark : a.value > b.value; });
 }
 
-void Tally::withdraw(Id serial) {
-    if (!std::erase_if(events_, [&](const Event& e) { return e.serial == serial; })) return;
+// Tira de uma conta que já tem este evento dentro. Os recordes e as primeiras vezes ficam, porque o arquivo não diz o que valia antes.
+void Tally::subtract(Figures& f, const Event& event) {
+    const auto take = [](Sum& sum, const Sum& less) {
+        sum.words = beyond(sum.words, less.words);
+        sum.dictations = beyond(sum.dictations, less.dictations);
+        sum.speech_ms = beyond(sum.speech_ms, less.speech_ms);
+        sum.effort_ms = beyond(sum.effort_ms, less.effort_ms);
+    };
+    const int day = event.when.day;
+    take(f.total, event.added);
+    if (const auto it = f.days.find(day); it != f.days.end()) take(it->second, event.added);
+    if (const auto it = f.weeks.find(week_of(day)); it != f.weeks.end()) take(it->second, event.added);
+    if (f.hours_day == day) {
+        auto& hour = f.hours[static_cast<std::size_t>(std::clamp(event.when.minute / 60, 0, 23))];
+        hour = beyond(hour, event.added.words);
+    }
+    std::erase_if(f.reached, [&](const auto& one) { return one.first.first == Mark::total && one.first.second > f.total.words; });
+}
+
+void Tally::refresh() {
     figures_ = base_;
-    for (const auto& event : events_) apply(figures_, event);
+    for (const auto& event : events_) if (event.place == Event::Place::live) apply(figures_, event);
+    if (term_) enuncy::expire(figures_, term_->count, term_->today, term_->weeks);
+}
+
+void Tally::withdraw(Id serial) {
+    bool any = false;
+    for (const auto& event : events_) if (event.serial == serial) {
+        if (!any) ++step_;
+        any = true;
+        if (event.place == Event::Place::lost) continue;
+        if (event.place == Event::Place::sunk) subtract(base_, event);
+        undone_.emplace_back(event, step_);
+    }
+    if (!any) return;
+    std::erase_if(events_, [&](const Event& e) { return e.serial == serial; });
+    refresh();
+}
+
+void Tally::expire(Id count, int today, int week_term) {
+    term_ = Term{count, today, week_term};
+    const auto before = figures_;
+    enuncy::expire(figures_, count, today, week_term);
+    if (figures_ != before) ++step_;
+}
+
+void Tally::wrote(Id step) {
+    wrote_ = std::max(wrote_, step);
+    std::erase_if(undone_, [&](const auto& one) { return one.second <= wrote_; });
+}
+
+void Tally::rebase(Figures figures, Given given) {
+    base_ = std::move(figures);
+    given_ = given;
+    for (auto& event : events_) if (event.place == Event::Place::live && event.step <= wrote_) event.place = Event::Place::sunk;
+    for (const auto& [event, step] : undone_) if (event.step <= wrote_) subtract(base_, event);
+    ++step_;
+    refresh();
+}
+
+void Tally::clear() {
+    for (auto& event : events_) event.place = Event::Place::lost;
+    base_ = {};
+    undone_.clear();
+    ++step_;
+    refresh();
+}
+
+void Tally::lose() {
+    for (auto& event : events_) if (event.step <= wrote_) event.place = Event::Place::lost;
+    base_ = {};
+    undone_.clear();
+    ++step_;
+    refresh();
 }
 
 std::optional<Prize> Tally::settle(const Receipt& receipt, const Spoken& spoken, const Around& around) {
@@ -145,7 +227,7 @@ std::optional<Prize> Tally::settle(const Receipt& receipt, const Spoken& spoken,
     if (spoken.words <= had.words) return {};
     Event event{spoken.serial, around.now,
                 {spoken.words - had.words, had.words ? 0u : 1u, beyond(spoken.speech_ms, had.speech_ms), beyond(around.effort_ms, had.effort_ms)},
-                spoken.words, spoken.speech_ms, around.terms, around.typing};
+                spoken.words, spoken.speech_ms, around.terms, around.typing, around.count, ++step_};
     auto won = apply(figures_, event);
     events_.push_back(std::move(event));
     return choose(std::move(won), spoken.serial, around.now.day);

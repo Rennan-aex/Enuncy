@@ -82,8 +82,9 @@ Belongings lived() {
     Settings s;
     s.shortcuts = {"F8", "Ctrl+Shift+P", "Ctrl+Shift+M", "Esc"};
     s.starting = Starting::hold;
-    s.require_pause = s.suspended = s.startup = s.history = s.drafts = s.recovery = s.learning = true;
+    s.require_pause = s.suspended = s.startup = s.history = s.drafts = s.recovery = s.learning = s.statistics = true;
     s.history_days = 7;
+    s.statistics_days = 365;
     s.microphone = "{0.0.1.00000000}.{aparelho-ficticio}";
     s.review = Reviewing::model;
     use_power(s, Power::economy);
@@ -281,13 +282,13 @@ bool safe() {
     for (const bool replace : {false, true}) {
         const auto start = fresh();
         const auto plan = plan_import(on, start, replace);
-        CHECK(plan.resting == (std::vector<Resting>{Resting::voice, Resting::send, Resting::review, Resting::history, Resting::drafts, Resting::recovery, Resting::learning, Resting::startup}));
-        CHECK(conclude(plan).ends_with(L"Comandos de voz, envio automático, revisor, histórico, rascunhos, recuperação, aprendizado e início com o Windows continuam desligados até você ligar."));
+        CHECK(plan.resting == (std::vector<Resting>{Resting::voice, Resting::send, Resting::review, Resting::history, Resting::drafts, Resting::recovery, Resting::learning, Resting::statistics, Resting::startup}));
+        CHECK(conclude(plan).ends_with(L"Comandos de voz, envio automático, revisor, histórico, rascunhos, recuperação, aprendizado, estatísticas e início com o Windows continuam desligados até você ligar."));
         Home home;
         CHECK(carry_out(home.root, plan.files) == Carried::done);
         const auto now = home.read();
         const auto& s = *now.settings;
-        CHECK(s.review == Reviewing::direct && !s.history && !s.drafts && !s.recovery && !s.learning && !s.startup && !now.look->review && !now.look->voice);
+        CHECK(s.review == Reviewing::direct && !s.history && !s.drafts && !s.recovery && !s.learning && !s.statistics && !s.startup && !now.look->review && !now.look->voice);
         CHECK(now.places->size() == 4 && std::ranges::none_of(*now.places, [](const auto& p) { return p.wish.act == Act::send; }));
         auto calm = fresh();
         calm.settings->shortcuts[0] = "F9";
@@ -296,8 +297,8 @@ bool safe() {
         home.fill({{Store::settings, write_settings(*on.settings)}, {Store::look, write_look(*on.look)}, {Store::profiles, *Profiles::write(*on.places)}});
         CHECK(carry_out(home.root, back.files) == Carried::done);
         const auto still = home.read();
-        CHECK(still.settings->review == Reviewing::model && still.settings->history && still.settings->drafts && still.settings->recovery && still.settings->learning && still.settings->startup && still.look->review && still.look->voice);
-        CHECK(still.settings->history_days == 7 && still.settings->suspended && still.settings->microphone == on.settings->microphone && still.look->anchor == on.look->anchor);
+        CHECK(still.settings->review == Reviewing::model && still.settings->history && still.settings->drafts && still.settings->recovery && still.settings->learning && still.settings->statistics && still.settings->startup && still.look->review && still.look->voice);
+        CHECK(still.settings->history_days == 7 && still.settings->statistics_days == 365 && still.settings->suspended && still.settings->microphone == on.settings->microphone && still.look->anchor == on.look->anchor);
         // Em Juntar, o envio que a pessoa já escolheu aqui continua.
         CHECK(replace || *still.places == *on.places);
     }

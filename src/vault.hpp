@@ -16,10 +16,11 @@
 
 namespace enuncy {
 // O que pode ficar no disco com conteúdo da pessoa.
-enum class Keep { history, drafts, recovery, learning };
-constexpr std::size_t keep_count = 4;
-constexpr Keep keeps[]{Keep::history, Keep::drafts, Keep::recovery, Keep::learning};
-constexpr Store store_of(Keep kind) { return kind == Keep::history ? Store::history : kind == Keep::drafts ? Store::drafts : kind == Keep::recovery ? Store::recovery : Store::lessons; }
+// As estatísticas não têm nenhum texto, mas mostram quanto e quando ela ditou.
+enum class Keep { history, drafts, recovery, learning, statistics };
+constexpr std::size_t keep_count = 5;
+constexpr Keep keeps[]{Keep::history, Keep::drafts, Keep::recovery, Keep::learning, Keep::statistics};
+constexpr Store store_of(Keep kind) { return kind == Keep::history ? Store::history : kind == Keep::drafts ? Store::drafts : kind == Keep::recovery ? Store::recovery : kind == Keep::learning ? Store::lessons : Store::statistics; }
 // Um rascunho guardado dura no máximo isto, contado da última mudança do texto.
 constexpr Id draft_term = 7;
 // Uma contagem do aprendizado some depois destes dias sem se repetir. Um par recusado, que começa com x, não tem prazo.
@@ -43,13 +44,14 @@ struct Stowed {
     bool operator==(const Stowed&) const = default;
 };
 
-// Quanto há de um tipo. shut são os arquivos que não abrem nesta conta ou que não se entendem.
+// Quanto há de um tipo. Nas estatísticas, items são as palavras somadas. shut são os arquivos que não abrem nesta conta ou que não se entendem.
 struct Stock {
     std::size_t items = 0, shut = 0;
     std::uint64_t bytes = 0;
     bool operator==(const Stock&) const = default;
 };
 
+struct Record;
 struct Moment { int day = 0, minute = 0; };
 // O dia de um número, para escrever a data.
 struct Date { int year = 0; unsigned month = 0, day = 0, weekday = 0; };
@@ -98,6 +100,14 @@ public:
     // Troca o arquivo inteiro. Lista vazia o apaga.
     bool write(Keep kind, const std::vector<Stowed>& list);
 
+    // Os números, em um arquivo legível que a pessoa pode ter mudado. Sem next, só olha.
+    // same: está como na última vez, e não havia nada a gravar. held: em uso, ou o disco recusou. foreign: não se entende, e fica como está.
+    // changed: mudou por fora, ou é a primeira leitura, e found diz o que há nele. Vazio é nenhum arquivo. Nada foi gravado.
+    enum class Kept { same, wrote, held, foreign, changed };
+    struct Numbers { Kept kept = Kept::same; std::shared_ptr<const Record> found; };
+    // Com again, a primeira leitura vale de novo.
+    Numbers numbers(const Record* next, bool again = false);
+
     // Os nomes do que não pôde ser apagado, por estar em uso. Um arquivo assim não recebe mais nada, para outra tentativa não levar o que veio depois.
     using Left = std::vector<std::wstring>;
     // Um ditado. O arquivo do dia sai junto com o último.
@@ -123,6 +133,7 @@ private:
     std::optional<Page> page(const std::wstring& name);
     bool store(const std::wstring& name, const Page& page);
     std::optional<std::vector<Stowed>> shelf(const std::wstring& name, Keep kind, std::string* sealed = nullptr);
+    std::optional<Record> ledger(const std::wstring& name, std::string* plain = nullptr);
     bool remove(const std::wstring& name);
     // O mesmo, a pedido da pessoa.
     bool condemn(const std::wstring& name, Left& left);
@@ -132,11 +143,14 @@ private:
     std::filesystem::path directory_;
     VaultSetup setup_;
     std::array<std::atomic<bool>, keep_count> allowed_{};
-    std::atomic<int> days_ = 30;
+    std::atomic<int> days_ = 30, weeks_ = 0;
     std::mutex lock_;
     // Como estava cada arquivo de rascunhos que passou por aqui. Mudou por fora, deixa de ser substituível.
     std::array<std::map<std::wstring, std::string>, keep_count> mine_;
     std::set<std::wstring> condemned_;
+    // statistics.json como foi lido ou gravado aqui pela última vez. known_ é falso até a primeira leitura.
+    std::optional<std::string> numbers_;
+    bool known_ = false;
     // Dias contados sem confiar em um salto do relógio. Ver today.
     struct Terms { Id count = 1; int day = 0; Id doubt = 0; bool operator==(const Terms&) const = default; };
     std::optional<Terms> terms_;

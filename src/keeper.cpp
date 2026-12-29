@@ -80,10 +80,13 @@ bool Keeper::poll() {
             shelf_.failed = !*one.wrote;
         }
         if (one.failed) shelf_.failed = *one.failed;
+        if (one.numbers && one.epoch == edition_) take(*one.numbers, one.step);
+        if (one.freed) shelf_.busy.clear();
         if (one.count) {
             count_ = *one.count;
             // No arquivo, elas já saíram.
             ledger_.expire(count_);
+            if (tally_) tally_->expire(count_, clock_().day, weeks_);
         }
         if (one.left) {
             erased_ = one.left->empty();
@@ -99,8 +102,18 @@ bool Keeper::poll() {
 }
 
 void Keeper::apply(const Settings& settings, Shortcuts& input) {
+    if (on_[4] && !settings.statistics) {
+        // O que já foi contado ainda vai para o disco. Desligado, nada mais é medido.
+        flush_numbers();
+        ++edition_;
+        tally_.reset();
+        halted_ = writing_ = false;
+        counting_.clear();
+        paces_.clear();
+        shelf_.unsaved = false;
+    }
     vault_.allow(settings);
-    const std::array now{settings.history, settings.drafts, settings.recovery, settings.learning};
+    const std::array now{settings.history, settings.drafts, settings.recovery, settings.learning, settings.statistics};
     const auto fresh = [&](Keep kind) { const auto i = static_cast<std::size_t>(kind); return now[i] && !on_[i]; };
     const bool drafts = fresh(Keep::drafts), recovery = fresh(Keep::recovery), learning = fresh(Keep::learning);
     if (!day_) {
@@ -109,7 +122,18 @@ void Keeper::apply(const Settings& settings, Shortcuts& input) {
         day_ = clock_().day;
     }
     if (!now[0]) awaiting_.clear();
+    const bool numbers = fresh(Keep::statistics);
     on_ = now;
+    weeks_ = settings.statistics_days;
+    if (numbers) {
+        older_ = input.closed_serial();
+        for (const auto& view : input.drafts()) older_ = std::max(older_, view.serial);
+        settle();
+        poll();
+        tally_.emplace();
+        saved_ = tally_->step();
+        take(vault_.numbers(nullptr, true), 0);
+    } else if (tally_) tally_->expire(count_, clock_().day, weeks_);
     if (!drafts) { if (!now[1]) { have_.drafts.clear(); std::erase_if(waiting_, [](const auto& w) { return w.first == Keep::drafts; }); } }
     if (!recovery) { if (!now[2]) { have_.recovery.clear(); std::erase_if(waiting_, [](const auto& w) { return w.first == Keep::recovery; }); } }
     if (!now[3]) ledger_ = {};
@@ -193,7 +217,10 @@ void Keeper::send(const Lists& next, Id now) {
 
 void Keeper::follow(Shortcuts& input, const See& see, Id now) {
     poll();
+    time(input, now);
     note(input, see, now);
+    add_up(see, now);
+    if (tally_ && !halted_ && !writing_ && tally_->step() != saved_ && now >= tried_ms_ + rest_ms_) save_numbers(now);
     const auto next = gather(input, see, false, false);
     if (!on_[1] && !on_[2]) { dirty_ = false; return; }
     dirty_ = next != (flying_ ? sending_ : have_);
@@ -212,6 +239,8 @@ void Keeper::note(Shortcuts& input, const See& see, Id now) {
         // O texto saiu do destino, então não foi entregue.
         const auto serial = input.draft().serial;
         std::erase_if(awaiting_, [&](const Awaiting& a) { return a.serial == serial; });
+        // Quem ainda esperava nunca chegou a contar.
+        if (!std::erase_if(counting_, [&](const Counting& c) { return c.spoken.serial == serial; }) && tally_) tally_->settle({.act = Act::undo, .outcome = Outcome::undone}, {serial}, {});
         if (const auto it = filed_.find(serial); it != filed_.end()) {
             drop(it->second);
             filed_.erase(it);
@@ -220,6 +249,7 @@ void Keeper::note(Shortcuts& input, const See& see, Id now) {
     if (const auto& done = input.conclusion(); done && done->receipt.order != order_) {
         order_ = done->receipt.order;
         if (done->receipt.barrier == Barrier::secret) refuse(done->serial);
+        if (tally_) count(*done, input, now);
         if (on_[0]) {
             const auto time = clock_();
             awaiting_.push_back({done->serial, {fresh_id(), time.day, time.minute, {}, widen(done->text)}, now});
@@ -240,10 +270,110 @@ void Keeper::note(Shortcuts& input, const See& see, Id now) {
     });
 }
 
+// ---------- estatísticas ----------
+
+void Keeper::time(const Shortcuts& input, Id now) {
+    if (!tally_) return;
+    const auto& draft = input.draft();
+    const auto serial = draft.phase == Phase::idle ? 0 : draft.serial;
+    if (serial != pacing_) if (const auto was = paces_.find(pacing_); was != paces_.end() && was->second.open) {
+        was->second.effort.act(now, false);
+        was->second.open = false;
+    }
+    pacing_ = serial;
+    if (serial <= older_) return;
+    auto& pace = paces_[serial];
+    const bool open = draft.phase == Phase::dictating;
+    if (pace.open != open || pace.version != draft.version) pace.effort.act(now, open);
+    pace.open = open;
+    pace.version = draft.version;
+}
+
+void Keeper::count(const Conclusion& done, const Shortcuts& input, Id now) {
+    const auto* draft = input.closed_draft();
+    if (!draft || draft->serial != done.serial || done.serial <= older_) return;
+    auto& effort = paces_[done.serial].effort;
+    effort.stop(now);
+    counting_.push_back({done.receipt, spoken_in(*draft), {.now = clock_(), .effort_ms = effort.total(), .count = count_}, now});
+    // Só o que ainda pode ser reaberto precisa do tempo.
+    std::erase_if(paces_, [&](const auto& one) {
+        return one.first != done.serial && std::ranges::none_of(input.drafts(), [&](const DraftView& d) { return d.serial == one.first; });
+    });
+}
+
+void Keeper::add_up(const See& see, Id now) {
+    // Parada, a conta não muda, e o que chegou nesse tempo fica fora dela.
+    if (halted_) counting_.clear();
+    std::erase_if(counting_, [&](Counting& one) {
+        const auto sight = see(one.spoken.serial);
+        one.around.secret = sight.secret || notes_[one.spoken.serial].secret;
+        // Sem resposta do campo, conta depois da mesma espera do histórico. É só um número.
+        if (!one.around.secret && !sight.ready && now < one.since + unknown_ms) return false;
+        if (learned) one.around.terms = learned();
+        tally_->settle(one.receipt, one.spoken, one.around);
+        return true;
+    });
+}
+
+void Keeper::save_numbers(Id now) {
+    writing_ = true;
+    tried_ms_ = now;
+    push([this, record = Record{tally_->figures(), tally_->given()}, step = tally_->step(), edition = edition_](Done& done) {
+        done.epoch = edition;
+        done.step = step;
+        // Um pedido de apagar que ficou para trás vem antes.
+        if (!again_.empty() && finish_erasing().empty()) done.freed = true;
+        done.numbers = vault_.numbers(&record);
+    });
+}
+
+void Keeper::flush_numbers() {
+    if (!owing()) return;
+    settle();
+    poll();
+    // Mudado à mão nesse meio tempo, a primeira resposta só traz o que está nele.
+    for (int i = 0; i < 2 && owing(); ++i) {
+        save_numbers(GetTickCount64());
+        settle();
+        poll();
+    }
+}
+
+void Keeper::read_numbers() {
+    if (!tally_) return;
+    push([this, edition = edition_](Done& done) {
+        done.epoch = edition;
+        done.numbers = vault_.numbers(nullptr);
+    });
+}
+
+void Keeper::take(const Vault::Numbers& numbers, Id step) {
+    if (!tally_) return;
+    using Kept = Vault::Kept;
+    if (step) writing_ = false;
+    if (step) rest_ms_ = numbers.kept == Kept::held ? relief_ms : numbers.kept == Kept::changed ? 0 : breath_ms;
+    if (numbers.kept == Kept::foreign) { halted_ = true; shelf_.unsaved = false; return; }
+    if (numbers.kept == Kept::held) { if (step) shelf_.unsaved = true; return; }
+    if (numbers.kept == Kept::wrote) { shelf_.unsaved = false; saved_ = step; tally_->wrote(step); return; }
+    if (numbers.kept == Kept::same) { halted_ = false; return; }
+    halted_ = false;
+    if (numbers.found) {
+        tally_->rebase(numbers.found->figures, numbers.found->given);
+        tally_->expire(count_, clock_().day, weeks_);
+        // Sem nada novo por cima, o arquivo já está certo.
+        if (tally_->figures() == numbers.found->figures && tally_->given() == numbers.found->given) saved_ = tally_->step();
+    } else {
+        tally_->lose();
+        if (tally_->figures() == Figures{}) saved_ = tally_->step();
+    }
+}
+
 void Keeper::leave(Shortcuts& input, const See& see, bool asked) {
     settle();
     poll();
     note(input, see, GetTickCount64());
+    add_up(see, GetTickCount64());
+    flush_numbers();
     const auto next = gather(input, see, true, asked);
     if ((on_[1] || on_[2]) && next != have_) send(next, GetTickCount64());
     settle();
@@ -264,6 +394,7 @@ void Keeper::daily() {
 }
 void Keeper::expire() {
     push([this](Done& done) { done.count = vault_.sweep(); }, true);
+    read_numbers();
     dirty_ = true;
 }
 
@@ -273,6 +404,8 @@ void Keeper::watch(bool open) {
         if (watching_ == open) return;
         watching_ = open;
     }
+    // Corrigido à mão enquanto a contagem estava parada, ele volta a valer.
+    if (open) read_numbers();
     push([](Done&) {}, open);
     if (!open) { shelf_.history.reset(); shelf_.sizes.clear(); }
 }
@@ -292,6 +425,14 @@ void Keeper::drop_day(int day, std::set<Id> seen) {
 void Keeper::bar(Keep kind) {
     if (kind == Keep::history) { awaiting_.clear(); filed_.clear(); return; }
     if (kind == Keep::learning) { ledger_ = {}; return; }
+    if (kind == Keep::statistics) {
+        // O que já foi confirmado sai junto, e uma gravação que estava na fila não vale mais. A conta recomeça no próximo ditado.
+        ++edition_;
+        counting_.clear();
+        halted_ = writing_ = shelf_.unsaved = false;
+        if (tally_) { tally_->clear(); saved_ = tally_->step(); }
+        return;
+    }
     // O texto continua na tela, mas não volta ao disco por causa disso.
     for (auto& [serial, note] : notes_) if (note.safe && (kind == Keep::drafts ? note.stored : !on_[1] || !note.stored)) note.barred = note.safe->text;
     std::erase_if(waiting_, [&](const auto& w) { return w.first == kind; });
@@ -319,17 +460,23 @@ void Keeper::erase_all() {
 }
 void Keeper::retry() {
     patience_ms_ = 0;
+    rest_ms_ = 0;
     dirty_ = true;
+    if (!writing_) read_numbers();
     push([this, lessons = ledger_.list()](Done& done) {
-        done.left.emplace();
-        std::erase_if(again_, [&](auto& one) {
-            one.second = one.first();
-            done.left->insert(done.left->end(), one.second.begin(), one.second.end());
-            return one.second.empty();
-        });
+        done.left = finish_erasing();
         std::erase_if(owed_, [&](const Entry& e) { return vault_.add(e); });
         done.failed = !vault_.write(Keep::learning, lessons) || !owed_.empty();
     }, true);
+}
+Vault::Left Keeper::finish_erasing() {
+    Vault::Left left;
+    std::erase_if(again_, [&](auto& one) {
+        one.second = one.first();
+        left.insert(left.end(), one.second.begin(), one.second.end());
+        return one.second.empty();
+    });
+    return left;
 }
 void Keeper::clear(Done& done, bool whole, std::function<Vault::Left()> job) {
     auto left = job();

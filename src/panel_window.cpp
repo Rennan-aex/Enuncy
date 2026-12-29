@@ -410,12 +410,16 @@ std::wstring clock_name(int minute) {
     return two(minute / 60) + L":" + two(minute % 60);
 }
 std::wstring term_name(int days) { return days ? std::to_wstring(days) + L" dias" : L"Até eu apagar"; }
+std::wstring week_term_name(int days) { return days ? L"12 meses" : L"Até eu apagar"; }
 std::wstring items_name(Keep kind, std::size_t n) {
     // Pode haver só a contagem, sem nenhum termo ainda.
     if (kind == Keep::learning) return n ? many(n, L" termo aprendido", L" termos aprendidos") : L"Só a contagem das correções";
+    if (kind == Keep::statistics) return many(n, L" palavra somada", L" palavras somadas");
     return kind == Keep::drafts ? many(n, L" rascunho", L" rascunhos") : many(n, L" ditado", L" ditados");
 }
 std::wstring amount(Keep kind, const Stock& stock) {
+    // Um arquivo que não se entende é explicado embaixo.
+    if (kind == Keep::statistics && stock.shut) return size_name(stock.bytes);
     return (stock.items || !stock.shut ? items_name(kind, stock.items) : many(stock.shut, L" arquivo que não abre", L" arquivos que não abrem")) + L", " + size_name(stock.bytes);
 }
 std::wstring closed_note(std::size_t n) {
@@ -427,12 +431,15 @@ std::wstring busy_name(const std::wstring& name) {
     if (id == Store::drafts) return L"os rascunhos guardados";
     if (id == Store::recovery) return L"o ditado de recuperação";
     if (id == Store::lessons) return L"a contagem das correções";
+    if (id == Store::statistics) return L"os números das estatísticas";
     int year = 0, month = 0, day = 0;
     if (id != Store::history || swscanf_s(name.c_str() + name.find(L'\\') + 1, L"%d-%d-%d", &year, &month, &day) != 3 || month < 1 || month > 12) return name;
     return L"o histórico de " + month_day({year, static_cast<unsigned>(month), static_cast<unsigned>(day), 0});
 }
 void left_behind(std::vector<Block>& page, const PrivacyFacts& facts) {
     if (facts.failed) page.push_back({.kind = Block::Kind::banner, .title = L"Não deu para guardar", .detail = L"O disco recusou a gravação. O texto continua na memória até o Enuncy fechar.",
+        .buttons = {{PanelAct::keep_again, L"Tentar de novo"}}, .alarm = true, .glyph = Glyph::warn});
+    if (facts.unsaved) page.push_back({.kind = Block::Kind::banner, .title = L"Não deu para guardar os números", .detail = L"O disco recusou a gravação. Eles valem até o Enuncy fechar.",
         .buttons = {{PanelAct::keep_again, L"Tentar de novo"}}, .alarm = true, .glyph = Glyph::warn});
     if (facts.busy.empty()) return;
     // Dois arquivos do mesmo dia têm o mesmo nome para a pessoa.
@@ -501,7 +508,7 @@ void transfer(std::vector<Block>& page, const PanelFacts& all) {
         line.enabled = !facts.broken[i];
         page.push_back(std::move(line));
     }
-    auto never = paragraph(L"Pastas dos motores nunca vão no arquivo. O histórico tem saída própria, na página dele.");
+    auto never = paragraph(L"Pastas dos motores e os números das estatísticas nunca vão no arquivo. O histórico tem saída própria, na página dele.");
     never.after = true;
     page.push_back(std::move(never));
     page.push_back({.kind = Block::Kind::actions, .buttons = {{PanelAct::save_transfer, L"Salvar arquivo", Button::Look::primary, Glyph::none, any}, {PanelAct::see_history, L"Ver Histórico"}}, .note = any ? facts.saved : L"Escolha ao menos um item.", .alarm = any && facts.unsaved});
@@ -521,7 +528,7 @@ void transfer(std::vector<Block>& page, const PanelFacts& all) {
     page.push_back({.kind = Block::Kind::option, .act = PanelAct::join_items, .title = L"Juntar", .detail = L"Mantém o que você já tem e soma o que falta.", .on = !facts.replace});
     page.push_back({.kind = Block::Kind::option, .act = PanelAct::replace_items, .title = L"Substituir", .detail = L"Os itens do arquivo ficam no lugar dos seus.", .on = facts.replace});
     page.push_back({.kind = Block::Kind::table, .pairs = {{L"Item", L"O que acontece"}, {names[3], facts.rows[3]}, {names[1], facts.rows[1]}, {names[2], facts.rows[2]}, {names[0], facts.rows[0]}}});
-    page.push_back({.kind = Block::Kind::actions, .note = L"Nunca são ligados por um arquivo: envio automático, revisor, comandos de voz, histórico, rascunhos, recuperação, aprendizado e início com o Windows."});
+    page.push_back({.kind = Block::Kind::actions, .note = L"Nunca são ligados por um arquivo: envio automático, revisor, comandos de voz, histórico, rascunhos, recuperação, aprendizado, estatísticas e início com o Windows."});
     page.push_back({.kind = Block::Kind::actions, .buttons = {{PanelAct::import_items, facts.replace ? L"Substituir" : L"Juntar", Button::Look::primary, Glyph::none, !facts.empty}, {PanelAct::leave_import, L"Cancelar"}}, .after = true});
 }
 
@@ -655,28 +662,35 @@ void privacy(std::vector<Block>& page, const PanelFacts& all) {
     const auto& facts = all.privacy;
     page.push_back(paragraph(L"Com tudo desligado, nada do que você fala vai para o disco. Cada item é uma escolha sua."));
     left_behind(page, facts);
-    constexpr const wchar_t* titles[]{L"Histórico", L"Rascunhos", L"Recuperação", L"Aprendizado"};
+    constexpr const wchar_t* titles[]{L"Histórico", L"Rascunhos", L"Recuperação", L"Aprendizado", L"Estatísticas"};
     constexpr const wchar_t* details[]{L"O texto de cada ditado confirmado, a hora e o nome do programa. Cifrado.", L"O texto dos rascunhos abertos, para continuar depois de sair. Cifrado, por no máximo 7 dias.",
         L"O ditado em curso, para voltar após uma queda. Cifrado e apagado quando o ditado termina.",
-        L"Nomes que você corrige entram no dicionário, com aviso e desfazer. Fica legível no arquivo."};
-    constexpr const wchar_t* whats[]{L"o histórico guardado", L"os rascunhos guardados", L"o ditado de recuperação", L"os nomes aprendidos"};
-    constexpr const wchar_t* folders[]{L"Abrir pasta do histórico", L"Abrir pasta dos rascunhos", L"Abrir pasta da recuperação", L"Abrir pasta do dicionário"};
+        L"Nomes que você corrige entram no dicionário, com aviso e desfazer. Fica legível no arquivo.",
+        L"Quantas palavras você dita, por quanto tempo, os recordes e os marcos. Só números e datas. Fica legível no arquivo."};
+    constexpr const wchar_t* whats[]{L"o histórico guardado", L"os rascunhos guardados", L"o ditado de recuperação", L"os nomes aprendidos", L"as estatísticas"};
+    constexpr const wchar_t* folders[]{L"Abrir pasta do histórico", L"Abrir pasta dos rascunhos", L"Abrir pasta da recuperação", L"Abrir pasta do dicionário", L"Abrir pasta das estatísticas"};
     const bool any = facts.terms || std::ranges::any_of(facts.stock, [](const Stock& one) { return one.bytes > 0; });
     // No alto: com as chaves ligadas, a lista passa do fim da janela.
-    page.push_back({.kind = Block::Kind::row, .title = L"Apagar tudo", .detail = L"Remove histórico, rascunhos, recuperação e dicionário. As preferências ficam.", .buttons = {{PanelAct::ask_all, L"Apagar tudo", Button::Look::harsh, Glyph::none, any}}});
+    page.push_back({.kind = Block::Kind::row, .title = L"Apagar tudo", .detail = L"Remove histórico, rascunhos, recuperação, dicionário e estatísticas. As preferências ficam.", .buttons = {{PanelAct::ask_all, L"Apagar tudo", Button::Look::harsh, Glyph::none, any}}});
     for (int i = 0; i < static_cast<int>(keep_count); ++i) {
         const auto kind = static_cast<Keep>(i);
         const auto& stock = facts.stock[i];
         const auto plus = [&](PanelAct act) { return static_cast<PanelAct>(static_cast<int>(act) + i); };
         Block block{.kind = Block::Kind::keep, .act = plus(PanelAct::keep_history), .title = titles[i], .detail = details[i], .on = facts.on[i], .list = PanelWindow::term};
         if (kind == Keep::history && facts.on[i]) block.select = term_name(facts.days);
+        if (kind == Keep::statistics && facts.on[i]) {
+            block.detail += L" O prazo escolhido vale para o resumo de cada semana. O total e os recordes ficam até você apagar.";
+            block.list = PanelWindow::week_term;
+            block.select = week_term_name(facts.weeks);
+        }
         if (stock.bytes && facts.asking[i] && !facts.on[i]) {
             block.note = L"Desligado. O que já existe continua guardado: " + amount(kind, stock) + L".";
             block.alarm = true;
             block.buttons = {{plus(PanelAct::wipe_history), L"Apagar agora", Button::Look::primary}, {plus(PanelAct::leave_history), L"Manter guardado"}};
         } else if (stock.bytes) {
             block.tag = amount(kind, stock);
-            if (stock.shut) block.note = closed_note(stock.shut) + L" Apagar também " + (stock.shut == 1 ? L"o remove." : L"os remove.");
+            if (stock.shut && kind == Keep::statistics) block.note = L"O Enuncy não entendeu statistics.json, e a contagem parou. Apagar também o remove.";
+            else if (stock.shut) block.note = closed_note(stock.shut) + L" Apagar também " + (stock.shut == 1 ? L"o remove." : L"os remove.");
             block.buttons = {{plus(PanelAct::folder_history), L"Abrir pasta", Button::Look::link, Glyph::none, true, folders[i]}, {plus(PanelAct::ask_history), L"Apagar", Button::Look::link, Glyph::none, true, std::wstring(L"Apagar ") + whats[i]}};
         }
         page.push_back(std::move(block));
@@ -705,11 +719,14 @@ std::wstring size_text(std::uint64_t bytes) { return size_name(bytes); }
 PanelQuestion wipe_question(PanelAct act, const PrivacyFacts& facts) {
     const int which = static_cast<int>(act) - static_cast<int>(PanelAct::ask_history);
     if (which >= 0 && which < static_cast<int>(keep_count)) {
+        // Com a chave ligada, a pessoa precisa saber que a conta recomeça.
+        if (static_cast<Keep>(which) == Keep::statistics) return {L"Apagar as estatísticas?", {{std::wstring(L"Saem o total, os recordes, os marcos e o resultado do teste de digitação. ") +
+            (facts.on[which] ? L"A chave continua ligada, e a conta recomeça do zero no próximo ditado. " : L"") + L"Não há como desfazer."}}, L"Apagar", PanelAct::wipe_statistics};
         constexpr const wchar_t* titles[]{L"Apagar o histórico?", L"Apagar os rascunhos guardados?", L"Apagar o ditado guardado?", L"Apagar os nomes aprendidos?"};
         return {titles[which], {{static_cast<Keep>(which) == Keep::learning ? L"Os termos que você escreveu ficam. Não há como desfazer." : L"Não há como desfazer."}}, L"Apagar", static_cast<PanelAct>(static_cast<int>(PanelAct::wipe_history) + which)};
     }
     PanelQuestion all{L"Apagar tudo o que ficou no disco?", {{L"Não há como desfazer. Saem:"}}, L"Apagar tudo", PanelAct::wipe_all};
-    const auto& [past, drafts, recovery, learning] = facts.stock;
+    const auto& [past, drafts, recovery, learning, numbers] = facts.stock;
     if (past.items) all.lines.push_back({L"o histórico, com " + items_name(Keep::history, past.items), true});
     std::wstring open;
     if (drafts.items) open = many(drafts.items, L" rascunho guardado", L" rascunhos guardados");
@@ -718,6 +735,7 @@ PanelQuestion wipe_question(PanelAct act, const PrivacyFacts& facts) {
     if (const auto shut = past.shut + drafts.shut + recovery.shut + learning.shut) all.lines.push_back({many(shut, L" arquivo que não abre nesta conta", L" arquivos que não abrem nesta conta"), true});
     if (facts.terms) all.lines.push_back({L"o dicionário inteiro, com " + many(facts.terms, L" termo", L" termos"), true});
     if (facts.sizes.contains(Store::lessons)) all.lines.push_back({L"a contagem das suas correções", true});
+    if (numbers.bytes) all.lines.push_back({numbers.shut ? std::wstring(L"o arquivo das estatísticas, que o Enuncy não entendeu") : L"as estatísticas, com " + items_name(Keep::statistics, numbers.items), true});
     all.lines.push_back({L"As preferências, as frases de comando e os destinos ficam. As chaves desta página não mudam."});
     return all;
 }
@@ -1504,6 +1522,7 @@ std::vector<PanelWindow::Item> PanelWindow::items(int list) const {
         for (const auto& one : facts_.words.programs) all.push_back({one, one, !_wcsicmp(one.c_str(), chosen.c_str())});
     }
     if (list == term) for (const int days : history_terms) all.push_back({term_name(days), std::to_wstring(days), days == facts_.privacy.days});
+    if (list == week_term) for (const int days : statistics_terms) all.push_back({week_term_name(days), std::to_wstring(days), days == facts_.privacy.weeks});
     if (const auto* s = slot(list); s && s->what == Slot::What::list) if (const auto* at = row(*s)) {
         const bool can = at->unsendable.empty();
         all.push_back({L"Inserir", L"insert", at->wish.act == Act::insert});
@@ -1530,7 +1549,7 @@ void PanelWindow::choose(int index) {
 }
 void PanelWindow::take(int list, const Item& chosen) {
     if (list == microphone && pick) pick(narrow_id(chosen.value));
-    if ((list == idle || list == term) && set) set(list, std::stoi(chosen.value), true);
+    if ((list == idle || list == term || list == week_term) && set) set(list, std::stoi(chosen.value), true);
     if (list == word_order) words_.by_name = chosen.value == L"name", words_.most = 100, sift();
     if (list == word_place) {
         amend(WordEdit::What::place, chosen.value, &WordsView::misplaced);
@@ -2219,7 +2238,7 @@ void PanelWindow::lay_keep(const PanelBlock& block, float left, float wide, floa
     const float line = folded ? top + text + 8 : top, tall = list_w ? item : 24;
     float x = folded ? left : left + wide - control;
     if (list_w) {
-        nodes_.push_back({.id = block.list, .kind = Kind::pages, .box = {x, line, list_w, item}, .flow = true, .name = L"Prazo do histórico", .enabled = !locked(), .shown = block.select});
+        nodes_.push_back({.id = block.list, .kind = Kind::pages, .box = {x, line, list_w, item}, .flow = true, .name = block.list == week_term ? L"Prazo do resumo de cada semana" : L"Prazo do histórico", .enabled = !locked(), .shown = block.select});
         x += list_w + 8;
     }
     nodes_.push_back({.id = static_cast<int>(block.act), .kind = Kind::toggle, .box = {x, line + (tall - 24) / 2, 44, 24}, .flow = true, .name = block.act == PanelAct::keep_learning ? std::wstring(L"Aprender com as correções") : L"Guardar " + fold_text(block.title.substr(0, 1)) + block.title.substr(1), .help = block.detail,
@@ -2406,7 +2425,7 @@ void PanelWindow::refocus() {
         next = {static_cast<PanelAct>(same ? slot_id({Slot::What::list, same->name, same->site}) : slot_id({Slot::What::remove, near_one.name, near_one.site}))};
     }
     // O que apagava ou mantinha some com a resposta. A chave do mesmo item continua lá.
-    if (const int which = static_cast<int>(act) - static_cast<int>(PanelAct::folder_history); which >= 0 && act <= PanelAct::leave_learning) next = {static_cast<PanelAct>(static_cast<int>(PanelAct::keep_history) + which % static_cast<int>(keep_count))};
+    if (const int which = static_cast<int>(act) - static_cast<int>(PanelAct::folder_history); which >= 0 && act <= PanelAct::leave_statistics) next = {static_cast<PanelAct>(static_cast<int>(PanelAct::keep_history) + which % static_cast<int>(keep_count))};
     if (within({PanelAct::wipe_again, PanelAct::keep_again, PanelAct::ask_all})) next = {PanelAct::ask_all, PanelAct::keep_history};
     if (within({PanelAct::history_on, PanelAct::clear_search, PanelAct::see_more})) next = {static_cast<PanelAct>(search_field)};
     if (page() == PanelPage::history && gone) {
@@ -2678,7 +2697,7 @@ void PanelWindow::act(int id) {
         const auto part = now.what == Slot::What::ctrl ? SendKey::ctrl_enter : now.what == Slot::What::alt ? SendKey::alt_enter : SendKey::shift_enter;
         return change_place(at, Wish{Act::send, static_cast<SendKey>(static_cast<unsigned>(at.wish.key) ^ static_cast<unsigned>(part))});
     }
-    if ((id >= static_cast<int>(PanelAct::ask_history) && id <= static_cast<int>(PanelAct::ask_learning)) || id == static_cast<int>(PanelAct::ask_all)) return confirm(wipe_question(static_cast<PanelAct>(id), facts_.privacy));
+    if ((id >= static_cast<int>(PanelAct::ask_history) && id <= static_cast<int>(PanelAct::ask_statistics)) || id == static_cast<int>(PanelAct::ask_all)) return confirm(wipe_question(static_cast<PanelAct>(id), facts_.privacy));
     if (id == static_cast<int>(PanelAct::ask_history_text))
         return confirm({L"Salvar o histórico como texto?", {{L"O arquivo fica legível para quem o abrir. O histórico cifrado continua aqui."}}, L"Escolher onde salvar", PanelAct::save_history_text});
     if (id == static_cast<int>(PanelAct::see_privacy)) return go(PanelPage::privacy);

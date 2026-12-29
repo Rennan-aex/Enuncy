@@ -49,8 +49,8 @@ enum class PanelAct : unsigned { none, direct, rules, model, startup, suspend, p
     // Histórico. A busca volta ao começo, e a lista mostra mais.
     history_on, see_privacy, clear_search, see_more,
     // Privacidade, na ordem de Keep. As chaves, a pasta, o pedido de apagar, que ainda pergunta, apagar de uma vez, e manter o que existe.
-    keep_history, keep_drafts, keep_recovery, keep_learning, folder_history, folder_drafts, folder_recovery, folder_learning, ask_history, ask_drafts, ask_recovery, ask_learning,
-    wipe_history, wipe_drafts, wipe_recovery, wipe_learning, leave_history, leave_drafts, leave_recovery, leave_learning,
+    keep_history, keep_drafts, keep_recovery, keep_learning, keep_statistics, folder_history, folder_drafts, folder_recovery, folder_learning, folder_statistics, ask_history, ask_drafts, ask_recovery, ask_learning, ask_statistics,
+    wipe_history, wipe_drafts, wipe_recovery, wipe_learning, wipe_statistics, leave_history, leave_drafts, leave_recovery, leave_learning, leave_statistics,
     ask_all, wipe_all, wipe_again, keep_again,
     // Um prazo menor, que deixa ditados de fora.
     shorten,
@@ -162,14 +162,14 @@ struct PrivacyFacts {
     // Na ordem de Keep. asking é a chave que acabou de ser desligada com algo guardado.
     std::array<bool, keep_count> on{}, asking{};
     std::array<Stock, keep_count> stock{};
-    int days = 30;
+    int days = 30, weeks = 0;
     // Quantos termos o dicionário tem.
     std::size_t terms = 0;
     std::map<Store, std::uint64_t> sizes{};
     // Os arquivos que a pessoa mandou apagar e estavam em uso.
     std::vector<std::wstring> busy{};
-    // O texto não ficou no disco.
-    bool failed = false;
+    // O texto não ficou no disco, ou os números das estatísticas.
+    bool failed = false, unsaved = false;
     bool operator==(const PrivacyFacts&) const = default;
 };
 struct TransferFacts {
@@ -372,7 +372,7 @@ public:
     // Cada texto desenhado: o espaço que pedia e o que recebeu.
     struct Said { std::wstring text; Box box; float width, height; bool wrapped, flow; };
     enum : int { nothing = 0, tabs = 150, title, pages, group, engine_progress, reviewer_progress, microphone, level_meter,
-        theme_group, width_group, place_group, motion_group, opacity, idle, example, ram_bar, video_bar, phrase_field, search_field, term, question, word_spelling, word_heard, word_order, word_place, tab0 = 200, choice0 = 300, text0 = 1000, slot0 = 100000 };
+        theme_group, width_group, place_group, motion_group, opacity, idle, example, ram_bar, video_bar, phrase_field, search_field, term, question, word_spelling, word_heard, word_order, word_place, week_term, tab0 = 200, choice0 = 300, text0 = 1000, slot0 = 100000 };
     static constexpr std::size_t longest_phrase = 40, longest_search = 100;
     static_assert(static_cast<int>(PanelAct::count) <= tabs);
 
@@ -549,7 +549,7 @@ private:
     void settle(int value, bool settled = true);
     // O arquivo desta página não foi entendido.
     bool locked() const { return locked_page(page(), facts_); }
-    bool lists(int id) const { return id == pages || id == microphone || id == idle || id == term || id == word_order || id == word_place || (slot(id) && slot(id)->what == Slot::What::list); }
+    bool lists(int id) const { return id == pages || id == microphone || id == idle || id == term || id == week_term || id == word_order || id == word_place || (slot(id) && slot(id)->what == Slot::What::list); }
     // Controles que dependem do que está na lista. Cada um fica com o mesmo número enquanto a janela existe, para um
     // pedido atrasado não acertar o vizinho que ficou no lugar.
     struct Slot {

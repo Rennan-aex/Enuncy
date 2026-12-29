@@ -263,7 +263,7 @@ Todos têm o mesmo volume para o ouvido, que ouve menos os graves e os muito cur
 
 ## Estatísticas e conquistas (G1)
 
-**Aprovado por Rennan em 29/12/2026**, na segunda rodada. O [complemento](estatisticas.html) mostra só o que faltava: a página **Estatísticas** em todos os estados, o teste de digitação, a linha em **Privacidade**, a conquista em **Aparência e sons**, os avisos na janela e as comparações. Vale a mesma regra de mudança. Abre com dois cliques e sem internet, com números inventados. **Nada disso existe no programa ainda.** Entra de [G3](../plans/g0.md#g3--guardar-apagar-e-a-chave) a [G6](../plans/g0.md#g6--avisos-e-som-de-conquista).
+**Aprovado por Rennan em 29/12/2026**, na segunda rodada. O [complemento](estatisticas.html) mostra só o que faltava: a página **Estatísticas** em todos os estados, o teste de digitação, a linha em **Privacidade**, a conquista em **Aparência e sons**, os avisos na janela e as comparações. Vale a mesma regra de mudança. Abre com dois cliques e sem internet, com números inventados. **No programa só existem, desde [G3](../plans/g0.md#resultado-de-g3), a linha em Privacidade e os textos de Importar e exportar.** O resto entra de [G4](../plans/g0.md#g4--página-estatísticas) a [G6](../plans/g0.md#g6--avisos-e-som-de-conquista).
 
 Onde este arquivo e [paineis.html](paineis.html) divergirem sobre estatísticas, vale este. Não há cor nova.
 
@@ -316,6 +316,8 @@ Uma linha embaixo diz o que cada barra soma. Barras de até 8 de largura, com 10
 - **Desligar com números** pergunta entre **Apagar agora** e **Manter guardado**. **Apagar tudo** continua só no alto e cita também as estatísticas.
 - **Aparência e sons:** o grupo **Avisos** ganha o botão **Conquista**, e o texto dele e o de **Avisos de sucesso** citam a conquista.
 - **Importar e exportar:** dois textos mudam. Os números nunca vão no arquivo, e um arquivo nunca liga as estatísticas.
+
+**No programa, em G3.** A linha, as perguntas, o aviso de falha e os textos de importação são comparados com o protótipo em 960 e 560 de largura, nos dois temas. Uma frase não estava no protótipo: em **Apagar tudo**, quando o arquivo não se entende, a lista diz **o arquivo das estatísticas, que o Enuncy não entendeu**, porque não há palavras a contar.
 
 ### Avisos na janela
 

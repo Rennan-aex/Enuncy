@@ -102,6 +102,7 @@ Settings portable(Settings s) {
     s.microphone = usual.microphone;
     s.suspended = usual.suspended;
     s.history_days = usual.history_days;
+    s.statistics_days = usual.statistics_days;
     return s;
 }
 Look portable(Look look) {
@@ -568,6 +569,7 @@ Plan plan_import(const Belongings& theirs, const Belongings& here, bool replace)
         rests(from.drafts, now.drafts, Resting::drafts);
         rests(from.recovery, now.recovery, Resting::recovery);
         rests(from.learning, now.learning, Resting::learning);
+        rests(from.statistics, now.statistics, Resting::statistics);
         rests(from.startup, now.startup, Resting::startup);
     }
     return plan;
@@ -642,13 +644,13 @@ std::wstring conclude(const Plan& plan) {
     auto text = (list.empty() ? L"Os itens do arquivo ficaram no lugar dos seus" : listed(list)) + L".";
     if (plan.resting.empty()) return text;
     list.clear();
-    constexpr const wchar_t* names[]{L"comandos de voz", L"envio automático", L"revisor", L"histórico", L"rascunhos", L"recuperação", L"aprendizado", L"início com o Windows"};
+    constexpr const wchar_t* names[]{L"comandos de voz", L"envio automático", L"revisor", L"histórico", L"rascunhos", L"recuperação", L"aprendizado", L"estatísticas", L"início com o Windows"};
     for (const auto one : plan.resting) list.push_back(names[static_cast<int>(one)]);
     auto rest = listed(list);
     raise(rest);
     const auto only = plan.resting.front();
     const bool many = plan.resting.size() > 1 || only == Resting::voice || only == Resting::drafts;
-    return text + L" " + rest + (many ? L" continuam desligados" : only == Resting::recovery ? L" continua desligada" : L" continua desligado") + L" até você ligar.";
+    return text + L" " + rest + (plan.resting.size() == 1 && only == Resting::statistics ? L" continuam desligadas" : many ? L" continuam desligados" : only == Resting::recovery ? L" continua desligada" : L" continua desligado") + L" até você ligar.";
 }
 
 Carried carry_out(const std::filesystem::path& directory, const std::vector<std::pair<Store, std::string>>& files) {

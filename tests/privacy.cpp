@@ -1,10 +1,12 @@
 // Privacidade, histórico e rascunhos no disco, de F8. As janelas ficam em uma área de trabalho própria, com pasta e registro do teste.
 // Os textos são fictícios, e o relógio e a chave da cifra são do teste quando ele precisa mudar os dois.
+#include <bit>
 #include "aside.hpp"
 #include "opened.hpp"
 #include "outside.hpp"
 #include "panel_window.hpp"
 #include "transfer.hpp"
+#include "tally_file.hpp"
 #include "vault.hpp"
 #include "word_file.hpp"
 
@@ -180,7 +182,7 @@ bool erased() {
     for (const auto kind : kinds) {
         for (const auto each : kinds) vault.erase(each);
         CHECK(fill());
-        const auto name = local_files()[static_cast<std::size_t>(store_of(kind))].name;
+        const auto name = std::ranges::find(local_files(), store_of(kind), &LocalFile::id)->name;
         const auto base = kind == Keep::history ? home() / name / L"2026-12-20" : home() / name;
         write_bytes(fs::path(base) += L".99999999.tmp", "metade");
         write_bytes(fs::path(base) += L"-7", "de outra conta");
@@ -394,9 +396,11 @@ bool falls() {
 #include "privacy_app.hpp"
 #include "learn_app.hpp"
 #include "transfer_page.hpp"
+#include "stats_app.hpp"
 #include "privacy_live.hpp"
 #include "learn_live.hpp"
 #include "transfer_live.hpp"
+#include "stats_live.hpp"
 } // namespace
 
 int wmain(int argc, wchar_t** argv) {
@@ -404,8 +408,9 @@ int wmain(int argc, wchar_t** argv) {
     if (argc < 2) return 1;
     const std::wstring_view first = argv[1];
     if (first == L"fall") return fall(argc, argv);
+    if (first == L"fall-numbers") return stats::fall(argc, argv);
     // Na tela em uso, só com autorização. "rehearse" é o ensaio, em uma área criada por quem chama.
-    if (argc == 3 && (first == L"live" || first == L"rehearse" || first == L"brief-live" || first == L"brief-rehearse" || first == L"learn-live" || first == L"learn-rehearse" || first == L"learn-notes-live" || first == L"learn-notes-rehearse" || first == L"transfer-live" || first == L"transfer-guest-live" || first == L"transfer-guest-rehearse" || first == L"transfer-rehearse")) {
+    if (argc == 3 && (first == L"live" || first == L"rehearse" || first == L"brief-live" || first == L"brief-rehearse" || first == L"learn-live" || first == L"learn-rehearse" || first == L"learn-notes-live" || first == L"learn-notes-rehearse" || first == L"transfer-live" || first == L"transfer-guest-live" || first == L"transfer-guest-rehearse" || first == L"stats-live" || first == L"stats-rehearse" || first == L"transfer-rehearse")) {
         const bool rehearsing = first.ends_with(L"rehearse");
         wchar_t desk[128]{};
         const bool in_use = !GetUserObjectInformationW(GetThreadDesktop(GetCurrentThreadId()), UOI_NAME, desk, sizeof(desk), nullptr) || !_wcsicmp(desk, L"Default");
@@ -413,7 +418,7 @@ int wmain(int argc, wchar_t** argv) {
         SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
         Folder mine;
         folder = &mine;
-        const int result = first.starts_with(L"transfer") ? live::transfer::play(argv[2], rehearsing, first.starts_with(L"transfer-guest")) : first.starts_with(L"learn") ? live::learning::play(argv[2], rehearsing, !first.starts_with(L"learn-notes")) : live::play(argv[2], rehearsing, first.starts_with(L"brief"));
+        const int result = first.starts_with(L"stats") ? live::numbers::play(argv[2], rehearsing) : first.starts_with(L"transfer") ? live::transfer::play(argv[2], rehearsing, first.starts_with(L"transfer-guest")) : first.starts_with(L"learn") ? live::learning::play(argv[2], rehearsing, !first.starts_with(L"learn-notes")) : live::play(argv[2], rehearsing, first.starts_with(L"brief"));
         return until(exited) ? result : 1;
     }
     if (first != L"run" && first != L"direct") return aside(L"\""s + argv[1] + L"\" ");
@@ -423,7 +428,8 @@ int wmain(int argc, wchar_t** argv) {
         {L"privacy_default", untouched}, {L"privacy_each", each}, {L"privacy_secret", secrets}, {L"privacy_crash", crashed},
         {L"privacy_switches", switches}, {L"privacy_erase", wiped}, {L"history_use", searched}, {L"privacy_list", listed_files}, {L"privacy_foreign", foreign}, {L"privacy_locked", locked_out},
         {L"learn_off", learning::off}, {L"learn_note", learning::note}, {L"learn_doubt", learning::doubt}, {L"learn_secret", learning::secret}, {L"learn_tired", learning::tired}, {L"learn_page", learning::page}, {L"learn_late", learning::late},
-        {L"transfer_warning", carrying_over::warning}, {L"transfer_use", carrying_over::use}, {L"transfer_off", carrying_over::safe}};
+        {L"transfer_warning", carrying_over::warning}, {L"transfer_use", carrying_over::use}, {L"transfer_off", carrying_over::safe},
+        {L"stats_off", stats::off}, {L"stats_file", stats::kept}, {L"stats_foreign", stats::foreign}, {L"stats_crash", stats::falls}, {L"stats_busy", stats::held}, {L"stats_secret", stats::secret}, {L"stats_erase", stats::erased}, {L"stats_expire", stats::expired}, {L"stats_transfer", stats::carried}};
     for (const auto& [key, scenario] : scenarios) if (key == argv[2]) {
         Folder mine;
         folder = &mine;
