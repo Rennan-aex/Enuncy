@@ -137,7 +137,7 @@ Notas com olho ou triângulo somem em 10 s. As outras, em 7 s. Até E9, as prime
 
 ## Painéis, bandeja e aprendizado (F1)
 
-**Aprovado por Rennan em 26/12/2026**, na primeira rodada, sem ajuste no visual. O [protótipo](paineis.html) mostra as 12 páginas, o menu e o ícone da bandeja, os avisos de aprendizado, a estrela com três modos e três sons. Vale a mesma regra de mudança. Abre com dois cliques e sem internet. Nada é guardado, o nível do microfone é simulado, e os nomes, textos e números são inventados. No programa já existem as páginas **Geral** e **Transcrição e revisão**, o menu e o ícone, [entregues em F4](../plans/f0.md#resultado-de-f4), e **Áudio e atalhos**, [de F5](../plans/f0.md#resultado-de-f5). As outras páginas ainda são só protótipo.
+**Aprovado por Rennan em 26/12/2026**, na primeira rodada, sem ajuste no visual. O [protótipo](paineis.html) mostra as 12 páginas, o menu e o ícone da bandeja, os avisos de aprendizado, a estrela com três modos e três sons. Vale a mesma regra de mudança. Abre com dois cliques e sem internet. Nada é guardado, o nível do microfone é simulado, e os nomes, textos e números são inventados. No programa já existem o menu, o ícone, os avisos e onze das 12 páginas, entregues de [F4](../plans/f0.md#resultado-de-f4) a [F12](../plans/f0.md#resultado-de-f12). Só **Estatísticas** ainda é protótipo.
 
 **Organização escolhida: 1. Lista**, com as páginas à esquerda e o conteúdo à direita. Foi a recomendação aceita. O arquivo guarda também a segunda, **Início com busca**, só como registro. Ela não será programada.
 
@@ -197,7 +197,7 @@ Os quatro grupos da lista são Geral a Desempenho, Comandos de voz a Destinos, H
 | Destinos | Programas e sites, a ação de cada um e as teclas do envio | Vazio: **Tudo usa Inserir**. Quando o texto não pode ser conferido, o envio fica desligado e a linha diz por quê. No programa desde [F7](../plans/f0.md#resultado-de-f7) |
 | Histórico | Ditados por dia, busca, copiar, reabrir, apagar um ou o dia e **Salvar como texto** | Desligado, com **Ligar o histórico**. Ligado e vazio. Busca sem resultado. Apagar um ditado vale com um clique, e o aviso traz **Desfazer** por 7 segundos. **Apagar o dia** dá lugar a ✓ e ×, e também tem **Desfazer**. No programa desde [F8](../plans/f0.md#resultado-de-f8), com **Salvar como texto** desde [F12](../plans/f0.md#resultado-de-f12), que pergunta antes, porque o arquivo fica legível |
 | Estatísticas | Hoje, semana e total, tempo, velocidade, tempo poupado, recordes e marcos | **Só visual.** A página entra em G. Comparações e tempo poupado aparecem como estimativa. Vazio: **Ainda sem números** |
-| Privacidade | Histórico, rascunhos, recuperação e aprendizado, cada um com chave, espaço, pasta e apagar. **Apagar tudo**, o que nunca é gravado e a lista de arquivos | Tudo começa desligado. Desligar com dados pergunta entre **Apagar agora** e **Manter guardado**. Apagar tudo pede confirmação. Arquivo em uso: **Um arquivo não foi apagado**. No programa desde [F8](../plans/f0.md#resultado-de-f8), com a linha do aprendizado desde [F10](../plans/f0.md#resultado-de-f10) |
+| Privacidade | Histórico, rascunhos, recuperação e aprendizado, cada um com chave, espaço, pasta e apagar. **Apagar tudo**, no alto desde [F13](../plans/f0.md#resultado-de-f13), o que nunca é gravado e a lista de arquivos | Tudo começa desligado. Desligar com dados pergunta entre **Apagar agora** e **Manter guardado**. Apagar tudo pede confirmação. Arquivo em uso: **Um arquivo não foi apagado**. No programa desde [F8](../plans/f0.md#resultado-de-f8), com a linha do aprendizado desde [F10](../plans/f0.md#resultado-de-f10) |
 | Importar e exportar | O que levar, **Salvar arquivo**, prévia do que muda, **Juntar** ou **Substituir** | Avisa que o arquivo **não é cifrado**. **Arquivo recusado**, sem mudar nada. **Importado** lembra o que ficou desligado. No programa desde [F12](../plans/f0.md#resultado-de-f12), que cita também os **rascunhos** entre o que um arquivo nunca liga e tem o botão **Ver Histórico** |
 
 **Em qualquer página**
@@ -291,9 +291,9 @@ Rennan aprovou os seis pontos em aberto. Onde divergem do protótipo, valem este
 
 1. No tema claro, só a palavra **Gravando** escurece para `#c2182b`. O fio, o cursor e o resto não mudam.
 2. O laranja da atenção continua o mesmo.
-3. O tema inicial segue o do Windows. A pessoa também pode fixar claro ou escuro pelo botão direito no ícone da bandeja, sem mudar o tema do computador. Não há botão para isso na janela.
+3. O tema inicial segue o do Windows. A pessoa também pode fixar claro ou escuro, sem mudar o tema do computador. Era pelo ícone da bandeja, e desde [F6](../plans/f0.md#resultado-de-f6) é na página **Aparência e sons**. Não há botão para isso na janela.
 4. Os cantos, a sombra e o desfoque são os do Windows.
-5. O fundo continua 93% opaco no claro e 92% no escuro.
+5. O fundo continua 93% opaco no claro e 92% no escuro, e desde F6 dá para mudar de 50% a 100%.
 6. No modo pequeno, o tempo acabando aparece em laranja à esquerda do fio.
 
 A [D4](../plans/d0.md#resultado-de-d4) comparou a janela real com o protótipo nos temas [claro](janela-claro.png) e [escuro](janela-escuro.png). A [D6](../plans/d0.md#resultado-de-d6) fez o mesmo com os [rascunhos e o aviso Reabrir](rascunhos.png).

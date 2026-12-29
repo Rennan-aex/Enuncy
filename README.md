@@ -4,13 +4,17 @@ A fully offline, native Windows voice dictation app with real-time transcription
 
 **Em desenvolvimento · Windows x64 · Português brasileiro**
 
-O Enuncy vai transformar fala em texto editável no aplicativo que você já usa. A prioridade é escrever prompts e notas com naturalidade, sem conta, internet, telemetria ou serviços externos. Ainda não há aplicativo para instalar. Este documento descreve a experiência planejada.
+O Enuncy transforma fala em texto editável no aplicativo que você já usa. A prioridade é escrever prompts e notas com naturalidade, sem conta, internet, telemetria ou serviços externos.
+
+**Estado em 29/12/2026.** O programa já dita, edita, insere no programa em uso, aprende nomes e tem onze páginas de painéis. Faltam as estatísticas e o instalador. Para usar, é preciso [compilar](#compilar-e-testar-a-base-b1) e ter os arquivos do [motor de fala](#modo-local-com-motor-real-c10), que o repositório não traz. Foi aceito com uma voz e um computador. O [roadmap](ROADMAP.md) diz o que está pronto e o que falta.
+
+As seções com uma sigla no fim, como (D4), descrevem o que existe, na ordem em que foi feito. Depois de [Um ditado do começo ao fim](#um-ditado-do-começo-ao-fim), o texto descreve o produto completo e diz o que ainda é plano.
 
 [Roadmap](ROADMAP.md) · [Guia dos agentes](AGENTS.md)
 
 ## Compilar e testar a base B1
 
-O executável abre na bandeja. Um [modo local experimental](#modo-local-com-motor-real-c10) já dita com o microfone, insere o texto no programa em uso e tem [painéis](#painéis-e-bandeja-f4) para as primeiras opções. O restante da experiência descrita abaixo ainda está planejado.
+O executável abre na bandeja, no [modo local](#modo-local-com-motor-real-c10), que dita com o microfone e insere o texto no programa em uso. As opções ficam nos [painéis](#painéis-e-bandeja-f4). As seções de B a C descrevem também os modos de teste, `--shortcut-test` e `--capture-test`, que usam texto fictício.
 
 Ambiente testado com Visual Studio 2022 Build Tools 17.14.47, MSVC 14.44.35207 (cl 19.44.35230), Windows SDK 10.0.26100.0, CMake e CTest 4.3.1 e Ninja 1.13.2. Provisione antes o desenvolvimento desktop em C++, o SDK, CMake (mínimo 3.25) e Ninja. Deixe CMake, CTest e Ninja no PATH. A configuração não baixa dependências.
 
@@ -64,7 +68,7 @@ Se o menu indicar configuração incompatível, feche o programa e guarde uma c�
 
 ### Sessão simulada (B5)
 
-O núcleo guarda os rascunhos em memória. Cada confirmação válida produz uma intenção em memória, sem inserir texto em outro aplicativo.
+O núcleo guarda os rascunhos em memória. Nos testes desta etapa, cada confirmação válida produz uma intenção em memória, sem inserir texto em outro aplicativo. No modo local, ela [insere o texto](#inserir-no-programa-e5).
 
 Após compilar, execute `ctest --preset win-x64-debug -L "^B5$" --no-tests=error --output-on-failure` e repita em Release. Espere sete cenários B5 e 491 testes por configuração na suíte completa.
 
@@ -72,9 +76,9 @@ Após compilar, execute `ctest --preset win-x64-debug -L "^B5$" --no-tests=error
 
 Feche qualquer instância anterior. Execute `out\build\win-x64-release\enuncy.exe --shortcut-test` para usar os padrões em memória com indicador de estado e contador de confirmações simuladas. Esse modo desabilita início automático e dispensa o arquivo de preferências. Sair pela bandeja encerra o teste.
 
-Sem argumentos, o host usa o mapa das configurações locais. A sessão continua fictícia. O menu indica o estado e eventuais conflitos de registro. Troque a tecla nos [painéis](#áudio-e-atalhos-f5). Se escolher Mouse4 ou Mouse5 simples para iniciar, esse botão passa a iniciar em repouso. Mantenha Ctrl+Mouse4 para preservar os dois botões de navegação. Suspender ou mudar a regra de pausa encerra a simulação atual. Em falha de gravação, a alteração de atalhos vale só em memória.
+Sem argumentos, o programa abre o [modo local](#preferências-e-abertura-sem-argumento-f3) com as teclas das configurações locais. O menu indica o estado e eventuais conflitos de registro. Troque a tecla nos [painéis](#áudio-e-atalhos-f5). Se escolher Mouse4 ou Mouse5 simples para iniciar, esse botão passa a iniciar em repouso. Mantenha Ctrl+Mouse4 para preservar os dois botões de navegação. No modo de teste, suspender ou mudar a regra de pausa encerra a simulação atual. Em falha de gravação, a alteração de atalhos vale só em memória.
 
-Veja o [roteiro de teste físico](docs/plans/b0.md#b6--atalhos-contextuais). Não há áudio, envio ou integração de modelos.
+Veja o [roteiro de teste físico](docs/plans/b0.md#b6--atalhos-contextuais). `--shortcut-test` não usa áudio, envio nem modelos.
 
 ### Auxiliares simulados (B7)
 
@@ -90,9 +94,9 @@ Execute `ctest --preset win-x64-debug -L "^B8$" -V` e repita em Release. Espere 
 
 ### Recursos e recuperação (B9)
 
-O auxiliar de fala sai após cada transferência. No perfil em memória `--shortcut-test`, o revisor simulado aguarda novas tarefas por cinco minutos. Use **Liberar auxiliares** na bandeja para antecipar a saída. Se houver ditado ou trabalho pendente, a liberação aguarda o fim da atividade. O perfil normal lê `idleSeconds`, mas ainda usa somente fala.
+No perfil em memória `--shortcut-test`, o auxiliar de fala sai após cada transferência, e o revisor simulado aguarda novas tarefas por cinco minutos. No modo local, quanto tempo cada um fica carregado depende do [perfil de desempenho](#aparência-sons-e-desempenho-f6). Use **Liberar auxiliares** na bandeja para antecipar a saída. Se houver ditado ou trabalho pendente, a liberação aguarda o fim da atividade.
 
-Ao suspender o Windows, o host interrompe a simulação e conserva em memória o texto recebido. Após o retorno, use Mouse 4 para continuar ou Mouse 5 para confirmar explicitamente no destino original. Encerrar o processo descarta o conteúdo.
+Ao suspender o Windows, o host interrompe a simulação e conserva em memória o texto recebido. Após o retorno, use Mouse 4 para continuar ou Mouse 5 para confirmar explicitamente no destino original. Encerrar o processo descarta o conteúdo, a não ser o que você [escolheu guardar](#privacidade-e-histórico-f8) no modo local.
 
 Execute `ctest --preset win-x64-debug -L "^B9$" --no-tests=error --output-on-failure` e repita em Release. Espere oito testes B9 e 491 no total por configuração. Veja os [ciclos de inatividade e as limitações das medições](docs/plans/b0.md#b9--recursos-inatividade-e-recuperação).
 
@@ -106,19 +110,19 @@ A [fila do núcleo](src/audio_queue.hpp) recebe apenas dados sintéticos nos tes
 
 ### Conversão e continuidade (C2)
 
-O [conversor](src/audio_converter.hpp) adapta pacotes sintéticos de 44,1 ou 48 kHz, mono ou estéreo, PCM16 ou float, aos quadros de 16 kHz da fila. O host só o utiliza no modo de C3. Execute `ctest --preset win-x64-debug -L "^C2$" --no-tests=error --output-on-failure` e repita em Release. Espere 12 [cenários de C2](docs/plans/c0.md#resultado-de-c2) e 491 testes na suíte completa.
+O [conversor](src/audio_converter.hpp) adapta pacotes sintéticos de 44,1 ou 48 kHz, mono ou estéreo, PCM16 ou float, aos quadros de 16 kHz da fila. O programa o usa sempre que abre o microfone. Execute `ctest --preset win-x64-debug -L "^C2$" --no-tests=error --output-on-failure` e repita em Release. Espere 12 [cenários de C2](docs/plans/c0.md#resultado-de-c2) e 491 testes na suíte completa.
 
 ### Fonte de áudio e privacidade (C3)
 
 A [captura](src/capture.hpp) liga uma fonte substituível à fila e ao conversor. Os testes usam apenas uma fonte falsa. Execute `ctest --preset win-x64-debug -L "^C3$" --no-tests=error --output-on-failure` e repita em Release. Espere 19 [cenários de C3](docs/plans/c0.md#resultado-de-c3) e 491 testes na suíte completa.
 
-O microfone real só pode ser aberto com `enuncy.exe --capture-test`, de texto fictício, ou no [modo local](#modo-local-com-motor-real-c10), por um ditado ou pelo [teste de nível](#áudio-e-atalhos-f5). Abrir o programa ou o menu não liga a entrada. Ao abrir, nos dois modos com microfone, o Enuncy consulta só o formato da saída de som, para [a primeira abertura não demorar](docs/plans/e0.md#demora-com-o-processador-cheio). Ctrl+Mouse 4 abre o dispositivo padrão do Windows, ou o escolhido nos painéis, Mouse 4 pausa ou retoma e Esc descarta. No modo local, o que Esc cancela [pode ser reaberto](#rascunhos-confirmar-e-reabrir-d6). O indicador mostra estado, tempo, nível e a espera até a primeira amostra. O áudio fica só em memória e segue as regras de C4 abaixo. O texto continua fictício. Um [ensaio curto com microfone real](docs/plans/c0.md#ensaio-com-microfone-real) passou em um dispositivo. Faltam os cenários físicos listados ali.
+O microfone real só pode ser aberto com `enuncy.exe --capture-test`, de texto fictício, ou no [modo local](#modo-local-com-motor-real-c10), por um ditado ou pelo [teste de nível](#áudio-e-atalhos-f5). Abrir o programa ou o menu não liga a entrada. Ao abrir, nos dois modos com microfone, o Enuncy consulta só o formato da saída de som, para [a primeira abertura não demorar](docs/plans/e0.md#demora-com-o-processador-cheio). Ctrl+Mouse 4 abre o dispositivo padrão do Windows, ou o escolhido nos painéis, Mouse 4 pausa ou retoma e Esc descarta. No modo local, o que Esc cancela [pode ser reaberto](#rascunhos-confirmar-e-reabrir-d6). O indicador mostra estado, tempo, nível e a espera até a primeira amostra. O áudio fica só em memória e segue as regras de C4 abaixo. Em `--capture-test`, o texto é fictício. Com o [microfone real](docs/plans/c0.md#resultado-de-c105), passaram a desconexão, o acesso negado e a suspensão. Trocar o microfone padrão durante a fala e usar um aparelho com outra taxa só foram testados com fonte falsa.
 
 Se o Visual Studio estiver em português, uma compilação incremental pode reaproveitar objetos antigos depois de mudar um cabeçalho. Acrescente `--clean-first` a `cmake --build` antes de validar. Veja a [causa](docs/plans/c0.md#resultado-de-c3).
 
 ### Transporte e recuperação (C4)
 
-Ao pausar, o host envia o trecho ao auxiliar por pipes privados, em blocos numerados. O auxiliar confere os totais e devolve um texto fictício em partes. O host guarda o áudio em memória até o texto entrar no rascunho.
+Ao pausar, o host envia o trecho ao auxiliar por pipes privados, em blocos numerados. O auxiliar confere os totais e devolve o texto em partes. Nos modos de teste, o texto é fictício. O host guarda o áudio em memória até o texto entrar no rascunho.
 
 Se o auxiliar falhar ou o Windows suspender durante a transcrição, o trecho fica retido. Mouse 4 repete o envio sem reabrir o microfone. **Descartar trecho sem texto**, na bandeja, mantém o restante do rascunho. Esc cancela tudo. Mouse 5 aguarda essa decisão para não omitir o trecho. Sair apaga o áudio.
 
@@ -128,7 +132,7 @@ Execute `ctest --preset win-x64-debug -L "^C4$" --no-tests=error --output-on-fai
 
 ### Detecção de fala (C5)
 
-Depois de receber o trecho inteiro, o auxiliar de fala separa voz de silêncio e só então chama o motor. O [módulo de detecção](src/detection.hpp) não depende da captura. O detector distribuído ainda é fictício e considera voz em todo o áudio.
+Depois de receber o trecho inteiro, o auxiliar de fala separa voz de silêncio e só então chama o motor. O [módulo de detecção](src/detection.hpp) não depende da captura. O modo local usa o Silero. O detector dos modos de teste é fictício e considera voz em todo o áudio.
 
 Se não houver voz, o indicador mostra **Nenhuma fala detectada**. O trecho é encerrado sem texto e seu áudio fica em memória até a próxima decisão, como descrito em C6. O texto anterior continua no rascunho e só uma nova ação confirma. Se o detector falhar, o indicador mostra **Falha na detecção de fala** e o áudio fica retido para repetir com Mouse 4 ou descartar na bandeja. Silêncio durante a gravação não pausa nem confirma.
 
@@ -136,7 +140,7 @@ Execute `ctest --preset win-x64-debug -L "^C5$" --no-tests=error --output-on-fai
 
 ### Transcrição integral (C6)
 
-No modo com microfone, o auxiliar de fala é criado logo após o pedido de abertura da fonte e carrega o motor enquanto você fala. Na pausa, o host espera a drenagem e envia o trecho inteiro. O texto conferido fica no host antes de o motor ser liberado. O [motor](src/engine.hpp) distribuído ainda é fictício e roda em CPU.
+No modo com microfone, o auxiliar de fala é criado logo após o pedido de abertura da fonte e carrega o motor enquanto você fala. Na pausa, o host espera a drenagem e envia o trecho inteiro. O texto conferido fica no host antes de o motor ser liberado. No modo local, o [motor](src/engine.hpp) é o Whisper Turbo, na placa de vídeo. O dos modos de teste é fictício e roda em CPU.
 
 Se o motor estiver ausente, sem memória ou fora da placa de vídeo pedida, o indicador mostra o motivo. Resultado inválido ou queda aparece como transcrição interrompida. Em todos esses casos, o texto e a edição não mudam e o áudio fica retido para repetir ou descartar. O Enuncy não troca GPU por CPU por conta própria.
 
@@ -148,7 +152,7 @@ Execute `ctest --preset win-x64-debug -L "^C6$" --no-tests=error --output-on-fai
 
 No modo com microfone, o indicador mostra uma **Prévia** a cada dois segundos de fala, feita com os últimos seis segundos. Cada prévia substitui a anterior. Ela serve só para acompanhar, some ao pausar e nunca entra no rascunho. O texto vem sempre da transcrição do trecho inteiro na pausa.
 
-Desligue **Mostrar prévia**, em **Painéis**, **Transcrição e revisão**, para usar o modo direto. A troca vale no próximo trecho e, no modo local, continua depois de fechar. Se a prévia falhar, o indicador avisa e o trecho segue sem ela. O motor distribuído ainda é fictício e mostra sempre o mesmo texto.
+Desligue **Mostrar prévia**, em **Painéis**, **Transcrição e revisão**, para usar o modo direto. A troca vale no próximo trecho e, no modo local, continua depois de fechar. Se a prévia falhar, o indicador avisa e o trecho segue sem ela. O motor fictício dos modos de teste mostra sempre o mesmo texto.
 
 Execute `ctest --preset win-x64-debug -L "^C7$" --no-tests=error --output-on-failure` e repita em Release. Espere 12 [cenários de C7](docs/plans/c0.md#resultado-de-c7) e 491 testes na suíte completa. A prévia com motor real foi medida em [C9](docs/plans/c0.md#resultado-de-c93).
 
@@ -162,7 +166,7 @@ Trecho sem fala, erro ou saída da janela de destino desfaz a confirmação e co
 
 O núcleo também aceita edições durante a espera, como descrito em [D3](#modelo-de-edição-d3). Na tela, elas são feitas na [janela do editor](#editar-retomar-e-copiar-d5).
 
-Execute `ctest --preset win-x64-debug -L "^C8$" --no-tests=error --output-on-failure` e repita em Release. Espere 13 [cenários de C8](docs/plans/c0.md#resultado-de-c8) e 491 testes na suíte completa. A retomada com motor real está pendente.
+Execute `ctest --preset win-x64-debug -L "^C8$" --no-tests=error --output-on-failure` e repita em Release. Espere 13 [cenários de C8](docs/plans/c0.md#resultado-de-c8) e 491 testes na suíte completa. A retomada com o motor real passou em [C10](docs/plans/c0.md#resultado-de-c102).
 
 ### Recursos e desempenho (C9)
 
@@ -190,7 +194,7 @@ out\build\win-x64-release\enuncy.exe --local "$env:LOCALAPPDATA\Enuncy-A3"
 
 - **Como ligar.** Por esse argumento, que vale só naquela execução, ou sem argumento, com a [pasta guardada nas preferências](#preferências-e-abertura-sem-argumento-f3). Pelo argumento, o programa confere só nomes e tamanhos. Feche antes qualquer outra instância, porque a segunda termina sem aviso. Argumento inválido termina com código 2.
 - **Uso.** O microfone abre só com Ctrl+Mouse 4. Mouse 4 pausa ou retoma, Mouse 5 confirma e Esc cancela. A [janela do editor](#janela-do-editor-d4) mostra o estado e o texto inteiro.
-- **Limites.** Confirmar [insere o texto](#inserir-no-programa-e5) onde o ditado começou, sem apertar Enter. O [revisor](#revisor-real-opcional-d8) é outro pedido, à parte. Dá para [editar e copiar](#editar-retomar-e-copiar-d5) o texto antes de confirmar. O texto e o áudio não são gravados em disco.
+- **Limites.** Confirmar [insere o texto](#inserir-no-programa-e5) onde o ditado começou, sem apertar Enter. O [revisor](#revisor-real-opcional-d8) é outro pedido, à parte. Dá para [editar e copiar](#editar-retomar-e-copiar-d5) o texto antes de confirmar. O áudio nunca é gravado em disco. O texto só é gravado se você ligar algo em [Privacidade](#privacidade-e-histórico-f8).
 - **Falhas.** Se faltar um arquivo ou o tamanho for outro, a janela mostra um aviso e o microfone não abre. O modo nunca troca o Turbo por outro modelo, pela CPU ou pelo motor fictício.
 
 Execute `ctest --preset win-x64-debug -L "^C10$" --no-tests=error --output-on-failure` e repita em Release. Espere 11 [cenários de C10](docs/plans/c0.md#resultado-de-c101) e 491 testes na suíte completa.
@@ -300,6 +304,7 @@ Execute `ctest --preset win-x64-debug -L "^D3$" --no-tests=error --output-on-fai
 No modo local, a janela mostra em que programa o ditado começou, como **Destino: Google Chrome**. Só aparece o nome do programa, nunca o título da janela, o site ou o endereço.
 
 - **O que é guardado.** A janela, o programa, a hora em que ele abriu e a identidade do campo. Tudo só em memória, e esquecido com o ditado. Aqui, o que está escrito no campo não é lido.
+- **Cursor que demora a voltar.** Ao fechar o menu da bandeja, a primeira consulta espera até 0,3 s o cursor voltar ao campo. O teste disso tem o rótulo `F13`.
 - **O que é percebido.** Janela fechada, outro campo, outra aba, campo de senha, programa de administrador e programa travado. Mover o cursor no mesmo campo não conta. Quando já se sabe que não dá para inserir, a janela avisa e o botão vira **Copiar**.
 - **Quando.** Ao começar a falar e, com o ditado aberto, uma vez por segundo. O microfone não espera essa consulta.
 - **Firefox recém-aberto.** Ele só informa o campo depois que o cursor sai e volta. A janela pede **Clique fora e volte ao campo**, e isso vale no mesmo ditado.
@@ -508,7 +513,7 @@ As duas páginas que decidem o que fica no disco. **Tudo começa desligado**, e 
 - **Histórico.** Busca no texto e no nome do programa, sem diferenciar maiúsculas e acentos. **Copiar**, **Reabrir** e **Apagar** em cada ditado. Reabrir cria um rascunho novo e não insere nem envia nada.
 - **Ao abrir o programa.** Os rascunhos e o ditado interrompido voltam à lista de rascunhos. Nada é confirmado, inserido ou enviado sozinho, e o microfone não abre.
 - **Desligar.** Se já existe algo guardado, a página pergunta entre **Apagar agora** e **Manter guardado**. Um prazo menor, que deixaria ditados de fora, também pergunta antes.
-- **Apagar.** Um ditado sai com um clique. **Apagar o dia** pede ✓ ou ×. Nos dois, **Desfazer** vale por 7 segundos, e só depois o texto sai do disco. Sair da página, fechar a janela, apagar outro ou sair do programa encerra esse prazo. Se o programa cair antes, o ditado volta para a lista. **Privacidade** apaga um tipo ou tudo na hora, com as cópias temporárias. Um arquivo em uso por outro programa é dito na página, com **Tentar de novo**. Apagar não garante a remoção física em um SSD nem em cópias de segurança.
+- **Apagar.** Um ditado sai com um clique. **Apagar o dia** pede ✓ ou ×. Nos dois, **Desfazer** vale por 7 segundos, e só depois o texto sai do disco. Sair da página, fechar a janela, apagar outro ou sair do programa encerra esse prazo. Se o programa cair antes, o ditado volta para a lista. **Privacidade** apaga um tipo na linha dele, ou tudo na primeira linha da página, na hora, com as cópias temporárias. Um arquivo em uso por outro programa é dito na página, com **Tentar de novo**. Apagar não garante a remoção física em um SSD nem em cópias de segurança.
 - **Arquivos.** Ficam em `historico`, `rascunhos` e `recuperacao`, na pasta de `settings.json`. `prazos` conta os dias, sem texto. Um arquivo que não abre nesta conta continua como está, até você pedir para apagar. A página lista todos os arquivos do Enuncy, com função e tamanho.
 
 Execute `ctest --preset win-x64-debug -L "^F8$" --no-tests=error --output-on-failure` e repita em Release. Espere 15 [cenários de F8](docs/plans/f0.md#resultado-de-f8) e 491 testes na suíte completa. Eles usam área de trabalho, pasta e chave do registro próprias, motor e microfone falsos.
@@ -570,13 +575,13 @@ Quando a janela dos painéis não responde, o teste imprime onde a thread dela e
 
 Um teste que só passa em um computador rápido falha no CI de vez em quando. Para achar esses casos antes da PR, execute `python scripts/slow_tests.py` na raiz, no terminal x64. Ele [copia o código](scripts/slow_tests.py) para `out/build/slow`, põe paradas curtas ao abrir e fechar o microfone falso, ao iniciar, contar e encerrar auxiliares, ao mudar o título, ao abrir os painéis, ao gravar as preferências e ao importar, e roda os testes uma vez com cada parada. Aceita argumentos do CTest, como `-L "^F5$"`.
 
-Na [validação de B2](https://github.com/Rennan-aex/Enuncy/actions/runs/50892672100), os dois presets aprovaram os três testes e reprovaram separadamente erro de compilação, teste com falha e suíte vazia. Na entrega, apenas `Docs and skills` era obrigatório na proteção da `main`.
+A `main` exige três verificações: `Docs and skills` e as duas de **Compilação e lógica**, em Debug e Release. Na [validação de B2](https://github.com/Rennan-aex/Enuncy/actions/runs/50892672100), os dois presets aprovaram os três testes daquela época e reprovaram separadamente erro de compilação, teste com falha e suíte vazia.
 
 ## Um ditado do começo ao fim
 
 1. Posicione o cursor no destino e pressione **Ctrl + Mouse 4**. O Enuncy memoriza a janela e o campo, abre o editor e começa a capturar imediatamente, inclusive enquanto carrega os modelos.
-2. Fale normalmente. A transcrição aparece aos poucos. A revisão trabalha em trechos estáveis, mantendo o fim da frase provisório para aceitar autocorreções.
-3. **Mouse 4** pausa a captura, e a revisão segue sem prender a edição. Edite sem limite de tempo. Pressione novamente para ditar onde estiver o cursor ou substituir a seleção.
+2. Espere **Gravando** e fale normalmente. Uma prévia aparece aos poucos, só para acompanhar.
+3. **Mouse 4** pausa a captura, e o trecho inteiro é transcrito. Se a revisão estiver ligada, ela vem depois, sem prender a edição. Edite sem limite de tempo. Pressione novamente para ditar onde estiver o cursor ou substituir a seleção.
 4. **Mouse 5** confirma a versão editada. Durante a gravação, também permite terminar e confirmar de uma vez. Durante a revisão, vale o texto que está na tela, e uma sugestão que chegar depois é descartada. É possível exigir pausa antes da confirmação.
 5. O Enuncy valida o destino, aplica o perfil e volta à bandeja. **Esc** cancela a operação, inclusive uma confirmação pendente, e o último ditado pode ser reaberto. Se o destino mudou ou a inserção falhou, o texto continua recuperável e o programa não envia nada automaticamente.
 
@@ -584,15 +589,15 @@ Com o editor fechado, os botões laterais mantêm a navegação normal. Somente 
 
 ### O que a revisão pode mudar
 
-A [avaliação pessoal da A4](docs/benchmarks/a4.md) terminou com resultado misto. O plano mantém a transcrição direta disponível e o Qwen3-4B-Instruct-2507 Q4_K_M integral em CUDA como revisor opcional experimental. As regras locais continuam como alternativa e complemento. O piloto corrigiu alguns trechos, mas não demonstrou ganho consistente de qualidade nem reparou os erros críticos herdados da transcrição.
+O padrão é a transcrição direta. As [regras locais](#regras-locais-e-destaques-d7) e o [revisor com o Qwen](#revisor-real-opcional-d8), experimental, são escolhas da pessoa. A [avaliação da A4](docs/benchmarks/a4.md) não mostrou ganho consistente. Depois, o [filtro foi refeito](docs/plans/r0.md) e acertou 50 de 60 ditados com erro na última prova, com um erro grave. O exemplo abaixo é o objetivo, não uma garantia.
 
 > **Falado** — Eu tava pensando, é... marca uma reunião pra terça às três, não, pera, quarta às quatro da tarde.
 >
 > **Corrigido** — Eu estava pensando em marcar uma reunião para quarta às 16h.
 
-A revisão proposta corrige português, pontuação e parágrafos, remove hesitações e reconhece retificações. Deve preservar tom, negações, números, nomes e termos técnicos. Uma instrução ditada é conteúdo para transcrever. O revisor nunca deve executá-la, respondê-la, resumir ou acrescentar fatos.
+O objetivo da revisão é corrigir português, pontuação e parágrafos, remover hesitações e reconhecer retificações. Deve preservar tom, negações, números, nomes e termos técnicos. Uma instrução ditada é conteúdo para transcrever. O revisor nunca deve executá-la, respondê-la, resumir ou acrescentar fatos.
 
-Mantenha separadas a transcrição original, a revisão e a versão editável. Uma revisão atrasada não pode sobrescrever uma edição manual. Ofereça comparação, reprocessamento explícito, copiar, selecionar tudo, desfazer e refazer. Organização em formato de prompt é uma ação opcional.
+Mantenha separadas a transcrição original, a revisão e a versão editável. Uma revisão atrasada não pode sobrescrever uma edição manual. Comparação, copiar, selecionar tudo, desfazer e refazer já existem. Revisar de novo a pedido e organizar em formato de prompt são ideias, sem etapa.
 
 ### Conferir e restaurar uma correção
 
@@ -600,11 +605,11 @@ No editor, uma reformulação importante fica sublinhada em azul. Uma mudança q
 
 Passe o mouse sobre o trecho ou use o teclado para consultar o original e restaurar só aquele trecho. As [regras locais](#regras-locais-e-destaques-d7) já funcionam assim. É possível desfazer a restauração. Se você editar um trecho, sua versão prevalece. Ao confirmar o envio, o editor mantém as demais sugestões sem pedir aprovação uma a uma. Passar o mouse, perder o foco ou esperar não envia nada.
 
-O destaque complementa as proteções contra alterações de fatos e respostas a instruções ditadas. O envio sem conferir um trecho é apenas um sinal fraco de preferência. Por si só, não ensina uma correção permanente. A A4 testa a lógica textual em bancada. O aprendizado virá no bloco próprio.
+O destaque complementa as proteções contra alterações de fatos e respostas a instruções ditadas. O envio sem conferir um trecho é apenas um sinal fraco de preferência. Por si só, não ensina uma correção permanente. O [aprendizado](#aprender-com-as-correções-f10) existe desde F10 e só olha o que você corrige.
 
 ## Editor e destinos
 
-O [visual do editor](docs/ux/README.md) já aparece no [modo local](#janela-do-editor-d4), com [edição e cópia](#editar-retomar-e-copiar-d5). O [visual dos destinos e do envio](docs/ux/README.md#destinos-e-envio-e3) foi aprovado em protótipo. A [inserção](#inserir-no-programa-e5) e o [desfazer](#desfazer-e-trocar-de-destino-e6) já funcionam, e a [escolha entre inserir e copiar](#inserir-ou-copiar-por-programa-e7) vale por programa. Também já funcionam os [sites e o envio](#sites-e-envio-e8) e os [comandos de voz](#comandos-de-voz-e9). A lista abaixo descreve o produto completo.
+Tudo desta lista já existe no programa: a [janela](#janela-do-editor-d4), a [edição e a cópia](#editar-retomar-e-copiar-d5), os [rascunhos](#rascunhos-confirmar-e-reabrir-d6), a [inserção](#inserir-no-programa-e5), o [desfazer](#desfazer-e-trocar-de-destino-e6), a [escolha por programa](#inserir-ou-copiar-por-programa-e7) e os [sites e o envio](#sites-e-envio-e8). O envio automático ainda não foi usado em uma conversa real.
 
 - Janela compacta, clara ou escura, translúcida, com desfoque e crescimento limitado. Arrastável e redimensionável mesmo gravando, sem tomar o foco até a edição. Lembrar tamanho e posição entre sessões, ajustando para monitores disponíveis e escala de tela.
 - Mostrar estado, duração, nível do áudio, texto, destino e ação antes de confirmar. Permitir somente indicador, prévia progressiva ou correção ao pausar. Nenhuma barra permanente.
@@ -614,7 +619,7 @@ O [visual do editor](docs/ux/README.md) já aparece no [modo local](#janela-do-e
 
 ## Personalização sem editar código
 
-Os painéis, o dicionário e o aprendizado têm [plano](docs/plans/f0.md) e [visual aprovado em protótipo](docs/ux/README.md#painéis-bandeja-e-aprendizado-f1). No programa existem [onze páginas e o menu da bandeja](#painéis-e-bandeja-f4). A tabela abaixo descreve o produto completo. O plano diz o que entra primeiro e o que fica para depois.
+As [onze páginas e o menu da bandeja](#painéis-e-bandeja-f4) já existem, com o [visual aprovado](docs/ux/README.md#painéis-bandeja-e-aprendizado-f1). A tabela abaixo é a lista completa que se queria. A [matriz de F13](docs/plans/f0.md#resultado-de-f13) diz, linha por linha, o que existe e o que ficou de fora: teclas por programa, idioma automático, escolha de modelo, intensidade, instruções, gírias, números, estilo por destino e uso sem placa de vídeo.
 
 | Painel | Controles previstos |
 | --- | --- |
@@ -628,11 +633,15 @@ Os painéis, o dicionário e o aprendizado têm [plano](docs/plans/f0.md) e [vis
 
 ### Dicionário adaptativo
 
+Já existe, com o [dicionário](#dicionário-f9) e o [aprendizado](#aprender-com-as-correções-f10). Aprender com o texto já inserido em outro programa ficou de fora.
+
 Ao corrigir “Renan” para “Rennan”, o editor pode aprender a grafia e mostrar **Rennan adicionado ao dicionário · Desfazer**. Não transformar “amanhã” em “segunda-feira” só porque o usuário mudou de ideia. Exigir repetição ou confirmação quando houver ambiguidade. Usar o vocabulário no texto transcrito e na revisão, sem retreinar modelos. Mandá-lo também ao motor de fala foi [medido e reprovado](docs/plans/f0.md#resultado-de-f11).
 
 Aprendizado externo opcional, limitado ao trecho recém-inserido, por tempo curto e apenas em campos compatíveis. Excluir campos sensíveis e nunca registrar digitação geral. Permitir busca, frequência, edição, remoção, pausa, confirmação, variantes de pronúncia, maiúsculas, regras por aplicativo, importação, exportação e limpeza.
 
 ### Estatísticas e conquistas
+
+**Ainda não existe.** É o próximo bloco. O visual da página e o som de conquista já foram aprovados.
 
 Contar palavras confirmadas uma vez, sem contar prévias nem reenvios. Mostrar dia, semana, total, atividade, tempo falando, palavras por minuto, ditados, termos aprendidos e recordes. Manter agregados mesmo com o histórico textual desligado, se autorizado.
 
@@ -643,20 +652,20 @@ O teste opcional de digitação estima o tempo poupado pela diferença entre o t
 
 ## Desempenho e arquitetura proposta
 
-A [decisão da A6](docs/decisions/a6.md) encerrou os ensaios complementares. A recomendação inicial é entregar a transcrição direta para conferência humana. O aplicativo principal guarda o rascunho e prioriza a fala. Assim que recebe e confere o texto, encerra o processo de transcrição. A revisão opcional roda em outro processo. Se uma revisão já invalidada ainda estiver em andamento na próxima pausa, interromper a geração entre tokens e descartar o texto parcial.
+A [decisão da A6](docs/decisions/a6.md) definiu a arquitetura, que é a do programa de hoje. A transcrição direta é entregue para a pessoa conferir. O aplicativo principal guarda o rascunho e prioriza a fala. A fala e a revisão opcional rodam em processos separados. Depois de uma fala, o próximo processo de fala já fica carregado até o tempo ocioso acabar, menos no perfil **Econômico**. Se uma revisão já invalidada ainda estiver em andamento na próxima pausa, interromper a geração entre tokens e descartar o texto parcial.
 
 Na bandeja, manter apenas controles essenciais e atalhos. Sem captura em repouso. Para modelos que continuarem carregados, liberar RAM e VRAM após **5 minutos de inatividade** por padrão, preservando rascunhos. Não interromper gravações nem tarefas válidas pendentes. Permitir liberação imediata, tempo personalizado ou manter carregado.
 
-| Camada | Candidatos a validar |
+| Camada | O que o programa usa |
 | --- | --- |
-| Aplicativo e compilação | C++20, CMake e integração com WinUI 3, XAML e C++/WinRT |
-| Editor, entrada e áudio | Win32, Direct2D, WASAPI, Silero VAD e UI Automation para destinos compatíveis |
-| Transcrição | whisper.cpp com Whisper Large V3 Turbo FP16 como primeira opção e Large V3 Q8_0 como alternativa, ambos integrais com Silero VAD |
-| Revisão | Regras locais e opção experimental com llama.cpp e Qwen3-4B-Instruct-2507 Q4_K_M integral em CUDA |
-| Recursos e dados | CUDA como primeira opção na RTX 4060, alternativa CPU, modelos importados localmente, JSON e SQLite |
+| Aplicativo e compilação | C++20, CMake e Ninja, sem biblioteca de interface. O WinUI 3 foi [descartado em F2](docs/plans/f0.md#resultado-de-f2) |
+| Editor, entrada e áudio | Win32, Direct2D, WASAPI, Silero VAD e UI Automation |
+| Transcrição | whisper.cpp com Whisper Large V3 Turbo, só em português. O Large V3 Q8_0 foi medido e não é oferecido |
+| Revisão | Regras locais, e opção experimental com llama.cpp e Qwen3-4B-Instruct-2507 Q4_K_M |
+| Recursos e dados | CUDA em placa NVIDIA. Modelos em uma pasta local. Preferências em JSON, e histórico e rascunhos em arquivos cifrados pela conta do Windows |
 
 Separar captura, inferência, edição e inserção para trocar modelos sem reescrever a interface. Validar instalação e execução sem rede com dependências e pesos disponíveis localmente. Conferir licenças antes de redistribuir componentes.
 
-**Meta a medir** — texto revisado em 2 a 3 segundos após a pausa em ditados cotidianos com modelos carregados. Medir separadamente partida a frio, ditados longos, perda da primeira sílaba, qualidade em PT-BR, uso de CPU, RAM e VRAM. Referência inicial de 16 GB de RAM e RTX 4060 de 8 GB. Na [triagem pessoal da A5](docs/benchmarks/a5/README.md), o p95 quente até a revisão variou de 1,18 a 2,09 s nos sete ditados cotidianos. A partida sob carga chegou a 30,54 s de espera após a pausa. O processo de fala excedeu a meta de RAM após a descarga. A revisão continua experimental e os requisitos mínimos permanecem em avaliação.
+**Meta** — texto revisado em 2 a 3 segundos após a pausa em ditados cotidianos com modelos carregados. Medir separadamente partida a frio, ditados longos, perda da primeira sílaba, qualidade em PT-BR, uso de CPU, RAM e VRAM. Referência inicial de 16 GB de RAM e RTX 4060 de 8 GB. Na [triagem pessoal da A5](docs/benchmarks/a5/README.md), o p95 quente até a revisão variou de 1,18 a 2,09 s nos sete ditados cotidianos. A partida sob carga chegou a 30,54 s de espera após a pausa. O processo de fala excedeu a meta de RAM após a descarga. No programa, com voz sintética, o texto direto chegou em [0,36 s](docs/plans/f0.md#resultado-de-f6) depois da pausa em uma frase de 3,8 s. A revisão continua experimental, e os requisitos mínimos ficam para o bloco H.
 
-**Limites da bancada.** O Turbo mantido em repouso reteve cerca de 454 MiB de RAM acima da base após 30 s, com limite de 256 MiB. O Large não teve teste equivalente. Ambos apresentaram erros de sentido no ajuste. A reserva continua fechada. Os controles sintéticos apoiam a arquitetura recomendada, mas ainda faltam validar a captura física, a prévia progressiva e a fidelidade da revisão automática.
+**Limites da bancada.** O Turbo mantido em repouso reteve cerca de 454 MiB de RAM acima da base após 30 s, com limite de 256 MiB. O Large não teve teste equivalente. Ambos apresentaram erros de sentido no ajuste. A reserva continua fechada. A captura física e a prévia foram conferidas depois, em [C10](docs/plans/c0.md#resultado-de-c107). A fidelidade da revisão automática continua sem aprovação.
