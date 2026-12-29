@@ -129,6 +129,19 @@ PanelFacts facts_of(const std::string& scene) {
         if (has("-deslig")) privacy.on[0] = false, privacy.asking[0] = true;
         if (has("-preso")) privacy.busy = {L"historico\\2026-12-24"};
     }
+    // Importar e exportar.
+    if (scene.starts_with("levar")) {
+        auto& all = facts.transfer;
+        using Stage = TransferFacts::Stage;
+        all.terms = 16, all.places = 5;
+        if (has("-nenhum")) all.chosen.fill(false);
+        if (has("-exp")) all.saved = L"Salvo em Documentos\\enuncy-26-12.json, com 6 KB.";
+        if (has("-prev") || has("-troca")) all.stage = Stage::preview, all.name = L"enuncy-notebook.json", all.replace = has("-troca");
+        if (has("-prev")) all.rows = {L"Não mudam.", L"Entram 3 frases.", L"Entram 2 sites, com **Inserir**. O envio não é importado.", L"Entram 12 termos. 1 conflito: a variante **Tainá** já é de **Thayná**, e a sua fica."};
+        if (has("-troca")) all.rows = {L"Tema, teclas e perfil de desempenho mudam.", L"As frases passam a ser as do arquivo.", L"Seus 5 saem. Entram 3, com **Inserir**. O envio não é importado.", L"Seus 16 termos saem. Entram 15."};
+        if (has("-ruim")) all.stage = Stage::refused, all.title = L"Arquivo recusado", all.told = L"Ele foi feito por uma versão mais nova do Enuncy. Nada mudou aqui.";
+        if (has("-fim")) all.stage = Stage::done, all.title = L"Importado", all.told = L"12 termos entraram e 3 frases mudaram. Comandos de voz e envio automático continuam desligados até você ligar.";
+    }
     power.loaded = !has("-frio"), power.loadable = true;
     const auto gigabytes = [](double n) { return static_cast<Id>(std::lround(n * 1024)); };
     power.memory = {Burden::Part{gigabytes(16), gigabytes(power.loaded ? 8.7 : 7.8), gigabytes(power.loaded ? 1.1 : .2)}, Burden::Part{gigabytes(8), gigabytes(power.loaded ? 3.2 : 1.3), gigabytes(power.loaded ? 1.9 : 0)}};
@@ -148,7 +161,7 @@ void write_draft(PanelWindow& panel, const std::string& scene) {
     }
     if (scene.starts_with("priv-tudo")) panel.confirm(wipe_question(PanelAct::ask_all, facts_of(scene).privacy));
 }
-PanelPage page_of(const std::string& scene) { return scene.starts_with("geral") ? PanelPage::general : scene.starts_with("audio") ? PanelPage::audio : scene.starts_with("visual") ? PanelPage::look : scene.starts_with("power") ? PanelPage::power : scene.starts_with("voz") ? PanelPage::voice : scene.starts_with("dic") ? PanelPage::words : scene.starts_with("dest") ? PanelPage::places : scene.starts_with("hist") ? PanelPage::history : scene.starts_with("priv") ? PanelPage::privacy : PanelPage::review; }
+PanelPage page_of(const std::string& scene) { return scene.starts_with("geral") ? PanelPage::general : scene.starts_with("audio") ? PanelPage::audio : scene.starts_with("visual") ? PanelPage::look : scene.starts_with("power") ? PanelPage::power : scene.starts_with("voz") ? PanelPage::voice : scene.starts_with("dic") ? PanelPage::words : scene.starts_with("dest") ? PanelPage::places : scene.starts_with("levar") ? PanelPage::transfer : scene.starts_with("hist") ? PanelPage::history : scene.starts_with("priv") ? PanelPage::privacy : PanelPage::review; }
 struct Measure { char kind; float x, y, w, h; std::wstring text; };
 std::map<std::string, std::vector<Measure>> prototype(const wchar_t* path) {
     std::map<std::string, std::vector<Measure>> scenes;
@@ -183,7 +196,7 @@ bool pages(const wchar_t* path) {
     Kit kit;
     CHECK(kit.create());
     const auto scenes = prototype(path);
-    CHECK(scenes.size() == 95);
+    CHECK(scenes.size() == 108);
     // Sem a fonte do protótipo, como em um Windows Server, os textos têm outra largura. As frases e a ordem continuam conferidas.
     const bool same_font = has_font(L"Segoe UI Variable Text");
     {
@@ -228,7 +241,7 @@ bool pages(const wchar_t* path) {
             said.erase(found);
         }
         // Nada a mais, fora do título da janela e dos nomes das páginas.
-        for (const auto& s : said) if (s.text != L"Enuncy" && s.text != general && s.text != speaking && s.text != sounds && s.text != visuals && s.text != powers && s.text != voicing && s.text != destinies && s.text != lexicon && s.text != past && s.text != privately) { wrong({'T', 0, 0, 0, 0, s.text}, L"frase a mais", s.box); same = false; }
+        for (const auto& s : said) if (s.text != L"Enuncy" && s.text != general && s.text != speaking && s.text != sounds && s.text != visuals && s.text != powers && s.text != voicing && s.text != destinies && s.text != lexicon && s.text != past && s.text != privately && s.text != carrying) { wrong({'T', 0, 0, 0, 0, s.text}, L"frase a mais", s.box); same = false; }
         std::vector<Box> made;
         for (const auto& n : panel.nodes()) {
             if (n.kind == PanelWindow::Kind::radio || n.kind == PanelWindow::Kind::toggle || n.kind == PanelWindow::Kind::button || n.kind == PanelWindow::Kind::progress || n.kind == PanelWindow::Kind::image || n.kind == PanelWindow::Kind::slider || n.kind == PanelWindow::Kind::press || n.kind == PanelWindow::Kind::field || n.kind == PanelWindow::Kind::drawer || (n.kind == PanelWindow::Kind::pages && n.flow)) made.push_back(panel.view(n.id));

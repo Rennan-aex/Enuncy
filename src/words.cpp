@@ -19,9 +19,6 @@ std::wstring lower(View text) {
     if (!wide.empty()) LCMapStringEx(LOCALE_NAME_INVARIANT, LCMAP_LOWERCASE, text.data(), static_cast<int>(text.size()), wide.data(), static_cast<int>(wide.size()), nullptr, nullptr, 0);
     return wide;
 }
-// Os dois termos valem juntos em algum programa.
-bool meet(const Term& a, const Term& b) { return !a.paused && !b.paused && (a.program.empty() || b.program.empty() || same(a.program, b.program)); }
-
 // Um hífen ou apóstrofo entre letras faz uma palavra só. Os outros sinais também não separam.
 constexpr View hyphens = L"-\u2010\u2011'\u2019", glue = L"@#\\/&+";
 bool opens(View text, std::size_t at) {
@@ -86,6 +83,8 @@ bool starts(View text, std::size_t at) {
     return !at || any(L"\n.!?\u2026", text[at - 1]);
 }
 } // namespace
+
+bool meet(const Term& a, const Term& b) { return !a.paused && !b.paused && (a.program.empty() || b.program.empty() || same(a.program, b.program)); }
 
 std::wstring word_key(View text) {
     std::wstring wide(text.size() * 2 + 1, L'\0');

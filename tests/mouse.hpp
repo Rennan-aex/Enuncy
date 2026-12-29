@@ -2,9 +2,9 @@
 // Um clique de verdade no meio de um controle dos painéis, depois de rolar até ele. Só nos roteiros da tela em uso.
 #include "opened.hpp"
 
-inline bool mouse_click(const wchar_t* name, bool (*stopped)()) {
+inline bool mouse_click(const wchar_t* name, bool (*stopped)(), CONTROLTYPEID type = 0) {
     for (int i = 0; i < 40 && !stopped(); ++i) {
-        const auto control = panes::find(name);
+        const auto control = panes::find(name, panes::window(), type);
         CHECK(control);
         RECT r{}, all{};
         CHECK(SUCCEEDED(control->element->get_CurrentBoundingRectangle(&r)) && GetWindowRect(panes::window(), &all));

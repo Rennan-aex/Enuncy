@@ -101,8 +101,9 @@ inline std::vector<Seen> all(HWND at = window()) {
     }
     return list;
 }
-inline std::optional<Seen> find(std::wstring_view name, HWND at = window()) {
-    for (auto& seen : all(at)) if (seen.name == name) return seen;
+// Com type, só um controle desse tipo. Uma página, uma chave e um botão podem ter o mesmo nome.
+inline std::optional<Seen> find(std::wstring_view name, HWND at = window(), CONTROLTYPEID type = 0) {
+    for (auto& seen : all(at)) if (seen.name == name && (!type || seen.type == type)) return seen;
     return {};
 }
 // Algum texto da página contém isto.
@@ -113,8 +114,8 @@ inline bool says(std::wstring_view part) {
 inline bool on(std::wstring_view name) { const auto seen = find(name); return seen && seen->on.value_or(false); }
 inline bool enabled(std::wstring_view name) { const auto seen = find(name); return seen && seen->enabled; }
 // Aciona pelo padrão do controle. Falso se ele não existe ou está desligado.
-inline bool press(std::wstring_view name, HWND at = window()) {
-    const auto seen = find(name, at);
+inline bool press(std::wstring_view name, HWND at = window(), CONTROLTYPEID type = 0) {
+    const auto seen = find(name, at, type);
     if (!seen || !automation()) return false;
     ComPtr<IUIAutomationTogglePattern> toggle;
     ComPtr<IUIAutomationSelectionItemPattern> choice;

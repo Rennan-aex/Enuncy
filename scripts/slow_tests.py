@@ -42,6 +42,9 @@ POINTS = [
     ("SLOW_KEEP", 2500, "src/settings.cpp", "    const auto data = encode(*kept);", '    slow("SLOW_KEEP"); const auto data = encode(*kept);'),
     # Uma mudança no dicionário também é gravada dentro do pedido da automação.
     ("SLOW_WORDS", 2500, "src/word_file.cpp", "    auto text = encode_words(words);", '    slow("SLOW_WORDS"); auto text = encode_words(words);'),
+    # A importação grava tudo dentro do pedido da automação.
+    ("SLOW_CARRY", 2500, "src/transfer.cpp", "    bool whole = true;\n    for (const auto& [id, data] : files) {",
+     '    slow("SLOW_CARRY"); bool whole = true;\n    for (const auto& [id, data] : files) {'),
     # settings.json não pode ser lido enquanto é trocado. O teste não pode tomar o padrão pelo que está lá.
     ("SLOW_SWAP", 120, "src/settings.cpp", "    bool changed = false;\n    if (ok && next.startup",
      '    const auto held = std::getenv("SLOW_SWAP") ? CreateFileW(path.c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr) : INVALID_HANDLE_VALUE;\n'

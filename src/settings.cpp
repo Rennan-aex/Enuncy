@@ -347,6 +347,7 @@ constexpr LocalFile files[]{
     {Store::profiles, L"profiles.json", L"O que confirmar faz em cada programa e site"},
     {Store::phrases, L"commands.json", L"Frases dos comandos de voz, se você mudou alguma"},
     {Store::dictionary, L"dictionary.json", L"Termos do dicionário"},
+    {Store::transfer, L"importacao", L"Cópia dos arquivos de antes, só enquanto uma importação termina"},
     {Store::history, L"historico", L"Um arquivo cifrado por dia"},
     {Store::drafts, L"rascunhos", L"Rascunhos abertos, cifrados"},
     {Store::recovery, L"recuperacao", L"Ditado em curso, cifrado"},
@@ -403,8 +404,10 @@ std::optional<Phrases> read_phrases(const fs::path& path, Phrases::Flaw& flaw) {
     const bool open = read_file(path, bytes, phrases_limit);
     if (open && !bytes) return Phrases::standard();
     flaw = Phrases::Flaw::unreadable;
-    if (!open) return {};
-    View input = *bytes;
+    return open ? parse_phrases(*bytes, flaw) : std::nullopt;
+}
+std::optional<Phrases> parse_phrases(View input, Phrases::Flaw& flaw) {
+    flaw = Phrases::Flaw::unreadable;
     // A pessoa edita este arquivo, e alguns editores põem a marca do UTF-8 no começo.
     if (input.starts_with("\xEF\xBB\xBF")) input.remove_prefix(3);
     if (!take(input, '{') || token(input) != "\"version\"" || !take(input, ':') || token(input) != "1" || !take(input, ',') ||
@@ -448,16 +451,27 @@ bool PhraseFile::change(const std::function<bool(Phrases&)>& edit) {
     if (!edit(next)) return false;
     list_ = std::move(next);
     if (path_.empty()) return true;
+    const auto text = write_phrases(*list_);
+    lasting_ = text && replace_file(path_, *text);
+    return true;
+}
+std::optional<std::string> write_phrases(const Phrases& phrases) {
     std::string text;
-    for (const auto& [phrase, say] : list_->written()) {
+    for (const auto& [phrase, say] : phrases.written()) {
         const auto name = packed(phrase);
-        if (!name) return lasting_ = false;
+        if (!name) return {};
         text += std::format(R"({}"{}":{})", text.empty() ? "" : ",", *name, say_names[static_cast<int>(say)]);
     }
     text = std::format(R"({{"version":1,"commands":{{{}}}}})" "\n", text);
-    lasting_ = text.size() <= phrases_limit && replace_file(path_, text);
-    return true;
+    return text.size() <= phrases_limit ? std::optional(std::move(text)) : std::nullopt;
 }
+std::string write_settings(const Settings& settings) { return encode(settings); }
+std::optional<Settings> parse_settings(View bytes) {
+    auto decoded = decode(bytes);
+    return decoded ? std::optional(std::move(decoded->settings)) : std::nullopt;
+}
+std::string write_look(const Look& look) { return encode(look); }
+std::optional<Look> parse_look(View bytes) { return decode_look(bytes); }
 
 Profile user_profile() {
     Profile profile{{}, LR"(Software\Microsoft\Windows\CurrentVersion\Run)"};
@@ -501,6 +515,11 @@ bool LookFile::reload() {
     if (const auto look = decode_look(*bytes)) look_ = *look;
     else writable_ = false;
     return writable_;
+}
+
+bool LookFile::replaceable() const {
+    std::optional<std::string> bytes;
+    return writable_ && (path_.empty() || (read_file(path_, bytes) && (!bytes || decode_look(*bytes))));
 }
 
 bool LookFile::save(const Look& next) {
@@ -632,11 +651,22 @@ bool Profiles::remove(std::wstring_view program, std::wstring_view site) {
     put(list_, change);
     return apply(&change);
 }
-std::vector<Profiles::Place> Profiles::places() const {
+std::vector<Profiles::Place> Profiles::places() const { return places(list_); }
+std::vector<Profiles::Place> Profiles::places(const List& list) {
     std::vector<Place> all;
-    for (const auto& [name, wish] : list_.programs) all.push_back({name, false, wish});
-    for (const auto& [name, wish] : list_.sites) all.push_back({name, true, wish});
+    for (const auto& [name, wish] : list.programs) all.push_back({name, false, wish});
+    for (const auto& [name, wish] : list.sites) all.push_back({name, true, wish});
     return all;
+}
+std::optional<std::string> Profiles::write(const std::vector<Place>& places) {
+    List list;
+    for (const auto& one : places) put(list, {one.name, one.site, one.wish});
+    auto text = encode(list);
+    return text.size() <= profiles_limit ? std::optional(std::move(text)) : std::nullopt;
+}
+std::optional<std::vector<Profiles::Place>> Profiles::parse(View bytes) {
+    const auto list = decode(bytes);
+    return list ? std::optional(places(*list)) : std::nullopt;
 }
 
 Preferences::Preferences(Profile profile) : profile_(std::move(profile)) { reload(); }
@@ -654,6 +684,13 @@ bool Preferences::reload() {
         older_ = decoded->version < 3;
     }
     return writable_ = true;
+}
+
+bool Preferences::replaceable() {
+    if (!writable_) return false;
+    if (older_) return save(Settings(settings_));
+    std::optional<std::string> now;
+    return read_file(local_file(profile_, Store::settings), now, settings_limit) && now == original_;
 }
 
 bool Preferences::save(const Settings& next) {

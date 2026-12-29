@@ -83,6 +83,11 @@ struct Look {
     bool operator==(const Look&) const = default;
 };
 bool valid(const Look& look);
+// O conteúdo de cada arquivo, sem tocar no disco. Vazio se não se entende.
+std::string write_settings(const Settings& settings);
+std::optional<Settings> parse_settings(std::string_view bytes);
+std::string write_look(const Look& look);
+std::optional<Look> parse_look(std::string_view bytes);
 // Caminho vazio mantém tudo em memória. Um arquivo que não se entende não é substituído.
 class LookFile {
 public:
@@ -92,6 +97,8 @@ public:
     bool save(const Look& next);
     // Lê o arquivo de novo, depois que a pessoa mexeu nele. Falso se ele ainda não foi entendido.
     bool reload();
+    // O arquivo pode dar lugar a outro agora. Falso se alguém o mudou para algo que não se entende.
+    bool replaceable() const;
 
 private:
     std::filesystem::path path_;
@@ -123,6 +130,9 @@ public:
     struct Place { std::wstring name; bool site = false; Wish wish; bool operator==(const Place&) const = default; };
     // Primeiro os programas, depois os sites, em ordem de nome.
     std::vector<Place> places() const;
+    // O conteúdo do arquivo com estes lugares, e os lugares de um conteúdo. Vazio se passa do limite, ou se não se entende.
+    static std::optional<std::string> write(const std::vector<Place>& places);
+    static std::optional<std::vector<Place>> parse(std::string_view bytes);
 
 private:
     // O Windows não diferencia maiúsculas em nomes de arquivo.
@@ -133,6 +143,7 @@ private:
     };
     static std::optional<List> decode(std::string_view bytes);
     static std::string encode(const List& list);
+    static std::vector<Place> places(const List& list);
     // Muda a lista e o arquivo, que é lido de novo antes. O que a pessoa escreveu nele com o programa aberto continua lá.
     struct Change { std::wstring name; bool site; std::optional<Wish> wish; };
     static void put(List& list, const Change& change);
@@ -148,6 +159,9 @@ private:
 // As frases dos comandos de voz. Sem arquivo, valem as do programa. Com ele, só as dele.
 // Vazio se o arquivo não se entende, tem frase vazia ou tem frase repetida. flaw diz o motivo, e nada é adivinhado.
 std::optional<Phrases> read_phrases(const std::filesystem::path& path, Phrases::Flaw& flaw);
+std::optional<Phrases> parse_phrases(std::string_view bytes, Phrases::Flaw& flaw);
+// Vazio se passa do limite do arquivo.
+std::optional<std::string> write_phrases(const Phrases& phrases);
 // As mesmas frases, com as mudanças que a pessoa faz nos painéis. Só elas gravam o arquivo, e um que não se entende fica como está.
 class PhraseFile {
 public:
@@ -179,7 +193,7 @@ struct Profile {
 Profile user_profile();
 
 // Tudo que o Enuncy guarda no computador, em uma lista só. Um arquivo novo entra aqui antes de existir.
-enum class Store { settings, previous, look, profiles, phrases, dictionary, history, drafts, recovery, lessons, terms };
+enum class Store { settings, previous, look, profiles, phrases, dictionary, transfer, history, drafts, recovery, lessons, terms };
 struct LocalFile {
     Store id;
     const wchar_t* name;
@@ -207,6 +221,8 @@ public:
     bool save(const Settings& next);
     // Lê o arquivo de novo, depois que a pessoa mexeu nele. Falso se ele ainda não foi entendido.
     bool reload();
+    // O arquivo pode dar lugar a outro agora. Falso se alguém mexeu nele depois da última leitura. Um de versão anterior ganha antes a cópia dele.
+    bool replaceable();
 
 private:
     Profile profile_;

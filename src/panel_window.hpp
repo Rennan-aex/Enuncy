@@ -20,8 +20,8 @@
 
 namespace enuncy {
 // Só as páginas que já existem.
-enum class PanelPage { general, review, audio, look, power, voice, words, places, history, privacy };
-constexpr int panel_pages = 10;
+enum class PanelPage { general, review, audio, look, power, voice, words, places, history, privacy, transfer };
+constexpr int panel_pages = 11;
 const wchar_t* page_name(PanelPage page);
 
 // O que a pessoa pede. É também o número do controle, o mesmo para o clique, o teclado e o leitor de tela.
@@ -58,6 +58,12 @@ enum class PanelAct : unsigned { none, direct, rules, model, startup, suspend, p
     add_word, create_word, cancel_word, pause_word, remove_word, clear_words,
     // Vai à chave do aprendizado, em Privacidade.
     see_learning,
+    // O histórico em um arquivo de texto. O primeiro ainda pergunta.
+    ask_history_text, save_history_text,
+    // Vai a esse botão, em Histórico.
+    see_history,
+    // Importar e exportar. O que vai no arquivo, na ordem de Cargo, salvar, escolher um arquivo, como importar, confirmar, e desistir ou fechar o aviso.
+    pack_preferences, pack_commands, pack_places, pack_dictionary, save_transfer, open_transfer, join_items, replace_items, import_items, leave_import,
     // Os dois botões da pergunta aberta sobre a página.
     refuse, accept, count };
 
@@ -166,6 +172,22 @@ struct PrivacyFacts {
     bool failed = false;
     bool operator==(const PrivacyFacts&) const = default;
 };
+struct TransferFacts {
+    // O que vai no arquivo, e o que não pode ir porque não foi entendido, na ordem de Cargo.
+    std::array<bool, 4> chosen{true, true, true, true}, broken{};
+    std::size_t terms = 0, places = 0;
+    // Onde o arquivo ficou, ou por que não ficou.
+    std::wstring saved{};
+    bool unsaved = false;
+    enum class Stage { start, refused, preview, done } stage = Stage::start;
+    // O arquivo escolhido. Em refused e done, o título e o texto do aviso.
+    std::wstring name{}, title{}, told{};
+    bool replace = false;
+    // O que acontece com cada item, na ordem de Cargo. empty diz que nada mudaria.
+    std::array<std::wstring, 4> rows{};
+    bool empty = false;
+    bool operator==(const TransferFacts&) const = default;
+};
 struct PanelFacts {
     bool startup = false, suspended = false, preview = true, require_pause = false;
     Reviewing review = Reviewing::direct;
@@ -186,6 +208,7 @@ struct PanelFacts {
     PlacesFacts places{};
     HistoryFacts history{};
     PrivacyFacts privacy{};
+    TransferFacts transfer{};
     bool operator==(const PanelFacts&) const = default;
 };
 
@@ -250,7 +273,7 @@ struct PanelBlock {
     PlaceFacts place{};
     // Por que o programa ou a volta de um termo não serviu. refused é da grafia dele, e note, da variante.
     std::wstring misplaced{}, contested{};
-    // A primeira é o título das colunas.
+    // A primeira é o título das colunas. O que está entre ** aparece em negrito.
     std::vector<std::array<std::wstring, 2>> pairs{};
     // O mesmo com três colunas, a última à direita.
     std::vector<std::array<std::wstring, 3>> rows{};
@@ -292,6 +315,8 @@ struct WordsView {
 std::wstring fold_text(std::wstring_view text);
 // O conteúdo de uma página. Não depende da janela.
 std::vector<PanelBlock> compose_page(PanelPage page, const PanelFacts& facts, const PastView& view = {}, const WordsView& words = {});
+// "6 KB", ou "1,2 MB".
+std::wstring size_text(std::uint64_t bytes);
 // Uma pergunta sobre a página, que espera a resposta.
 struct PanelQuestion {
     std::wstring title{};
@@ -443,6 +468,7 @@ private:
         COLORREF Palette::* color = &Palette::ink;
         Glyph glyph = Glyph::none;
         Range strong{};
+        std::vector<Range> bold{};
         bool wrapped = false, inside = false, centered = false;
         Cue cue = Cue::ready;
         // O que a busca achou.
@@ -466,6 +492,8 @@ private:
     void lay_keep(const PanelBlock& block, float left, float wide, float& y);
     void lay_question();
     float lay_warning(const std::wstring& note, bool alarm, float left, float top, float wide);
+    // Largura e altura de um texto com trechos em negrito.
+    std::pair<float, float> measure(const std::wstring& text, Type type, float wide, const std::vector<Range>& bold);
     // O texto que cabe, com reticências.
     std::wstring clip(const std::wstring& text, Type type, float wide) const;
     float lay_buttons(const std::vector<PanelButton>& buttons, float left, float top, float wide, bool inside);
@@ -489,7 +517,7 @@ private:
     void paint_field(Pen& pen, const Node& node);
     void paint_word(Pen& pen, const Node& node);
     enum Style : unsigned { plain = 0, right = 1, centered = 2, wrapped = 4, flowing = 8, struck = 16 };
-    void write(Pen& pen, const std::wstring& text, const Box& box, Type type, COLORREF color, unsigned style = plain, float opacity = 1, Range strong = {});
+    void write(Pen& pen, const std::wstring& text, const Box& box, Type type, COLORREF color, unsigned style = plain, float opacity = 1, Range strong = {}, const std::vector<Range>& bold = {});
     void ring(Pen& pen, const Box& box, float radius, float gap = 2);
 
     const Node* node(int id) const;
@@ -589,6 +617,8 @@ private:
 
     int page_ = 0, at_ = tabs;
     bool keyed_ = false;
+    // Ver Histórico foi apertado, e a lista ainda não chegou do disco. Mexer em outra coisa desiste.
+    bool leaving_ = false;
     int open_ = nothing, pick_ = 0;
     // A primeira opção à vista em uma lista longa.
     int roll_ = 0;
