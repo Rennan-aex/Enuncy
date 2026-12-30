@@ -319,10 +319,85 @@ inline bool reading(const Desk& desk, bool whole = false) {
     return !wrong;
 }
 
-// F13. As onze páginas só com o teclado: cada controle que aceita foco recebe Tab uma vez, tem nome e tipo, e nada muda no caminho.
+// G7. A página Estatísticas e o teste de digitação só com o teclado: períodos, barras, conquistas, um teste cancelado e outro até o fim.
+// Com heard, o Narrador diz cada um deles. O foco começa na lista de páginas.
+inline bool numbers(std::size_t screen, const std::function<std::wstring()>& heard, int& wrong) {
+    constexpr auto field = L"Digite aqui o texto acima";
+    const auto told = [&](const std::wstring& wanted, int wait = 4000) {
+        if (!heard) return;
+        Sleep(wait);
+        const auto spoken = heard();
+        const bool good = spoken.find(wanted) != spoken.npos;
+        wrong += !good;
+        std::printf("%s, %s: \"%s\"%s\n", narrow(counted).c_str(), narrow(wanted).c_str(), narrow(spoken).c_str(), good ? "" : "  FALTOU");
+    };
+    const auto reach = [](std::function<bool(const panes::Seen&)> right) {
+        for (int i = 0; i < 40; ++i) {
+            for (const auto& one : panes::all()) if (one.focused && right(one)) return one.name;
+            if (!tap({VK_TAB})) break;
+        }
+        return std::wstring{};
+    };
+    const auto named = [&](std::wstring name) { return !reach([&](const panes::Seen& one) { return one.name.starts_with(name); }).empty(); };
+    const auto typing = [](std::wstring_view text) {
+        for (const auto letter : text) {
+            if (!ours()) return false;
+            INPUT pair[2]{};
+            for (auto& one : pair) one.type = INPUT_KEYBOARD, one.ki.wScan = letter, one.ki.dwFlags = KEYEVENTF_UNICODE;
+            pair[1].ki.dwFlags |= KEYEVENTF_KEYUP;
+            SendInput(2, pair, sizeof(INPUT));
+            Sleep(30);
+        }
+        return true;
+    };
+    const auto shot = [&](const char* name) { if (!heard) capture(panes::window(), (std::string("numeros-") + name + "-" + std::to_string(screen + 1)).c_str()); };
+    CHECK(until([] { return panes::on(counted) && panes::says(L"750 palavras hoje."); }) && named(L"Hoje"));
+    for (const auto* period : {L"Semana", L"Total"}) {
+        CHECK(tap({VK_RIGHT}) && until([&] { return panes::on(period) && focused() == period; }));
+        told(period);
+    }
+    for (const auto* period : {L"Semana", L"Hoje"}) CHECK(tap({VK_LEFT}) && until([&] { return panes::on(period) && focused() == period; }));
+    const auto bar = reach([](const panes::Seen& one) { return one.type == UIA_DataItemControlTypeId; });
+    CHECK(!bar.empty() && tap({VK_HOME}) && until([] { return focused() == L"7h: 0 palavras"; }));
+    for (int i = 0; i < 2; ++i) CHECK(tap({VK_RIGHT}));
+    CHECK(until([] { return focused() == L"9h: 750 palavras"; }));
+    told(L"9h: 750 palavras");
+    shot("barra");
+    // As conquistas, e a volta por Esc com o foco no botão.
+    CHECK(named(L"Ver conquistas, "));
+    const auto button = focused();
+    told(button);
+    CHECK(tap({VK_RETURN}) && until([] { return focused() == L"Voltar" && panes::says(L"50 palavras. Um bilhete."); }));
+    told(L"Voltar");
+    shot("conquistas");
+    CHECK(tap({VK_ESCAPE}) && until([&] { return panes::window() && focused() == button; }));
+    // O teste, cancelado com Esc e depois até o fim do minuto.
+    const auto begin = [&] {
+        for (int i = 0; i < 40 && focused() != L"Fazer o teste" && focused() != L"Refazer o teste"; ++i) if (!tap({VK_TAB})) return false;
+        return tap({VK_RETURN}) && until([&] { return focused() == field; });
+    };
+    CHECK(begin());
+    told(field);
+    CHECK(typing(L"zepelim ") && tap({VK_ESCAPE}) && until([] { return panes::window() && panes::says(L"Teste cancelado."); }) && begin());
+    std::wstring sample;
+    for (const auto text : samples()) if (panes::says(text.substr(0, 20))) sample = text;
+    const auto words = words_in(sample);
+    CHECK(words.size() > 14 && typing(sample.substr(0, words[13].end + 1)));
+    shot("teste");
+    CHECK(until([] { return panes::says(L"14 palavras certas por minuto."); }, 75000));
+    told(L"14 palavras certas por minuto", 3000);
+    shot("resultado");
+    CHECK(until([] { const auto left = decode_record(read_bytes(folder->file(Store::statistics))); return left && left->figures.typing.value == 14; }));
+    Sleep(1500);
+    CHECK(named(L"Ver estatísticas") && tap({VK_RETURN}) && until([] { return focused() == L"Hoje" && panes::says(L"14 palavras por minuto"); }));
+    std::printf("Estatísticas: períodos, barras, conquistas e teste pelo teclado\n");
+    return true;
+}
+
+// F13 e G7. As doze páginas só com o teclado: cada controle que aceita foco recebe Tab uma vez, tem nome e tipo, e nada muda no caminho.
 // Com heard, o Narrador lê o nome de cada página e o primeiro controle dela.
 inline bool pages(const Desk& desk, std::function<std::wstring()> heard) {
-    const std::vector<std::wstring> all{general, speaking, sounds, voicing, lexicon, destinies, past, visuals, powers, privately, carrying};
+    const std::vector<std::wstring> all{general, speaking, sounds, voicing, lexicon, destinies, past, counted, visuals, powers, privately, carrying};
     const auto before = on_disk();
     const int attempts = device.attempts;
     int wrong = 0;
@@ -356,12 +431,12 @@ inline bool pages(const Desk& desk, std::function<std::wstring()> heard) {
                 wrong += !good;
                 std::printf("%s: \"%s\"%s\n", narrow(page).c_str(), narrow(spoken).c_str(), good ? "" : "  FALTOU");
             }
-            // Um grupo de opções é uma parada só, e as setas andam nele.
+            // Um grupo de opções é uma parada só, e as setas andam nele. As barras de um desenho também.
             std::multiset<std::wstring> stops;
             for (const auto& one : panes::all()) {
                 if (!one.reachable || !one.enabled || std::ranges::find(all, one.name) != all.end()) continue;
                 if (one.name.empty() || !one.type) { ++wrong; std::printf("%s: controle sem nome ou tipo\n", narrow(page).c_str()); }
-                if (one.type != UIA_RadioButtonControlTypeId && one.type != UIA_ListItemControlTypeId && one.type != UIA_TabItemControlTypeId) stops.insert(one.name);
+                if (one.type != UIA_RadioButtonControlTypeId && one.type != UIA_ListItemControlTypeId && one.type != UIA_TabItemControlTypeId && one.type != UIA_DataItemControlTypeId) stops.insert(one.name);
             }
             const auto total = stops.size();
             int taps = 0;
@@ -385,6 +460,8 @@ inline bool pages(const Desk& desk, std::function<std::wstring()> heard) {
             if (!heard) capture(window, ("pagina-" + std::to_string(screen + 1) + "-" + std::to_string(turn + 1)).c_str());
         }
         CHECK(met.size() == all.size());
+        for (int i = 0; i < 12 && !panes::on(counted); ++i) CHECK(tap({VK_UP}) && (until([] { return panes::on(counted); }, 300) || true));
+        CHECK(numbers(screen, heard, wrong));
     }
     CHECK(tap({VK_ESCAPE}) && until([] { return !panes::window(); }));
     // O selo de cada pasta é gravado quando a conferência dela termina, e não é escolha da pessoa.
@@ -408,7 +485,22 @@ inline int play(const std::wstring& part, const wchar_t* directory) {
     const auto held = keep_clipboard();
     const bool voice = part.starts_with(L"narrador"), whole = part.ends_with(L"paginas");
     if (voice && !held.whole) { std::printf("a área de transferência tem algo que não volta igual\n"); return 1; }
-    write_bytes(folder->file(Store::settings), with());
+    write_bytes(folder->file(Store::settings), with({{"statistics", "true"}}));
+    if (whole) {
+        // Números inventados de um dia, para a página ter desenho, recordes e conquistas.
+        Record made;
+        auto& f = made.figures;
+        const int day = local_moment().day;
+        f.total = {750, 11, 351'500, 500'000};
+        f.since = f.hours_day = f.streak_day = day;
+        f.days[day] = f.weeks[week_of(day)] = f.total;
+        f.hours[9] = 750;
+        f.active_days = f.streak = 1;
+        f.longest = {210, day}, f.fastest = {171, day}, f.busiest = {750, day}, f.steady = {1, day};
+        f.reached[{Mark::first, 1}] = day;
+        for (const auto mark : total_marks()) if (mark <= 750) f.reached[{Mark::total, mark}] = day;
+        write_bytes(folder->file(Store::statistics), encode_record(made));
+    }
     write_bytes(folder->file(Store::look), R"({"version":1,"theme":"light","compact":false,"width":660,"height":0})");
     adjust = [](Shell& shell) {
         shell.notify = badge;

@@ -3,7 +3,9 @@
 #include "clipboard.hpp"
 #include "opened.hpp"
 #include "panel_window.hpp"
+#include "tally_file.hpp"
 #include "tray.hpp"
+#include "typing.hpp"
 
 #include <cmath>
 #include <functional>

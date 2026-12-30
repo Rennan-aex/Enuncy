@@ -15,6 +15,7 @@
 #include <wrl/implements.h>
 
 #include <atomic>
+#include <cwctype>
 #include <future>
 #include <map>
 #include <set>
