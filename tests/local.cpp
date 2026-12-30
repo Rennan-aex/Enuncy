@@ -661,7 +661,8 @@ bool rules() {
     // Confirmar durante a gravação leva o texto direto.
     CHECK(dictate());
     press(confirm);
-    CHECK(until([] { return confirmations == 2; }) && until([] { return !visible(); }, 5000));
+    // Na janela pequena, o resultado toma o lugar do fio por dez segundos antes de sair.
+    CHECK(until([] { return confirmations == 2; }) && until([] { return !visible(); }, 15000));
     CHECK(taken().starts_with(direct));
     return true;
 }

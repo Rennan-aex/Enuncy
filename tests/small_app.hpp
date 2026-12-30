@@ -63,7 +63,24 @@ bool start() {
                 press(pause);
                 CHECK(paused() && texted() && settled(false) && chosen() && deliver());
             }
-            CHECK(app.close());
+            // Sem esperar: a grande ainda conta como terminou o anterior, e o novo já é pequeno.
+            CHECK(dictate());
+            press(pause);
+            CHECK(paused() && texted() && settled(false) && chosen());
+            Sleep(600);
+            press(confirm);
+            CHECK(resting());
+            BOOL moves = FALSE;
+            SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &moves, 0);
+            const bool still_there = in_view();
+            press(::start);
+            CHECK(until([] { return scene().mood == Mood::opening || scene().mood == Mood::recording; }) && settled(true));
+            // Com animações, o caso precisa ter acontecido mesmo.
+            CHECK(still_there || !moves);
+            device.feed(40, {0.5f});
+            CHECK(until([] { return device.drained() && scene().mood == Mood::recording; }) && tiny());
+            press(pause);
+            CHECK(paused() && texted() && settled(false) && chosen() && deliver() && app.close());
         }
     }
     return true;

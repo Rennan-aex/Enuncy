@@ -254,7 +254,7 @@ Escrito em 29/12/2026, antes do código. **P** é a janela pequena e **G**, a gr
 **Medido**
 
 - **A janela mudando de tamanho durante a transcrição**, nos dois monitores, quadro a quadro como a tela os mostrou. Antes, 32 de 82 quadros ao encolher tinham os botões cortados pela borda no primeiro monitor. Com a correção, nenhum, nos dois monitores, em três trocas em cada um. O maior intervalo entre dois quadros durante a troca foi de 36 ms. Ao pausar, o primeiro quadro novo leva até uns 0,1 s.
-- Os 23 testes com a etiqueta `G6B`, 13 deles novos, passam em Debug e em Release. Na suíte completa, com compilação limpa, passaram 540 de 543 em cada uma. Os três que caíram, `local_edit`, `local_profiles_pending` e `panel_access`, contavam com a janela grande durante a fala e com o número antigo de opções e botões. Só os testes mudaram, e os três passaram nas duas depois disso.
+- Os 23 testes com a etiqueta `G6B`, 13 deles novos, passam em Debug e em Release. Na suíte completa, com compilação limpa, passaram 540 de 543 em cada uma. Os três que caíram, `local_edit`, `local_profiles_pending` e `panel_access`, contavam com a janela grande durante a fala e com o número antigo de opções e botões. Só os testes mudaram, e os três passaram nas duas depois disso. Com a correção que veio depois da PR #144, a suíte inteira passou de novo: 543 de 543 em cada configuração.
 - `panel_pages` compara as cenas dos painéis com o protótipo. Só a escolha nova e as linhas de som mudaram.
 - **Erros plantados**, oito, em `small_pause`, `small_limit`, `small_mic` e `small_deliver`. Sete foram pegos de primeira. O oitavo, a janela abrir no limite com Mouse 5 já pedido, mostrou que essa linha da tabela não tinha teste. O programa estava certo, e `small_limit` agora a confere.
 - `scripts/slow_tests.py -L "^G6B$"` rodou com os 14 atrasos. Só `sound_mic` passou do prazo de 120 s, com o título lento, sem erro nenhum: ele leva nove minutos de fala ao programa. O prazo dele agora é de 300 s.
@@ -263,6 +263,7 @@ Escrito em 29/12/2026, antes do código. **P** é a janela pequena e **G**, a gr
 
 - **Entendi**, no cartão dos dez minutos, não chegava ao programa.
 - A moldura e o conteúdo chegavam à tela com um quadro de diferença, e os botões apareciam cortados.
+- Depois da PR #144, o CI mostrou mais um. Um ditado começado enquanto a janela grande ainda contava o resultado do anterior, por menos de 1 s, continuava grande. Agora começa pequeno, e `small_start` confere. O teste antigo que caiu, `local_rules`, espera o resultado na janela pequena, que fica dez segundos à vista.
 - Na troca de ano, a frase **Cada barra soma uma semana** passava por cima dos meses. `move_chart` agora confere que só meses e anos andam com as barras.
 
 **Na tela.** Com as autorizações 1 e 2, em 30/12/2026, nos dois monitores, em claro e escuro, na versão Release. O roteiro passou inteiro sozinho, com números inventados e o motor, o microfone e o destino falsos. Depois Rennan experimentou com o fone.
