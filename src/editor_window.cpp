@@ -610,7 +610,12 @@ void EditorWindow::measure() {
         // O mesmo vale para um envio que virou só inserir.
         const bool alert = error || (scene_.warning && (scene_.act == Act::copy || (scene_.act == Act::insert && scene_.aim.wanted.act == Act::send)));
         const float ok = sends(scene_) ? 4 + 36 + 9 + kit_.width(send_word, button_type) + 13 : 42;
+        // Só o resultado à vista tem o que responder, como Desfazer.
+        const bool answers = noted && !alert && !delivering && !scene_.note->button.empty();
+        const float reply = answers ? kit_.width(scene_.note->button, button_type) + 24 : 0;
         made.width = alert ? 424.f : noted ? sends(scene_) ? 480.f : 430.f : 380.f;
+        // O título inteiro e o botão, se couberem na tela.
+        if (answers) made.width = std::max(made.width, std::min(room, 48 + std::ceil(kit_.width(scene_.note->title, button_type)) + 14 + reply + 8 + 94 + ok));
         made.height = 56;
         const float right = made.width - 94 - ok;
         made.wave = {0, 0, right, 56};
@@ -619,8 +624,12 @@ void EditorWindow::measure() {
             made.wave = {50, 0, right - 50, 56};
             hits.push_back({made.alert, Part::alert, true, 0});
         } else if (noted) {
-            made.note = {0, 0, right, 56};
+            made.note = {0, 0, right - (answers ? reply + 18 : 0), 56};
             made.wave = {};
+            if (answers) {
+                made.note_button = {right - reply - 8, 9, reply, 38};
+                hits.push_back({made.note_button, Part::note, true, 0});
+            }
         } else if (scene_.left) {
             made.count = {18, 0, 40, 56};
             made.wave = {50, 0, right - 50, 56};
@@ -1869,7 +1878,12 @@ void EditorWindow::paint_compact(Pen& pen, double) {
     if (layout_.count && scene_.left) pen.text(std::to_wstring(*scene_.left) + L" s", layout_.count, strong_type, tint(p.attention));
     if (layout_.note && scene_.note) {
         pen.icon(scene_.note->glyph, 18, 18, 20, tint(scene_.note->attention ? p.attention : p.live));
-        pen.text(scene_.note->title, {48, 0, layout_.note.w - 52, 56}, button_type, tint(p.ink));
+        pen.text(scene_.note->title, {48, 0, layout_.note.w - (layout_.note_button ? 48 : 52), 56}, button_type, tint(p.ink));
+        if (const auto& box = layout_.note_button) {
+            pen.fill(box, tint(over_ && over_->part == Part::note ? p.line : p.button), 10);
+            if (p.contrast) pen.target()->DrawRoundedRectangle({box.rect(), 10, 10}, pen.brush(tint(p.ink)).Get(), 1);
+            pen.text(scene_.note->button, box, button_type, tint(p.ink), true);
+        }
     }
 }
 
@@ -2802,6 +2816,14 @@ void EditorWindow::press(const Hit found) {
             if (manage) manage(Command::reopen, closed, 0);
         } else toggle();
         break;
+    case Part::note:
+        // O mesmo pedido do aviso da grande. O texto volta em uma janela que se abre de novo.
+        if (const auto closed = parked_; closed && scene_.mood == Mood::done && scene_.note) {
+            const auto command = scene_.note->command;
+            hide();
+            if (manage) manage(command, closed, 0);
+        }
+        break;
     case Part::move: if (manage) manage(Command::move, 0, scene_.generation); break;
     case Part::aim: unfurl(!menu_open_); break;
     case Part::choice: choose_row(found.index); break;
@@ -3295,6 +3317,7 @@ std::wstring EditorWindow::name(const Hit& hit) const {
         return std::wstring(L"Revisão: ") + mode_name(scene_.mode) + (scene_.mode == Reviewing::direct ? L"" : scene_.review ? L", ligada" : L", suspensa");
     case Part::next: return corrections(corrected(scene_.marks)) + L". Ir para a próxima";
     case Part::guide: return remark_ ? remark_->button : L"";
+    case Part::note: return scene_.note ? scene_.note->button : L"";
     case Part::restore: return scene_.consult && scene_.consult->restored ? accept_text : restore_text;
     default: return L"";
     }

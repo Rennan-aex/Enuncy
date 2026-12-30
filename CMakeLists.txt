@@ -767,6 +767,8 @@ foreach(scenario IN ITEMS upgrade foreign local crash open folder review argumen
 endforeach()
 add_test(NAME local_destination COMMAND local_tests destination)
 set_tests_properties(local_destination PROPERTIES LABELS E4 TIMEOUT 60)
+add_test(NAME local_small_undo COMMAND local_tests small_undo)
+set_tests_properties(local_small_undo PROPERTIES LABELS G7 TIMEOUT 60)
 
 # Testes que abrem janelas, iniciam auxiliares ou esperam por tempo real. Dependem da máquina, então no CI rodam à parte e não barram a PR.
 # Um teste novo barra, a não ser que o nome dele entre aqui.

@@ -851,6 +851,38 @@ bool sound_undo() {
     return true;
 }
 
+// Quem insere direto só vê a janela pequena. Desfazer precisa estar nela, com o mouse e com um leitor de tela.
+bool small_undo() {
+    Outside outside;
+    CHECK(outside.window && outside.focus(101));
+    facing = outside.window;
+    const auto base = outside.text(101);
+    const auto tiny = [] { return panes::find(L"Mostrar o texto", editor).has_value(); };
+    for (int turn = 1; turn <= 2; ++turn) {
+        CHECK(dictate() && until([&] { return visible() && tiny(); }));
+        press(confirm);
+        CHECK(until([&] { return confirmations == turn; }) && until([] { return panes::find(L"Desfazer", editor).has_value(); }) && tiny() && visible());
+        CHECK(outside.text(101) != base);
+        const auto board = taken();
+        if (turn == 1) CHECK(panes::press(L"Desfazer", editor));
+        else {
+            // A janela ainda cresce para caber o botão.
+            RECT r{}, before{};
+            CHECK(until([&] { before = r; const auto one = panes::find(L"Desfazer", editor); Sleep(100); return one && SUCCEEDED(one->element->get_CurrentBoundingRectangle(&r)) && !IsRectEmpty(&r) && EqualRect(&r, &before); }));
+            POINT at{(r.left + r.right) / 2, (r.top + r.bottom) / 2};
+            ScreenToClient(editor, &at);
+            // Dois cliques seguidos valem um.
+            for (int i = 0; i < 2; ++i) for (const UINT message : {WM_LBUTTONDOWN, WM_LBUTTONUP}) PostMessageW(editor, message, message == WM_LBUTTONDOWN ? MK_LBUTTON : 0, MAKELPARAM(at.x, at.y));
+        }
+        // O texto sai do campo e volta como rascunho, na janela aberta.
+        CHECK(until([&] { return outside.text(101) == base; }) && until([] { return visible() && scene().editable && scene().mood == Mood::paused; }) && quiet());
+        CHECK(!tiny() && !scene().text.empty() && !scene().card && taken() == board && !typed && confirmations == turn);
+        press(cancel);
+        CHECK(until([] { return shows(L"| Repouso |"); }) && until([] { return !visible(); }));
+    }
+    return true;
+}
+
 // O balão da escolha, quando aberto.
 HWND selection() {
     struct Search { HWND found = nullptr; } search;
@@ -1393,6 +1425,7 @@ bool drive() {
     if (scenario == "review") return review();
     if (scenario == "isolation") return isolation();
     if (scenario == "destination") return destination();
+    if (scenario == "small_undo") return small_undo();
     if (scenario == "sound_undo") return sound_undo();
     if (scenario == "profiles") return profiles();
     if (scenario == "profiles_pending") return profiles_pending();

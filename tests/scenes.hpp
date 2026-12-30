@@ -180,6 +180,11 @@ inline std::vector<Sample> all() {
     add(L"n-nc", unsure);
     unsure.note->title = unsure.note->brief;
     add(L"p-n-nc", unsure, 0, true);
+    // Quem insere direto só vê a pequena, e desfaz por ela.
+    unsure.note = Note{Glyph::check, L"Inserido no Bloco de Notas", L"31 palavras", L"Desfazer"};
+    add(L"p-n-ins", unsure, 0, true);
+    unsure.note->title = L"Inserido no Um Programa de Nome Bem Comprido";
+    add(L"p-n-longo", unsure, 0, true);
     // Escolha entre inserir e copiar.
     auto choice = base(Mood::paused, ready, both, 12);
     add(L"a-ins", choice, 240);
