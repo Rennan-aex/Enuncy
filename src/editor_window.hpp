@@ -99,6 +99,8 @@ public:
     void notice(const Note& note);
     // Nota que vem depois do resultado da entrega, com a janela já fora da tela, também no modo pequeno. id volta com o pedido do botão.
     void after(const Note& note, Id id);
+    // Perguntado logo antes de uma nota dessas aparecer. Falso a descarta.
+    std::function<bool(Id)> welcome;
     // Uma nota dessas apareceu.
     std::function<void(Id)> appeared;
     // Tira da fila e da tela o que já foi respondido em outro lugar.

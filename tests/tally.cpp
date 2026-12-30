@@ -552,6 +552,24 @@ bool marks() {
         Counter d({}, {monday, 3});
         CHECK(!d.add(monday, 40) && !d.add(monday - 1, 60) && d.add(monday + 1, 150) == P({Mark::total, 250}));
     }
+    {
+        // Sem ter como avisar agora, o marco entra na conta, nenhuma vez é gasta e ele não avisa depois.
+        Counter c;
+        CHECK(!c.add(monday, 60, {.tell = false}) && has(c, Mark::first, 1) && has(c, Mark::total, 50) && !c.tally.given().count);
+        CHECK(c.add(monday, 60) == P({Mark::total, 100}) && c.tally.given().count == 1);
+        // Trocar o arquivo à mão não devolve as vezes do dia, e um arquivo com mais vezes dadas vale.
+        c.tally.rebase(c.f(), {});
+        CHECK((c.tally.given() == Given{monday, 1}));
+        c.tally.rebase(c.f(), {monday, 3});
+        CHECK(!c.add(monday, 200) && (c.tally.given() == Given{monday, 3}));
+        // O que ainda vale depois de desfazer.
+        Counter d;
+        d.add(monday, 40);
+        const auto prize = d.add(monday, 300);
+        CHECK(prize == P({Mark::total, 250}) && d.tally.holds(*prize, monday) && d.tally.holds({Mark::day, 250}, monday));
+        d.undo(2, monday);
+        CHECK(!d.tally.holds(*prize, monday) && !d.tally.holds({Mark::day, 250}, monday) && d.tally.holds({Mark::first, 1}, monday));
+    }
     return true;
 }
 

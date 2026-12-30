@@ -50,6 +50,8 @@ struct Settings {
     bool statistics = false;
     // Dias que o resumo de cada semana dura. Zero é até a pessoa apagar.
     int statistics_days = 0;
+    // Uma nota ao alcançar um marco ou um recorde. Só vale com as estatísticas ligadas.
+    bool prizes = true;
     bool operator==(const Settings&) const = default;
 };
 constexpr int history_terms[]{7, 30, 90, 0};

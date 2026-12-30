@@ -2,7 +2,7 @@
 
 [Produto e requisitos](README.md) · [Fluxo dos agentes](AGENTS.md)
 
-**Atualizado em 29/12/2026.** Seis dos oito blocos estão encerrados, de A a F, e a etapa extra do revisor também. O bloco **G**, estatísticas e conquistas, tem o [plano de G0](docs/plans/g0.md) e o [visual de G1](docs/plans/g0.md#resultado-de-g1) aprovados pelo titular. Com a [contagem de G2](docs/plans/g0.md#resultado-de-g2) e o [arquivo de G3](docs/plans/g0.md#resultado-de-g3), o programa já soma e guarda os números, se a pessoa ligar a chave em **Privacidade**. A [página de G4](docs/plans/g0.md#resultado-de-g4) mostra tudo, e o [teste de digitação de G5](docs/plans/g0.md#resultado-de-g5) estima o tempo poupado. O próximo passo é **G6**, os avisos e o som de conquista. Depois de G vem **H**, que deixa o programa pronto para instalar.
+**Atualizado em 29/12/2026.** Seis dos oito blocos estão encerrados, de A a F, e a etapa extra do revisor também. O bloco **G**, estatísticas e conquistas, tem o [plano de G0](docs/plans/g0.md) e o [visual de G1](docs/plans/g0.md#resultado-de-g1) aprovados pelo titular. Com a [contagem de G2](docs/plans/g0.md#resultado-de-g2) e o [arquivo de G3](docs/plans/g0.md#resultado-de-g3), o programa já soma e guarda os números, se a pessoa ligar a chave em **Privacidade**. A [página de G4](docs/plans/g0.md#resultado-de-g4) mostra tudo, e o [teste de digitação de G5](docs/plans/g0.md#resultado-de-g5) estima o tempo poupado. Com [G6](docs/plans/g0.md#resultado-de-g6), uma nota e um som contam cada conquista. O próximo passo é [**G6B**](docs/plans/g6b.md), a etapa extra de movimento e sons. Depois de G vem **H**, que deixa o programa pronto para instalar.
 
 ## O que o Enuncy já faz
 
@@ -28,7 +28,7 @@ Nada do que se fala vai para o disco, a menos que a pessoa ligue em **Privacidad
 | [x] E | [Destinos e perfis](docs/plans/e0.md) | [Encerrado com ressalvas](docs/plans/e0.md#resultado-de-e10) em 25/12/2026 |
 | [x] R | [Revisor que corrige mais](docs/plans/r0.md), etapa extra | [Concluída](docs/plans/r0.md#resultado-da-terceira-prova) em 26/12/2026 |
 | [x] F | [Personalização e aprendizado](docs/plans/f0.md) | [Encerrado com ressalvas](docs/plans/f0.md#resultado-de-f13) em 29/12/2026 |
-| [ ] G | [Estatísticas e conquistas](docs/plans/g0.md) | **Em andamento.** Plano, visual, contagem, arquivo, página e teste de digitação prontos em 29/12/2026. A chave está em **Privacidade**. Faltam os avisos e o aceite, G6 e G7 |
+| [ ] G | [Estatísticas e conquistas](docs/plans/g0.md) | **Em andamento.** Plano, visual, contagem, arquivo, página, teste de digitação e avisos prontos em 29/12/2026. A chave está em **Privacidade**. Faltam a etapa extra de movimento e o aceite, G6B e G7 |
 | [ ] H | Estabilização e distribuição | Falta o plano, em H0 |
 
 Cada bloco começa por uma etapa de planejamento. Em X0, leia os requisitos, defina escolhas, riscos, dependências e testes, e desdobre apenas esse bloco em X1, X2 e quantas entregas pequenas forem necessárias. Planejamento termina com critérios verificáveis para X1. Aguarde uma tarefa de implementação para começar X1.
@@ -47,7 +47,7 @@ O [plano de G0](docs/plans/g0.md) define sete etapas, cinco autorizações e [se
 - [x] G3 — [Guardar, apagar e a chave](docs/plans/g0.md#resultado-de-g3), aprovado em 29/12/2026: `statistics.json` só com números e datas, e a linha em **Privacidade**, desligada no começo
 - [x] G4 — [Página Estatísticas](docs/plans/g0.md#resultado-de-g4), aprovada em 29/12/2026: hoje, semana, total, um ano em detalhe, recordes, marcos e a tela de conquistas, na 12ª página dos painéis
 - [x] G5 — [Teste de digitação e tempo poupado](docs/plans/g0.md#resultado-de-g5), aprovado em 29/12/2026: um minuto copiando um texto, só a velocidade e a data no disco, e o tempo poupado sempre dito como estimativa
-- [ ] G6 — [Avisos e som de conquista](docs/plans/g0.md#g6--avisos-e-som-de-conquista). O som foi [aprovado em F6B](docs/plans/f0.md#resultado-de-f6b), e nada o toca ainda
+- [x] G6 — [Avisos e som de conquista](docs/plans/g0.md#resultado-de-g6), aprovados em 29/12/2026: uma nota por ditado e três por dia, nunca com o microfone aberto, com chave própria e um som só
 - [ ] G6B — [Movimento, sons e janela que abre pequena](docs/plans/g6b.md), etapa extra a pedido do titular: a janela começa pequena e abre ao pausar, as trocas ganham transições limpas, e alguns acontecimentos mudos ganham som
 - [ ] G7 — [Aceite do bloco](docs/plans/g0.md#g7--aceite-do-bloco)
 

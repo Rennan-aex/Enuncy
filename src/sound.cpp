@@ -137,23 +137,31 @@ struct CuePlayer::Desk {
     std::mutex lock;
     std::condition_variable ready;
     std::optional<int> next;
+    // Quantas vezes já se pediu silêncio.
+    int hushed = 0;
 };
 
 void CuePlayer::work(std::shared_ptr<Desk> desk, SoundOutput output) {
     // Cada um é feito na primeira vez. O Windows lê daqui enquanto toca, então depois disso ele não muda até o programa sair.
     std::array<std::vector<BYTE>, cue_count> waves;
     for (;;) {
-        int next = silence;
+        int next = silence, hushed = 0;
         {
             std::unique_lock guard(desk->lock);
             desk->ready.wait(guard, [&] { return desk->next.has_value(); });
             next = *std::exchange(desk->next, std::nullopt);
+            hushed = desk->hushed;
         }
         try {
             // Uma falha não vira aviso. O que importa também está escrito na janela.
             if (next >= 0) {
                 auto& wave = waves[static_cast<std::size_t>(next)];
                 if (wave.empty()) wave = cue_wave(static_cast<Cue>(next));
+                // Fazer o som leva tempo. Se nesse meio tempo o microfone foi abrir, ele já não toca.
+                {
+                    std::lock_guard guard(desk->lock);
+                    if (desk->hushed != hushed) continue;
+                }
                 output(wave.data());
             } else output(nullptr);
         } catch (...) {}
@@ -165,6 +173,7 @@ void CuePlayer::send(int request) {
     {
         std::lock_guard guard(desk_->lock);
         desk_->next = request;
+        desk_->hushed += request < 0;
     }
     desk_->ready.notify_all();
 }

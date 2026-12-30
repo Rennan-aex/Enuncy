@@ -63,6 +63,11 @@ bool off() {
     const auto read = parse_settings(older);
     CHECK(read && !read->statistics && !read->statistics_days && older.find("statistics") == older.npos && write_settings(*read) == older);
     CHECK(parse_settings(third({{"statistics", "true"}, {"statisticsDays", "365"}})) && !parse_settings(third({{"statisticsDays", "30"}})) && !parse_settings(third({{"statistics", "1"}})));
+    // A chave dos avisos só entra no arquivo desligada.
+    CHECK(read->prizes && older.find("statisticsNotes") == older.npos && !parse_settings(third({{"statisticsNotes", "1"}})));
+    auto untold = *read;
+    untold.prizes = false;
+    CHECK(write_settings(untold).find("\"statisticsNotes\":false") != std::string::npos && parse_settings(write_settings(untold)) == untold);
     CHECK(begin({}));
     learning::Place place;
     CHECK(place.good);

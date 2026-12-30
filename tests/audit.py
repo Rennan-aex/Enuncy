@@ -203,7 +203,7 @@ def plain(kind, data):
                    else type(value) is str and re.fullmatch(texts[name], value) is not None if name in texts else False for name, value in rest.items())
     if kind in ("settings", "previous"):
         key, folder = r"[A-Za-z0-9+]{0,40}", r"([A-Za-z]:[\\/][^\r\n]{0,300})?"
-        return only({"suspended", "requirePause", "startup", "preview", "preload", "keepReviewer", "history", "drafts", "recovery", "learning", "statistics"}, {"idleSeconds", "historyDays", "statisticsDays"},
+        return only({"suspended", "requirePause", "startup", "preview", "preload", "keepReviewer", "history", "drafts", "recovery", "learning", "statistics", "statisticsNotes"}, {"idleSeconds", "historyDays", "statisticsDays"},
                     {"review": ("direct", "rules", "model"), "power": ("economy", "balanced", "custom", "performance"), "starting": ("tap", "hold", "double")},
                     {"start": key, "pause": key, "confirm": key, "cancel": key, "microphone": r"[!-~]{0,300}", "engine": folder, "reviewer": folder,
                      "engineSeal": r"[0-9a-f]{0,128}", "reviewerSeal": r"[0-9a-f]{0,128}"})

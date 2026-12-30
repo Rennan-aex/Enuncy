@@ -53,9 +53,9 @@ bool page() {
     CHECK(now[0].title == L"Ainda sem números" && !block(now, Kind::chart) && !block(now, Kind::records));
     facts.figures.unsaved = true;
     CHECK(composed(facts)[0].title == L"Não deu para guardar" && offers(composed(facts), PanelAct::keep_again));
-    // Sem o teste de digitação, só o convite dele, e nenhum tempo poupado. Nada de G6, nem um atalho para apagar tudo.
+    // Sem o teste de digitação, só o convite dele, e nenhum tempo poupado. Nada de um atalho para apagar tudo.
     for (const auto period : {Period::today, Period::week, Period::total}) for (const auto& one : composed(facts_with(stats::sample(1'234'567).figures), period)) {
-        for (const auto* part : {L"Avisar", L"Apagar tudo", L"poupado"}) CHECK((one.title.find(part) == one.title.npos && one.detail.find(part) == one.detail.npos) || (one.title == L"Faça o teste para estimar o tempo poupado" && one.kind == Kind::row));
+        for (const auto* part : {L"Apagar tudo", L"poupado"}) CHECK((one.title.find(part) == one.title.npos && one.detail.find(part) == one.detail.npos) || (one.title == L"Faça o teste para estimar o tempo poupado" && one.kind == Kind::row));
         CHECK(!std::ranges::any_of(one.buttons, [](const auto& b) { return b.act == PanelAct::ask_all || b.act == PanelAct::wipe_statistics; }));
     }
 
@@ -332,6 +332,8 @@ bool reader() {
         CHECK(focused(L"Fazer o teste"));
         key(VK_TAB);
         CHECK(focused(L"Ver conquistas, 8 de 18"));
+        key(VK_TAB);
+        CHECK(focused(L"Avisar conquistas"));
         key(VK_TAB);
         CHECK(focused(L"Guardar e apagar, em Privacidade"));
     }

@@ -698,6 +698,7 @@ struct Host {
         if (testing || facts.missing() || input.situation().active || input.busy() || !shell.source) return;
         trouble = CaptureError::none;
         speaker.hush();
+        if (praised && editor) editor->answered(praised->id);
         testing = true;
         meter.start(line->get());
         SetTimer(icon.hWnd, level_timer, 30, nullptr);
@@ -846,8 +847,10 @@ struct Host {
         if (const auto waived = input.situation().waived; waived == Failure::memory || waived == Failure::resources) cramped = true;
         else if (input.reviewing()) cramped = false;
         follow();
-        stow();
+        // Primeiro o dicionário: a nota dele vem antes, e o termo novo já conta para os cem.
         const bool learning = attend();
+        stow();
+        praise();
         if (shell.engine && warned && warned != shell.engine->state()) announce();
         const bool soon = input.busy() || (destinations && destinations->busy()) || (insertion && insertion->lending()) || input.held();
         // Com um ditado aberto, o destino continua sendo conferido.
@@ -866,6 +869,7 @@ struct Host {
             follow_words();
         }
         push();
+        regret();
     }
 
     bool allowed(Action action) {
@@ -914,6 +918,7 @@ struct Host {
         facts.history.on = kept.history;
         facts.history.today = facts.figures.today = today();
         facts.figures.on = kept.statistics;
+        facts.figures.telling = kept.prizes;
         if (keeper) {
             const auto& shelf = keeper->shelf();
             facts.history.list = seen_history(shelf.history);
@@ -1325,6 +1330,43 @@ struct Host {
         } else note.title = L"“" + first.said + L"” agora sai como “" + first.fixed + L"”";
         announce_lesson(learned, std::move(next), std::move(note));
         return true;
+    }
+    // A conquista do último ditado. A nota dela só existe logo depois do resultado, e nunca com um microfone aberto.
+    struct Praise { Id id = 0; Keeper::Award award; std::uint64_t run = 0; Id closed = 0; bool shown = false; };
+    std::optional<Praise> praised;
+    Id withdrawn = 0;
+    std::uint64_t microphone_run() const { return input.capture() ? input.capture()->runs() : 0; }
+    // Com os painéis à vista, a página já mostra o que mudou.
+    bool can_praise() const {
+        return settings.prizes && !closing && !input.situation().active && !open_microphone() && !(panel && panel->window() && IsWindowVisible(panel->window()) && !IsIconic(panel->window()));
+    }
+    void praise() {
+        const auto award = keeper ? keeper->take_award() : std::nullopt;
+        if (!award || !editor) return;
+        praised = Praise{++lesson, *award, microphone_run(), input.closed()};
+        editor->after(prize_note(award->prize, award->words, award->today), lesson);
+    }
+    // A nota id vai aparecer agora. A de uma conquista ainda pode ser descartada.
+    bool still_welcome(Id id) {
+        if (!praised || praised->id != id) return true;
+        if (can_praise() && praised->run == microphone_run() && praised->closed == input.closed()) return true;
+        praised.reset();
+        return false;
+    }
+    // Duas notas do mesmo ditado têm um som só, o da conquista, que vem por último.
+    void chime(Id id) {
+        if (praised && praised->id == id) praised->shown = true, click(Cue::achieved);
+        else if (learned && learned->id == id && !(praised && !praised->shown && praised->closed == input.closed())) click(Cue::learned);
+    }
+    // Desfazer a inserção leva a conquista junto. Quem viu a nota fica sabendo.
+    void regret() {
+        if (withdrawn == input.undone()) return;
+        withdrawn = input.undone();
+        if (!praised || praised->award.serial != input.draft().serial) return;
+        const auto was = *std::exchange(praised, std::nullopt);
+        if (!editor) return;
+        editor->answered(was.id);
+        if (was.shown && keeper && !keeper->holds(was.award)) editor->notice({.glyph = Glyph::undo, .title = L"Inserção desfeita", .detail = L"As palavras e a conquista saíram da conta"});
     }
     void refuse_pairs(const std::vector<Pair>& pairs, bool on = true) {
         if (!settings.learning || !keeper) return;
@@ -1937,7 +1979,7 @@ struct Host {
         }
         default: {
             const int which = static_cast<int>(act) - static_cast<int>(PanelAct::hear);
-            if (which < 0 || which >= offered_cues) return false;
+            if (which < 0 || which >= cue_count) return false;
             if (open_microphone()) break;
             const auto cue = static_cast<Cue>(which);
             if (shell.sound) speaker.play(cue, true);
@@ -1961,6 +2003,7 @@ struct Host {
         case PanelAct::keep_drafts: return settings.drafts;
         case PanelAct::keep_recovery: return settings.recovery;
         case PanelAct::figures_on: return settings.statistics;
+        case PanelAct::tell_prizes: return settings.prizes;
         case PanelAct::pack_preferences: case PanelAct::pack_commands: case PanelAct::pack_places: case PanelAct::pack_dictionary:
             return packing[static_cast<int>(act) - static_cast<int>(PanelAct::pack_preferences)];
         case PanelAct::notes: return now.notes;
@@ -2068,6 +2111,7 @@ struct Host {
         case PanelAct::preview:
             tune([&] { settings.preview = !settings.preview; });
             break;
+        case PanelAct::tell_prizes: change(&Settings::prizes, !settings.prizes); break;
         case PanelAct::require_pause: change(&Settings::require_pause, !settings.require_pause); break;
         case PanelAct::engine_stop: if (shell.engine) shell.engine->cancel(); break;
         case PanelAct::engine_check: if (shell.engine) shell.engine->again(); break;
@@ -2651,8 +2695,9 @@ int serve(Host& host, HINSTANCE module) {
             host.editor->manage = [window](Command command, Id id, unsigned generation) {
                 PostMessageW(window, request, static_cast<WPARAM>(command) | static_cast<WPARAM>(id) << 8, generation);
             };
-            // O som é só da palavra que entrou, e nunca com o microfone aberto.
-            host.editor->appeared = [&host](Id id) { if (host.learned && host.learned->id == id) host.click(Cue::learned); };
+            // O som é só da palavra que entrou ou da conquista, e nunca com o microfone aberto.
+            host.editor->appeared = [&host](Id id) { host.chime(id); };
+            host.editor->welcome = [&host](Id id) { return host.still_welcome(id); };
             host.destinations = std::make_unique<Destinations>(host.shell.foreground, host.shell.aiming);
             host.composer.picked = [&host] { return !host.settings.microphone.empty(); };
             host.composer.mode = [&host] { return host.settings.review; };
@@ -2738,6 +2783,7 @@ int serve(Host& host, HINSTANCE module) {
                 if (host.editor) {
                     host.keeper = std::make_unique<Keeper>(host.shell.directory, host.shell.vault, [window] { PostMessageW(window, stowed, 0, 0); });
                     host.keeper->learned = [&host] { return host.lore().items; };
+                    host.keeper->welcome = [&host] { return host.can_praise(); };
                     // Os rascunhos do disco voltam aqui, sem abrir a janela.
                     host.keeper->apply(host.settings, host.input);
                     SetTimer(window, day_timer, 30 * 60 * 1000, nullptr);

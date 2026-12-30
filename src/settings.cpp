@@ -151,8 +151,8 @@ std::optional<Decoded> decode(View input) {
     // Estes só aparecem no arquivo de quem mudou.
     const bool chosen = !older && fields.contains("starting"), early = !older && fields.contains("preload"), resident = !older && fields.contains("keepReviewer"),
         history = !older && fields.contains("history"), days = !older && fields.contains("historyDays"), drafts = !older && fields.contains("drafts"), recovery = !older && fields.contains("recovery"),
-        learning = !older && fields.contains("learning"), statistics = !older && fields.contains("statistics"), weeks = !older && fields.contains("statisticsDays");
-    if ((!older && fields["version"] != "3") || fields.size() != (older ? 9u : 17u) + chosen + early + resident + history + days + drafts + recovery + learning + statistics + weeks ||
+        learning = !older && fields.contains("learning"), statistics = !older && fields.contains("statistics"), weeks = !older && fields.contains("statisticsDays"), prizes = !older && fields.contains("statisticsNotes");
+    if ((!older && fields["version"] != "3") || fields.size() != (older ? 9u : 17u) + chosen + early + resident + history + days + drafts + recovery + learning + statistics + weeks + prizes ||
         !boolean(fields, "startup", s.startup) || !boolean(fields, "requirePause", s.require_pause)) return {};
 
     if (!integer(fields["idleSeconds"], s.idle_seconds)) return {};
@@ -189,6 +189,7 @@ std::optional<Decoded> decode(View input) {
         if (learning && !boolean(fields, "learning", s.learning)) return {};
         if (statistics && !boolean(fields, "statistics", s.statistics)) return {};
         if (weeks && !integer(fields["statisticsDays"], s.statistics_days)) return {};
+        if (prizes && !boolean(fields, "statisticsNotes", s.prizes)) return {};
         // Escrito à mão, o nome pode não combinar com os valores. Valem os valores.
         if (s.power != Power::custom && s.power != power_of(s)) s.power = Power::custom;
     }
@@ -200,7 +201,7 @@ std::string encode(const Settings& s) {
     return std::format(
         R"({{"version":3,"start":"{}","pause":"{}","confirm":"{}","cancel":"{}",)"
         R"("suspended":{},"requirePause":{},"idleSeconds":{},"startup":{},)"
-        R"("microphone":"{}","review":{},"preview":{},"power":{},"engine":"{}","engineSeal":"{}","reviewer":"{}","reviewerSeal":"{}"{}{}{}{}{}{}{}{}{}{}}})" "\n",
+        R"("microphone":"{}","review":{},"preview":{},"power":{},"engine":"{}","engineSeal":"{}","reviewer":"{}","reviewerSeal":"{}"{}{}{}{}{}{}{}{}{}{}{}}})" "\n",
         s.shortcuts[0], s.shortcuts[1], s.shortcuts[2], s.shortcuts[3],
         s.suspended, s.require_pause, s.idle_seconds, s.startup,
         s.microphone, review_names[static_cast<int>(s.review)], s.preview, power_names[static_cast<int>(s.power)],
@@ -209,7 +210,8 @@ std::string encode(const Settings& s) {
         s.preload ? R"(,"preload":true)" : "", s.keep_reviewer ? "" : R"(,"keepReviewer":false)",
         s.history ? R"(,"history":true)" : "", s.history_days == Settings{}.history_days ? "" : std::format(R"(,"historyDays":{})", s.history_days),
         s.drafts ? R"(,"drafts":true)" : "", s.recovery ? R"(,"recovery":true)" : "", s.learning ? R"(,"learning":true)" : "",
-        s.statistics ? R"(,"statistics":true)" : "", s.statistics_days ? std::format(R"(,"statisticsDays":{})", s.statistics_days) : "");
+        s.statistics ? R"(,"statistics":true)" : "", s.statistics_days ? std::format(R"(,"statisticsDays":{})", s.statistics_days) : "",
+        s.prizes ? "" : R"(,"statisticsNotes":false)");
 }
 
 constexpr DWORD profiles_limit = 64 * 1024;

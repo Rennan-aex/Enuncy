@@ -68,6 +68,7 @@ PanelFacts facts_of(const std::string& scene) {
     facts.look.locked = has("-lock");
     facts.look.listening = has("-live");
     if (has("visual-outro")) look.placing = Placing::field, look.opacity = 84, look.width = 380;
+    if (has("stat-mudo")) look.notes = false;
     if (has("visual-som")) look.sounds = true, look.groups.fill(true);
     // Desempenho.
     auto& power = facts.power;
@@ -303,7 +304,7 @@ bool pages(const wchar_t* path) {
     Kit kit;
     CHECK(kit.create());
     const auto scenes = prototype(path);
-    CHECK(scenes.size() == 148);
+    CHECK(scenes.size() == 150);
     // Sem a fonte do protótipo, como em um Windows Server, os textos têm outra largura. As frases e a ordem continuam conferidas.
     const bool same_font = has_font(L"Segoe UI Variable Text");
     {
@@ -417,7 +418,7 @@ bool figures() {
     facts.figures.numbers = std::make_shared<const Figures>(std::move(big));
     facts.figures.unsaved = true;
     int seen_bars = 0;
-    for (const auto* which : {"stat-dia", "stat-semana", "stat-total", "stat-ano", "stat-conq", "stat-tini", "stat-off", "stat-lock", "stat-zera"}) for (const UINT dpi : {96u, 144u, 192u}) for (const LONG wide : {960L, 720L, 480L}) for (const auto& [theme, palette] : {std::pair{Theme::light, light_palette()}, {Theme::dark, dark_palette()}, {Theme::light, contrast_palette()}}) {
+    for (const auto* which : {"stat-dia", "stat-semana", "stat-total", "stat-ano", "stat-conq", "stat-tini", "stat-off", "stat-mudo", "stat-lock", "stat-zera"}) for (const UINT dpi : {96u, 144u, 192u}) for (const LONG wide : {960L, 720L, 480L}) for (const auto& [theme, palette] : {std::pair{Theme::light, light_palette()}, {Theme::dark, dark_palette()}, {Theme::light, contrast_palette()}}) {
         const std::string scene = which;
         PanelWindow panel(kit);
         const auto shown = scene == "stat-dia" || scene == "stat-semana" || scene == "stat-total" || scene == "stat-ano" || scene == "stat-conq" ? facts : facts_of(scene);

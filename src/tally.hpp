@@ -128,6 +128,8 @@ struct Around {
     std::uint64_t typing = 0;
     // A contagem de dias do cofre.
     Id count = 0;
+    // Falso se um aviso não teria como aparecer agora. O que foi alcançado não avisa depois, e nenhuma vez do dia é gasta.
+    bool tell = true;
 };
 
 // Um para cada execução do programa. O número de um ditado não pode se repetir enquanto ele vive.
@@ -138,6 +140,8 @@ public:
     std::optional<Prize> settle(const Receipt& receipt, const Spoken& spoken, const Around& around);
     const Figures& figures() const { return figures_; }
     const Given& given() const { return given_; }
+    // Falso se desfazer tirou da conta o que esta conquista festejou.
+    bool holds(const Prize& prize, int day) const;
 
     // O prazo de agora. Vale também para o que for refeito depois.
     void expire(Id count, int today, int week_term);
@@ -170,7 +174,7 @@ private:
     };
     static void apply_test(Figures& figures, const Best& typing);
     static std::vector<Prize> apply(Figures& figures, const Event& event);
-    std::optional<Prize> choose(std::vector<Prize> won, Id serial, int day);
+    std::optional<Prize> choose(std::vector<Prize> won, Id serial, int day, bool tell);
     void withdraw(Id serial);
     static void subtract(Figures& figures, const Event& event);
     // base_ mais os eventos, com o prazo.

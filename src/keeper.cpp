@@ -7,6 +7,8 @@ namespace {
 constexpr Id breath_ms = 1000, relief_ms = 5000;
 // Uma confirmação cujo campo não foi consultado até aqui fica fora do histórico.
 constexpr Id unknown_ms = 10000;
+// Uma conquista que só entra na conta depois disto não parece mais ser do ditado, e não avisa.
+constexpr Id prompt_ms = 3000;
 bool blank(std::wstring_view text) { return text.find_first_not_of(L" \t\r\n") == text.npos; }
 } // namespace
 
@@ -111,6 +113,7 @@ void Keeper::apply(const Settings& settings, Shortcuts& input) {
         halted_ = writing_ = false;
         testing_.reset();
         counting_.clear();
+        award_.reset();
         paces_.clear();
         shelf_.unsaved = false;
     }
@@ -240,6 +243,7 @@ void Keeper::note(Shortcuts& input, const See& see, Id now) {
         undone_ = undone;
         // O texto saiu do destino, então não foi entregue.
         const auto serial = input.draft().serial;
+        if (award_ && award_->serial == serial) award_.reset();
         std::erase_if(awaiting_, [&](const Awaiting& a) { return a.serial == serial; });
         // Quem ainda esperava nunca chegou a contar.
         if (!std::erase_if(counting_, [&](const Counting& c) { return c.spoken.serial == serial; }) && tally_) tally_->settle({.act = Act::undo, .outcome = Outcome::undone}, {serial}, {});
@@ -303,7 +307,7 @@ void Keeper::count(const Conclusion& done, const Shortcuts& input, Id now) {
     });
 }
 
-void Keeper::add_up(const See& see, Id now) {
+void Keeper::add_up(const See& see, Id now, bool leaving) {
     // Parada, a conta não muda, e o que chegou nesse tempo fica fora dela.
     if (halted_) counting_.clear();
     std::erase_if(counting_, [&](Counting& one) {
@@ -313,7 +317,9 @@ void Keeper::add_up(const See& see, Id now) {
         if (!one.around.secret && !sight.ready && now < one.since + unknown_ms) return false;
         if (learned) one.around.terms = learned();
         one.around.typing = tally_->figures().typing.value;
-        tally_->settle(one.receipt, one.spoken, one.around);
+        one.around.tell = !leaving && one.receipt.order == order_ && now < one.since + prompt_ms && welcome && welcome();
+        const auto day = one.around.now.day;
+        if (const auto prize = tally_->settle(one.receipt, one.spoken, one.around)) award_ = Award{one.spoken.serial, day, *prize, one.spoken.words, tally_->figures().day(day).words};
         return true;
     });
 }
@@ -382,7 +388,7 @@ void Keeper::leave(Shortcuts& input, const See& see, bool asked) {
     settle();
     poll();
     note(input, see, GetTickCount64());
-    add_up(see, GetTickCount64());
+    add_up(see, GetTickCount64(), true);
     flush_numbers();
     const auto next = gather(input, see, true, asked);
     if ((on_[1] || on_[2]) && next != have_) send(next, GetTickCount64());

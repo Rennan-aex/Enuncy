@@ -292,7 +292,7 @@ void looks(std::vector<Block>& page, const PanelFacts& all) {
         L"Ao lado do campo de texto, sem cobri-lo. Se ele não for encontrado, usa a posição fixa." : L"Ao lado do ponteiro do mouse, sem cobrir o campo de texto quando houver espaço.", PanelWindow::place_group,
         {{PanelAct::place_fixed, L"Fixa", look.placing == Placing::fixed}, {PanelAct::place_field, L"Perto do campo", look.placing == Placing::field}, {PanelAct::place_pointer, L"Perto do mouse", look.placing == Placing::pointer}});
     choice(L"Animações", L"Desligadas no Windows, continuam desligadas aqui.", PanelWindow::motion_group, {{PanelAct::follow_motion, L"Seguir o Windows", !look.still}, {PanelAct::no_motion, L"Desligadas", look.still}});
-    page.push_back(toggle(PanelAct::notes, L"Avisos de sucesso", L"Inserido, copiado e palavra aprendida. Sem eles, desfazer fica no menu da bandeja. Avisos de problema aparecem sempre.", look.notes));
+    page.push_back(toggle(PanelAct::notes, L"Avisos de sucesso", L"Inserido, copiado, palavra aprendida e conquista. Sem eles, desfazer fica no menu da bandeja. Avisos de problema aparecem sempre.", look.notes));
     page.push_back(heading(L"Sons"));
     page.push_back(paragraph(L"Curtos e baixos, no volume do Windows. Com o microfone aberto, só o Pode falar toca."));
     page.push_back(toggle(PanelAct::sounds, L"Tocar sons", L"A chave geral. Embaixo, escolha quais grupos tocam.", look.sounds));
@@ -300,13 +300,13 @@ void looks(std::vector<Block>& page, const PanelFacts& all) {
     // Na ordem de Cue.
     static constexpr Example examples[]{{L"Pode falar", L"Ouvir Pode falar"}, {L"Pausar", L"Ouvir Pausar"}, {L"Revisão terminada", L"Ouvir Revisão terminada"}, {L"Texto entregue", L"Ouvir Texto entregue"}, {L"Desfazer", L"Ouvir Desfazer"},
         {L"Abrir", L"Ouvir Abrir a janela"}, {L"Fechar", L"Ouvir Fechar a janela"}, {L"Modo pequeno", L"Ouvir Modo pequeno"}, {L"Modo grande", L"Ouvir Modo grande"}, {L"Precisa de atenção", L"Ouvir Precisa de atenção"},
-        {L"Abrir", L"Ouvir Abrir os painéis"}, {L"Fechar", L"Ouvir Fechar os painéis"}, {L"Ligar uma chave", L"Ouvir Ligar uma chave"}, {L"Desligar uma chave", L"Ouvir Desligar uma chave"}, {L"Palavra aprendida", L"Ouvir Palavra aprendida"}};
-    static_assert(std::size(examples) == offered_cues);
+        {L"Abrir", L"Ouvir Abrir os painéis"}, {L"Fechar", L"Ouvir Fechar os painéis"}, {L"Ligar uma chave", L"Ouvir Ligar uma chave"}, {L"Desligar uma chave", L"Ouvir Desligar uma chave"}, {L"Palavra aprendida", L"Ouvir Palavra aprendida"}, {L"Conquista", L"Ouvir Conquista"}};
+    static_assert(std::size(examples) == cue_count);
     constexpr const wchar_t* names[]{L"Ditado", L"Janela", L"Avisos", L"Painéis"};
-    constexpr const wchar_t* details[]{L"Com caixa de som, o Pode falar pode entrar na gravação. Prefira fone.", L"Abrir, fechar e mudar o tamanho da janela do ditado.", L"Algo não saiu como pedido, ou uma palavra foi aprendida.", L"Esta janela e as chaves dela."};
+    constexpr const wchar_t* details[]{L"Com caixa de som, o Pode falar pode entrar na gravação. Prefira fone.", L"Abrir, fechar e mudar o tamanho da janela do ditado.", L"Algo não saiu como pedido, uma palavra foi aprendida ou você alcançou uma conquista.", L"Esta janela e as chaves dela."};
     for (int i = 0; i < cue_groups; ++i) {
         Block block{.kind = Block::Kind::row, .act = static_cast<PanelAct>(static_cast<int>(PanelAct::sound_dictation) + i), .title = names[i], .detail = details[i], .on = look.groups[i], .folding = true, .enabled = look.sounds};
-        for (int k = 0; k < offered_cues; ++k) if (group_of(static_cast<Cue>(k)) == static_cast<CueGroup>(i)) {
+        for (int k = 0; k < cue_count; ++k) if (group_of(static_cast<Cue>(k)) == static_cast<CueGroup>(i)) {
             if (!block.cue) block.cue = static_cast<Cue>(k);
             block.buttons.push_back({static_cast<PanelAct>(static_cast<int>(PanelAct::hear) + k), examples[k].text, Button::Look::normal, Glyph::play, !all.look.listening, examples[k].name});
         }
@@ -869,7 +869,16 @@ void what_is_kept(std::vector<Block>& page) {
     text.after = true;
     for (auto* one : {&title, &table, &text}) { one->slim = true; page.push_back(std::move(*one)); }
 }
-void how_it_counts(std::vector<Block>& page) {
+// A chave dos avisos de conquista e a conta, no fim da página.
+void how_it_counts(std::vector<Block>& page, const PanelFacts& all) {
+    page.push_back(heading(L"Avisos"));
+    page.push_back(toggle(PanelAct::tell_prizes, L"Avisar conquistas", L"Uma nota logo depois do ditado, quando você alcança um marco ou um recorde. No máximo três por dia.", all.figures.telling));
+    if (all.figures.telling && !all.look.look.notes) {
+        page.back().note = L"Avisos de sucesso está desligado em Aparência e sons. Enquanto estiver, a nota não aparece.";
+        page.back().marked = {0, 17};
+        page.back().alarm = true;
+        page.push_back({.kind = Block::Kind::actions, .buttons = {{PanelAct::see_notes, L"Ver Aparência e sons", Button::Look::link}}});
+    }
     page.push_back(heading(L"Como a conta é feita"));
     page.push_back(paragraph(L"Só conta o que veio da sua fala e ficou no texto, mesmo corrigido. O que você digita não entra. Por isso o número pode ser menor que o do aviso depois de inserir. Desfazer a inserção tira as palavras da conta."));
     page.push_back({.kind = Block::Kind::actions, .buttons = {{PanelAct::see_keeping, L"Guardar e apagar, em Privacidade", Button::Look::link}}});
@@ -1027,7 +1036,7 @@ void statistics(std::vector<Block>& page, const PanelFacts& all, const FiguresVi
     if (!figures.total.words) {
         page.push_back({.kind = Block::Kind::empty, .title = L"Ainda sem números", .detail = L"A contagem começa no primeiro ditado confirmado."});
         page.push_back(typing_row(all, view.trial));
-        return how_it_counts(page);
+        return how_it_counts(page, all);
     }
     const auto learned_in = [&](const auto& when) { return all.words.list ? std::optional(static_cast<std::size_t>(std::ranges::count_if(all.words.list->list(), [&](const Term& term) { return term.learned && when(term.learned); }))) : std::nullopt; };
     if (view.prizes) return prizes(page, figures, today, learned_in([](int) { return true; }));
@@ -1093,9 +1102,25 @@ void statistics(std::vector<Block>& page, const PanelFacts& all, const FiguresVi
     page.push_back(std::move(near_ones));
     const auto firsts = first_prizes(figures, today, learned_in([](int) { return true; }));
     page.push_back({.kind = Block::Kind::actions, .buttons = {{PanelAct::see_prizes, L"Ver conquistas, " + got_of(marks, firsts)}}});
-    how_it_counts(page);
+    how_it_counts(page, all);
 }
 } // namespace
+
+Note prize_note(const Prize& prize, std::uint64_t words, std::uint64_t today) {
+    const auto note = [](Glyph glyph, std::wstring title, std::wstring detail) { return Note{.glyph = glyph, .title = std::move(title), .detail = std::move(detail), .fine = true}; };
+    switch (prize.mark) {
+    case Mark::million: return note(Glyph::medal, L"Um milhão de palavras", L"Cerca de dez romances");
+    case Mark::thousand: return note(Glyph::medal, L"Primeiro dia com mil palavras", word_count(today) + L" hoje");
+    case Mark::terms: return note(Glyph::medal, L"Cem termos aprendidos", L"Todos estão no seu dicionário");
+    case Mark::streak: return note(Glyph::calendar, L"Sete dias seguidos", L"Você ditou em todos eles");
+    case Mark::first: return note(Glyph::medal, L"Seu primeiro ditado", many(words, L" palavra contada", L" palavras contadas"));
+    case Mark::hour: return note(Glyph::medal, L"Primeira hora poupada", L"Em estimativa, pelo seu teste de digitação");
+    case Mark::total: return note(Glyph::flag, word_count(prize.value) + L" no total", alike(prize.value));
+    case Mark::day: return note(Glyph::flag, word_count(prize.value) + L" hoje", alike(prize.value));
+    case Mark::record: break;
+    }
+    return note(Glyph::star, L"Novo recorde do dia", word_count(prize.value) + L". O anterior era " + thousands(prize.before));
+}
 
 std::wstring fold_text(std::wstring_view text) {
     std::wstring plain(text);
@@ -2375,7 +2400,7 @@ void PanelWindow::lay(const PanelBlock& block, float left, float wide, float& y,
     }
     const float above = block.percent ? 0.f : 1.f;
     if (!detail.empty()) text += above + lay_text(detail, {left, top + text + above, help_w, 0}, help_type, &Palette::dim, block.strong);
-    const auto warn = [&] { text += lay_warning(block.note, block.alarm, left, top + text, room); };
+    const auto warn = [&] { text += lay_warning(block.note, block.alarm, left, top + text, room, block.marked); };
     if (!block.note.empty() && !block.after) warn();
     float inner = text;
     if (stacked) {
@@ -2405,7 +2430,7 @@ void PanelWindow::lay(const PanelBlock& block, float left, float wide, float& y,
             nodes_.push_back(std::move(node));
         };
         if (block.kind == K::toggle)
-            place({.id = static_cast<int>(block.act), .kind = Kind::toggle, .flow = true, .name = block.title + (block.tag.empty() ? L"" : L", " + block.tag), .help = block.detail, .on = block.on, .enabled = block.enabled && !locked()}, control);
+            place({.id = static_cast<int>(block.act), .kind = Kind::toggle, .flow = true, .name = block.title + (block.tag.empty() ? L"" : L", " + block.tag), .help = block.detail + (block.note.empty() ? L"" : L" " + block.note), .on = block.on, .enabled = block.enabled && !locked()}, control);
         else {
             if (block.detail.empty() || block.title.empty()) said(Kind::text, block.title + block.detail, {left, top, room, inner});
             else said(Kind::text, block.swapped ? block.detail + L" " + block.title : block.title + L". " + block.detail + (block.note.empty() ? L"" : L" " + block.note), {left, top, room, inner});
@@ -2602,10 +2627,10 @@ void PanelWindow::lay_clock(const PanelBlock& block, float left, float wide, flo
     y += 3;
 }
 
-float PanelWindow::lay_warning(const std::wstring& note, bool alarm, float left, float top, float wide) {
+float PanelWindow::lay_warning(const std::wstring& note, bool alarm, float left, float top, float wide, Range strong) {
     const auto color = alarm ? &Palette::attention : &Palette::dim;
     marks_.push_back({.what = Mark::What::glyph, .box = {left, top + 7, 16, 16}, .color = color, .glyph = alarm ? Glyph::warn : Glyph::info});
-    return 6 + lay_text(note, {left + 24, top + 6, wide - 24, 0}, help_type, color);
+    return 6 + lay_text(note, {left + 24, top + 6, wide - 24, 0}, help_type, color, strong);
 }
 std::pair<float, float> PanelWindow::measure(const std::wstring& text, Type type, float wide, const std::vector<Range>& bold) {
     const auto made = kit_.layout(text, type, wide, wide > 0);
@@ -3445,6 +3470,10 @@ void PanelWindow::act(int id) {
     if (id == static_cast<int>(PanelAct::see_keeping)) {
         go(PanelPage::privacy);
         return focus(static_cast<int>(PanelAct::keep_statistics), keyed_);
+    }
+    if (id == static_cast<int>(PanelAct::see_notes)) {
+        go(PanelPage::look);
+        return focus(static_cast<int>(PanelAct::notes), keyed_);
     }
     if (id == static_cast<int>(PanelAct::see_privacy)) return go(PanelPage::privacy);
     if (id == static_cast<int>(PanelAct::see_history)) {

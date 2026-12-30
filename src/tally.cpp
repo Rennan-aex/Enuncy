@@ -138,19 +138,25 @@ void Tally::test(const Best& typing) {
     if (!had && figures_.reached.contains({Mark::hour, 1})) seen_.emplace(Mark::hour, 1, 0);
 }
 
-std::optional<Prize> Tally::choose(std::vector<Prize> won, Id serial, int day) {
+std::optional<Prize> Tally::choose(std::vector<Prize> won, Id serial, int day, bool tell) {
     // O que já foi alcançado uma vez nesta execução não avisa de novo, tenha avisado ou não.
     std::erase_if(won, [&](const Prize& p) {
         const bool daily = p.mark == Mark::day || p.mark == Mark::record;
         return !seen_.emplace(p.mark, p.mark == Mark::record ? 0 : p.value, daily ? day : 0).second;
     });
-    if (won.empty() || told_.contains(serial)) return {};
+    if (won.empty() || !tell || told_.contains(serial)) return {};
     // Como nos dias seguidos, voltar um dia não começa outra conta.
     if (day != given_.day && day != given_.day - 1) given_ = {day, 0};
     if (given_.count >= prizes_a_day) return {};
     ++given_.count;
     told_.insert(serial);
     return *std::ranges::min_element(won, [](const Prize& a, const Prize& b) { return a.mark != b.mark ? a.mark < b.mark : a.value > b.value; });
+}
+
+bool Tally::holds(const Prize& prize, int day) const {
+    if (prize.mark == Mark::day) return figures_.day(day).words >= prize.value;
+    if (prize.mark == Mark::record) return figures_.busiest.day == day && figures_.busiest.value > prize.before;
+    return figures_.reached.contains({prize.mark, prize.value});
 }
 
 // Tira de uma conta que já tem este evento dentro. Os recordes e as primeiras vezes ficam, porque o arquivo não diz o que valia antes.
@@ -212,7 +218,8 @@ void Tally::wrote(Id step) {
 
 void Tally::rebase(Figures figures, Given given) {
     base_ = std::move(figures);
-    given_ = given;
+    // Mudar o arquivo à mão não devolve avisos já dados no dia.
+    if (given.day > given_.day || (given.day == given_.day && given.count > given_.count)) given_ = given;
     for (auto& event : events_) if (event.place == Event::Place::live && event.step <= wrote_) event.place = Event::Place::sunk;
     for (const auto& [event, step] : undone_) if (event.step <= wrote_) subtract(base_, event);
     if (tested_ && tested_->second <= wrote_) tested_.reset();
@@ -253,6 +260,6 @@ std::optional<Prize> Tally::settle(const Receipt& receipt, const Spoken& spoken,
                 spoken.words, spoken.speech_ms, around.terms, around.typing, around.count, ++step_};
     auto won = apply(figures_, event);
     events_.push_back(std::move(event));
-    return choose(std::move(won), spoken.serial, around.now.day);
+    return choose(std::move(won), spoken.serial, around.now.day, around.tell);
 }
 } // namespace enuncy

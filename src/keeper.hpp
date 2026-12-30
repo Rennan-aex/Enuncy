@@ -66,6 +66,15 @@ public:
     // A contagem de dias de hoje, que não confia em um salto do relógio.
     Id day() const { return count_; }
 
+    // Uma conquista a avisar, com o ditado que a trouxe e as palavras dele e do dia.
+    struct Award { Id serial = 0; int day = 0; Prize prize; std::uint64_t words = 0, today = 0; };
+    // A conquista do ditado que acabou de entrar na conta. Vem uma vez.
+    std::optional<Award> take_award() { return std::exchange(award_, std::nullopt); }
+    // Verdadeiro se um aviso pode aparecer agora. Sem isto, nenhum é dado.
+    std::function<bool()> welcome;
+    // Falso se desfazer a tirou da conta.
+    bool holds(const Award& award) const { return !tally_ || tally_->holds(award.prize, award.day); }
+
     // Os números das estatísticas. Vazio com a chave desligada, ou enquanto o arquivo não se entende.
     const Figures* figures() const { return tally_ && !halted_ ? &tally_->figures() : nullptr; }
     // Quantos termos o dicionário aprendeu. Só é chamado quando um ditado entra na conta.
@@ -130,8 +139,8 @@ private:
     // O tempo do ditado aberto, só com as estatísticas ligadas.
     void time(const Shortcuts& input, Id now);
     void count(const Conclusion& done, const Shortcuts& input, Id now);
-    // Leva à conta o que já pode entrar nela.
-    void add_up(const See& see, Id now);
+    // Leva à conta o que já pode entrar nela. Ao sair, nada é avisado.
+    void add_up(const See& see, Id now, bool leaving = false);
     // Há números que ainda não chegaram ao disco.
     bool owing() const { return tally_ && !halted_ && (writing_ || tally_->step() != saved_); }
     // Leva os números ao disco, ou só olha o arquivo.
@@ -178,6 +187,7 @@ private:
     bool tested_ = false;
     unsigned edition_ = 0;
     std::vector<Counting> counting_;
+    std::optional<Award> award_;
     std::map<Id, Pace> paces_;
     Id pacing_ = 0;
     Shelf shelf_;

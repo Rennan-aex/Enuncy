@@ -158,7 +158,7 @@ inline std::string third(const std::map<std::string, std::string>& changed = {})
         {"suspended", "false"}, {"requirePause", "false"}, {"idleSeconds", "300"}, {"startup", "false"}, {"microphone", "\"\""}, {"review", "\"direct\""}, {"preview", "true"},
         {"power", "\"balanced\""}, {"engine", "\"\""}, {"engineSeal", "\"\""}, {"reviewer", "\"\""}, {"reviewerSeal", "\"\""}};
     // Só aparecem no arquivo quando a pessoa muda o padrão.
-    for (const auto* rare : {"preload", "keepReviewer", "history", "historyDays", "drafts", "recovery", "learning", "statistics", "statisticsDays"}) if (changed.contains(rare)) fields.push_back({rare, ""});
+    for (const auto* rare : {"preload", "keepReviewer", "history", "historyDays", "drafts", "recovery", "learning", "statistics", "statisticsDays", "statisticsNotes"}) if (changed.contains(rare)) fields.push_back({rare, ""});
     std::string text;
     for (auto& [name, value] : fields) text += (text.empty() ? "{\"" : ",\"") + name + "\":" + (changed.contains(name) ? changed.at(name) : value);
     return text + "}\n";
