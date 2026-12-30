@@ -818,14 +818,15 @@ struct Host {
         if (!editor || !capture) return;
         const auto now = input.situation();
         const auto& view = capture->view();
-        CueMoment moment{.run = capture->runs(), .heard = view.state == CaptureState::recording && view.latency.has_value(), .open = open_microphone(), .undone = input.undone(), .reviewed = input.reviewed(), .active = now.active, .compact = editor->look().compact, .leaving = input.confirming()};
+        CueMoment moment{.run = capture->runs(), .heard = view.state == CaptureState::recording && view.latency.has_value(), .open = open_microphone(), .undone = input.undone(), .reviewed = input.reviewed(), .active = now.active, .compact = editor->small(), .alone = editor->alone(), .leaving = input.confirming()};
         moment.draft = input.draft().serial;
         if (const auto& done = input.conclusion()) {
             moment.ended = done->closed;
             moment.fine = outcome_note(*done, aim(done->serial), {}).fine;
         }
         if (now.active) moment.trouble = static_cast<std::uint64_t>(now.capture) | static_cast<std::uint64_t>(now.failure) << 8 | static_cast<std::uint64_t>(now.refused) << 16 |
-            static_cast<std::uint64_t>(now.unsure) << 24 | static_cast<std::uint64_t>(now.silent) << 25;
+            static_cast<std::uint64_t>(now.unsure) << 24 | static_cast<std::uint64_t>(now.silent) << 25 | static_cast<std::uint64_t>(now.limited && !input.confirming()) << 26;
+        moment.soon = editor->ending();
         if (const auto cue = watch.next(moment, [this](Cue one) { return wants(one); })) sound(*cue);
     }
     // O modelo da primeira fala, se o perfil pede. Sem memória ou sem motor conferido, a fala carrega como sempre.
@@ -1959,6 +1960,8 @@ struct Host {
         case PanelAct::place_pointer: restyle(&Look::placing, Placing::pointer); break;
         case PanelAct::follow_motion: restyle(&Look::still, false); break;
         case PanelAct::no_motion: restyle(&Look::still, true); break;
+        case PanelAct::small_first: restyle(&Look::as_left, false); break;
+        case PanelAct::as_left: restyle(&Look::as_left, true); break;
         case PanelAct::notes: restyle(&Look::notes, !editor->look().notes); break;
         case PanelAct::sounds: {
             // Ligar sem nenhum grupo escolhido não mudaria nada. Então liga todos.
@@ -2260,8 +2263,9 @@ struct Host {
             if (command == Command::undo ? input.undo() : input.redo()) update_worker();
             return;
         }
-        if (command == Command::copy) {
-            input.excuse();
+        if (command == Command::copy || command == Command::noted) {
+            if (command == Command::noted) input.noted();
+            else input.excuse();
             update_worker();
             return;
         }

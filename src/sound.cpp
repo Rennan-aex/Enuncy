@@ -18,7 +18,7 @@ namespace {
 struct Tone { double pitch, at, length, volume = 1, mute = 1; };
 // gain iguala o volume que se ouve. Sem ele, os graves e os muito curtos somem ao lado dos outros.
 struct Tune { CueGroup group; int weight; double length, gain; std::vector<Tone> tones; };
-// Os sons aprovados em docs/ux/paineis.html, na ordem de Cue.
+// Os sons aprovados em docs/ux/paineis.html e docs/ux/movimento.html, na ordem de Cue.
 const Tune& tune(Cue cue) {
     static const std::array<Tune, cue_count> tunes{{
         {CueGroup::dictation, 8, .26, .91, {{987.8, 0, .08, .8}, {830.6, .055, .08, .8}, {1318.5, .11, .15, .95}}},
@@ -37,6 +37,13 @@ const Tune& tune(Cue cue) {
         {CueGroup::panels, 0, .12, 3.55, {{698.5, 0, .08, .55, 2.4}}},
         {CueGroup::warnings, 4, .24, 1.91, {{1318.5, 0, .07, .4}, {1760, .055, .16, .45}}},
         {CueGroup::warnings, 5, 1.2, 1, {{659.3, 0, .24, .7}, {987.8, .12, .26, .7}, {1318.5, .24, .34, .6}, {659.3, .5, .7, .42}, {830.6, .53, .67, .4}, {987.8, .56, .64, .4}, {1318.5, .59, .61, .36}}},
+        // Os seis de docs/ux/movimento.html.
+        {CueGroup::warnings, 2, .5, 1.26, {{587.3, 0, .2, .8}, {587.3, .2, .3, .8}}},
+        {CueGroup::panels, 0, .2, 2.13, {{587.3, 0, .07, .7, 2.6}, {392, .06, .12, .8, 3}}},
+        {CueGroup::panels, 0, .2, 2.2, {{392, 0, .07, .8, 3}, {587.3, .06, .12, .7, 2.6}}},
+        {CueGroup::panels, 0, .24, 2.24, {{220, 0, .09, 1, 2}, {207.7, .09, .14, 1, 2}}},
+        {CueGroup::panels, 0, .52, 1.01, {{880, 0, .1, .7}, {880, .13, .1, .7}, {1174.7, .26, .25, .8}}},
+        {CueGroup::panels, 0, .5, 1.06, {{523.3, 0, .14, .7}, {659.3, .1, .14, .7}, {784, .2, .3, .8}}},
     }};
     return tunes[static_cast<std::size_t>(cue)];
 }
@@ -98,7 +105,7 @@ bool windows_sound(const BYTE* wave) {
 
 std::optional<Cue> CueWatch::next(const CueMoment& now, const CueFilter& wanted) {
     // O que já era assim na primeira vez não é um acontecimento.
-    if (!last_) last_ = CueMoment{.compact = now.compact};
+    if (!last_) last_ = CueMoment{.compact = now.compact, .alone = now.alone};
     const auto was = std::exchange(*last_, now);
     const bool spoke = now.run != was.run;
     if (spoke) {
@@ -121,7 +128,7 @@ std::optional<Cue> CueWatch::next(const CueMoment& now, const CueFilter& wanted)
         offer(speaking_ && now.active && !now.leaving, Cue::paused);
         offer(now.reviewed != was.reviewed, Cue::reviewed);
         offer(!was.active && now.active && !now.leaving, Cue::opened);
-        offer(now.compact != was.compact, now.compact ? Cue::smaller : Cue::larger);
+        offer(now.compact != was.compact && now.alone == was.alone, now.compact ? Cue::smaller : Cue::larger);
         speaking_ = false;
     }
     if (awaited_ && now.heard) {
@@ -129,6 +136,8 @@ std::optional<Cue> CueWatch::next(const CueMoment& now, const CueFilter& wanted)
         speaking_ = now.open;
         return wanted(Cue::ready) ? std::optional(Cue::ready) : std::nullopt;
     }
+    // A única exceção com o microfone aberto, porque só serve durante a fala.
+    if (now.open && now.soon && !was.soon) return wanted(Cue::ending) ? std::optional(Cue::ending) : std::nullopt;
     // O som de um resultado nunca entra em uma gravação.
     return now.open ? std::nullopt : std::exchange(after_, std::nullopt);
 }

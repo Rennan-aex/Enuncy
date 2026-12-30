@@ -25,6 +25,8 @@ enum class Command : unsigned { none, main, confirm, retry, recover, undo, redo,
     add, open, drop, reopen, restore, withdraw, move,
     // Abre os painéis na página da revisão, ou na dos microfones.
     panels, microphones,
+    // Tira o aviso de que a gravação parou no limite.
+    noted,
     // O que o dicionário aprendeu, com o número do aviso: desfazer, trocar sempre, não trocar, e voltar a trocar.
     unlearn, always, never, resume };
 
@@ -134,6 +136,12 @@ struct Scene {
     unsigned seconds = 0;
     // Segundos que faltam para o limite do trecho, só no fim.
     std::optional<unsigned> left;
+    // Falta no máximo um minuto para esse limite.
+    bool soon = false;
+    // A gravação parou no limite, e a pessoa ainda não disse que viu.
+    bool limited = false;
+    // A confirmação já foi pedida. A janela não muda de tamanho sozinha.
+    bool leaving = false;
     std::wstring hint;
     // A dica pede atenção.
     bool warning = false;

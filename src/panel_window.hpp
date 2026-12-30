@@ -39,6 +39,8 @@ enum class PanelAct : unsigned { none, direct, rules, model, startup, suspend, p
     tap, hold, twice, default_keys, undo_keys,
     // Aparência e sons.
     theme_system, theme_light, theme_dark, narrow_width, usual_width, wide_width, place_fixed, place_field, place_pointer, follow_motion, no_motion, notes,
+    // Com que tamanho a janela do ditado abre.
+    small_first, as_left,
     // A chave geral dos sons, a de cada grupo, na ordem de CueGroup, e um exemplo de cada som, na ordem de Cue.
     sounds, sound_dictation, sound_window, sound_warnings, sound_panels, hear, hear_last = hear + cue_count - 1,
     // Desempenho, com os perfis na ordem de Power.

@@ -120,6 +120,8 @@ public:
         paint(context_.Get());
         return finish();
     }
+    // Opacidade e altura do que já está desenhado, sem desenhar de novo. Vale até a próxima chamada.
+    void veil(float opacity, float rise = 0);
     template<class Paint> bool picture(UINT width, UINT height, Image& image, Paint paint) {
         if (!sketch(width, height)) return false;
         paint(offline_.Get());
@@ -142,5 +144,6 @@ private:
     ComPtr<IDCompositionDevice> composition_;
     ComPtr<IDCompositionTarget> target_;
     ComPtr<IDCompositionVisual> visual_;
+    ComPtr<IDCompositionEffectGroup> group_;
 };
 } // namespace enuncy

@@ -67,8 +67,10 @@ enum class Theme { system, light, dark };
 enum class Placing { fixed, field, pointer };
 struct Look {
     Theme theme = Theme::system;
-    // Só o indicador, sem o texto.
+    // Só o indicador, sem o texto. É o último tamanho escolhido à mão, e não o que está à vista.
     bool compact = false;
+    // A janela abre no último tamanho, e pausar não o muda. Sem isto, ela começa pequena e abre ao pausar.
+    bool as_left = false;
     // Meio da borda de cima, em pixels da área de trabalho. Sem valor até a pessoa mover a janela.
     std::optional<std::array<int, 2>> anchor{};
     // Largura e altura do texto, em pixels a 100%. Altura zero acompanha o texto.

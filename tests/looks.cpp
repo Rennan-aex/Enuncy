@@ -14,11 +14,12 @@
 namespace {
 constexpr auto general = L"Geral";
 constexpr const wchar_t* cue_names[]{L"Pode falar", L"Pausar", L"Revisão terminada", L"Texto entregue", L"Desfazer", L"Abrir a janela", L"Fechar a janela", L"Modo pequeno", L"Modo grande", L"Precisa de atenção",
-    L"Abrir os painéis", L"Fechar os painéis", L"Ligar uma chave", L"Desligar uma chave", L"Palavra aprendida", L"Conquista"};
+    L"Abrir os painéis", L"Fechar os painéis", L"Ligar uma chave", L"Desligar uma chave", L"Palavra aprendida", L"Conquista",
+    L"Falta 1 minuto para o limite", L"Apagar um item", L"Desfazer nos painéis", L"Ação que não é possível", L"O teste de digitação terminou", L"Algo demorado terminou"};
 constexpr const wchar_t* group_names[]{L"Ditado", L"Janela", L"Avisos", L"Painéis"};
 constexpr auto master = L"Tocar sons";
 // Uma letra por som, na ordem de Cue.
-constexpr char letters[] = "pzrtuofmgxaeldLC";
+constexpr char letters[] = "pzrtuofmgxaeldLC1kvnyq";
 std::string with(std::map<std::string, std::string> changed = {}) {
     changed.try_emplace("engine", json(folder->root / L"motor"));
     return third(changed);
@@ -186,8 +187,9 @@ bool place() {
     EditorWindow window;
     window.locate = [&] { ++asked; return spot; };
     CHECK(window.create({}, {false, 96, GetForegroundWindow, SetForegroundWindow, motionless, choose_palette, where_mouse}));
-    for (const auto placing : {Placing::field, Placing::pointer}) for (const int width : {380, 660}) for (const auto& field : fields) {
+    for (const bool as_left : {false, true}) for (const auto placing : {Placing::field, Placing::pointer}) for (const int width : {380, 660}) for (const auto& field : fields) {
         Look look;
+        look.as_left = as_left;
         look.placing = placing;
         look.width = width;
         look.anchor = std::array<int, 2>{field.left + 100, field.top};
@@ -596,6 +598,17 @@ bool cues() {
     CHECK(next({.run = 1, .active = true, .compact = true, .leaving = true}) == '-' && next({.run = 1, .ended = 1, .fine = true, .compact = true}) == 't');
     // O teste de nível abre o microfone sem ditado. Fechá-lo não é pausar.
     CHECK(next({.run = 1, .open = true, .ended = 1, .fine = true, .compact = true}) == '-' && next({.run = 1, .ended = 1, .fine = true, .active = true, .compact = true}) == 'o');
+    // Expandir sozinha não tem som, nem a janela que volta a ser pequena escondida. À mão, tem.
+    watcher = {};
+    CHECK(next({.compact = true}) == '-' && next({.run = 1, .heard = true, .open = true, .active = true, .compact = true}) == 'p' && next({.run = 1, .active = true, .alone = 1}) == 'z');
+    CHECK(next({.run = 1, .active = true, .compact = true, .alone = 1}) == 'm' && next({.run = 1, .active = true, .alone = 2}) == '-' && next({.run = 1, .alone = 2}) == 'f' && next({.run = 1, .compact = true, .alone = 3}) == '-');
+    // Falta um minuto toca com o microfone aberto, uma vez por trecho, e nunca com ele fechado.
+    watcher = {};
+    CHECK(next({}) == '-' && next({.run = 1, .heard = true, .open = true, .active = true}) == 'p' && next({.run = 1, .heard = true, .open = true, .active = true, .soon = true}) == '1' && next({.run = 1, .heard = true, .open = true, .active = true, .soon = true}) == '-');
+    CHECK(next({.run = 1, .active = true}) == 'z' && next({.run = 1, .active = true, .soon = true}) == '-' && next({.run = 1, .active = true}) == '-');
+    CHECK(next({.run = 2, .heard = true, .open = true, .active = true}) == 'p' && next({.run = 2, .heard = true, .open = true, .active = true, .soon = true}) == '1');
+    // Parar no limite pede atenção, e não é uma pausa.
+    CHECK(next({.run = 2, .active = true, .trouble = 1}) == 'x' && next({.run = 2, .active = true, .trouble = 1}) == '-');
     // Juntos, toca só o mais importante, em qualquer combinação. Um grupo desligado não tira a vez dos outros.
     struct Event { Cue cue; std::function<void(CueMoment&)> happen; };
     const Event events[]{{Cue::attention, [](M& m) { m.trouble = 1; }}, {Cue::delivered, [](M& m) { m.ended = 1, m.fine = true; }}, {Cue::undone, [](M& m) { m.undone = 1; }}, {Cue::reviewed, [](M& m) { m.reviewed = 1; }},
@@ -760,7 +773,10 @@ class Speaking {
     std::jthread thread_{[](std::stop_token stop) { while (!stop.stop_requested()) { device.feed(1, {.5f}); Sleep(200); } }};
 };
 
-// Com o microfone aberto, só o "pode falar". Os outros nem tocam depois, atrasados.
+// Tantos segundos de fala de uma vez. O motor falso diz quantas amostras recebeu.
+bool speak(int seconds) { device.feed(seconds * 100, {.5f}); return until([] { return device.drained(); }, 60000); }
+
+// Com o microfone aberto, só o "pode falar" e, aos nove minutos, o "falta 1 minuto". Os outros nem tocam depois, atrasados.
 bool sound_mic() {
     adjust = [](Shell& shell) { shell.sound = listen_to; };
     write_bytes(folder->file(Store::settings), with());
@@ -781,7 +797,7 @@ bool sound_mic() {
         // A gravação continua chegando. Sem ela, em um computador lento, o microfone seria dado como parado.
         voiced.emplace();
         const auto before = calls.load();
-        CHECK(shrink(true) && shrink(false));
+        CHECK(shrink(false) && shrink(true));
         // Fechar os painéis abertos, abrir os fechados, e mudar uma chave.
         if (panels) CHECK(shut_panel());
         CHECK(panel(visuals) && flip(L"Avisos de sucesso") && flip(L"Avisos de sucesso"));
@@ -809,7 +825,7 @@ bool sound_mic() {
             if (ending == 'r') {
                 CHECK(dictate(pause) && hears("pzp"));
                 voiced.emplace();
-                CHECK(shrink(true) && shrink(false) && flip(L"Avisos de sucesso") && flip(L"Avisos de sucesso") && hears("pzp"));
+                CHECK(shrink(false) && shrink(true) && flip(L"Avisos de sucesso") && flip(L"Avisos de sucesso") && hears("pzp"));
                 voiced.reset();
                 press(pause);
                 CHECK(paused() && texted() && hears("pzpz"));
@@ -820,6 +836,15 @@ bool sound_mic() {
         for (const auto& one : heard()) CHECK(one.cue == 0 || one.closed);
         Sleep(700);
     }
+    // Nove minutos de fala, com o mesmo de antes acontecendo depois do aviso.
+    silence();
+    CHECK(dictate() && hears("p") && speak(539) && hears("p1") && !heard()[1].closed);
+    voiced.emplace();
+    CHECK(shrink(false) && shrink(true) && panel(visuals) && flip(L"Avisos de sucesso") && flip(L"Avisos de sucesso") && shut_panel() && hears("p1") && !device.closed());
+    voiced.reset();
+    press(cancel);
+    CHECK(resting() && hears("p1f") && heard()[2].closed);
+    Sleep(700);
     // O teste de nível também abre o microfone, e não é uma pausa.
     CHECK(panel(L"Áudio e atalhos"));
     Sleep(100);
@@ -1103,6 +1128,7 @@ bool look_page() {
             {L"Claro", [](Look& l) { l.theme = Theme::light; }}, {L"Escuro", [](Look& l) { l.theme = Theme::dark; }}, {L"Do Windows", [](Look& l) { l.theme = Theme::system; }},
             {L"Estreita", [](Look& l) { l.width = 380; }}, {L"Larga", [](Look& l) { l.width = 900; }}, {L"Padrão", [](Look& l) { l.width = 660; }},
             {L"Perto do campo", [](Look& l) { l.placing = Placing::field; }}, {L"Perto do mouse", [](Look& l) { l.placing = Placing::pointer; }}, {L"Fixa", [](Look& l) { l.placing = Placing::fixed; }},
+            {L"Do jeito que ficou", [](Look& l) { l.as_left = true; }}, {L"Pequena, e abre ao pausar", [](Look& l) { l.as_left = false; }},
             {L"Desligadas", [](Look& l) { l.still = true; }}, {L"Seguir o Windows", [](Look& l) { l.still = false; }}, {L"Avisos de sucesso", [](Look& l) { l.notes = false; }},
             // A chave geral, da primeira vez, liga os quatro grupos. Depois, cada um guarda a sua escolha.
             {master, [](Look& l) { l.sounds = true, l.groups.fill(true); }}, {group_names[0], [](Look& l) { l.groups[0] = false; }}, {group_names[3], [](Look& l) { l.groups[3] = false; }},
@@ -1165,6 +1191,7 @@ bool look_page() {
     CHECK(panes::press(L"Claro") && until([] { return looked().theme == Theme::light; }) && app.close());
     return true;
 }
+#include "small_app.hpp"
 #include "looks_live.hpp"
 } // namespace
 
@@ -1194,7 +1221,9 @@ int wmain(int argc, wchar_t** argv) {
     if (argc < 3) return 1;
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     const std::pair<std::wstring_view, bool (*)()> scenarios[] = {{L"look_opacity", opacity}, {L"look_place", place}, {L"look_motion", motion}, {L"sound_off", sound_off},
-        {L"sound_events", sound_events}, {L"sound_absent", sound_absent}, {L"sound_all", sound_all}, {L"sound_groups", sound_groups}, {L"sound_mic", sound_mic}, {L"sound_priority", sound_priority}, {L"sound_delay", sound_delay}, {L"power_profiles", powers_all}, {L"panel_look", look_page}};
+        {L"sound_events", sound_events}, {L"sound_absent", sound_absent}, {L"sound_all", sound_all}, {L"sound_groups", sound_groups}, {L"sound_mic", sound_mic}, {L"sound_priority", sound_priority}, {L"sound_delay", sound_delay}, {L"power_profiles", powers_all}, {L"panel_look", look_page},
+        {L"small_start", small::start}, {L"small_pause", small::pausing_ways}, {L"small_rules", small::rules}, {L"small_limit", small::limit}, {L"small_keep", small::keep}, {L"small_mic", small::microphone}, {L"small_deliver", small::deliveries}, {L"small_focus", small::focus},
+        {L"move_window", move::window}, {L"move_still", move::still}, {L"move_rest", move::rest}};
     for (const auto& [key, scenario] : scenarios) if (key == argv[2]) {
         Folder mine;
         folder = &mine;

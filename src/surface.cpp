@@ -351,6 +351,7 @@ void Pen::paragraph(const std::wstring& text, const Box& box, Type type, const D
 }
 
 void Surface::drop() {
+    group_.Reset();
     visual_.Reset();
     target_.Reset();
     composition_.Reset();
@@ -379,6 +380,13 @@ bool Surface::create(HWND window) {
         SUCCEEDED(composition_->CreateTargetForHwnd(window, TRUE, &target_)) &&
         SUCCEEDED(composition_->CreateVisual(&visual_)) && SUCCEEDED(visual_->SetContent(chain_.Get())) &&
         SUCCEEDED(target_->SetRoot(visual_.Get())) && SUCCEEDED(composition_->Commit());
+}
+void Surface::veil(float opacity, float rise) {
+    if (!visual_ || (!group_ && FAILED(composition_->CreateEffectGroup(&group_)))) return;
+    group_->SetOpacity(opacity);
+    visual_->SetEffect(group_.Get());
+    visual_->SetOffsetY(rise);
+    composition_->Commit();
 }
 bool Surface::begin(UINT width, UINT height) {
     if (!context_) return false;

@@ -283,6 +283,10 @@ void looks(std::vector<Block>& page, const PanelFacts& all) {
     const auto choice = [&](const wchar_t* title, const wchar_t* detail, int group, std::vector<PanelSegment> segments) {
         page.push_back({.kind = Block::Kind::row, .title = title, .detail = detail, .segments = std::move(segments), .group = group, .folding = true});
     };
+    page.push_back(heading(L"Janela do ditado"));
+    page.push_back(paragraph(L"Ao começar a ditar"));
+    page.push_back({.kind = Block::Kind::option, .act = PanelAct::small_first, .title = L"Pequena, e abre ao pausar", .detail = L"Quem insere direto só vê a pequena. O tamanho de antes não importa.", .on = !look.as_left});
+    page.push_back({.kind = Block::Kind::option, .act = PanelAct::as_left, .title = L"Do jeito que ficou", .detail = L"Abre no último tamanho, e pausar não muda nada.", .on = look.as_left});
     choice(L"Tema", L"", PanelWindow::theme_group, {{PanelAct::theme_system, L"Do Windows", look.theme == Theme::system}, {PanelAct::theme_light, L"Claro", look.theme == Theme::light},
         {PanelAct::theme_dark, L"Escuro", look.theme == Theme::dark}});
     page.push_back({.kind = Block::Kind::row, .title = L"Opacidade", .detail = L"De 50% a 100%. O alto contraste do Windows vence esta escolha.", .percentage = look.opacity, .folding = true});
@@ -294,16 +298,18 @@ void looks(std::vector<Block>& page, const PanelFacts& all) {
     choice(L"Animações", L"Desligadas no Windows, continuam desligadas aqui.", PanelWindow::motion_group, {{PanelAct::follow_motion, L"Seguir o Windows", !look.still}, {PanelAct::no_motion, L"Desligadas", look.still}});
     page.push_back(toggle(PanelAct::notes, L"Avisos de sucesso", L"Inserido, copiado, palavra aprendida e conquista. Sem eles, desfazer fica no menu da bandeja. Avisos de problema aparecem sempre.", look.notes));
     page.push_back(heading(L"Sons"));
-    page.push_back(paragraph(L"Curtos e baixos, no volume do Windows. Com o microfone aberto, só o Pode falar toca."));
+    page.push_back(paragraph(L"Curtos e baixos, no volume do Windows. Com o microfone aberto, só tocam o Pode falar e o Falta 1 minuto."));
     page.push_back(toggle(PanelAct::sounds, L"Tocar sons", L"A chave geral. Embaixo, escolha quais grupos tocam.", look.sounds));
     struct Example { const wchar_t* text; const wchar_t* name; };
     // Na ordem de Cue.
     static constexpr Example examples[]{{L"Pode falar", L"Ouvir Pode falar"}, {L"Pausar", L"Ouvir Pausar"}, {L"Revisão terminada", L"Ouvir Revisão terminada"}, {L"Texto entregue", L"Ouvir Texto entregue"}, {L"Desfazer", L"Ouvir Desfazer"},
         {L"Abrir", L"Ouvir Abrir a janela"}, {L"Fechar", L"Ouvir Fechar a janela"}, {L"Modo pequeno", L"Ouvir Modo pequeno"}, {L"Modo grande", L"Ouvir Modo grande"}, {L"Precisa de atenção", L"Ouvir Precisa de atenção"},
-        {L"Abrir", L"Ouvir Abrir os painéis"}, {L"Fechar", L"Ouvir Fechar os painéis"}, {L"Ligar uma chave", L"Ouvir Ligar uma chave"}, {L"Desligar uma chave", L"Ouvir Desligar uma chave"}, {L"Palavra aprendida", L"Ouvir Palavra aprendida"}, {L"Conquista", L"Ouvir Conquista"}};
+        {L"Abrir", L"Ouvir Abrir os painéis"}, {L"Fechar", L"Ouvir Fechar os painéis"}, {L"Ligar uma chave", L"Ouvir Ligar uma chave"}, {L"Desligar uma chave", L"Ouvir Desligar uma chave"}, {L"Palavra aprendida", L"Ouvir Palavra aprendida"}, {L"Conquista", L"Ouvir Conquista"},
+        {L"Falta 1 minuto", L"Ouvir Falta 1 minuto para o limite"}, {L"Apagar", L"Ouvir Apagar um item"}, {L"Desfazer", L"Ouvir Desfazer nos painéis"}, {L"Não é possível", L"Ouvir Ação que não é possível"},
+        {L"Fim do teste", L"Ouvir O teste de digitação terminou"}, {L"Algo demorado terminou", L"Ouvir Algo demorado terminou"}};
     static_assert(std::size(examples) == cue_count);
     constexpr const wchar_t* names[]{L"Ditado", L"Janela", L"Avisos", L"Painéis"};
-    constexpr const wchar_t* details[]{L"Com caixa de som, o Pode falar pode entrar na gravação. Prefira fone.", L"Abrir, fechar e mudar o tamanho da janela do ditado.", L"Algo não saiu como pedido, uma palavra foi aprendida ou você alcançou uma conquista.", L"Esta janela e as chaves dela."};
+    constexpr const wchar_t* details[]{L"Com caixa de som, o Pode falar pode entrar na gravação. Prefira fone.", L"Abrir, fechar e mudar o tamanho da janela do ditado.", L"Algo não saiu como pedido, uma palavra foi aprendida ou você alcançou uma conquista. Com caixa de som, o Falta 1 minuto pode entrar na gravação.", L"Esta janela e as chaves dela."};
     for (int i = 0; i < cue_groups; ++i) {
         Block block{.kind = Block::Kind::row, .act = static_cast<PanelAct>(static_cast<int>(PanelAct::sound_dictation) + i), .title = names[i], .detail = details[i], .on = look.groups[i], .folding = true, .enabled = look.sounds};
         for (int k = 0; k < cue_count; ++k) if (group_of(static_cast<Cue>(k)) == static_cast<CueGroup>(i)) {

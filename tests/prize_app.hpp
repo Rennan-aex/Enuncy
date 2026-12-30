@@ -21,7 +21,7 @@ Record count(std::uint64_t total, std::uint64_t now = 0) {
 }
 void put(const Record& record) { write_bytes(file(Store::statistics), encode_record(record)); }
 std::string dressed(bool compact, bool audible = false, bool warnings = true, bool notes = true) {
-    return std::format(R"({{"version":1,"theme":"system","compact":{},"width":660,"height":0{},"sounds":{},"soundDictation":true,"soundWindow":true,"soundWarnings":{},"soundPanels":true}})", compact, notes ? "" : R"(,"successNotes":false)", audible, warnings);
+    return std::format(R"({{"version":1,"theme":"system","compact":{},"width":660,"height":0,"openAsLeft":true{},"sounds":{},"soundDictation":true,"soundWindow":true,"soundWarnings":{},"soundPanels":true}})", compact, notes ? "" : R"(,"successNotes":false)", audible, warnings);
 }
 // Os sons que tocaram, na ordem, e se algum saiu com o microfone aberto.
 std::mutex ringing;

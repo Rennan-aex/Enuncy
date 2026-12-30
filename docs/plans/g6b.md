@@ -188,6 +188,40 @@ Se a parte 3 crescer demais, a ordem de corte é: primeiro tema, rolagem e fundo
 | `move_rest` | Terminado cada movimento, nenhum relógio ligado |
 | `sound_all`, `sound_mic` e `sound_priority`, de F6B | Passam a cobrir os sons novos. Com o microfone aberto, só **pode falar** e **falta 1 minuto** tocam |
 
+### Resultado esperado dos testes
+
+Escrito em 29/12/2026, antes do código. **P** é a janela pequena e **G**, a grande. A escolha é **Pequena, e abre ao pausar**, fora onde a linha diz outra coisa.
+
+| Teste | Situação | O que se espera |
+| --- | --- | --- |
+| `small_start` | Sem `editor.json`, com um antigo de `compact` falso e com um de `compact` verdadeiro | P na primeira cena, antes de o microfone abrir |
+| `small_start` | Ditado que terminou em G, e outro em seguida. O mesmo depois de fechar e abrir o programa | P de novo |
+| `small_pause` | Tecla de pausar, botão da janela e soltar a tecla em **segurar para falar** | G já na cena em que a parada foi pedida, com o microfone ainda fechando e nenhum texto. Uma mudança de tamanho só |
+| `small_pause` | Mouse 5 durante a fala, com o microfone demorando a fechar e a transcrição demorando 1 s | P em toda leitura, do começo da fala até o resultado sair. Zero mudança de tamanho |
+| `small_pause` | Mouse 5 durante a fala com **exigir pausa** ligado | Nada acontece, e a gravação continua em P |
+| `small_rules` | Pausar, retomar, pausar | G desde a primeira pausa, uma mudança só |
+| `small_rules` | Pausar, encolher à mão, retomar, pausar | P até o fim daquele ditado. O seguinte abre em P e volta a expandir na pausa |
+| `small_rules` | Microfone que falha ao abrir, motor ausente e destino que recusa o texto | P, com o triângulo. Clicar nele abre G com o aviso |
+| `small_rules` | Reabrir, abrir rascunhos e editor vazio | G na primeira cena |
+| `small_rules` | Novo rascunho com G à vista | G |
+| `small_limit` | 8 min 59 s e 9 min de um trecho | Nenhum aviso, e depois **Falta 1 minuto**, uma vez, com um som. Em P, um balão com a largura da janela, 12 abaixo. Em G, um cartão sem botão |
+| `small_limit` | Pausar aos 9 min 5 s, retomar e falar mais 9 min | O aviso some na pausa e só volta aos nove minutos do trecho novo |
+| `small_limit` | Dez minutos, em P, em P encolhida à mão e com **Do jeito que ficou** em P | G, com **A gravação parou** e **Entendi**. Toca **precisa de atenção**, e não **pausar**. O texto tem os dez minutos inteiros. **Entendi** tira o cartão e não muda o texto |
+| `small_limit` | Dez minutos com Mouse 5 já pedido | P, e a entrega segue |
+| `small_keep` | **Do jeito que ficou**, com o último em P e em G | Abre como ficou. Pausar não muda o tamanho |
+| `small_keep` | Expandir sozinha, cinco ditados seguidos | `editor.json` com os mesmos bytes |
+| `small_keep` | Fechar e abrir, exportar e importar | A escolha volta igual. Um arquivo sem ela vale o padrão |
+| `small_mic` | Pausar, encolher, retomar e expandir, 20 vezes, sem espera entre os comandos | Uma abertura e um fechamento por trecho, nenhum fora da ordem, e todas as amostras faladas no texto |
+| `small_deliver` | Mouse 5, Esc e dez letras digitadas a cada 50 ms do movimento | Uma entrega, com o texto e as dez letras, ou nenhuma com Esc |
+| `small_focus` | Pausar com outro programa na frente | A janela da frente continua a mesma, zero ativação. O nome para o leitor de tela já é o novo na primeira leitura |
+| `move_window` | Conta pura, de P para G e de volta, a cada 1% do tempo | Cada peça dentro da janela, sempre na direção do destino e sem passar dele. No fim, as medidas de sempre |
+| `move_window` | Trocar de novo com 30%, 50% e 80% do caminho | O primeiro ponto do novo caminho é o último do anterior |
+| `move_still` | Animações desligadas no Windows e no Enuncy | O primeiro quadro depois da mudança já é o final |
+| `move_rest` | Depois de cada movimento | Nenhum relógio da janela, e nenhum quadro novo em 300 ms |
+| `sound_all` | Os seis sons novos | Cada um toca uma vez, só com a chave geral e a do grupo |
+| `sound_mic` | As sequências de F6B, com nove minutos de fala | Com o microfone aberto, só **pode falar** e **falta 1 minuto** |
+| `sound_priority` | Limite de dez minutos, pausa com a janela expandindo e janela que volta a P escondida | **Precisa de atenção**, **pausar** e nada |
+
 **Erros plantados e atrasos** só em `small_mic`, `small_deliver`, `small_limit` e no caso do Mouse 5 em `small_pause`: microfone, entrega e perda de texto. O resto fica com testes normais. As imagens do estado final continuam iguais às aprovadas em `panel_pages` e nas cenas do editor.
 
 **Na tela.** A thread confere sozinha nos dois monitores, nos dois temas, com microfone e motor falsos. Depois Rennan usa.
