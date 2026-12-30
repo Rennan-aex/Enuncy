@@ -405,12 +405,13 @@ bool Surface::begin(UINT width, UINT height) {
     context_->BeginDraw();
     return true;
 }
-bool Surface::finish() {
+bool Surface::drawn() {
     context_->SetTransform(D2D1::Matrix3x2F::Identity());
-    const auto drawn = context_->EndDraw();
+    const auto done = context_->EndDraw();
     context_->SetTarget(nullptr);
-    return SUCCEEDED(drawn) && SUCCEEDED(chain_->Present(0, 0));
+    return SUCCEEDED(done);
 }
+bool Surface::finish() { return SUCCEEDED(chain_->Present(0, 0)); }
 bool Surface::sketch(UINT width, UINT height) {
     ComPtr<IDXGIDevice> dxgi;
     ComPtr<ID2D1Device> device;

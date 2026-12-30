@@ -206,6 +206,9 @@ private:
     float seen_small(double time) const { return (small_ ? coming_ : going_).at(time); }
     void trail();
     void warn(double time);
+    void beat();
+    void await_frame();
+    void frame_in();
     // Sai de cena recolhendo. A janela já está escondida quando isto se vê.
     void depart();
     void tick_ghost(bool over = false);
@@ -410,6 +413,9 @@ private:
     Glide warning_;
     bool warning_under_ = true;
     double warned_ = 0;
+    // Durante a troca de tamanho, a moldura espera o desenho, para os dois chegarem à tela no mesmo quadro.
+    bool holding_ = false, hurried_ = false;
+    std::optional<RECT> bound_;
     std::unique_ptr<Bubble> warn_, ghost_;
     bool ghosting_ = false;
     double ghosted_ = 0;

@@ -36,7 +36,9 @@ private:
 
 // Quadros da região da janela, no tempo pedido, contado do comando.
 RECT region(const RECT& area) {
-    const int dpi = GetDpiForWindow(::editor), wide = 400 * dpi / 96, middle = (area.left + area.right) / 2, top = area.top + 330 * dpi / 96;
+    UINT dpi_x = 96, dpi_y = 96;
+    GetDpiForMonitor(MonitorFromRect(&area, MONITOR_DEFAULTTONEAREST), MDT_EFFECTIVE_DPI, &dpi_x, &dpi_y);
+    const int dpi = static_cast<int>(dpi_x), wide = 400 * dpi / 96, middle = (area.left + area.right) / 2, top = area.top + 330 * dpi / 96;
     return {middle - wide, top - 20 * dpi / 96, middle + wide, (std::min)(static_cast<LONG>(top + 420 * dpi / 96), area.bottom)};
 }
 template<class Act>
@@ -142,6 +144,132 @@ bool tour(int screen, const RECT& area, HWND place, Voice& voice) {
     return !stopped();
 }
 
+// Os quadros que a tela mostrou de verdade, um por composição do Windows. A foto comum pode juntar a moldura de um quadro com o desenho de outro.
+class Composed {
+public:
+    struct Frame { double ms; Picture image; };
+    std::vector<Frame> frames;
+    bool open(const RECT& r) {
+        Microsoft::WRL::ComPtr<IDXGIFactory1> factory;
+        CHECK(SUCCEEDED(CreateDXGIFactory1(IID_PPV_ARGS(&factory))));
+        Microsoft::WRL::ComPtr<IDXGIAdapter1> adapter;
+        for (UINT a = 0; factory->EnumAdapters1(a, adapter.ReleaseAndGetAddressOf()) == S_OK; ++a) {
+            Microsoft::WRL::ComPtr<IDXGIOutput> output;
+            for (UINT o = 0; adapter->EnumOutputs(o, output.ReleaseAndGetAddressOf()) == S_OK; ++o) {
+                DXGI_OUTPUT_DESC about{};
+                output->GetDesc(&about);
+                const auto& all = about.DesktopCoordinates;
+                if (r.left < all.left || r.left >= all.right || r.top < all.top || r.top >= all.bottom) continue;
+                Microsoft::WRL::ComPtr<IDXGIOutput1> one;
+                CHECK(SUCCEEDED(output.As(&one)) && SUCCEEDED(D3D11CreateDevice(adapter.Get(), D3D_DRIVER_TYPE_UNKNOWN, nullptr, 0, nullptr, 0, D3D11_SDK_VERSION, &device_, nullptr, &context_)) && SUCCEEDED(one->DuplicateOutput(device_.Get(), &copy_)));
+                box_ = {static_cast<UINT>(r.left - all.left), static_cast<UINT>(r.top - all.top), 0, static_cast<UINT>(r.right - all.left), static_cast<UINT>(r.bottom - all.top), 1};
+                return true;
+            }
+        }
+        return false;
+    }
+    void take(int ms) {
+        const auto start = std::chrono::steady_clock::now();
+        const auto passed = [&] { return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count(); };
+        std::vector<std::pair<double, Microsoft::WRL::ComPtr<ID3D11Texture2D>>> kept;
+        std::map<HRESULT, int> misses;
+        while (passed() < ms) {
+            DXGI_OUTDUPL_FRAME_INFO info{};
+            Microsoft::WRL::ComPtr<IDXGIResource> resource;
+            if (const auto got = copy_->AcquireNextFrame(20, &info, &resource); got != S_OK) { ++misses[got]; continue; }
+            Microsoft::WRL::ComPtr<ID3D11Texture2D> screen, part;
+            if (info.LastPresentTime.QuadPart && SUCCEEDED(resource.As(&screen))) {
+                D3D11_TEXTURE2D_DESC about{};
+                screen->GetDesc(&about);
+                about.Width = box_.right - box_.left, about.Height = box_.bottom - box_.top, about.MipLevels = 1, about.Usage = D3D11_USAGE_STAGING, about.BindFlags = 0, about.CPUAccessFlags = D3D11_CPU_ACCESS_READ, about.MiscFlags = 0;
+                if (SUCCEEDED(device_->CreateTexture2D(&about, nullptr, &part))) context_->CopySubresourceRegion(part.Get(), 0, 0, 0, 0, screen.Get(), 0, &box_), kept.emplace_back(passed(), part);
+            }
+            copy_->ReleaseFrame();
+        }
+        for (const auto& [why, times] : misses) std::printf("captura: %08lx, %d vezes\n", why, times);
+        std::printf("captura: %zu\n", kept.size());
+        for (const auto& [at, part] : kept) {
+            D3D11_MAPPED_SUBRESOURCE map{};
+            if (FAILED(context_->Map(part.Get(), 0, D3D11_MAP_READ, 0, &map))) continue;
+            Picture p{static_cast<int>(box_.right - box_.left), static_cast<int>(box_.bottom - box_.top), {}};
+            p.bits.resize(static_cast<std::size_t>(p.width) * p.height * 4);
+            for (int y = 0; y < p.height; ++y) std::memcpy(p.bits.data() + static_cast<std::size_t>(y) * p.width * 4, static_cast<const BYTE*>(map.pData) + static_cast<std::size_t>(y) * map.RowPitch, static_cast<std::size_t>(p.width) * 4);
+            context_->Unmap(part.Get(), 0);
+            frames.push_back({at, std::move(p)});
+        }
+    }
+private:
+    Microsoft::WRL::ComPtr<ID3D11Device> device_;
+    Microsoft::WRL::ComPtr<ID3D11DeviceContext> context_;
+    Microsoft::WRL::ComPtr<IDXGIOutputDuplication> copy_;
+    D3D11_BOX box_{};
+};
+// A medida curta: em cada quadro da troca de tamanho, quanto sobra entre o botão Inserir e a borda de baixo. Pequena ou grande, sobram cerca de 10 pixels a 100%.
+bool measured(int screen, const RECT& area, HWND place, Voice&) {
+    const auto tag = "-" + std::to_string(screen + 1);
+    prepare(area, true, false);
+    auto look = LookFile(file(Store::look)).current();
+    look.opacity = 100, look.voice = false;
+    LookFile(file(Store::look)).save(look);
+    const auto r = region(area);
+    // Um fundo liso, para a borda da janela se achar pela cor.
+    WNDCLASSW plain{};
+    plain.lpfnWndProc = DefWindowProcW, plain.hInstance = GetModuleHandleW(nullptr), plain.lpszClassName = L"Enuncy.Liso", plain.hbrBackground = CreateSolidBrush(RGB(0, 128, 0));
+    RegisterClassW(&plain);
+    const auto back = CreateWindowExW(WS_EX_TOPMOST | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW, plain.lpszClassName, L"", WS_POPUP | WS_VISIBLE, r.left, r.top, r.right - r.left, r.bottom - r.top, nullptr, nullptr, plain.hInstance, nullptr);
+    UpdateWindow(back);
+    // Sem mouse nem teclado de verdade: a pessoa pode continuar no que está fazendo.
+    adjust = {};
+    facing = place;
+    Opened app;
+    CHECK(up());
+    press(start);
+    CHECK(talking());
+    const int dpi = GetDpiForWindow(::editor);
+    Composed screen_now;
+    if (!rehearsal) CHECK(screen_now.open(r));
+    const auto read = [&](const char* name) {
+        std::printf("%s: %zu quadros da tela\n", name, screen_now.frames.size());
+        for (std::size_t i = 0; i < screen_now.frames.size(); ++i) store(out, screen_now.frames[i].image, "cru-"s + name + tag + "-" + std::to_string(i));
+        double before = 0;
+        int cut = 0, seen = 0;
+        double longest = 0;
+        for (std::size_t i = 0; i < screen_now.frames.size(); ++i) {
+            const auto& [at, p] = screen_now.frames[i];
+            const auto pixel = [&](int x, int y) { return p.bits.data() + (static_cast<std::size_t>(y) * p.width + x) * 4; };
+            const auto green = [&](int x, int y) { const auto* c = pixel(x, y); return c[1] > 100 && c[0] < 40 && c[2] < 40; };
+            int bottom = -1, dark = -1;
+            for (int y = p.height - 1; y >= 0 && bottom < 0; --y) if (!green(p.width / 2, y) && pixel(p.width / 2, y)[1] > 180) bottom = y;
+            // O botão Inserir é o único escuro. As notas embaixo ficam fora.
+            for (int y = 0; y <= bottom; ++y) { int run = 0; for (int x = 0; x < p.width; ++x) { const auto* c = pixel(x, y); run = c[0] < 70 && c[1] < 70 && c[2] < 70 ? run + 1 : 0; if (run > 20 * dpi / 96) dark = y; } }
+            if (bottom < 0 || dark < 0) continue;
+            ++seen;
+            const int room = (bottom - dark) * 96 / dpi;
+            if (room < 5) ++cut;
+            if (before) longest = (std::max)(longest, at - before);
+            before = at;
+            std::printf("%s%s %.0f ms: borda %d, sobra %d\n", name, tag.c_str(), at, bottom * 96 / dpi, room);
+        }
+        std::printf("%s%s: %d quadros, %d cortados, maior intervalo %.0f ms\n", name, tag.c_str(), seen, cut, longest);
+        screen_now.frames.clear();
+    };
+    const auto during = [&](const char* name, auto act) {
+        if (rehearsal) { act(); Sleep(700); return; }
+        screen_now.take(40);
+        screen_now.frames.clear();
+        act();
+        screen_now.take(650);
+        read(name);
+    };
+    during("pausar", [] { press(pause); });
+    CHECK(paused() && waiting_text());
+    Sleep(600);
+    during("encolher", [] { panes::press(L"Só o indicador", ::editor); });
+    during("expandir", [] { panes::press(L"Mostrar o texto", ::editor); });
+    DestroyWindow(back);
+    return over() && app.close() && !stopped();
+}
+
 // Estatísticas e painéis, com números inventados: o ano que se abre e volta, as abas, as chaves, as listas e a página de sons.
 bool rooms(int screen, const RECT& area, HWND place) {
     using namespace live::figured;
@@ -176,7 +304,7 @@ bool rooms(int screen, const RECT& area, HWND place) {
     return closed() && app.close() && !stopped();
 }
 
-int play(const fs::path& where, bool rehearsing, bool only_you, bool all) {
+int play(const fs::path& where, bool rehearsing, bool only_you, bool all, bool measuring) {
     rehearsal = rehearsing;
     out = where;
     fs::create_directories(out);
@@ -190,14 +318,15 @@ int play(const fs::path& where, bool rehearsing, bool only_you, bool all) {
         const auto areas = screens();
         good = place.good;
         if (good && !only_you) {
-            guide.say(L"TESTE SEM VOCÊ, por uns dois minutos, sem som.\nNão mexa no mouse nem no teclado.\n\nF12: parar tudo.");
+            if (measuring) guide.say(L"MEDINDO A JANELA, por uns 40 segundos, sem som.\nPode continuar usando o PC. Só não ponha nada em cima dela.\n\nF12: parar tudo.");
+            else guide.say(L"TESTE SEM VOCÊ, por uns dois minutos, sem som.\nNão mexa no mouse nem no teclado.\n\nF12: parar tudo.");
             good = [&] {
-                for (int i = 0; i < static_cast<int>(areas.size()); ++i) CHECK(all ? rooms(i, areas[i], place.outside.window) : tour(i, areas[i], place.outside.window, voice));
+                for (int i = 0; i < static_cast<int>(areas.size()); ++i) CHECK(measuring ? measured(i, areas[i], place.outside.window, voice) : all ? rooms(i, areas[i], place.outside.window) : tour(i, areas[i], place.outside.window, voice));
                 return true;
             }();
             if (!rehearsal) SetCursorPos(start_at.x, start_at.y);
         }
-        if (good && (rehearsal || only_you)) {
+        if (good && !measuring && (rehearsal || only_you)) {
             SetWindowPos(place.outside.window, HWND_TOP, areas[0].left + 40, areas[0].top + 40, 560, 220, SWP_NOACTIVATE | SWP_SHOWWINDOW);
             prepare(areas[0], false, true);
             if (all) write_bytes(file(Store::statistics), encode_record(live::figured::invented(live::figured::Story::million, local_moment().day)));

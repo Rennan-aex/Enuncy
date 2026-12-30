@@ -827,10 +827,31 @@ std::optional<std::array<int, 2>> EditorWindow::nearby() const {
 void EditorWindow::place(const RECT& r) {
     // O conteúdo fica parado enquanto a borda de cima se move.
     shift_ = to_.top - r.top;
+    if (holding_) { bound_ = r; return; }
     RECT now{};
     GetWindowRect(window_, &now);
     if (!EqualRect(&now, &r)) SetWindowPos(window_, nullptr, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOZORDER | SWP_NOACTIVATE);
     trail();
+}
+// O Windows aplica a moldura e o desenho cada um no seu quadro. Pedidos juntos, logo depois de um quadro sair, os dois quase sempre entram no seguinte.
+// Se não entrarem, sobra fundo embaixo dos botões, e nenhum fica cortado: ao crescer, a moldura vai na frente, e ao encolher, o desenho.
+void EditorWindow::beat() {
+    if (!bound_) return;
+    await_frame();
+    RECT now{};
+    GetWindowRect(window_, &now);
+    if (bound_->bottom - bound_->top > now.bottom - now.top) frame_in();
+}
+void EditorWindow::await_frame() {
+    if (hurried_) return;
+    const auto asked = Clock::now();
+    // Uma tela parada não pode segurar a janela.
+    hurried_ = FAILED(DwmFlush()) || Clock::now() - asked > std::chrono::milliseconds(40);
+}
+void EditorWindow::frame_in() {
+    if (!bound_) return;
+    holding_ = false;
+    place(*std::exchange(bound_, std::nullopt));
 }
 Pose EditorWindow::drawn(const Layout& layout) const {
     return {layout.width, layout.height, layout.wave, layout.main, layout.confirm, small_ ? layout.expand : layout.tools[mini_tool], small_ ? 0.f : 1.f};
@@ -869,6 +890,7 @@ void EditorWindow::arrange(bool moving) {
         to_ = next;
         goal_ = goal;
         sliding_ = time;
+        hurried_ = false;
         pose_ = pose_from_;
         place(from_);
         return;
@@ -1364,6 +1386,7 @@ void EditorWindow::tick() {
         lift_ = ok ? 1.f : 0.f;
         for (int i = 0; i < 8; ++i) glow_[i] = lit_tool(i) ? 1.f : 0.f;
     }
+    holding_ = sliding_ && options_.screen && !frozen_;
     slide(time);
     if (turn_ && time - turn_->start >= turn_time) turn_.reset();
     const auto before = arrivals_.size();
@@ -1383,11 +1406,18 @@ void EditorWindow::tick() {
         if (!remark_ || age < toast_move + .05 || age > remark_stay) bubbles(true);
     }
     if (card_past_ && card_out_.resting(time)) card_past_.reset();
-    warn(time);
+    // O que acompanha a moldura só anda depois dela.
+    const bool held = bound_.has_value();
+    if (!held) warn(time);
     fade_bubbles(time);
     // Conferido antes de desenhar, para o último quadro ser o do lugar final.
-    const bool more = restless();
+    bool more = restless();
     present();
+    // Encolhendo, a moldura espera o desenho chegar.
+    if (bound_) await_frame();
+    frame_in();
+    holding_ = false;
+    if (held) warn(time), more = more || restless();
     if (!more) {
         KillTimer(window_, frame_timer);
         timer_ = false;
@@ -1398,9 +1428,10 @@ bool EditorWindow::present() {
     if (!options_.screen || !IsWindowVisible(window_)) return true;
     RECT client{};
     GetClientRect(window_, &client);
+    if (bound_) client = {0, 0, bound_->right - bound_->left, bound_->bottom - bound_->top};
     const auto width = static_cast<UINT>(std::max(1L, client.right)), height = static_cast<UINT>(std::max(1L, client.bottom));
     const int edits = box_.changes;
-    const auto draw = [&] { return surface_.present(width, height, [&](ID2D1DeviceContext* target) { paint(target, now()); }); };
+    const auto draw = [&] { return surface_.present(width, height, [&](ID2D1DeviceContext* target) { paint(target, now()); }, [this] { beat(); }); };
     if (!draw()) {
         layer_.Reset();
         owner_ = nullptr;
