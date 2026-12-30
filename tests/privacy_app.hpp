@@ -368,9 +368,12 @@ bool wiped() {
     key(VK_TAB);
     key(VK_RETURN);
     CHECK(shown(L"Outro programa está usando o histórico de 24 de dezembro. O resto foi apagado.") && !on_paper(Store::drafts) && !on_paper(Store::recovery) && on_paper(Store::history));
-    CHECK(click(L"Tentar de novo") && shown(L"Um arquivo não foi apagado"));
-    Sleep(200);
-    CHECK(there(L"Tentar de novo"));
+    // O aviso já estava na página, então só o fim da tentativa diz que ela falhou. Solto antes disso, o arquivo sairia nela.
+    static std::atomic<bool> stuck;
+    stuck = false;
+    passing = [](const char* step) { if (step == "stuck"sv) stuck = true; };
+    CHECK(click(L"Tentar de novo") && until([] { return stuck.load(); }) && shown(L"Um arquivo não foi apagado") && there(L"Tentar de novo"));
+    passing = nullptr;
     CloseHandle(held);
     CHECK(click(L"Tentar de novo") && gone(L"Tentar de novo") && kept_kinds().empty());
     // Os rascunhos continuam na tela, e o que foi apagado não volta sozinho ao disco.
