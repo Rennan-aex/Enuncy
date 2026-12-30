@@ -352,6 +352,9 @@ int check_libraries() {
             ++row;
         }
     CHECK(row == table.size() && row == 17);
+    // Cada uma só pede as que vêm antes dela na lista. O carregador não procura na pasta do motor.
+    for (std::size_t i = 0; i < table.size(); ++i)
+        for (auto later = i + 1; later < table.size() && table[later].kind == table[i].kind; ++later) CHECK(!table[i].asked.contains(lower(table[later].file)));
     CHECK(report(engine_problems(runtimes)) == 0);
     // Sem cada uma das que os motores pedem, o teste acusa. O motor de fala não abre sem VCOMP140.dll.
     for (const std::string name : {"msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll", "vcomp140.dll"}) {

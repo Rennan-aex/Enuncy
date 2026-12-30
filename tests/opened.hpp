@@ -288,7 +288,10 @@ inline Microphones look(const std::string& chosen) {
     if (chosen.empty()) now.chosen.clear();
     return now;
 }
-inline const Machine machine{[](const std::string& microphone) -> SourceFactory {
+// A pasta motores ao lado do programa, e as pastas em que só um administrador escreveria.
+inline fs::path beside_motors;
+inline std::atomic<bool> sheltered = false;
+inline Machine machine{[](const std::string& microphone) -> SourceFactory {
     microphones.push_back(microphone);
     return [microphone] {
         { std::lock_guard lock(plugs); opened_as.push_back(microphone); }
@@ -315,6 +318,8 @@ class Opened {
 public:
     explicit Opened(const Request& request = {Kind::local}) : preferences_(folder->profile) {
         tray = nullptr;
+        machine.motors = beside_motors;
+        machine.guarded = [](const fs::path& at, const std::vector<EngineFile>& files) { return sheltered || guarded_folder(at, files); };
         shell_ = make_shell(request, folder->profile, preferences_.current(), machine);
         shell_.instance = name_.c_str();
         shell_.register_message = register_message;

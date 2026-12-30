@@ -62,7 +62,7 @@ POINTS = [
      '                if (wave.empty()) { slow("SLOW_SOUND"); wave = cue_wave(static_cast<Cue>(next)); }'),
 ]
 # Os que não abrem microfone falso, auxiliar nem janela do programa inteiro. Uma parada não muda nada neles.
-UNTOUCHED = "^(changes|document|delivery|insertion|targets|destination|shortcuts|settings|audio_converter|audio_queue|measure|setup|session|core|window)_|_parity$"
+UNTOUCHED = "^(motors|changes|document|delivery|insertion|targets|destination|shortcuts|settings|audio_converter|audio_queue|measure|setup|session|core|window)_|_parity$"
 
 
 def copy_tree():

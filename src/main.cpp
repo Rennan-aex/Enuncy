@@ -28,6 +28,8 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     }, wasapi_warm, wasapi_microphones};
     machine.sound = windows_sound;
     machine.burden = current_burden;
+    wchar_t self[32768]{};
+    if (const auto size = GetModuleFileNameW(nullptr, self, 32768); size && size < 32768) machine.motors = std::filesystem::path(self).parent_path() / L"motores";
     if (request.kind != Request::Kind::local) return run_host(make_shell(request, {}, {}, machine));
     // Uma falha não pode levar áudio ou texto da memória para um relatório do Windows.
     SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX);

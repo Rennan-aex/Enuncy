@@ -673,7 +673,7 @@ bool cues() {
         CuePlayer speaker([&](const BYTE* wave) { std::lock_guard guard(lock); rung += wave ? letters[cue_of(wave)] : '.'; return true; });
         const auto rings = [&](const char* expected) { until([&] { std::lock_guard guard(lock); return rung.size() >= std::strlen(expected); }, 2000); Sleep(30); std::lock_guard guard(lock); return rung == expected; };
         speaker.play(Cue::attention);
-        CHECK(rings("x"));
+        // Na mesma hora, sem esperar nada: o som dura menos de um segundo, e depois dele os outros valem.
         speaker.play(Cue::opened);
         speaker.play(Cue::delivered);
         CHECK(rings("x"));

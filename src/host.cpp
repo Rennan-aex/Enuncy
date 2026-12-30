@@ -100,7 +100,8 @@ Card explain(const FolderCheck& folder) {
     case FolderState::none: return {L"Motor de fala não escolhido", L"Escolha a pasta em Painéis, no ícone da bandeja."};
     case FolderState::foreign: return {L"Pasta do motor recusada", L"Use o caminho completo de uma pasta deste computador, fora da rede."};
     case FolderState::waiting: case FolderState::checking:
-        return {L"Conferindo o motor: " + std::to_wstring(folder.percent()) + L"%", L"Isso só se repete se os arquivos mudarem. Espere e tente de novo."};
+        return {L"Conferindo o motor: " + std::to_wstring(folder.percent()) + L"%", folder.repeats() ? L"Fora de Arquivos de Programas, isso se repete a cada abertura. Espere e tente de novo." :
+            L"Isso só se repete se os arquivos mudarem. Espere e tente de novo."};
     case FolderState::ready: return {L"Motor de fala conferido", L"Já pode falar."};
     case FolderState::cancelled: return {L"Conferência interrompida", L"Tente de novo para recomeçar."};
     default: return {L"Motor de fala recusado", L"Falta um arquivo, ou ele não é o esperado. Confira a pasta e tente de novo."};
@@ -443,7 +444,7 @@ struct Host {
     }
     bool modeling = false;
 
-    // Uma conferência aceita fica guardada, para a próxima abertura olhar só tamanhos e datas.
+    // Uma conferência aceita fica guardada, para a próxima abertura olhar só tamanhos e datas, se a pasta é protegida.
     void adopt() {
         bool fresh = false;
         for (const auto& [folder, kept] : {std::pair{shell.engine.get(), &settings.engine}, std::pair{shell.reviewer.get(), &settings.reviewer}}) {
@@ -2827,7 +2828,7 @@ int serve(Host& host, HINSTANCE module) {
         if (!host.closing && host.local()) {
             for (const auto& folder : {host.shell.engine, host.shell.reviewer})
                 if (folder) folder->watch([window] { PostMessageW(window, checked, 0, 0); });
-            // Só olha tamanhos e datas. Se for preciso ler tudo, outra thread lê, e o aviso chega depois.
+            // Só olha tamanhos e datas. Ler tudo, que fora de uma pasta protegida acontece a cada abertura, é de outra thread, e o aviso chega depois.
             if (host.shell.engine) host.shell.engine->ready();
             host.adopt();
         }

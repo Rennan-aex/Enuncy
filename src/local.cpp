@@ -16,19 +16,19 @@ void enuncy::add_reviewer(SpeechSetup& setup, const std::filesystem::path& folde
     setup.review.present = [files = llama_setup(folder)] { return present(files); };
 }
 
-std::shared_ptr<enuncy::FolderCheck> enuncy::engine_check(const std::filesystem::path& folder, const std::string& seal) {
+std::shared_ptr<enuncy::FolderCheck> enuncy::engine_check(const std::filesystem::path& folder, const std::string& seal, EnginePlace place) {
     auto files = whisper_setup(folder, L"turbo").files;
     auto list = std::move(files.libraries);
     list.push_back(std::move(files.model));
     list.push_back(std::move(files.detector));
-    return std::make_shared<FolderCheck>(std::filesystem::path(folder).make_preferred(), std::move(list), seal);
+    return std::make_shared<FolderCheck>(std::filesystem::path(folder).make_preferred(), std::move(list), seal, std::move(place));
 }
 
-std::shared_ptr<enuncy::FolderCheck> enuncy::reviewer_check(const std::filesystem::path& folder, const std::string& seal) {
+std::shared_ptr<enuncy::FolderCheck> enuncy::reviewer_check(const std::filesystem::path& folder, const std::string& seal, EnginePlace place) {
     auto files = llama_setup(folder);
     auto list = std::move(files.libraries);
     list.push_back(std::move(files.model));
-    return std::make_shared<FolderCheck>(std::filesystem::path(folder).make_preferred(), std::move(list), seal);
+    return std::make_shared<FolderCheck>(std::filesystem::path(folder).make_preferred(), std::move(list), seal, std::move(place));
 }
 
 enuncy::SpeechSetup enuncy::local_setup(const std::shared_ptr<FolderCheck>& checked, const wchar_t* executable) {

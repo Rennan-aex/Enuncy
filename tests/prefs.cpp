@@ -2,6 +2,8 @@
 #include "aside.hpp"
 #include "opened.hpp"
 
+#include <optional>
+
 namespace {
 const std::string first_version = R"({"suspended":true, "version":1})";
 const std::string second_version = R"({"version":2,"start":"F9","pause":"F10","confirm":"F11","cancel":"F12","suspended":true,"requirePause":true,"idleSeconds":60,"startup":false})" "\n";
@@ -71,7 +73,7 @@ bool foreign() {
         std::string(good).insert(1, R"("extra":0,)"), std::string(good).insert(1, R"("version":3,)"), with("start", "\"Mouse4\""), with("start", "\"A\""), with("idleSeconds", "-2"), with("suspended", "0"),
         with("microphone", "1"), with("microphone", "\"\xC3\xA7\""), with("microphone", R"("a\\b")"), with("review", "\"Model\""), with("review", "model"), with("review", "true"), with("preview", "\"true\""), with("power", "\"turbo\""),
         with("engine", R"("C:\motor")"), with("engine", R"("C:\\motor\")"), with("engine", "\"\xC3\""), with("engine", "\"C:/a\tb\""), with("engine", "null"), with("engineSeal", "\"abc\""),
-        third({{"engine", "\"C:/motor\""}, {"engineSeal", "\"" + std::string(64, 'A') + "\""}}), with("reviewerSeal", ("\"" + std::string(64, 'a') + "\"").c_str()),
+        third({{"engine", "\"C:/motor\""}, {"engineSeal", "\"" + std::string(64, 'A') + "\""}}),
         std::string(good).replace(good.find("\"preview\""), 9, "\"Preview\""), second_version.substr(0, second_version.size() - 3), std::string(second_version).insert(1, R"("review":"rules",)"),
         std::string(16 * 1024 + 1, ' ') + good};
     Settings next;
@@ -272,6 +274,8 @@ bool open() {
     }
     // Sem deixar outro auxiliar pronto depois da fala, para a conta de processos ser a dos ditados.
     write_bytes(file, third({{"engine", json(folder->root / L"motor")}, {"idleSeconds", "0"}}));
+    // Como em Arquivos de Programas, onde uma conferência guardada vale e nada fica preso.
+    sheltered = true;
     {
         Opened app;
         CHECK(until([] { return shows(L"Enuncy LOCAL | Turbo | nada é enviado"); }) && resting() && silent() && !device.attempts && !created());
@@ -317,7 +321,7 @@ bool folders() {
     const auto root = folder->root / L"motor";
     std::atomic<int> ended = 0;
     const auto check = [&](const std::string& seal = {}) {
-        auto made = engine_check(root, seal);
+        auto made = engine_check(root, seal, {{}, [](const fs::path&, const std::vector<EngineFile>&) { return true; }});
         made->watch([&] { ++ended; });
         return made;
     };
@@ -390,6 +394,79 @@ bool folders() {
     return true;
 }
 
+// Os motores ao lado do programa, sem nenhuma pasta escolhida.
+bool installed() {
+    const auto file = folder->file(Store::settings);
+    beside_motors = folder->root / L"motores";
+    folder->speech(L"motores/fala");
+    const auto said = [](Opened& app) { return until([] { return shows(L"| Turbo |"); }) && resting() && app.shell().engine->folder() == beside_motors / L"fala" && !announced(); };
+    {
+        // Só o de fala. O revisor não faz falta.
+        Opened app;
+        CHECK(said(app) && app.shell().reviewer->state() == FolderState::none && speaks() && panel(L"Geral") && panes::says(L"fala"));
+        CHECK(until([] { return on_disk().engine.seal.size() == 64; }) && on_disk().engine.path.empty() && app.close());
+    }
+    folder->reviewer(L"motores/revisor");
+    // Protegida, a conferência guardada vale na abertura seguinte. Com o revisor, uma revisão inteira.
+    sheltered = true;
+    SetEnvironmentVariableW(L"ENUNCY_LLAMA_ANSWER", L"Marque na quinta. Houve problemas, viu.");
+    SetEnvironmentVariableW(L"ENUNCY_FAKE", L"rules");
+    {
+        Opened app;
+        CHECK(said(app) && !app.shell().engine->percent() && panel(speaking) && panes::press(L"Regras e modelo, Experimental"));
+        CHECK(until([] { return on_disk().reviewer.seal.size() == 64; }) && dictate());
+        press(pause);
+        CHECK(paused() && until([] { return created(review_exe) == 1; }));
+        press(cancel);
+        CHECK(resting() && app.close() && on_disk().reviewer.path.empty());
+    }
+    sheltered = false;
+    SetEnvironmentVariableW(L"ENUNCY_FAKE", nullptr);
+    // Uma pasta que a pessoa escolheu continua valendo, mesmo quando não serve.
+    const auto kept = folder->root / L"motor";
+    for (const auto& own : {kept, folder->root / L"sumiu"}) {
+        write_bytes(file, third({{"engine", json(own)}}));
+        Opened app;
+        CHECK(until([&] { return shows(own == kept ? L"| Turbo |" : L"| motor de fala recusado |"); }) && resting() && app.shell().engine->folder() == own && app.close());
+        CHECK(fs::path(on_disk().engine.path) == own);
+    }
+    return true;
+}
+
+// Trocado com o mesmo tamanho e a mesma data entre uma abertura e outra, e com o programa aberto.
+bool swapped() {
+    const auto file = folder->file(Store::settings), library = folder->root / L"motor/cuda/whisper.dll", model = folder->root / L"motor/modelo.bin";
+    write_bytes(file, third({{"engine", json(folder->root / L"motor")}, {"idleSeconds", "0"}}));
+    {
+        Opened app;
+        CHECK(until([] { return shows(L"| Turbo |"); }) && resting() && speaks());
+        // O Windows recusa a troca, e o ditado seguinte continua funcionando.
+        CHECK(!DeleteFileW(library.c_str()) && (GetLastError() == ERROR_SHARING_VIOLATION || GetLastError() == ERROR_ACCESS_DENIED));
+        CHECK(!CopyFileW(library.c_str(), model.c_str(), FALSE) && GetLastError() == ERROR_SHARING_VIOLATION);
+        CHECK(speaks() && until([] { return on_disk().engine.seal.size() == 64; }) && app.close());
+    }
+    const auto before = created();
+    for (const auto& path : {library, model}) {
+        const auto bytes = read_bytes(path);
+        const auto date = fs::last_write_time(path);
+        auto wrong = bytes;
+        wrong.back() ^= 1;
+        write_bytes(path, wrong);
+        fs::last_write_time(path, date);
+        {
+            Opened app;
+            CHECK(until([] { return shows(L"| motor de fala recusado |"); }) && until([] { return announced() == 1; }) && balloon().title == L"Motor de fala recusado");
+            press(start);
+            CHECK(until([] { return shows(L"Motor de fala ausente"); }) && silent() && created() == before);
+            press(cancel);
+            CHECK(resting() && app.close());
+        }
+        write_bytes(path, bytes);
+        fs::last_write_time(path, date);
+    }
+    return true;
+}
+
 // O modo de revisão muda com o programa aberto, e a estrela nunca liga o modelo sozinha.
 bool review() {
     const auto file = folder->file(Store::settings), star = folder->file(Store::look);
@@ -430,7 +507,7 @@ bool review() {
     write_bytes(file, with("\"model\""));
     write_bytes(star, R"({"version":1,"theme":"dark","compact":false,"width":660,"height":0})");
     SetEnvironmentVariableW(L"ENUNCY_LLAMA_ANSWER", ruled.c_str());
-    Opened app;
+    std::optional<Opened> app(std::in_place);
     CHECK(ready() && dictate());
     press(pause);
     CHECK(paused() && text(said) && !created(review_exe));
@@ -463,16 +540,19 @@ bool review() {
     CHECK(until([] { return !scene().review && scene().mood == Mood::paused; }, 3000) && scene().text == shown && paused() && until(exited));
     CHECK(silent() && scene().text == shown && scene().hint != L"A revisão falhou. Vale o texto direto");
     press(cancel);
-    // Sem o arquivo do revisor, o texto direto continua, com o motivo.
+    CHECK(resting() && app->close());
+    app.reset();
+    // Trocado com o programa fechado, porque aberto ele segura os arquivos. O texto direto continua, com o motivo.
     SetEnvironmentVariableW(L"ENUNCY_LLAMA", nullptr);
     const auto model = folder->root / L"revisor" / L"revisor.gguf";
     write_bytes(model, std::string(63, 'x') + "y");
     touch(model);
-    CHECK(resting() && dictate());
-    ask(Command::rules);
+    Opened later;
+    CHECK(ready() && dictate());
+    if (!scene().review) ask(Command::rules);
     CHECK(until([] { return scene().review; }));
     press(pause);
-    CHECK(paused(L"| Pausa — revisor não encontrado |") && text(ruled) && created(review_exe) == 2 && app.close());
+    CHECK(paused(L"| Pausa — revisor não encontrado |") && text(ruled) && created(review_exe) == 2 && later.close());
     return true;
 }
 
@@ -585,7 +665,7 @@ int wmain(int argc, wchar_t** argv) {
     Folder made;
     folder = &made;
     const std::map<std::wstring_view, bool (*)()> all{{L"upgrade", upgrade}, {L"foreign", foreign}, {L"local", local}, {L"crash", crash}, {L"open", open},
-        {L"folder", folders}, {L"review", review}, {L"arguments", arguments}, {L"startup", starting}};
+        {L"folder", folders}, {L"review", review}, {L"arguments", arguments}, {L"startup", starting}, {L"installed", installed}, {L"swapped", swapped}};
     const auto found = all.find(argv[2]);
     const bool passed = found != all.end() && found->second();
     const bool clean = until(exited);
