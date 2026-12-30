@@ -1,6 +1,6 @@
 # G6B · Movimento, sons e janela que abre pequena
 
-**Estado em 29/12/2026.** Plano aprovado por Rennan, com quatro das cinco [decisões](#decisões-de-rennan) como recomendadas. Na quinta, o balanço do campo fica e ganha um som de erro. O próximo passo é o protótipo. Nada foi programado, medido ou ouvido.
+**Estado em 29/12/2026.** Plano aprovado por Rennan, com quatro das cinco [decisões](#decisões-de-rennan) como recomendadas. Na quinta, o balanço do campo fica e ganha um som de erro. O [protótipo](../ux/movimento.html) também está aprovado, na terceira rodada, com o [visual e os tempos](../ux/README.md#movimento-e-janela-pequena-g6b) no guia. Nada foi programado nem medido no programa.
 
 Etapa extra, pedida por Rennan em 29/12/2026. Entra depois de [G6](g0.md#g6--avisos-e-som-de-conquista) e antes de [G7](g0.md#g7--aceite-do-bloco), o aceite do bloco G. Planejada sobre a main da PR #140, `777ad35`, com G6 ainda em andamento.
 
@@ -147,7 +147,7 @@ Hoje há 16 sons. Propostas para ouvir antes de programar, com duas versões de 
 
 As [regras de F6B](f0.md#f6b--sons-no-programa-inteiro) continuam: tudo desligado no começo, um som por vez e nenhum som novo com o microfone aberto. **A única exceção é o de falta 1 minuto**, pedido por Rennan: ele só serve durante a fala. Com caixa de som, pode entrar na gravação, como **pode falar**, e a página de sons avisa disso.
 
-**Escolhas de Rennan em 29/12/2026.** Ele ouviu o protótipo e ficou com a versão A dos cinco sons: apagar, desfazer, erro, fim do teste de digitação e fim de algo demorado. O de falta 1 minuto veio depois e ainda espera a escolha. Todos os novos saem com o mesmo volume dos atuais: −35 dB na curva A, com média de 125 ms.
+**Escolhas de Rennan em 29/12/2026.** Ele ouviu o protótipo e ficou com a versão A dos cinco sons: apagar, desfazer, erro, fim do teste de digitação e fim de algo demorado. O de falta 1 minuto veio depois. Ele aprovou o protótipo sem escolher entre as duas versões, e ficou a A, como nas outras. Todos os novos saem com o mesmo volume dos atuais: −35 dB na curva A, com média de 125 ms.
 
 ## Etapa
 
@@ -155,7 +155,7 @@ As [regras de F6B](f0.md#f6b--sons-no-programa-inteiro) continuam: tudo desligad
 
 **Entrega, em quatro partes, nesta ordem**
 
-1. **Protótipo em HTML**, em `docs/ux/movimento.html`, sem internet: a janela mudando de tamanho, a troca de ano, uma amostra de cada tipo de movimento dos painéis, a linha nova em **Aparência e sons** e os sons para ouvir. Com velocidade normal e lenta. **Rennan aprova antes de qualquer código de aparência.** O comportamento da janela pequena não depende do protótipo e pode começar antes.
+1. **Protótipo em HTML, já aprovado**, em [movimento.html](../ux/movimento.html), sem internet: a janela mudando de tamanho, a troca de ano, uma amostra de cada tipo de movimento dos painéis, a linha nova em **Aparência e sons** e os sons para ouvir. Com velocidade normal e lenta. Ficaram fora dele a lista de rascunhos, a consulta de uma correção, a lista de ações do destino e a rolagem, que seguem as mesmas [regras](#regras-do-movimento).
 2. **Janela do ditado:** abrir pequena, expandir ao pausar, a escolha e os movimentos dela. Rennan usa por uns 5 minutos.
 3. **Estatísticas e painéis.**
 4. **Sons aprovados.** Rennan usa tudo por uns 5 minutos.

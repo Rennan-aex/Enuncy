@@ -365,6 +365,46 @@ Sempre com **Cerca de**, porque são estimativas.
 
 **Entre dois marcos.** Até 20% de distância, vale a frase da lista. Mais longe, a conta é em páginas de 250 palavras ou em romances de 100.000. Com menos de 40 palavras, e de cerca de 121 a 199, nada aparece. De 200 em diante, a frase fica no máximo 25% longe do número.
 
+## Movimento e janela pequena (G6B)
+
+**Aprovado por Rennan em 29/12/2026**, na terceira rodada. O [complemento](movimento.html) mostra só o que muda: a janela que abre pequena, a troca de tamanho, a troca de ano, uma amostra dos movimentos dos painéis, os avisos de tempo e os sons novos. Abre com dois cliques e sem internet, com textos e números inventados. **Lenta, 4 vezes** ajuda a ver os detalhes, e **Como é hoje** imita os cortes atuais. **Ainda não está no programa.** As regras e a lista completa estão no [plano de G6B](../plans/g6b.md#regras-do-movimento).
+
+| Movimento | Como é | Tempo |
+| --- | --- | --- |
+| Pequena para grande, e a volta | A moldura cresce. O fio e os três botões vão até o lugar deles | 0,5 s |
+| Topo, texto e dica ao abrir | Surgem no lugar final, com cor, desfoque, posição e opacidade | 0,4 s, depois de 0,1 s |
+| Os mesmos ao encolher | Somem antes de a moldura chegar | 0,13 s |
+| Fechar | Recolhe um pouco e some | 0,18 s |
+| Ano nas estatísticas | O trecho do ano se abre até a largura toda, e cada barra se divide nas semanas dela | 0,5 s |
+| Números e frases que trocam | O velho some e o novo chega com o padrão do texto. **Gravando** não espera | 0,24 a 0,34 s |
+| Itens de uma lista | O apagado some e os de baixo sobem | 0,32 s |
+| Marcadores e fundos de opção | Deslizam até a escolha nova | 0,35 s |
+| Tema | As cores passam de um para o outro | 0,25 s |
+
+Tudo usa a curva de sempre ou um simples desaparecer. Nada passa do ponto. A única exceção é o campo que balança ao tentar colar no teste de digitação.
+
+### Avisos de tempo
+
+| Quando | Janela pequena | Janela grande | Som |
+| --- | --- | --- | --- |
+| Nove minutos | Nota **Falta 1 minuto** embaixo da janela, com a mesma largura dela | Cartão embaixo do texto, sem botão | Falta 1 minuto |
+| Dez minutos | Abre a grande | Cartão **A gravação parou**, com **Entendi** | Precisa de atenção |
+
+A nota fica presa ao canto inferior esquerdo da janela. Se o tamanho muda, ela acompanha esse canto enquanto some.
+
+### Sons novos
+
+| Som | Como é | Duração |
+| --- | --- | --- |
+| Falta 1 minuto | A mesma nota, duas vezes | 0,50 s |
+| Apagar um item | Duas, abafadas, descendo | 0,20 s |
+| Desfazer nos painéis | As de apagar, ao contrário | 0,20 s |
+| Ação que não é possível | Duas graves, quase iguais | 0,24 s |
+| Teste de digitação terminou | Duas iguais e uma mais alta | 0,52 s |
+| Algo demorado terminou | Três que sobem | 0,50 s |
+
+As notas exatas estão no protótipo. O volume é o dos outros, −35 dB na curva A.
+
 ## Conferência
 
 Feita no Edge, com um roteiro automático e leitura das telas. São 60 verificações de uso, todas aprovadas: gravar, pausar, revisar, restaurar, desfazer, ditar no cursor, confirmar uma vez, cancelar, reabrir, rascunhos, erros nos dois tamanhos, notas e revisão desligada. A janela coube em 1366 × 768 a 100% e 150% e em 1920 × 1080 a 100% e 200%. Nenhum erro e nenhuma requisição de rede.
