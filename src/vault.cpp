@@ -75,7 +75,10 @@ bool gone(const fs::path& path) {
             // Aberto por outro programa que aceita a exclusão, o arquivo só sai quando ele fechar.
             if (!there(path)) return true;
         } else if (const auto error = GetLastError(); error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND) return true;
-        if (GetTickCount64() >= end) return false;
+        if (GetTickCount64() >= end) {
+            pass("stuck");
+            return false;
+        }
         Sleep(10);
     }
 }
