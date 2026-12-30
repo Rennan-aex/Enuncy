@@ -79,6 +79,8 @@ bool chart() {
         for (int i = 0; i < 50; ++i) {
             at_time += .01;
             const auto box = page.panel.view(Pane::chart_group);
+            // Só meses e anos andam com as barras. A frase de baixo passaria por cima deles.
+            for (const auto& name : page.panel.moving_names()) CHECK(name.size() <= 4);
             for (const auto& [x, h] : page.panel.drawn_bars()) CHECK(x >= box.x - 20.1f && x <= box.x + box.w + 20.1f && h >= 2 && h <= 2 * 120);
             if (i % 12 == 0) CHECK(!page.picture().empty());
         }

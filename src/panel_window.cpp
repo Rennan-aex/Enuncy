@@ -4274,6 +4274,11 @@ LRESULT PanelWindow::handle(UINT message, WPARAM w, LPARAM l) {
 // ---------- movimento ----------
 
 bool PanelWindow::charted(std::size_t owner) const { return owner < owners_.size() && owners_[owner].starts_with(std::to_wstring(static_cast<int>(Block::Kind::chart)) + L'|'); }
+// A frase embaixo do desenho não anda com as barras. Ela muda como qualquer outro texto.
+bool PanelWindow::zooms(std::size_t i) const {
+    const auto* chart = node(chart_group);
+    return charted(mark_owner_[i]) && !(chart && marks_[i].what == Mark::What::text && marks_[i].box.y >= chart->box.y + 130);
+}
 template<class Each> void PanelWindow::pieces(Each each) const {
     std::map<std::wstring, int> seen;
     const auto numbered = [&](std::wstring name) { const int copy = seen[name]++; return name + L'#' + std::to_wstring(copy); };
@@ -4302,7 +4307,7 @@ PanelWindow::Snapshot PanelWindow::snapshot(double time) const {
     }
     pieces([&](const std::wstring& name, std::size_t i, bool node) {
         const auto& moves = node ? node_moves_ : mark_moves_;
-        Piece one{.ghost = {.name = name, .chart = charted(node ? node_owner_[i] : mark_owner_[i])}};
+        Piece one{.ghost = {.name = name, .chart = node ? charted(node_owner_[i]) : zooms(i)}};
         if (node) one.ghost.node = nodes_[i];
         else one.ghost.mark = marks_[i];
         if (i < moves.size()) one.move = moves[i];
@@ -4424,7 +4429,7 @@ std::vector<PanelWindow::Veil> PanelWindow::veils(ID2D1DeviceContext* target) {
     struct Batch { std::vector<std::size_t> marks, nodes, ghosts; };
     std::map<float, Batch> batches;
     const bool zooming = zoom_ && !zoom_->resting(time);
-    for (std::size_t i = 0; i < mark_moves_.size(); ++i) if (const float part = mark_moves_[i].seen.at(time); part < 1 && part > 0 && !(zooming && charted(mark_owner_[i]))) batches[part].marks.push_back(i);
+    for (std::size_t i = 0; i < mark_moves_.size(); ++i) if (const float part = mark_moves_[i].seen.at(time); part < 1 && part > 0 && !(zooming && zooms(i))) batches[part].marks.push_back(i);
     for (std::size_t i = 0; i < node_moves_.size(); ++i) if (const float part = node_moves_[i].seen.at(time); part < 1 && part > 0 && !(zooming && nodes_[i].kind == Kind::bar)) batches[part].nodes.push_back(i);
     for (std::size_t i = 0; i < ghosts_.size(); ++i) if (const float part = ghosts_[i].seen.at(time); part > 0) batches[std::min(part, .999f)].ghosts.push_back(i);
     std::vector<Veil> all;
@@ -4495,7 +4500,7 @@ PanelWindow::Names PanelWindow::names_of(const View& view) const {
     const auto week = [&](float x) { return view.from + (x - chart->box.x) / chart->box.w * (view.to - view.from); };
     for (std::size_t i = 0; i < marks_.size(); ++i) {
         const auto& mark = marks_[i];
-        if (!charted(mark_owner_[i])) continue;
+        if (!zooms(i)) continue;
         if (mark.what == Mark::What::rule && mark.box.h > 2) all.lines.push_back(week(mark.box.x));
         // Só os nomes embaixo do desenho.
         if (mark.what == Mark::What::text && mark.box.y >= chart->box.y + 119) all.words.emplace_back(week(mark.box.x - 4), mark.text);
@@ -4524,7 +4529,7 @@ void PanelWindow::zoom(const Plot& was, Names left, double time) {
     // As barras e os nomes parados esperam prontos embaixo do movimento.
     tall_.clear();
     std::erase_if(ghosts_, [](const Ghost& one) { return one.chart; });
-    for (std::size_t i = 0; i < marks_.size(); ++i) if (charted(mark_owner_[i])) mark_moves_[i].seen.set(1);
+    for (std::size_t i = 0; i < marks_.size(); ++i) if (zooms(i)) mark_moves_[i].seen.set(1);
     for (std::size_t i = 0; i < nodes_.size(); ++i) if (nodes_[i].kind == Kind::bar) node_moves_[i].seen.set(1);
 }
 std::vector<PanelWindow::Drawn> PanelWindow::zoomed(float wide, double time) const {
@@ -4560,6 +4565,11 @@ void PanelWindow::paint_zoom(Pen& pen, const Box& box, double time) {
         said_ = said;
     }
     for (const auto& one : zoomed(box.w, time)) pen.fill({box.x + one.x - one.w / 2, box.y + 60 - one.h / 2, one.w, one.h}, tint(palette_.dim, one.seen), std::min(4.f, std::min(one.w, one.h) / 2));
+}
+std::vector<std::wstring> PanelWindow::moving_names() const {
+    std::vector<std::wstring> all;
+    if (zoom_) for (const auto& names : zoom_->names) for (const auto& [week, name] : names.words) all.push_back(name);
+    return all;
 }
 std::vector<std::pair<float, float>> PanelWindow::drawn_bars() const {
     std::vector<std::pair<float, float>> all;
@@ -4728,7 +4738,7 @@ void PanelWindow::paint_page(Pen& pen, bool inside) {
         const auto& mark = marks_[i];
         if (mark.inside != inside || mark.above || !whole(mark_moves_, i)) continue;
         // Enquanto o ano se abre ou se fecha, os nomes e os traços são do movimento. A linha do meio fica.
-        if (zooming && charted(mark_owner_[i]) && !(mark.what == Mark::What::rule && mark.box.h == 2)) continue;
+        if (zooming && zooms(i) && !(mark.what == Mark::What::rule && mark.box.h == 2)) continue;
         auto box = mark.box;
         box.y += by + (i < mark_moves_.size() ? mark_moves_[i].y.at(time) : 0);
         if (!visible(box)) continue;

@@ -548,6 +548,8 @@ public:
     Box shown(int id) const { const auto* n = node(id); return n ? shown(*n) : Box{}; }
     // As barras do desenho como estão agora: o meio e a altura de cada uma, da esquerda para a direita.
     std::vector<std::pair<float, float>> drawn_bars() const;
+    // Os nomes que andam com as barras enquanto o ano se abre ou se fecha.
+    std::vector<std::wstring> moving_names() const;
     bool still(Image& image, std::vector<Said>* said = nullptr);
     int frames = 0, failures = 0;
 
@@ -767,6 +769,7 @@ private:
     struct Drawn { float x, w, h, seen; };
     std::vector<Drawn> zoomed(float wide, double time) const;
     bool charted(std::size_t owner) const;
+    bool zooms(std::size_t mark) const;
     float tall_of(const Node& n) const;
     // O anel do próximo marco enche uma vez, ao entrar na página.
     float filled() const;
