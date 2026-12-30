@@ -26,7 +26,7 @@ Etapa extra, pedida por Rennan em 29/12/2026. Entra depois de [G6](g0.md#g6--avi
 | Mouse 5 durante a gravação | Continua pequena até o fim, com a animação de inserir que já existe |
 | Mouse 5 depois de pausar | A entrega acontece na janela grande, com a animação dela |
 | Voltar a falar depois de pausar | Continua grande até aquele ditado terminar |
-| Nove minutos de gravação | Aviso de que **falta 1 minuto**, com som próprio. Embaixo da janela na pequena, embaixo do texto na grande. A gravação continua e o tamanho não muda. O aviso fica até pausar, inserir ou chegar ao limite, e a contagem dos últimos 30 s continua como hoje |
+| Nove minutos de gravação | Aviso de que **falta 1 minuto**, com som próprio. Embaixo da janela na pequena, com a mesma largura dela, e embaixo do texto na grande. Se o tamanho muda com ele à vista, ele acompanha o canto inferior esquerdo da janela enquanto some, sem pular. A gravação continua e o tamanho não muda. O aviso fica até pausar, inserir ou chegar ao limite, e a contagem dos últimos 30 s continua como hoje |
 | Limite de dez minutos | Sempre expande, mesmo encolhida à mão ou com **Do jeito que ficou**. Um cartão embaixo do texto diz que a gravação parou porque o tempo acabou, com **precisa de atenção** |
 | Falha do microfone ou do motor | Continua pequena, com o triângulo. Clicar abre o aviso, como hoje |
 | Reabrir um ditado, abrir rascunhos ou abrir o editor vazio | Abre direto na grande, porque a pessoa foi atrás do texto |
