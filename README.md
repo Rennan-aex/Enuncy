@@ -6,7 +6,7 @@ A fully offline, native Windows voice dictation app with real-time transcription
 
 O Enuncy transforma fala em texto editável no aplicativo que você já usa. A prioridade é escrever prompts e notas com naturalidade, sem conta, internet, telemetria ou serviços externos.
 
-**Estado em 30/12/2026.** O programa já dita, edita, insere no programa em uso, aprende nomes e tem as doze páginas de painéis, com a de estatísticas, que só conta e avisa se você ligar. Falta o instalador. Para usar, é preciso [compilar](#compilar-e-testar-a-base-b1) e ter os arquivos do [motor de fala](#modo-local-com-motor-real-c10), que o repositório não traz. Foi aceito com uma voz e um computador. O [roadmap](ROADMAP.md) diz o que está pronto e o que falta.
+**Estado em 30/12/2026.** O programa já dita, edita, insere no programa em uso, aprende nomes e tem as doze páginas de painéis, com a de estatísticas, que só conta e avisa se você ligar. Ainda não há instalador, e o [plano dele](docs/plans/h0.md) espera aprovação. Para usar, é preciso [compilar](#compilar-e-testar-a-base-b1) e ter os arquivos do [motor de fala](#modo-local-com-motor-real-c10), que o repositório não traz. Foi aceito com uma voz e um computador. O [roadmap](ROADMAP.md) diz o que está pronto e o que falta.
 
 As seções com uma sigla no fim, como (D4), descrevem o que existe, na ordem em que foi feito. Depois de [Um ditado do começo ao fim](#um-ditado-do-começo-ao-fim), o texto descreve o produto completo e diz o que ainda é plano.
 

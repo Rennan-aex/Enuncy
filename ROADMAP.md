@@ -2,7 +2,7 @@
 
 [Produto e requisitos](README.md) · [Fluxo dos agentes](AGENTS.md)
 
-**Atualizado em 30/12/2026.** Sete dos oito blocos estão encerrados, de A a G, e a etapa extra do revisor também. O titular confirmou o encerramento do bloco **G**, estatísticas e conquistas, com as ressalvas do [Resultado de G7](docs/plans/g0.md#resultado-de-g7). Na sessão, a contagem bateu com as palavras contadas à mão, e a auditoria não achou nenhuma conexão. O próximo passo é **H0**, o plano do bloco **H**, que deixa o programa pronto para instalar.
+**Atualizado em 30/12/2026.** Sete dos oito blocos estão encerrados, de A a G, e a etapa extra do revisor também. O titular confirmou o encerramento do bloco **G**, estatísticas e conquistas, com as ressalvas do [Resultado de G7](docs/plans/g0.md#resultado-de-g7). Na sessão, a contagem bateu com as palavras contadas à mão, e a auditoria não achou nenhuma conexão. O [plano do bloco **H**](docs/plans/h0.md), que deixa o programa pronto para instalar, está escrito e espera a aprovação do titular. Nada de H foi programado.
 
 ## O que o Enuncy já faz
 
@@ -29,7 +29,7 @@ Nada do que se fala vai para o disco, a menos que a pessoa ligue em **Privacidad
 | [x] R | [Revisor que corrige mais](docs/plans/r0.md), etapa extra | [Concluída](docs/plans/r0.md#resultado-da-terceira-prova) em 26/12/2026 |
 | [x] F | [Personalização e aprendizado](docs/plans/f0.md) | [Encerrado com ressalvas](docs/plans/f0.md#resultado-de-f13) em 29/12/2026 |
 | [x] G | [Estatísticas e conquistas](docs/plans/g0.md) | [Encerrado com ressalvas](docs/plans/g0.md#resultado-de-g7) em 30/12/2026 |
-| [ ] H | Estabilização e distribuição | Falta o plano, em H0 |
+| [ ] H | [Estabilização e distribuição](docs/plans/h0.md) | Plano escrito, à espera de aprovação. Nada programado |
 
 Cada bloco começa por uma etapa de planejamento. Em X0, leia os requisitos, defina escolhas, riscos, dependências e testes, e desdobre apenas esse bloco em X1, X2 e quantas entregas pequenas forem necessárias. Planejamento termina com critérios verificáveis para X1. Aguarde uma tarefa de implementação para começar X1.
 
@@ -53,14 +53,21 @@ O [plano de G0](docs/plans/g0.md) define sete etapas, cinco autorizações e [se
 
 ### Bloco H · Estabilização e distribuição
 
-- [ ] H0 — Plano do bloco
-- Instalação sem internet, atualização e documentação de compilação.
-- Licenças e procedência de tudo o que for no pacote. Hoje [não há permissão para distribuir](docs/decisions/a6.md#o-que-permanece-bloqueado) o motor e os modelos.
-- Proteção definitiva contra [arquivo do motor trocado](docs/plans/c0.md#resultado-de-c107) e requisitos mínimos.
-- Testes finais de acessibilidade, desempenho e privacidade.
-- O Narrador [não fala os avisos do Enuncy](docs/plans/e0.md#resultado-de-e10) com outro programa na frente.
+O [plano de H0](docs/plans/h0.md) define sete etapas, um último passo local, oito autorizações e [cinco decisões](docs/plans/h0.md#decisões-de-rennan) do titular. O programa e o instalador nunca acessam a internet.
+
+- [ ] H0 — [Plano do bloco](docs/plans/h0.md), à espera de aprovação
+- [ ] H1 — [Pacote do programa, versão e avisos de licença](docs/plans/h0.md#h1--pacote-do-programa-versão-e-avisos)
+- [ ] H2 — [Montar os motores e proteger contra troca de arquivo](docs/plans/h0.md#h2--montar-os-motores-e-proteger-contra-troca)
+- [ ] H3 — [Instalar, atualizar e remover](docs/plans/h0.md#h3--instalar-atualizar-e-remover), sem internet
+- [ ] H4 — [Narrador com outro programa na frente](docs/plans/h0.md#h4--narrador-com-outro-programa-na-frente)
+- [ ] H5 — [Requisitos mínimos e guia de compilação](docs/plans/h0.md#h5--requisitos-mínimos-e-guia-de-compilação)
+- [ ] H6 — [Testes finais com o programa instalado](docs/plans/h0.md#h6--testes-finais-com-o-programa-instalado): acessibilidade, desempenho e privacidade
+- [ ] H7 — [Publicar a versão e encerrar](docs/plans/h0.md#h7--publicar-e-encerrar-no-github)
+- [ ] Último passo — [Limpar o computador do titular](docs/plans/h0.md#último-passo--limpar-o-computador), a pedido dele. É local e não gera PR
 
 ### Pendências sem bloco definido
+
+O plano de H0 [dá um destino a cada linha](docs/plans/h0.md#pendências-sem-bloco-definido): entra em H, fica como limite conhecido ou espera um aparelho.
 
 | O que falta | De onde vem |
 | --- | --- |
