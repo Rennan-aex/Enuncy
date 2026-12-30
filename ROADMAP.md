@@ -2,7 +2,7 @@
 
 [Produto e requisitos](README.md) · [Fluxo dos agentes](AGENTS.md)
 
-**Atualizado em 30/12/2026.** Seis dos oito blocos estão encerrados, de A a F, e a etapa extra do revisor também. O bloco **G**, estatísticas e conquistas, tem o [plano de G0](docs/plans/g0.md) e o [visual de G1](docs/plans/g0.md#resultado-de-g1) aprovados pelo titular. Com a [contagem de G2](docs/plans/g0.md#resultado-de-g2) e o [arquivo de G3](docs/plans/g0.md#resultado-de-g3), o programa já soma e guarda os números, se a pessoa ligar a chave em **Privacidade**. A [página de G4](docs/plans/g0.md#resultado-de-g4) mostra tudo, e o [teste de digitação de G5](docs/plans/g0.md#resultado-de-g5) estima o tempo poupado. Com [G6](docs/plans/g0.md#resultado-de-g6), uma nota e um som contam cada conquista. Com [G6B](docs/plans/g6b.md#resultado), a janela começa pequena e abre ao pausar, com movimento e sons novos. O próximo passo é [**G7**](docs/plans/g0.md#g7--aceite-do-bloco), o aceite do bloco. Depois de G vem **H**, que deixa o programa pronto para instalar.
+**Atualizado em 30/12/2026.** Sete dos oito blocos estão encerrados, de A a G, e a etapa extra do revisor também. O titular confirmou o encerramento do bloco **G**, estatísticas e conquistas, com as ressalvas do [Resultado de G7](docs/plans/g0.md#resultado-de-g7). Na sessão, a contagem bateu com as palavras contadas à mão, e a auditoria não achou nenhuma conexão. O próximo passo é **H0**, o plano do bloco **H**, que deixa o programa pronto para instalar.
 
 ## O que o Enuncy já faz
 
@@ -11,7 +11,7 @@ Funciona no computador do titular, compilado do código. Ainda não há instalad
 - **Ditar.** Ctrl + Mouse 4 abre o microfone, o Whisper Turbo transcreve na placa de vídeo, sem internet, e uma prévia aparece durante a fala.
 - **Editar.** A janela flutuante deixa corrigir, ditar no meio do texto, desfazer e manter até cinco rascunhos.
 - **Entregar.** Mouse 5 insere o texto no programa em uso, confere se ele chegou e permite desfazer. Dá para escolher copiar ou enviar, por programa e por site.
-- **Ajustar.** Onze páginas de painéis para microfone, teclas, aparência, sons, desempenho, comandos de voz, destinos, dicionário, histórico, privacidade e importação.
+- **Ajustar.** Doze páginas de painéis para microfone, teclas, aparência, sons, desempenho, comandos de voz, destinos, dicionário, histórico, privacidade, importação e estatísticas.
 - **Aprender.** O dicionário troca nomes que o motor erra e pode aprender com as correções, sempre com **Desfazer**.
 - **Opcional.** As regras locais, o revisor com o Qwen e os comandos de voz começam desligados. Os dois últimos são experimentais.
 
@@ -28,7 +28,7 @@ Nada do que se fala vai para o disco, a menos que a pessoa ligue em **Privacidad
 | [x] E | [Destinos e perfis](docs/plans/e0.md) | [Encerrado com ressalvas](docs/plans/e0.md#resultado-de-e10) em 25/12/2026 |
 | [x] R | [Revisor que corrige mais](docs/plans/r0.md), etapa extra | [Concluída](docs/plans/r0.md#resultado-da-terceira-prova) em 26/12/2026 |
 | [x] F | [Personalização e aprendizado](docs/plans/f0.md) | [Encerrado com ressalvas](docs/plans/f0.md#resultado-de-f13) em 29/12/2026 |
-| [ ] G | [Estatísticas e conquistas](docs/plans/g0.md) | **Em andamento.** Plano, visual, contagem, arquivo, página, teste de digitação, avisos e a etapa extra de movimento prontos em 30/12/2026. A chave está em **Privacidade**. Falta o aceite, G7 |
+| [x] G | [Estatísticas e conquistas](docs/plans/g0.md) | [Encerrado com ressalvas](docs/plans/g0.md#resultado-de-g7) em 30/12/2026 |
 | [ ] H | Estabilização e distribuição | Falta o plano, em H0 |
 
 Cada bloco começa por uma etapa de planejamento. Em X0, leia os requisitos, defina escolhas, riscos, dependências e testes, e desdobre apenas esse bloco em X1, X2 e quantas entregas pequenas forem necessárias. Planejamento termina com critérios verificáveis para X1. Aguarde uma tarefa de implementação para começar X1.
@@ -49,7 +49,7 @@ O [plano de G0](docs/plans/g0.md) define sete etapas, cinco autorizações e [se
 - [x] G5 — [Teste de digitação e tempo poupado](docs/plans/g0.md#resultado-de-g5), aprovado em 29/12/2026: um minuto copiando um texto, só a velocidade e a data no disco, e o tempo poupado sempre dito como estimativa
 - [x] G6 — [Avisos e som de conquista](docs/plans/g0.md#resultado-de-g6), aprovados em 29/12/2026: uma nota por ditado e três por dia, nunca com o microfone aberto, com chave própria e um som só
 - [x] G6B — [Movimento, sons e janela que abre pequena](docs/plans/g6b.md#resultado), etapa extra a pedido do titular, aprovada em 30/12/2026: a janela começa pequena e abre ao pausar, as trocas ganham transições limpas, e alguns acontecimentos mudos ganham som
-- [ ] G7 — [Aceite do bloco](docs/plans/g0.md#g7--aceite-do-bloco)
+- [x] G7 — [Aceite do bloco](docs/plans/g0.md#resultado-de-g7), confirmado em 30/12/2026, com ressalvas: a sessão, a conferência à mão e as auditorias. A pedido do titular, o botão de confirmar da janela pequena vira **Desfazer** depois de inserir
 
 ### Bloco H · Estabilização e distribuição
 
@@ -69,7 +69,9 @@ O [plano de G0](docs/plans/g0.md) define sete etapas, cinco autorizações e [se
 | O envio automático nunca foi usado em uma conversa real | [E10](docs/plans/e0.md#resultado-de-e10), opcional |
 | O filtro atual do revisor não foi testado com voz real e errou um caso com gravidade na prova | [Terceira prova](docs/plans/r0.md#resultado-da-terceira-prova), aceito |
 | Os sons não foram medidos com caixa de som | [F6](docs/plans/f0.md#resultado-de-f6), o titular só tem fone |
-| Tudo foi aceito com uma voz e um computador, com RTX 4060 de 8 GB | Aceites de C a F |
+| Semanas, meses, marcos grandes e o recorde de velocidade só foram vistos com números inventados | [G7](docs/plans/g0.md#resultado-de-g7), aceito. Só o tempo de uso prova |
+| Ninguém falou dez minutos seguidos com o microfone de verdade | [G7](docs/plans/g0.md#resultado-de-g7), aceito |
+| Tudo foi aceito com uma voz e um computador, com RTX 4060 de 8 GB | Aceites de C a G |
 
 **Ideias que ficaram fora de F**, sem etapa: idioma automático, outros modelos e uso sem placa de vídeo, instruções próprias, intensidade, gírias, números e estilo por destino no revisor, teclas por programa e aprender com o texto já inserido em outro programa. Os motivos estão nas [decisões 8 a 10](docs/plans/f0.md#decisões-de-rennan) e na [matriz de F13](docs/plans/f0.md#resultado-de-f13). O vocabulário no motor de fala foi [medido e reprovado](docs/plans/f0.md#resultado-de-f11).
 
