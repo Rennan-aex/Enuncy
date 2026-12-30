@@ -26,10 +26,11 @@ Etapa extra, pedida por Rennan em 29/12/2026. Entra depois de [G6](g0.md#g6--avi
 | Mouse 5 durante a gravação | Continua pequena até o fim, com a animação de inserir que já existe |
 | Mouse 5 depois de pausar | A entrega acontece na janela grande, com a animação dela |
 | Voltar a falar depois de pausar | Continua grande até aquele ditado terminar |
-| Limite de dez minutos | Expande, porque a gravação parou, como em uma pausa |
+| Nove minutos de gravação | Aviso de que **falta 1 minuto**, com som próprio. Embaixo da janela na pequena, embaixo do texto na grande. A gravação continua e o tamanho não muda. O aviso fica até pausar, inserir ou chegar ao limite, e a contagem dos últimos 30 s continua como hoje |
+| Limite de dez minutos | Sempre expande, mesmo encolhida à mão ou com **Do jeito que ficou**. Um cartão embaixo do texto diz que a gravação parou porque o tempo acabou, com **precisa de atenção** |
 | Falha do microfone ou do motor | Continua pequena, com o triângulo. Clicar abre o aviso, como hoje |
 | Reabrir um ditado, abrir rascunhos ou abrir o editor vazio | Abre direto na grande, porque a pessoa foi atrás do texto |
-| Botão de tamanho | Continua valendo a qualquer hora. Quem encolhe à mão não vê a janela expandir de novo naquele ditado |
+| Botão de tamanho | Continua valendo a qualquer hora. Quem encolhe à mão não vê a janela expandir de novo naquele ditado, a não ser no limite de dez minutos |
 | Novo rascunho com a janela já aberta | Mantém o tamanho que está à vista |
 
 A janela que expande **não toma o foco**. O teclado continua no outro programa até a pessoa clicar no texto, como sempre foi.
@@ -139,11 +140,14 @@ Hoje há 16 sons. Propostas para ouvir antes de programar, com duas versões de 
 | **Desfazer** nos painéis | Mudo | As notas de apagar, ao contrário | Painéis |
 | Fim de algo demorado: conferir a pasta do motor, carregar modelos pedidos no painel, importar | Mudo | Um som só para os três. Se der errado, **precisa de atenção** | Painéis |
 | Ação que não é possível: colar no teste de digitação | Mudo. O campo balança | Som novo de erro, curto e grave, diferente de **precisa de atenção**. Pedido de Rennan | Painéis |
+| Falta 1 minuto para o limite, aos nove minutos | Mudo, e só há a contagem nos últimos 30 s | Som novo, com o microfone aberto. Pedido de Rennan | Avisos |
 | Limite de dez minutos | Toca **pausar**, como se a pessoa tivesse pausado | **Precisa de atenção**, que já existe, no lugar do de pausar | Avisos |
 
 **Ficam sem som, de propósito:** expandir ao pausar, porque **pausar** já toca. Trocar de página, de ano ou de opção, passar o mouse e digitar, porque cansam. Comando de voz reconhecido e **restam 30 s**, porque o microfone está aberto.
 
-As [regras de F6B](f0.md#f6b--sons-no-programa-inteiro) continuam: tudo desligado no começo, um som por vez e nenhum som novo com o microfone aberto.
+As [regras de F6B](f0.md#f6b--sons-no-programa-inteiro) continuam: tudo desligado no começo, um som por vez e nenhum som novo com o microfone aberto. **A única exceção é o de falta 1 minuto**, pedido por Rennan: ele só serve durante a fala. Com caixa de som, pode entrar na gravação, como **pode falar**, e a página de sons avisa disso.
+
+**Escolhas de Rennan em 29/12/2026.** Ele ouviu o protótipo e ficou com a versão A dos cinco sons: apagar, desfazer, erro, fim do teste de digitação e fim de algo demorado. O de falta 1 minuto veio depois e ainda espera a escolha. Todos os novos saem com o mesmo volume dos atuais: −35 dB na curva A, com média de 125 ms.
 
 ## Etapa
 
@@ -172,6 +176,7 @@ Se a parte 3 crescer demais, a ordem de corte é: primeiro tema, rolagem e fundo
 | `small_start` | Um ditado novo abre pequeno depois de fechar grande, de reiniciar e com um `editor.json` antigo |
 | `small_pause` | Cada forma de pausar expande uma vez. Mouse 5 durante a fala nunca mostra a grande, nem por um quadro, também com **exigir pausa** desligado e transcrição lenta |
 | `small_rules` | Cada linha da tabela [Como fica](#como-fica) |
+| `small_limit` | O aviso aparece uma vez, aos nove minutos de cada trecho, nos dois tamanhos, e some ao pausar ou inserir. Retomar recomeça a conta. No limite, a janela pequena abre, e nenhuma fala se perde |
 | `small_keep` | **Do jeito que ficou** repete o comportamento de hoje. A escolha sobrevive a fechar, importar e exportar, e expandir sozinha não grava nada |
 | `small_mic` | Pausar, expandir, retomar e encolher em sequência não abre, fecha nem atrasa o microfone, e nenhuma fala se perde |
 | `small_deliver` | Mouse 5, Esc e digitação no meio do movimento: uma entrega só, com o texto certo, e nenhuma letra perdida |
@@ -181,9 +186,9 @@ Se a parte 3 crescer demais, a ordem de corte é: primeiro tema, rolagem e fundo
 | `move_panels` | Listas, avisos e opções terminam no mesmo desenho de hoje. Clicar em um item em movimento aciona o certo |
 | `move_still` | Com animações desligadas, nenhum quadro intermediário |
 | `move_rest` | Terminado cada movimento, nenhum relógio ligado |
-| `sound_all`, `sound_mic` e `sound_priority`, de F6B | Passam a cobrir os sons novos |
+| `sound_all`, `sound_mic` e `sound_priority`, de F6B | Passam a cobrir os sons novos. Com o microfone aberto, só **pode falar** e **falta 1 minuto** tocam |
 
-**Erros plantados e atrasos** só em `small_mic`, `small_deliver` e no caso do Mouse 5 em `small_pause`: microfone, entrega e perda de texto. O resto fica com testes normais. As imagens do estado final continuam iguais às aprovadas em `panel_pages` e nas cenas do editor.
+**Erros plantados e atrasos** só em `small_mic`, `small_deliver`, `small_limit` e no caso do Mouse 5 em `small_pause`: microfone, entrega e perda de texto. O resto fica com testes normais. As imagens do estado final continuam iguais às aprovadas em `panel_pages` e nas cenas do editor.
 
 **Na tela.** A thread confere sozinha nos dois monitores, nos dois temas, com microfone e motor falsos. Depois Rennan usa.
 
