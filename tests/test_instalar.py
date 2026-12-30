@@ -85,7 +85,8 @@ class Install(unittest.TestCase):
     def setUp(self):
         self.case = uuid.uuid4().hex[:12]
         # Com espaço e acento, como em uma conta chamada José da Silva.
-        self.root = Path(tempfile.mkdtemp(prefix="Enuncy José da Silva "))
+        # No GitHub a pasta temporária vem encurtada, RUNNER~1, e o Windows diz o caminho inteiro do programa aberto.
+        self.root = Path(tempfile.mkdtemp(prefix="Enuncy José da Silva ")).resolve()
         self.addCleanup(shutil.rmtree, self.root, True)
         self.app, self.menu, self.data, self.source = (self.root / name for name in ("Arquivos de Programas/Enuncy", "Menu Iniciar", "Dados/Enuncy", "Baixados"))
         self.menu.mkdir()
