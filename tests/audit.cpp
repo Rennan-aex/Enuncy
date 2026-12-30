@@ -1,6 +1,6 @@
 // Parte comum das auditorias de C10, D10, E10 e F13, sem elevação. Não abre fluxo de microfone nem lê amostras.
 // Em --live e --accept, quem dita é a pessoa, com os botões dela. A bancada só mostra os passos e observa.
-// --panels é a de F13. Quem chama já trocou a pasta do usuário por uma de teste, então os arquivos da pessoa não entram.
+// --panels é a de F13 e a de G7, conforme o roteiro. Quem chama já trocou a pasta do usuário por uma de teste, então os arquivos da pessoa não entram.
 // --accept e --panels também dirigem o programa com o mouse e o teclado, e por isso só rodam com a pessoa avisada.
 // Mostra só contagens e nunca o texto do indicador ou da voz sintética.
 #include <winsock2.h>
@@ -591,6 +591,8 @@ std::vector<Step> script(const std::filesystem::path& path) {
 
 // Verdadeiro em --panels, a sessão de F13. A pessoa pode trocar a tecla de iniciar por uma das de função.
 bool paneling = false;
+// Verdadeiro com accept_figures.txt, a sessão de G7. Sem revisor, e com a conta das palavras a cada passo.
+bool figuring = false;
 // Compara, a cada 50 ms, o que o Windows diz da entrada com o que o indicador mostra.
 class Watch {
 public:
@@ -786,6 +788,36 @@ bool untouched(const Guide& g, bool removed) {
     SecureZeroMemory(now.data(), now.size() * sizeof(wchar_t));
     return ok;
 }
+// Quantas palavras entraram no campo depois do marcador. Só o número, para comparar com o das estatísticas.
+int entered(const Guide& g) {
+    std::wstring now(GetWindowTextLengthW(g.field) + 1, L'\0');
+    now.resize(GetWindowTextW(g.field, now.data(), int(now.size())));
+    int total = 0;
+    bool inside = false;
+    for (std::size_t i = std::wcslen(marker); i < now.size(); ++i) {
+        // Um sinal sozinho não é palavra, como em Tally.
+        if (std::iswspace(now[i])) inside = false;
+        else if (!inside && IsCharAlphaNumericW(now[i])) inside = true, ++total;
+    }
+    SecureZeroMemory(now.data(), now.size() * sizeof(wchar_t));
+    return total;
+}
+// Palavras e ditados de statistics.json, na pasta de teste. Vazio se o arquivo não existe.
+std::string kept_numbers() {
+    wchar_t local[MAX_PATH]{};
+    GetEnvironmentVariableW(L"LOCALAPPDATA", local, MAX_PATH);
+    // Compartilha tudo, para nunca atrapalhar a troca do arquivo.
+    const auto file = CreateFileW((std::filesystem::path(local) / L"Enuncy/statistics.json").c_str(), GENERIC_READ,
+        FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (file == INVALID_HANDLE_VALUE) return "não existe";
+    char text[256]{};
+    DWORD size = 0;
+    ReadFile(file, text, sizeof text - 1, &size, nullptr);
+    CloseHandle(file);
+    // Os dois primeiros números do arquivo são os do total.
+    const auto number = [&](const char* name) { const auto at = std::strstr(text, name); return at ? std::atoll(at + std::strlen(name)) : -1; };
+    return "palavras " + std::to_string(number("\"words\":")) + ", ditados " + std::to_string(number("\"dictations\":"));
+}
 void present() {
     auto& g = *guide;
     g.since = Clock::now();
@@ -821,6 +853,7 @@ void answer(int index) {
     auto& g = *guide;
     if (g.at == g.steps.size()) return;
     const auto& kind = g.steps[g.at].kind;
+    if (figuring) std::printf("conta %zu: no campo %d, statistics.json: %s\n", g.at + 1, planting(kind) ? entered(g) : 0, kept_numbers().c_str());
     if (pasting()) {
         // O texto colado sai da tela e da área de transferência, sem ser lido.
         g.clearing = true;
@@ -1124,9 +1157,9 @@ bool panels(Jobs& jobs, const std::filesystem::path& program, const Plan& plan) 
         return ok && !left;
     };
     if (plan.sounds != L"-" && plan.sounds != L"=") {
-        CHECK(meanwhile(L"Agora é com você, por uns 25 minutos.\r\n\r\nEste Enuncy usa uma pasta de teste. Suas preferências, seus destinos e seus arquivos de verdade ficam de fora.\r\n\r\n"
+        CHECK(meanwhile(std::wstring(L"Agora é com você, por uns ") + (figuring ? L"15" : L"25") + L" minutos.\r\n\r\nEste Enuncy usa uma pasta de teste. Suas preferências, seus destinos e seus arquivos de verdade ficam de fora.\r\n\r\n"
             L"Faça cada passo do seu jeito. Se não achar algo, procure com calma e responda como foi.", {}, plan.rehearsal, false, L"Abrir o Enuncy"));
-        jobs.phase("ditado com revisor");
+        jobs.phase(figuring ? "ditado" : "ditado com revisor");
         return note("sessão nos painéis", live(jobs, program, plan.folder, plan.sounds, plan.rehearsal));
     }
     const bool whole = plan.sounds == L"-";
@@ -1136,11 +1169,14 @@ bool panels(Jobs& jobs, const std::filesystem::path& program, const Plan& plan) 
     ok = note("texto digitado", meanwhile(L"Não mexa no mouse nem no teclado por cerca de meio minuto.\r\n\r\nO roteiro abre o Enuncy, digita um texto inventado e o insere no campo abaixo.",
         [&](HWND window) { return (offscreen() || take_front(window)) && written(jobs, program, plan.folder, plan.review, window); }, false, true)) && ok;
     if (!whole) return ok;
-    jobs.phase("voz com revisor");
+    jobs.phase(figuring ? "voz" : "voz com revisor");
     ok = note("voz sintética e falhas", meanwhile(L"Espere cerca de dois minutos sem usar o computador.\r\n\r\nA placa de vídeo trabalha com uma voz sintética, sem som e sem microfone.",
         [&](HWND) {
             bool voiced = plan.rehearsal;
-            if (!voiced) {
+            if (!voiced && figuring) {
+                auto process = jobs.start(self(), L"--voice \"" + plan.folder + L"\" \"" + plan.voices + L"\"");
+                voiced = jobs.finish(process, 120000) == DWORD{0};
+            } else if (!voiced) {
                 auto process = jobs.start(self(), L"--reviewed \"" + plan.folder + L"\" \"" + plan.voices + L"\" \"" + plan.review + L"\"");
                 voiced = jobs.finish(process, 300000) == DWORD{0};
             }
@@ -1190,7 +1226,7 @@ bool audit(const Plan& plan) {
     std::ofstream list(output / "processos.txt");
     // Abrir e digitar não carrega modelo.
     const bool light = paneling && sounds == L"=";
-    bool used = light, reviewed = !accepting || again || light;
+    bool used = light, reviewed = !accepting || again || light || figuring;
     for (const auto& process : seen) {
         Id dedicated = 0;
         double gpu = 0;
@@ -1240,6 +1276,9 @@ int wmain(int argc, wchar_t** argv) {
     plan.sounds = argv[4];
     plan.seconds = _wtoi(argv[5]);
     if (accepting) plan.review = argv[6], plan.voices = argv[7];
+    // Um traço no lugar da pasta do revisor é G7, que não o usa em nenhuma parte.
+    figuring = paneling && plan.review == L"-";
+    if (figuring) plan.review.clear();
     // Só a sessão tem ditado.
     if (paneling) plan.dictated = plan.sounds != L"-" && plan.sounds != L"=";
     again = accepting && std::filesystem::path(plan.sounds).filename() == L"accept_again.txt";

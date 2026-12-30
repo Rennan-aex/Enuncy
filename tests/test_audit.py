@@ -8,6 +8,7 @@ import ctypes
 import io
 import json
 import os
+import re
 import sys
 import tempfile
 import unittest
@@ -128,6 +129,12 @@ class Folder(unittest.TestCase):
                 self.assertTrue(any("statistics.json" in fault and "previsto" in fault for fault in self.faults(False)))
         self.put("statistics.json", NUMBERS)
         self.assertEqual(self.faults(False), [])
+
+    def test_opening_choice(self):
+        self.put("editor.json", {**LOOK, "openAsLeft": True})
+        self.assertEqual(self.faults(True), [])
+        self.put("editor.json", {**LOOK, "openAsLeft": "uma frase"})
+        self.assertTrue(self.faults(True))
 
     def test_unsealed(self):
         self.keep()
@@ -301,6 +308,71 @@ class Accounts(unittest.TestCase):
                 (home / name).write_bytes(data)
             with self.subTest(part=part, name=name):
                 self.assertFalse(self.finish(part, plant, session if part == "sessao" else ()))
+
+    def test_numbers_before_the_key(self):
+        """statistics.json só pode existir depois de a chave das estatísticas aparecer ligada."""
+        for on in (False, True):
+            folder = audit.account(Path(self.temporary.name) / str(on), "numeros")
+            vigil = audit.Vigil(folder, SAID, NAMES)
+            if on:
+                kept = json.loads((folder / "settings.json").read_text(encoding="utf-8"))
+                (folder / "settings.json").write_text(json.dumps({**kept, "statistics": True}), encoding="utf-8")
+                vigil.look()
+            (folder / "statistics.json").write_text(json.dumps(NUMBERS), encoding="utf-8")
+            vigil.look()
+            vigil.look()
+            with self.subTest(on=on):
+                self.assertEqual(bool(vigil.faults), not on)
+
+    def test_copied_account(self):
+        """Uma cópia de uma conta antiga passa se as escolhas ficam, e reprova se uma muda ou se aparecem números."""
+        source = Path(self.temporary.name) / "origem"
+        old = source / "AppData/Local/Enuncy"
+        old.mkdir(parents=True)
+        for name, value in CHOICES.items():
+            (old / name).write_text(json.dumps(value), encoding="utf-8")
+        for at, (name, value, good) in enumerate(((None, None, True), ("settings.json", {**SETTINGS, "statistics": False}, True), ("settings.json", {**SETTINGS, "review": "rules"}, False),
+                                                  ("editor.json", {**LOOK, "theme": "light"}, False), ("statistics.json", NUMBERS, False))):
+            folder = audit.account(Path(self.temporary.name) / f"copia{at}", f"copia {at}", source=source)
+            if name:
+                (folder / name).write_text(json.dumps(value), encoding="utf-8")
+            with self.subTest(name=name, good=good), contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(audit.judge_end(f"copia {at}", folder, SAID, audit.Vigil(folder, SAID, NAMES), source=source), good)
+        self.assertEqual(json.loads((old / "settings.json").read_text(encoding="utf-8")), SETTINGS)
+
+
+class Session(unittest.TestCase):
+    # O campo e o arquivo a cada passo de accept_figures.txt, com o motor escrevendo cada frase como ela é.
+    RIGHT = [(0, None), (8, None), (0, None), (8, (8, 1)), (0, (8, 1)), (0, (8, 1)), (0, (8, 1)), (8, (16, 2)), (38, (54, 3)),
+             (0, (54, 3)), (0, (54, 3)), (0, (54, 3)), (0, None), (8, (8, 1)), (0, None), (8, (8, 1))]
+
+    def told(self, rows):
+        return "".join(f"conta {at}: no campo {field}, statistics.json: {'não existe' if kept is None else f'palavras {kept[0]}, ditados {kept[1]}'}\r\nresposta {at} (campo): entrou certo\r\n"
+                       for at, (field, kept) in enumerate(rows, 1))
+
+    def test_right(self):
+        rows = audit.tallied(self.told(self.RIGHT))
+        self.assertEqual(rows, self.RIGHT)
+        self.assertEqual(audit.judge_tally(rows), [])
+
+    def test_steps(self):
+        """Uma linha de STEPS por passo do roteiro, e as frases com as palavras que a conta de cima diz."""
+        lines = (audit.ROOT / "tests/accept_figures.txt").read_text(encoding="utf-8").splitlines()
+        self.assertEqual(len(lines), len(audit.STEPS))
+        for line, (field, _) in zip(lines, self.RIGHT):
+            kind, _, text = line.split("\t")
+            said = [len(phrase.split()) for phrase in re.findall(r"> ([^¶]+)", text)]
+            # Reabrir não tem frase, e a de desfazer sai do campo.
+            if said and kind == "campo":
+                self.assertEqual(said, [field])
+
+    def test_wrong(self):
+        for at, row in ((1, (8, (8, 1))), (3, (8, (9, 1))), (6, (0, (16, 2))), (7, (8, (24, 3))), (7, (0, (8, 1))), (12, (0, (54, 3))), (13, (8, (62, 4))), (14, (0, (0, 0))), (15, (8, None))):
+            rows = [*self.RIGHT]
+            rows[at] = row
+            with self.subTest(step=at + 1, row=row):
+                self.assertTrue(audit.judge_tally(rows))
+        self.assertTrue(audit.judge_tally(self.RIGHT[:-1]))
 
 
 if __name__ == "__main__":
