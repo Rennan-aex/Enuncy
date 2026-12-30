@@ -243,7 +243,7 @@ class Install(unittest.TestCase):
         self.install(NEW)
         before, data = contents(self.app), self.person()
         said = self.install(OLD, code=None)
-        self.assertIn("versão mais nova", said)
+        self.assertIn("a 1.1.0. Esta é a 1.0.0.", said)
         self.assertEqual(contents(self.app), before)
         self.assertEqual(contents(self.data), data)
 
@@ -372,6 +372,45 @@ class Install(unittest.TestCase):
                 self.check_gone()
                 self.install(OLD)
                 model.write_bytes(b"x" + model.read_bytes()[1:])
+
+    @unittest.skipUnless("ENUNCY_SMALL_DISK" in os.environ, "precisa de um disco pequeno só para isto, criado por um administrador")
+    def test_full(self):
+        """O disco enche antes da conferência e em pontos diferentes da cópia. ENUNCY_SMALL_DISK é a raiz dele, vazia."""
+        disk = Path(os.environ["ENUNCY_SMALL_DISK"])
+        self.app, filler = disk / "Enuncy ação", disk / "cheio.bin"
+        self.addCleanup(shutil.rmtree, self.app, True)
+        self.addCleanup(filler.unlink, True)
+        self.bring("fala")
+        self.install(OLD)
+        data, before = self.person(), contents(self.app)
+        with open(filler, "wb") as file:
+            file.truncate(shutil.disk_usage(disk).free - (8 << 20))
+        self.assertIn("Falta espaço", self.install(NEW, code=None))
+        self.assertEqual(contents(self.app), before)
+        filler.unlink()
+        self.bring("fala", "revisor")
+        failed = 0
+        for left in (0, 8, 16, 32, 64, 128, 300, 600):
+            with self.subTest(left):
+                program = (self.app / "enuncy.exe").read_bytes()
+                try:
+                    self.install(NEW, f"/FILL={left}", code=None)
+                    failed += 1
+                except AssertionError:
+                    # Coube tudo. É o fim da lista.
+                    self.check_installed(NEW, "fala", "revisor")
+                    program = (self.app / "enuncy.exe").read_bytes()
+                self.assertEqual((self.app / "enuncy.exe").read_bytes(), program)
+                self.assertEqual(contents(self.data), data)
+                filler.unlink()
+                self.install(NEW)
+                self.check_installed(NEW, "fala", "revisor")
+                self.remove()
+                self.assertEqual(contents(self.data), data)
+                self.bring("fala")
+                self.install(OLD)
+                self.bring("fala", "revisor")
+        self.assertGreater(failed, 3)
 
     # ---------- remover ----------
 

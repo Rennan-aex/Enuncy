@@ -49,6 +49,19 @@ SolidCompression=no
 [Languages]
 Name: "pt"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
 
+[Messages]
+WizardInfoBefore=Avisos de terceiros
+InfoBeforeLabel=Estes são os termos das partes que não são do Enuncy.
+InfoBeforeClickLabel=
+ReadyLabel1=Falta só instalar.
+ReadyLabel2a=Clique em Instalar para continuar, ou em Voltar para rever os termos.
+ReadyLabel2b=Clique em Instalar para continuar, ou em Voltar para rever os termos.
+FinishedHeadingLabel=O Enuncy foi instalado
+FinishedLabelNoIcons=O Enuncy está pronto neste computador.
+FinishedLabel=Ele está no menu Iniciar. Para remover, use a lista de aplicativos do Windows.
+ConfirmUninstall=Remover o %1 deste computador?%n%nNa próxima janela, você escolhe o que fazer com os seus dados.
+UninstalledAll=O %1 foi removido.
+
 [Icons]
 #ifdef TESTING
 Name: "{param:MENU}\Enuncy"; Filename: "{app}\enuncy.exe"
@@ -109,6 +122,16 @@ procedure StopAt(const Point: String);
 begin
   if CompareText(ExpandConstant('{param:STOP}'), Point) = 0 then
     TerminateProcess(GetCurrentProcess, 77);
+end;
+
+procedure FillDisk(const Left: Integer);
+var
+  Free, Total: Int64;
+  Part, Path: String;
+begin
+  Path := AddBackslash(ExtractFileDrive(ExpandConstant('{app}'))) + 'cheio.bin';
+  Part := StringOfChar('x', 4096);
+  while GetSpaceOnDisk64(ExtractFileDrive(Path) + '\', Free, Total) and (Free > Left * 1024) and SaveStringToFile(Path, Part, True) do;
 end;
 #endif
 
@@ -246,6 +269,8 @@ begin
   if GetPackedVersion(AddBackslash(Folder) + 'enuncy.exe', Present) and StrToVersion('{#Version}', Ours) and
      (ComparePackedVersion(Present, Ours) > 0) then begin
     GetVersionNumbersString(AddBackslash(Folder) + 'enuncy.exe', Text);
+    { O Windows diz 1.1.0.0, e o Enuncy, 1.1.0. }
+    Text := Copy(Text, 1, Length(Text) - 2);
     Result := 'Já há uma versão mais nova do Enuncy instalada, a ' + Text + '. Esta é a {#Version}. Nada foi mudado.';
   end;
 end;
@@ -401,6 +426,8 @@ begin
   if Result = '' then DropLostUninstaller;
 #ifdef TESTING
   if Result = '' then StopAt('antes');
+  { Outro programa enche o disco depois da conferência, até sobrar só isto, em KB. }
+  if (Result = '') and (ExpandConstant('{param:FILL}') <> '') then FillDisk(StrToInt(ExpandConstant('{param:FILL}')));
   { Outro programa pega este arquivo depois da conferência e só solta quando o instalador sai. }
   if (Result = '') and (ExpandConstant('{param:GRAB}') <> '') then
     CreateFile(ExpandConstant('{app}\{param:GRAB}'), $80000000, 0, 0, 3, 0, 0);
@@ -412,13 +439,13 @@ begin
   Result := Space + Title;
   if Bringing(Engine) then Result := Result + ': vem junto'
   else if Having(Engine) then Result := Result + ': já instalado'
-  else Result := Result + ': não está na pasta motores';
+  else Result := Result + ': não vem junto';
   Result := Result + NewLine;
 end;
 
 function UpdateReadyMemo(Space, NewLine, MemoUserInfoInfo, MemoDirInfo, MemoTypeInfo, MemoComponentsInfo, MemoGroupInfo, MemoTasksInfo: String): String;
 begin
-  Result := MemoDirInfo + NewLine + NewLine + 'O que será instalado:' + NewLine + Space + 'Enuncy {#Version}' + NewLine +
+  Result := 'Pasta:' + NewLine + Space + ExpandConstant('{app}') + NewLine + NewLine + 'O que será instalado:' + NewLine + Space + 'Enuncy {#Version}' + NewLine +
     EngineLine('fala', 'Motor de fala, o Whisper', Space, NewLine) + EngineLine('revisor', 'Revisor, o Qwen, opcional', Space, NewLine);
 end;
 
