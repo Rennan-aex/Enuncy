@@ -1035,16 +1035,16 @@ bool access() {
     for (const auto* page : {general, speaking, sounds, visuals, powers}) {
         CHECK(panel(page));
         std::set<std::wstring> wanted, reached;
-        std::size_t options = 0;
+        std::size_t options = 0, stops = 0;
         for (const auto& it : panes::all()) {
             CHECK(!it.name.empty() || it.type == UIA_GroupControlTypeId || it.type == UIA_PaneControlTypeId);
             if (it.type == UIA_RadioButtonControlTypeId) { ++options; if (!*it.on) continue; }
             if (it.type == UIA_TabItemControlTypeId && !*it.on) continue;
-            if (it.reachable && it.enabled && it.type != UIA_WindowControlTypeId && it.type != UIA_TabControlTypeId) wanted.insert(it.name);
+            if (it.reachable && it.enabled && it.type != UIA_WindowControlTypeId && it.type != UIA_TabControlTypeId) wanted.insert(it.name), ++stops;
         }
-        CHECK(wanted.size() >= (page == general ? 5u : 7u) && options == (page == general ? 0u : page == visuals ? 11u : page == powers ? 3u : 3u));
+        CHECK(wanted.size() >= (page == general ? 5u : 7u) && options == (page == general ? 0u : page == visuals ? 13u : page == powers ? 3u : 3u));
         // Tab passa por todos e volta ao começo.
-        for (int i = 0; i < 24; ++i) {
+        for (std::size_t i = 0; i <= stops; ++i) {
             const auto before = focused();
             reached.insert(before);
             type(VK_TAB);

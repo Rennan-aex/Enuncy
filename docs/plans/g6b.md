@@ -254,10 +254,10 @@ Escrito em 29/12/2026, antes do código. **P** é a janela pequena e **G**, a gr
 **Medido**
 
 - **A janela mudando de tamanho durante a transcrição**, nos dois monitores, quadro a quadro como a tela os mostrou. Antes, 32 de 82 quadros ao encolher tinham os botões cortados pela borda no primeiro monitor. Com a correção, nenhum, nos dois monitores, em três trocas em cada um. O maior intervalo entre dois quadros durante a troca foi de 36 ms. Ao pausar, o primeiro quadro novo leva até uns 0,1 s.
-- @@SUITE@@
+- Os 23 testes com a etiqueta `G6B`, 13 deles novos, passam em Debug e em Release. Na suíte completa, com compilação limpa, passaram 540 de 543 em cada uma. Os três que caíram, `local_edit`, `local_profiles_pending` e `panel_access`, contavam com a janela grande durante a fala e com o número antigo de opções e botões. Só os testes mudaram, e os três passaram nas duas depois disso.
 - `panel_pages` compara as cenas dos painéis com o protótipo. Só a escolha nova e as linhas de som mudaram.
-- @@PLANTADOS@@
-- @@ATRASOS@@
+- **Erros plantados**, oito, em `small_pause`, `small_limit`, `small_mic` e `small_deliver`. Sete foram pegos de primeira. O oitavo, a janela abrir no limite com Mouse 5 já pedido, mostrou que essa linha da tabela não tinha teste. O programa estava certo, e `small_limit` agora a confere.
+- `scripts/slow_tests.py -L "^G6B$"` rodou com os 14 atrasos. Só `sound_mic` passou do prazo de 120 s, com o título lento, sem erro nenhum: ele leva nove minutos de fala ao programa. O prazo dele agora é de 300 s.
 
 **Corrigido no caminho**
 

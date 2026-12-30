@@ -422,6 +422,8 @@ bool window() {
 // Editar, retomar e confirmar com o editor na frente. O destino memorizado continua o mesmo.
 bool edit() {
     CHECK(dictate());
+    // O ditado começa pequeno. Para escrever durante a fala, a pessoa abre a janela.
+    CHECK(panes::press(L"Mostrar o texto", editor));
     // O que se digita durante a gravação fica depois da fala.
     CHECK(scene().editable);
     PostMessageW(editor, WM_CHAR, L'x', 1);
@@ -1017,6 +1019,8 @@ bool profiles_pending() {
     facing = outside.window;
     const auto empty = outside.text(101);
     CHECK(dictate() && until([] { return scene().aim.checked; }) && scene().act == Act::insert);
+    // A lista de ações só existe na janela grande.
+    CHECK(panes::press(L"Mostrar o texto", editor));
     press(confirm);
     CHECK(until([] { return device.closed(); }) && !confirmations && pick(Act::copy));
     CHECK(scene().act == Act::insert && scene().aim.wanted == Act::insert && !confirmations && SetEvent(gate));
