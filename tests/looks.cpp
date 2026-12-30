@@ -1192,6 +1192,7 @@ bool look_page() {
     return true;
 }
 #include "small_app.hpp"
+#include "panel_moves.hpp"
 #include "looks_live.hpp"
 } // namespace
 
@@ -1223,7 +1224,7 @@ int wmain(int argc, wchar_t** argv) {
     const std::pair<std::wstring_view, bool (*)()> scenarios[] = {{L"look_opacity", opacity}, {L"look_place", place}, {L"look_motion", motion}, {L"sound_off", sound_off},
         {L"sound_events", sound_events}, {L"sound_absent", sound_absent}, {L"sound_all", sound_all}, {L"sound_groups", sound_groups}, {L"sound_mic", sound_mic}, {L"sound_priority", sound_priority}, {L"sound_delay", sound_delay}, {L"power_profiles", powers_all}, {L"panel_look", look_page},
         {L"small_start", small::start}, {L"small_pause", small::pausing_ways}, {L"small_rules", small::rules}, {L"small_limit", small::limit}, {L"small_keep", small::keep}, {L"small_mic", small::microphone}, {L"small_deliver", small::deliveries}, {L"small_focus", small::focus},
-        {L"move_window", move::window}, {L"move_still", move::still}, {L"move_rest", move::rest}};
+        {L"move_window", move::window}, {L"move_still", move::still}, {L"move_rest", move::rest}, {L"move_chart", move::chart}, {L"move_panels", move::panels}};
     for (const auto& [key, scenario] : scenarios) if (key == argv[2]) {
         Folder mine;
         folder = &mine;

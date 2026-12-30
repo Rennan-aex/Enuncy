@@ -50,32 +50,37 @@ void Phrase::say(const std::wstring& next, bool tone, double now, double lasts, 
     length = lasts;
 }
 
-void veiled(ID2D1RenderTarget* target, float seen, float blur, float rise, const std::function<void()>& paint) {
-    if (seen <= 0) return;
-    if (seen >= 1) return paint();
-    ComPtr<ID2D1DeviceContext> context;
+ComPtr<ID2D1CommandList> recorded(ID2D1DeviceContext* context, const std::function<void()>& paint) {
     ComPtr<ID2D1CommandList> list;
-    ComPtr<ID2D1Effect> effect;
-    if (FAILED(target->QueryInterface(IID_PPV_ARGS(&context))) || FAILED(context->CreateCommandList(&list)) || FAILED(context->CreateEffect(CLSID_D2D1GaussianBlur, &effect))) return paint();
+    if (FAILED(context->CreateCommandList(&list))) return {};
     ComPtr<ID2D1Image> canvas;
-    D2D1_MATRIX_3X2_F before{};
     context->GetTarget(&canvas);
-    context->GetTransform(&before);
     context->SetTarget(list.Get());
     paint();
     context->SetTarget(canvas.Get());
+    return SUCCEEDED(list->Close()) ? list : ComPtr<ID2D1CommandList>{};
+}
+void mist(ID2D1DeviceContext* context, ID2D1Image* image, float seen, float blur, float rise) {
+    if (!image || seen <= 0) return;
+    D2D1_MATRIX_3X2_F before{};
+    context->GetTransform(&before);
     context->SetTransform(D2D1::Matrix3x2F::Identity());
-    if (SUCCEEDED(list->Close())) {
-        context->PushLayer(D2D1_LAYER_PARAMETERS1{D2D1::InfiniteRect(), nullptr, D2D1_ANTIALIAS_MODE_ALIASED, D2D1::Matrix3x2F::Identity(), seen, nullptr, D2D1_LAYER_OPTIONS1_NONE}, nullptr);
-        const D2D1_POINT_2F at{0, rise};
-        if (blur > .3f) {
-            effect->SetInput(0, list.Get());
-            effect->SetValue(D2D1_GAUSSIANBLUR_PROP_STANDARD_DEVIATION, blur);
-            context->DrawImage(effect.Get(), at);
-        } else context->DrawImage(list.Get(), at);
-        context->PopLayer();
-    }
+    context->PushLayer(D2D1_LAYER_PARAMETERS1{D2D1::InfiniteRect(), nullptr, D2D1_ANTIALIAS_MODE_ALIASED, D2D1::Matrix3x2F::Identity(), std::min(seen, 1.f), nullptr, D2D1_LAYER_OPTIONS1_NONE}, nullptr);
+    const D2D1_POINT_2F at{0, rise};
+    ComPtr<ID2D1Effect> effect;
+    if (blur > .3f && SUCCEEDED(context->CreateEffect(CLSID_D2D1GaussianBlur, &effect))) {
+        effect->SetInput(0, image);
+        effect->SetValue(D2D1_GAUSSIANBLUR_PROP_STANDARD_DEVIATION, blur);
+        context->DrawImage(effect.Get(), at);
+    } else context->DrawImage(image, at);
+    context->PopLayer();
     context->SetTransform(before);
+}
+void veiled(ID2D1RenderTarget* target, float seen, float blur, float rise, const std::function<void()>& paint) {
+    if (seen <= 0) return;
+    ComPtr<ID2D1DeviceContext> context;
+    if (seen >= 1 || FAILED(target->QueryInterface(IID_PPV_ARGS(&context)))) return paint();
+    mist(context.Get(), recorded(context.Get(), paint).Get(), seen, blur, rise);
 }
 
 void spoken(ID2D1RenderTarget* target, const Phrase& phrase, double now, float scale, const std::function<void(const std::wstring&, bool, float)>& draw) {

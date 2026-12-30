@@ -664,7 +664,7 @@ foreach(scenario IN ITEMS prize_note prize_note_small prize_quiet prize_mic priz
     add_test(NAME ${scenario} COMMAND privacy_tests ${scenario})
     set_tests_properties(${scenario} PROPERTIES LABELS G6 TIMEOUT 120)
 endforeach()
-foreach(scenario IN ITEMS small_start small_pause small_rules small_limit small_keep small_mic small_deliver small_focus move_window move_still move_rest)
+foreach(scenario IN ITEMS small_start small_pause small_rules small_limit small_keep small_mic small_deliver small_focus move_window move_still move_rest move_chart move_panels)
     add_test(NAME ${scenario} COMMAND looks_tests ${scenario})
     set_tests_properties(${scenario} PROPERTIES LABELS G6B TIMEOUT 120)
 endforeach()

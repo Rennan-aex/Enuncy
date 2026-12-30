@@ -216,6 +216,12 @@ Escrito em 29/12/2026, antes do código. **P** é a janela pequena e **G**, a gr
 | `small_focus` | Pausar com outro programa na frente | A janela da frente continua a mesma, zero ativação. O nome para o leitor de tela já é o novo na primeira leitura |
 | `move_window` | Conta pura, de P para G e de volta, a cada 1% do tempo | Cada peça dentro da janela, sempre na direção do destino e sem passar dele. No fim, as medidas de sempre |
 | `move_window` | Trocar de novo com 30%, 50% e 80% do caminho | O primeiro ponto do novo caminho é o último do anterior |
+| `move_chart` | Três anos de semanas. De cada ano e de **Todos os anos** para os outros, ida e volta | No primeiro quadro, cada barra está onde estava. No fim, o mesmo desenho, ponto a ponto, de uma página aberta direto naquele ano. Os números e os nomes para o leitor de tela já são os finais desde o clique |
+| `move_chart` | Pedir 2024, 2026 e **Todos os anos** com 0,03, 0,1 e 0,25 s entre eles | Cada pedido parte de onde o desenho está, e o fim é o do último |
+| `move_chart` | Hoje, Semana e Total | As barras saem da linha e terminam no desenho de hoje |
+| `move_panels` | Tirar um termo do dicionário e devolver, com o aviso entrando e saindo no meio | Os de baixo sobem sem passar do lugar. No fim, o mesmo desenho de uma página aberta direto naquele estado |
+| `move_panels` | Clicar em um termo que ainda anda | Abre o termo que está embaixo do ponteiro |
+| `move_panels` | Opções e chaves de Áudio, Aparência e Desempenho | No fim, o mesmo desenho de hoje |
 | `move_still` | Animações desligadas no Windows e no Enuncy | O primeiro quadro depois da mudança já é o final |
 | `move_rest` | Depois de cada movimento | Nenhum relógio da janela, e nenhum quadro novo em 300 ms |
 | `sound_all` | Os seis sons novos | Cada um toca uma vez, só com a chave geral e a do grupo |

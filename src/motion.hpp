@@ -61,6 +61,9 @@ struct Phrase {
     bool resting(double now) const { return now >= since + .05 + length; }
 };
 
+// Guarda um desenho para depois. Não pode haver recorte nem camada abertos. Vazio se não deu.
+ComPtr<ID2D1CommandList> recorded(ID2D1DeviceContext* context, const std::function<void()>& paint);
+void mist(ID2D1DeviceContext* context, ID2D1Image* image, float seen, float blur, float rise);
 // Desenha com opacidade, desfoque e deslocamento, em pixels reais. Com seen em 1, desenha direto.
 void veiled(ID2D1RenderTarget* target, float seen, float blur, float rise, const std::function<void()>& paint);
 // draw recebe a frase, se ela é a de antes, e quanto da nova já chegou.
