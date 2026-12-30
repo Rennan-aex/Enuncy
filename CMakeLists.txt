@@ -602,6 +602,8 @@ foreach(scenario IN ITEMS sound_all sound_groups sound_mic sound_priority sound_
 endforeach()
 add_test(NAME sound_undo COMMAND local_tests sound_undo)
 set_tests_properties(sound_all sound_groups sound_mic sound_priority sound_delay sound_undo PROPERTIES LABELS F6B TIMEOUT 120)
+# Leva ao programa nove minutos de fala. Com o título lento, são mais de dois minutos.
+set_tests_properties(sound_mic PROPERTIES TIMEOUT 300)
 set_property(TEST sound_off sound_events sound_absent cue_rules panel_look panel_pages APPEND PROPERTY LABELS F6B)
 foreach(scenario IN ITEMS voice_editor voice_file places_manage places_keys places_old)
     add_test(NAME ${scenario} COMMAND lists_tests ${scenario})
