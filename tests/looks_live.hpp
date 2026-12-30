@@ -52,7 +52,7 @@ bool alone() {
     CHECK(turned(L"Avisos de sucesso", false) && turned(L"Avisos de sucesso", true) && hears(""));
     CHECK(turned(master, true) && until([] { return panes::on(group_names[0]) && panes::on(group_names[3]); }) && hears("l") && looked().sounds);
     CHECK(picture(panes::window(), "pagina-ligada"));
-    for (int i = 0; i < offered_cues; ++i) {
+    for (int i = 0; i < cue_count; ++i) {
         silence();
         CHECK(click((L"Ouvir "s + cue_names[i]).c_str()) && hears(std::string(1, letters[i]).c_str()) && !stopped());
     }

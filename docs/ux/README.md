@@ -259,11 +259,11 @@ Todos começam desligados. O timbre é de corda dedilhada, feito por cálculo de
 | Avisos | Palavra aprendida | Duas bem agudas que sobem, 1.319 e 1.760 Hz | 0,24 s |
 | Espera G | Conquista | Três que sobem e um acorde | 1,20 s |
 
-Todos têm o mesmo volume para o ouvido, que ouve menos os graves e os muito curtos. O de palavra aprendida toca desde [F10](../plans/f0.md#resultado-de-f10). O último está no protótipo e no programa, sem botão e sem nada que o toque.
+Todos têm o mesmo volume para o ouvido, que ouve menos os graves e os muito curtos. O de palavra aprendida toca desde [F10](../plans/f0.md#resultado-de-f10). O de conquista toca desde [G6](../plans/g0.md#resultado-de-g6), junto com a nota, e tem o botão dele em [estatisticas.html](estatisticas.html).
 
 ## Estatísticas e conquistas (G1)
 
-**Aprovado por Rennan em 29/12/2026**, na segunda rodada. O [complemento](estatisticas.html) mostra só o que faltava: a página **Estatísticas** em todos os estados, o teste de digitação, a linha em **Privacidade**, a conquista em **Aparência e sons**, os avisos na janela e as comparações. Vale a mesma regra de mudança. Abre com dois cliques e sem internet, com números inventados. **No programa já existem** a linha em **Privacidade** e os textos de **Importar e exportar**, desde [G3](../plans/g0.md#resultado-de-g3), e a página, desde [G4](../plans/g0.md#resultado-de-g4). O teste e o tempo poupado vieram em [G5](../plans/g0.md#resultado-de-g5). Os avisos entram em [G6](../plans/g0.md#g6--avisos-e-som-de-conquista), e até lá a página não mostra a chave deles.
+**Aprovado por Rennan em 29/12/2026**, na segunda rodada. O [complemento](estatisticas.html) mostra só o que faltava: a página **Estatísticas** em todos os estados, o teste de digitação, a linha em **Privacidade**, a conquista em **Aparência e sons**, os avisos na janela e as comparações. Vale a mesma regra de mudança. Abre com dois cliques e sem internet, com números inventados. **No programa já existem** a linha em **Privacidade** e os textos de **Importar e exportar**, desde [G3](../plans/g0.md#resultado-de-g3), e a página, desde [G4](../plans/g0.md#resultado-de-g4). O teste e o tempo poupado vieram em [G5](../plans/g0.md#resultado-de-g5). Os avisos, a chave deles e o botão do som vieram em [G6](../plans/g0.md#resultado-de-g6).
 
 Onde este arquivo e [paineis.html](paineis.html) divergirem sobre estatísticas, vale este. Não há cor nova.
 
@@ -347,7 +347,9 @@ A nota de conquista é igual às outras: escura, embaixo da janela, com fio verm
 | Marco do total ou do dia | Bandeira | **750 palavras hoje. Cerca de um artigo de jornal** |
 | Recorde | Estrela | **Novo recorde do dia. 1.240 palavras. O anterior era 1.105** |
 
-**Desfazer** a inserção mostra **Inserção desfeita. As palavras e a conquista saíram da conta**.
+**Desfazer** a inserção mostra **Inserção desfeita. As palavras e a conquista saíram da conta**, se a nota da conquista tiver aparecido.
+
+**No programa, em [G6](../plans/g0.md#resultado-de-g6).** A chave ligada e o aviso de **Avisos de sucesso** desligado são comparados com o protótipo em 960 e 560 de largura, nos dois temas. No protótipo mudou só a primeira frase desse aviso, que saía quebrada em duas linhas.
 
 ### Comparações
 

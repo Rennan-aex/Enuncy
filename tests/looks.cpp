@@ -14,7 +14,7 @@
 namespace {
 constexpr auto general = L"Geral";
 constexpr const wchar_t* cue_names[]{L"Pode falar", L"Pausar", L"Revisão terminada", L"Texto entregue", L"Desfazer", L"Abrir a janela", L"Fechar a janela", L"Modo pequeno", L"Modo grande", L"Precisa de atenção",
-    L"Abrir os painéis", L"Fechar os painéis", L"Ligar uma chave", L"Desligar uma chave", L"Palavra aprendida"};
+    L"Abrir os painéis", L"Fechar os painéis", L"Ligar uma chave", L"Desligar uma chave", L"Palavra aprendida", L"Conquista"};
 constexpr const wchar_t* group_names[]{L"Ditado", L"Janela", L"Avisos", L"Painéis"};
 constexpr auto master = L"Tocar sons";
 // Uma letra por som, na ordem de Cue.
@@ -465,10 +465,10 @@ bool sound_events() {
         // O exemplo dos painéis toca com o microfone fechado, e nunca com ele aberto.
         CHECK(panel(visuals) && panes::enabled(L"Ouvir Pode falar"));
         for (std::size_t i = 0; i < std::size(cue_names); ++i) CHECK(panes::press(L"Ouvir "s + cue_names[i]) && until([&] { return heard().size() == i + 1; }));
-        CHECK(order() == std::string(letters, offered_cues));
+        CHECK(order() == std::string(letters, cue_count));
         silence();
         CHECK(dictate() && hears("p") && until([] { return !panes::enabled(L"Ouvir Pode falar"); }));
-        for (int i = 0; i < offered_cues; ++i) PostMessageW(::tray, WM_APP + 7, static_cast<WPARAM>(PanelAct::hear) + i, 0);
+        for (int i = 0; i < cue_count; ++i) PostMessageW(::tray, WM_APP + 7, static_cast<WPARAM>(PanelAct::hear) + i, 0);
         CHECK(caught_up() && hears("p"));
         press(cancel);
         CHECK(resting() && again.close());
@@ -624,7 +624,7 @@ bool cues() {
     }
     // A ordem combinada: atenção, entrega, conquista e, por último, a janela e os painéis.
     CHECK(weight_of(Cue::attention) > weight_of(Cue::delivered) && weight_of(Cue::delivered) > weight_of(Cue::achieved) && weight_of(Cue::achieved) > weight_of(Cue::learned) && weight_of(Cue::learned) > weight_of(Cue::paused));
-    for (int i = 0; i < offered_cues; ++i) if (const auto cue = static_cast<Cue>(i); group_of(cue) == CueGroup::window || group_of(cue) == CueGroup::panels) CHECK(weight_of(cue) < weight_of(Cue::paused));
+    for (int i = 0; i < cue_count; ++i) if (const auto cue = static_cast<Cue>(i); group_of(cue) == CueGroup::window || group_of(cue) == CueGroup::panels) CHECK(weight_of(cue) < weight_of(Cue::paused));
     // Só é entrega o que a pessoa pediu. Não conferido, recusado e copiado por falta de opção pedem atenção.
     const auto fine = [](Act act, Outcome outcome, Sent sent, bool chosen) {
         Conclusion done;

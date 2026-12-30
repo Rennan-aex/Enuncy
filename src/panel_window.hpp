@@ -40,7 +40,7 @@ enum class PanelAct : unsigned { none, direct, rules, model, startup, suspend, p
     // Aparência e sons.
     theme_system, theme_light, theme_dark, narrow_width, usual_width, wide_width, place_fixed, place_field, place_pointer, follow_motion, no_motion, notes,
     // A chave geral dos sons, a de cada grupo, na ordem de CueGroup, e um exemplo de cada som, na ordem de Cue.
-    sounds, sound_dictation, sound_window, sound_warnings, sound_panels, hear, hear_last = hear + offered_cues - 1,
+    sounds, sound_dictation, sound_window, sound_warnings, sound_panels, hear, hear_last = hear + cue_count - 1,
     // Desempenho, com os perfis na ordem de Power.
     power_economy, power_balanced, power_custom, preload, keep_reviewer, load, release,
     // Comandos de voz. Uma frase nova para cada ação, na ordem de Say.
@@ -66,7 +66,8 @@ enum class PanelAct : unsigned { none, direct, rules, model, startup, suspend, p
     // Importar e exportar. O que vai no arquivo, na ordem de Cargo, salvar, escolher um arquivo, como importar, confirmar, e desistir ou fechar o aviso.
     pack_preferences, pack_commands, pack_places, pack_dictionary, save_transfer, open_transfer, join_items, replace_items, import_items, leave_import,
     // Estatísticas. Ligar, ir à chave em Privacidade, o período à vista, e apagar o arquivo que não se entende, que ainda pergunta.
-    figures_on, see_keeping, period_today, period_week, period_total, ask_restart,
+    // tell_prizes é a chave dos avisos de conquista, e see_notes vai à dos avisos de sucesso, em Aparência e sons.
+    figures_on, tell_prizes, see_notes, see_keeping, period_today, period_week, period_total, ask_restart,
     // A tela de conquistas, e a volta dela.
     see_prizes, leave_prizes,
     // O teste de digitação: começar, desistir e voltar do resultado.
@@ -174,6 +175,8 @@ struct FiguresFacts {
     bool known = false, stored = false, shut = false;
     // O disco recusou a última gravação.
     bool unsaved = false;
+    // Avisar conquistas.
+    bool telling = true;
     bool operator==(const FiguresFacts&) const = default;
 };
 struct PrivacyFacts {
@@ -287,8 +290,9 @@ struct PanelBlock {
     std::wstring tag{};
     // Parte de detail em destaque.
     Range strong{};
-    // Aviso com ícone, em cor de atenção ou não.
+    // Aviso com ícone, em cor de atenção ou não, e o que nele aparece em destaque.
     std::wstring note{};
+    Range marked{};
     bool alarm = false;
     std::optional<unsigned> percent{};
     // A explicação vem antes do título, e a linha de cima não aparece.
@@ -383,6 +387,8 @@ struct FiguresView {
 std::wstring fold_text(std::wstring_view text);
 // O conteúdo de uma página. Não depende da janela.
 std::vector<PanelBlock> compose_page(PanelPage page, const PanelFacts& facts, const PastView& view = {}, const WordsView& words = {}, const FiguresView& figures = {});
+// A nota de uma conquista, com as palavras do ditado e as do dia.
+Note prize_note(const Prize& prize, std::uint64_t words, std::uint64_t today);
 // "6 KB", ou "1,2 MB".
 std::wstring size_text(std::uint64_t bytes);
 // Uma pergunta sobre a página, que espera a resposta.
@@ -444,7 +450,7 @@ public:
     };
     // Cada texto desenhado: o espaço que pedia e o que recebeu.
     struct Said { std::wstring text; Box box; float width, height; bool wrapped, flow; };
-    enum : int { nothing = 0, tabs = 150, title, pages, group, engine_progress, reviewer_progress, microphone, level_meter,
+    enum : int { nothing = 0, tabs = 160, title, pages, group, engine_progress, reviewer_progress, microphone, level_meter,
         theme_group, width_group, place_group, motion_group, opacity, idle, example, ram_bar, video_bar, phrase_field, search_field, term, question, word_spelling, word_heard, word_order, word_place, week_term, period_group, year_group, chart_group, next_mark, copy_field, tab0 = 200, choice0 = 300, text0 = 1000, slot0 = 100000 };
     static constexpr std::size_t longest_phrase = 40, longest_search = 100, longest_copy = 1000;
     static_assert(static_cast<int>(PanelAct::count) <= tabs);
@@ -590,7 +596,7 @@ private:
     void lay_keep(const PanelBlock& block, float left, float wide, float& y);
     void lay_question();
     void lay_clock(const PanelBlock& block, float left, float wide, float& y);
-    float lay_warning(const std::wstring& note, bool alarm, float left, float top, float wide);
+    float lay_warning(const std::wstring& note, bool alarm, float left, float top, float wide, Range strong = {});
     // Largura e altura de um texto com trechos em negrito.
     std::pair<float, float> measure(const std::wstring& text, Type type, float wide, const std::vector<Range>& bold);
     // O texto que cabe, com reticências.

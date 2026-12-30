@@ -13,9 +13,9 @@
 #include <vector>
 
 namespace enuncy {
-// Na ordem em que a página mostra. achieved já tem som, e nada no programa o toca ainda.
+// Na ordem em que a página mostra.
 enum class Cue { ready, paused, reviewed, delivered, undone, opened, closed, smaller, larger, attention, panel_opened, panel_closed, switched_on, switched_off, learned, achieved };
-constexpr int cue_count = 16, offered_cues = 15;
+constexpr int cue_count = 16;
 // Cada grupo tem a sua chave.
 enum class CueGroup { dictation, window, warnings, panels };
 constexpr int cue_groups = 4;

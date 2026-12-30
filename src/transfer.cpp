@@ -103,6 +103,7 @@ Settings portable(Settings s) {
     s.suspended = usual.suspended;
     s.history_days = usual.history_days;
     s.statistics_days = usual.statistics_days;
+    s.prizes = usual.prizes;
     return s;
 }
 Look portable(Look look) {

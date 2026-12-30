@@ -660,11 +660,16 @@ foreach(scenario IN ITEMS typing_score typing_limits saved_time typing_records t
     set_tests_properties(${scenario} PROPERTIES LABELS G5 TIMEOUT 120)
 endforeach()
 set_property(TEST panel_pages figures_look figures_page figures_prizes figures_reader stats_file stats_foreign stats_crash privacy_list APPEND PROPERTY LABELS G5)
+foreach(scenario IN ITEMS prize_note prize_note_small prize_quiet prize_mic prize_pair prize_limit prize_sound)
+    add_test(NAME ${scenario} COMMAND privacy_tests ${scenario})
+    set_tests_properties(${scenario} PROPERTIES LABELS G6 TIMEOUT 120)
+endforeach()
 set_tests_properties(learn_pairs learn_hands learn_random learn_count learn_file PROPERTIES LABELS F10 TIMEOUT 120)
 foreach(scenario IN ITEMS once reopen corrected time days marks random)
     add_test(NAME count_${scenario} COMMAND tally_tests ${scenario})
     set_tests_properties(count_${scenario} PROPERTIES LABELS G2 TIMEOUT 120)
 endforeach()
+set_property(TEST panel_pages panel_look figures_look figures_page figures_states figures_reader cue_rules sound_all stats_file learn_note learn_late stats_off transfer_safe count_marks APPEND PROPERTY LABELS G6)
 # Mede o tempo de cada resposta, então não divide o computador com outro teste.
 set_tests_properties(history_use PROPERTIES RUN_SERIAL TRUE)
 # Ditados, com erro, acertos e correções pela metade de cada grupo de ajuste.
@@ -766,7 +771,7 @@ set(paced budget capture destination drafts edit editor engine host insertion ke
     transfer_warning transfer_use transfer_off
     stats_off stats_file stats_foreign stats_busy stats_secret stats_erase stats_transfer
     figures_live figures_reader figures_states figures_years figures_idle
-    typing_private typing_page typing_kept)
+    typing_private typing_page typing_kept prize)
 list(JOIN paced "|" paced)
 foreach(test IN LISTS every_test)
     if(test MATCHES "^(${paced})(_|$)" AND NOT test STREQUAL "local_setup")

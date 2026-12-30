@@ -85,6 +85,7 @@ Belongings lived() {
     s.require_pause = s.suspended = s.startup = s.history = s.drafts = s.recovery = s.learning = s.statistics = true;
     s.history_days = 7;
     s.statistics_days = 365;
+    s.prizes = false;
     s.microphone = "{0.0.1.00000000}.{aparelho-ficticio}";
     s.review = Reviewing::model;
     use_power(s, Power::economy);
@@ -288,7 +289,7 @@ bool safe() {
         CHECK(carry_out(home.root, plan.files) == Carried::done);
         const auto now = home.read();
         const auto& s = *now.settings;
-        CHECK(s.review == Reviewing::direct && !s.history && !s.drafts && !s.recovery && !s.learning && !s.statistics && !s.startup && !now.look->review && !now.look->voice);
+        CHECK(s.review == Reviewing::direct && !s.history && !s.drafts && !s.recovery && !s.learning && !s.statistics && s.prizes && !s.startup && !now.look->review && !now.look->voice);
         CHECK(now.places->size() == 4 && std::ranges::none_of(*now.places, [](const auto& p) { return p.wish.act == Act::send; }));
         auto calm = fresh();
         calm.settings->shortcuts[0] = "F9";
@@ -298,7 +299,7 @@ bool safe() {
         CHECK(carry_out(home.root, back.files) == Carried::done);
         const auto still = home.read();
         CHECK(still.settings->review == Reviewing::model && still.settings->history && still.settings->drafts && still.settings->recovery && still.settings->learning && still.settings->statistics && still.settings->startup && still.look->review && still.look->voice);
-        CHECK(still.settings->history_days == 7 && still.settings->statistics_days == 365 && still.settings->suspended && still.settings->microphone == on.settings->microphone && still.look->anchor == on.look->anchor);
+        CHECK(still.settings->history_days == 7 && still.settings->statistics_days == 365 && !still.settings->prizes && still.settings->suspended && still.settings->microphone == on.settings->microphone && still.look->anchor == on.look->anchor);
         // Em Juntar, o envio que a pessoa já escolheu aqui continua.
         CHECK(replace || *still.places == *on.places);
     }

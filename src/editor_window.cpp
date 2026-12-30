@@ -1855,6 +1855,7 @@ void EditorWindow::bubbles(bool visible) {
         }
         pen.solid();
     });
+    if (heard && heard_) SetWindowTextW(heard_->window, remark_->title.c_str());
     if (heard && heard_ && heard_->button) {
         const float wide = kit_.width(remark_->button, button_type) + 20;
         const auto spot = [&](float left, float up, float w, float h) {
@@ -2570,8 +2571,8 @@ void EditorWindow::follow_on() {
     if (after_.empty()) { KillTimer(window_, after_timer); return; }
     const bool open = IsWindowVisible(window_) && !(parked_ && scene_.mood == Mood::done);
     if (open || later_) {
-        // Uma resposta a um botão só interessa na hora. Depois de outro ditado, ela não diz mais do que se trata.
-        if (open) std::erase_if(after_, [](const auto& one) { return one.first.button.empty(); });
+        // Sem botão, ela só interessa na hora. Depois de outro ditado, não diz mais do que se trata. A entrega que ainda se despede não é outro ditado.
+        if (open && !later_) std::erase_if(after_, [](const auto& one) { return one.first.button.empty(); });
         after_at_ = now() + after_wait;
         return;
     }
@@ -2580,6 +2581,7 @@ void EditorWindow::follow_on() {
     if (place == asides_.end()) return;
     auto [note, id] = std::move(after_.front());
     after_.pop_front();
+    if (welcome && !welcome(id)) return;
     // Quem não quer ver o aviso ainda ouve pelo leitor de tela.
     if (note.fine && !look_.notes) return root_->tell((note.title + L". " + note.detail).c_str());
     if (!*place) *place = std::make_unique<Aside>();

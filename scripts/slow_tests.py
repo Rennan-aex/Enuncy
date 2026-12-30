@@ -51,6 +51,9 @@ POINTS = [
      '    slow("SLOW_SWAP");\n    if (held != INVALID_HANDLE_VALUE) CloseHandle(held);\n    bool changed = false;\n    if (ok && next.startup'),
     # O arquivo dos números chega ao disco antes de a página saber. O teste não pode clicar no que ainda não apareceu.
     ("SLOW_FILED", 700, "src/keeper.cpp", "        done.numbers = vault_.numbers(&record);", '        done.numbers = vault_.numbers(&record); slow("SLOW_FILED");'),
+    # Fazer um som pela primeira vez demora, e o microfone pode abrir enquanto isso. Ele não pode sair depois.
+    ("SLOW_SOUND", 150, "src/sound.cpp", "                if (wave.empty()) wave = cue_wave(static_cast<Cue>(next));",
+     '                if (wave.empty()) { slow("SLOW_SOUND"); wave = cue_wave(static_cast<Cue>(next)); }'),
 ]
 # Os que não abrem microfone falso, auxiliar nem janela do programa inteiro. Uma parada não muda nada neles.
 UNTOUCHED = "^(changes|document|delivery|insertion|targets|destination|shortcuts|settings|audio_converter|audio_queue|measure|setup|session|core|window)_|_parity$"
