@@ -40,8 +40,7 @@ RECT region(const RECT& area) {
     return {middle - wide, top - 20 * dpi / 96, middle + wide, (std::min)(static_cast<LONG>(top + 420 * dpi / 96), area.bottom)};
 }
 template<class Act>
-void film(const RECT& area, const std::string& name, Act act, std::initializer_list<int> times = {30, 90, 160, 260, 400, 700}) {
-    const auto r = region(area);
+void film_at(const RECT& r, const std::string& name, Act act, std::initializer_list<int> times) {
     std::vector<std::pair<int, Picture>> made;
     const auto from = GetTickCount64();
     act();
@@ -55,12 +54,14 @@ void film(const RECT& area, const std::string& name, Act act, std::initializer_l
     for (const auto& [at, one] : made) std::printf(" %d", at);
     std::puts(" ms");
 }
+template<class Act>
+void film(const RECT& area, const std::string& name, Act act, std::initializer_list<int> times = {30, 90, 160, 260, 400, 700}) { film_at(region(area), name, act, times); }
 bool tiny() { return panes::find(L"Mostrar o texto", ::editor).has_value(); }
 bool grown() { return panes::find(L"Só o indicador", ::editor).has_value(); }
 bool talking() { return until([] { return scene().mood == Mood::recording && scene().seconds >= 1; }); }
 
 void prepare(const RECT& area, bool light, bool audible, bool as_left = false) {
-    begin({{"preview", "true"}});
+    begin({{"preview", "true"}, {"statistics", "true"}});
     SetEnvironmentVariableW(L"ENUNCY_FAKE", L"voice");
     SetEnvironmentVariableW(L"ENUNCY_SAID", L"Precisamos decidir o piso ainda esta semana. Nova linha. O eletricista já terminou os três pontos.");
     SetEnvironmentVariableW(L"ENUNCY_RUN_MS", L"250");
@@ -141,7 +142,41 @@ bool tour(int screen, const RECT& area, HWND place, Voice& voice) {
     return !stopped();
 }
 
-int play(const fs::path& where, bool rehearsing, bool only_you) {
+// Estatísticas e painéis, com números inventados: o ano que se abre e volta, as abas, as chaves, as listas e a página de sons.
+bool rooms(int screen, const RECT& area, HWND place) {
+    using namespace live::figured;
+    const auto tag = "-" + std::to_string(screen + 1);
+    const int day = local_moment().day;
+    SetWindowPos(place, HWND_TOP, area.left + 40, area.top + 40, 560, 220, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    prepare(area, !screen, false);
+    write_bytes(file(Store::statistics), encode_record(invented(Story::million, day)));
+    Opened app;
+    CHECK(up() && page(::counted) && shown(L"palavras hoje.") && sized(panes::window(), 960, area));
+    const auto window = panes::window();
+    const auto run = [&](const char* name, const std::wstring& button, std::initializer_list<int> times = {20, 80, 150, 250, 400, 700}) {
+        if (stopped() || !until([&] { return there(button); }, 3000)) { std::printf("sem %s\n", narrow(button).c_str()); return false; }
+        RECT r{};
+        GetWindowRect(window, &r);
+        InflateRect(&r, -8, -8);
+        film_at(r, name + tag, [&] { panes::press(button); }, times);
+        return true;
+    };
+    if (!rehearsal) SetCursorPos(area.right - 5, area.top + 5);
+    CHECK(run("semana", week_tab) && run("total", total_tab));
+    const auto year = std::to_wstring(date_of(day).year - 1), before = std::to_wstring(date_of(day).year - 2);
+    CHECK(run("ano-abre", year) && run("ano-troca", before) && run("ano-volta", L"Todos os anos"));
+    const auto prizes_button = [] { for (const auto& one : panes::all()) if (one.name.starts_with(L"Ver conquistas, ")) return one.name; return std::wstring{}; }();
+    CHECK(!prizes_button.empty() && run("conquistas", prizes_button) && run("conquistas-volta", L"Voltar"));
+    // Estreita, o ano também se abre até a largura toda.
+    CHECK(sized(window, 520, area) && run("ano-estreito", year) && run("ano-estreito-volta", L"Todos os anos") && sized(window, 960, area));
+    CHECK(run("pagina", visuals) && picture(window, "escolha" + tag) && run("escolha-troca", L"Do jeito que ficou") && run("escolha-volta", L"Pequena, e abre ao pausar"));
+    CHECK(run("chave", L"Tocar sons") && run("tema", screen ? L"Claro" : L"Escuro") && run("tema-volta", screen ? L"Escuro" : L"Claro"));
+    using live::prized::reach;
+    CHECK(reach(L"Ouvir Falta 1 minuto para o limite") && picture(window, "sons" + tag) && reach(L"Ouvir Algo demorado terminou") && picture(window, "sons-fim" + tag));
+    return closed() && app.close() && !stopped();
+}
+
+int play(const fs::path& where, bool rehearsing, bool only_you, bool all) {
     rehearsal = rehearsing;
     out = where;
     fs::create_directories(out);
@@ -157,7 +192,7 @@ int play(const fs::path& where, bool rehearsing, bool only_you) {
         if (good && !only_you) {
             guide.say(L"TESTE SEM VOCÊ, por uns dois minutos, sem som.\nNão mexa no mouse nem no teclado.\n\nF12: parar tudo.");
             good = [&] {
-                for (int i = 0; i < static_cast<int>(areas.size()); ++i) CHECK(tour(i, areas[i], place.outside.window, voice));
+                for (int i = 0; i < static_cast<int>(areas.size()); ++i) CHECK(all ? rooms(i, areas[i], place.outside.window) : tour(i, areas[i], place.outside.window, voice));
                 return true;
             }();
             if (!rehearsal) SetCursorPos(start_at.x, start_at.y);
@@ -165,9 +200,11 @@ int play(const fs::path& where, bool rehearsing, bool only_you) {
         if (good && (rehearsal || only_you)) {
             SetWindowPos(place.outside.window, HWND_TOP, areas[0].left + 40, areas[0].top + 40, 560, 220, SWP_NOACTIVATE | SWP_SHOWWINDOW);
             prepare(areas[0], false, true);
+            if (all) write_bytes(file(Store::statistics), encode_record(live::figured::invented(live::figured::Story::million, local_moment().day)));
             Opened app;
             good = up() && facing_place(place.outside.window);
-            guide.say(L"AGORA É COM VOCÊ, de fone, por uns 5 minutos. O microfone não abre, e a fala é de mentira. Clique antes no campo de teste.\n1. Ctrl+Mouse 4 começa. Mouse 4 pausa, e a janela se abre.\n2. Comece de novo e aperte Mouse 5 direto.\n3. Encolha e expanda pelo botão da janela.\n4. Gravando, F8 adianta para perto de 9 minutos. F8 de novo, para perto de 10.\n5. Bandeja, Painéis, Aparência e sons: a escolha nova.\n\nEncerrar termina.");
+            if (all) guide.say(L"AGORA É COM VOCÊ, de fone, por uns 5 minutos. Os números são inventados, e a fala é de mentira.\n1. Bandeja, Painéis, Estatísticas, Total: clique em um ano, troque de ano no meio e volte para Todos os anos.\n2. Faça o teste de digitação e tente colar nele.\n3. Em Dicionário, ponha uma palavra, apague e desfaça.\n4. Em Aparência e sons, ouça os seis sons novos e troque o tema.\n5. Dite com Ctrl+Mouse 4, pause com Mouse 4, insira com Mouse 5.\n\nEncerrar termina.");
+            else guide.say(L"AGORA É COM VOCÊ, de fone, por uns 5 minutos. O microfone não abre, e a fala é de mentira. Clique antes no campo de teste.\n1. Ctrl+Mouse 4 começa. Mouse 4 pausa, e a janela se abre.\n2. Comece de novo e aperte Mouse 5 direto.\n3. Encolha e expanda pelo botão da janela.\n4. Gravando, F8 adianta para perto de 9 minutos. F8 de novo, para perto de 10.\n5. Bandeja, Painéis, Aparência e sons: a escolha nova.\n\nEncerrar termina.");
             guide.closable();
             if (!rehearsal) RegisterHotKey(nullptr, 1, MOD_NOREPEAT, VK_F8);
             const auto end = GetTickCount64() + (rehearsal ? 2000 : 1500000);
