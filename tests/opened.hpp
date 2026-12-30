@@ -79,7 +79,10 @@ inline std::string read_bytes(const fs::path& file) {
     std::ifstream stream(file, std::ios::binary);
     return {std::istreambuf_iterator<char>(stream), {}};
 }
-inline void write_bytes(const fs::path& file, std::string_view text) { std::ofstream(file, std::ios::binary) << text; }
+// O programa pode estar lendo o arquivo neste instante, e o Windows recusa a escrita.
+inline void write_bytes(const fs::path& file, std::string_view text) {
+    if (!until([&] { std::ofstream out(file, std::ios::binary); return out && out << text && out.flush(); }, 5000)) std::fprintf(stderr, "não gravou %ls\n", file.filename().c_str());
+}
 inline std::string hash_of(const std::string& bytes) {
     UCHAR digest[32]{};
     BCryptHash(BCRYPT_SHA256_ALG_HANDLE, nullptr, 0, reinterpret_cast<PUCHAR>(const_cast<char*>(bytes.data())), static_cast<ULONG>(bytes.size()), digest, 32);

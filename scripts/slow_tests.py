@@ -51,6 +51,12 @@ POINTS = [
      '    slow("SLOW_SWAP");\n    if (held != INVALID_HANDLE_VALUE) CloseHandle(held);\n    bool changed = false;\n    if (ok && next.startup'),
     # O arquivo dos números chega ao disco antes de a página saber. O teste não pode clicar no que ainda não apareceu.
     ("SLOW_FILED", 700, "src/keeper.cpp", "        done.numbers = vault_.numbers(&record);", '        done.numbers = vault_.numbers(&record); slow("SLOW_FILED");'),
+    # Apagar de novo termina depois do clique. O teste não pode soltar o arquivo antes disso.
+    ("SLOW_GONE", 400, "src/vault.cpp", "    const auto end = GetTickCount64() + 150;", '    slow("SLOW_GONE"); const auto end = GetTickCount64() + 150;'),
+    # Depois de gravar os números, a página ainda lê o arquivo para medir. O teste não pode mudá-lo sem conferir que conseguiu.
+    ("SLOW_WEIGH", 400, "src/vault.cpp", "    Stock stock;\n",
+     '    Stock stock;\n    const auto weighed = std::getenv("SLOW_WEIGH") && kind == Keep::statistics ? CreateFileW(at(statistics).c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr) : INVALID_HANDLE_VALUE;\n'
+     '    if (weighed != INVALID_HANDLE_VALUE) { slow("SLOW_WEIGH"); CloseHandle(weighed); }\n'),
     # Fazer um som pela primeira vez demora, e o microfone pode abrir enquanto isso. Ele não pode sair depois.
     ("SLOW_SOUND", 150, "src/sound.cpp", "                if (wave.empty()) wave = cue_wave(static_cast<Cue>(next));",
      '                if (wave.empty()) { slow("SLOW_SOUND"); wave = cue_wave(static_cast<Cue>(next)); }'),
