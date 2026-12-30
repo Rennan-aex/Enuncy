@@ -668,6 +668,8 @@ foreach(scenario IN ITEMS small_start small_pause small_rules small_limit small_
     add_test(NAME ${scenario} COMMAND looks_tests ${scenario})
     set_tests_properties(${scenario} PROPERTIES LABELS G6B TIMEOUT 120)
 endforeach()
+# Leva ao programa quase uma hora de fala.
+set_tests_properties(small_limit PROPERTIES TIMEOUT 300)
 set_property(TEST panel_pages panel_look cue_rules sound_all sound_mic sound_priority sound_events prize_note_small prize_mic prize_sound APPEND PROPERTY LABELS G6B)
 set_tests_properties(learn_pairs learn_hands learn_random learn_count learn_file PROPERTIES LABELS F10 TIMEOUT 120)
 foreach(scenario IN ITEMS once reopen corrected time days marks random)
