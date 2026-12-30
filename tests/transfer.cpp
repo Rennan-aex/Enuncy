@@ -93,7 +93,7 @@ Belongings lived() {
     s.reviewer = {L"C:\\Motores\\revisor", std::string(64, 'b')};
     Look look;
     look.theme = Theme::dark;
-    look.compact = look.review = look.voice = look.still = look.sounds = true;
+    look.compact = look.as_left = look.review = look.voice = look.still = look.sounds = true;
     look.notes = false;
     look.anchor = {{-1200, 340}};
     look.width = 480;

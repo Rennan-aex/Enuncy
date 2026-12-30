@@ -7,6 +7,10 @@
 #include <cwctype>
 #include <dwmapi.h>
 #include <dwrite_1.h>
+#include <format>
+#include <map>
+#include <numeric>
+#include <set>
 #include <shellscalingapi.h>
 #include <sstream>
 #include <uiautomation.h>
@@ -49,6 +53,16 @@ double curve(double x) {
         (along(middle, .2, .3) < x ? low : high) = middle;
     }
     return along(low, 1, 1);
+}
+COLORREF mixed(COLORREF from, COLORREF to, float part) {
+    const auto mix = [part](int a, int b) { return static_cast<BYTE>(std::lround(a + (b - a) * std::clamp(part, 0.f, 1.f))); };
+    return RGB(mix(GetRValue(from), GetRValue(to)), mix(GetGValue(from), GetGValue(to)), mix(GetBValue(from), GetBValue(to)));
+}
+Palette mixed(const Palette& from, const Palette& to, float part) {
+    auto all = to;
+    for (const auto one : {&Palette::back, &Palette::ink, &Palette::dim, &Palette::line, &Palette::button, &Palette::live, &Palette::blue, &Palette::attention, &Palette::selection, &Palette::selected,
+             &Palette::voice, &Palette::inverse, &Palette::inverted, &Palette::solid, &Palette::recording, &Palette::alert}) all.*one = mixed(from.*one, to.*one, part);
+    return all;
 }
 Box inset(const Box& b, float by) { return {b.x + by, b.y + by, b.w - 2 * by, b.h - 2 * by}; }
 bool down(int key) { return GetKeyState(key) < 0; }
@@ -283,6 +297,10 @@ void looks(std::vector<Block>& page, const PanelFacts& all) {
     const auto choice = [&](const wchar_t* title, const wchar_t* detail, int group, std::vector<PanelSegment> segments) {
         page.push_back({.kind = Block::Kind::row, .title = title, .detail = detail, .segments = std::move(segments), .group = group, .folding = true});
     };
+    page.push_back(heading(L"Janela do ditado"));
+    page.push_back(paragraph(L"Ao começar a ditar"));
+    page.push_back({.kind = Block::Kind::option, .act = PanelAct::small_first, .title = L"Pequena, e abre ao pausar", .detail = L"Quem insere direto só vê a pequena. O tamanho de antes não importa.", .on = !look.as_left});
+    page.push_back({.kind = Block::Kind::option, .act = PanelAct::as_left, .title = L"Do jeito que ficou", .detail = L"Abre no último tamanho, e pausar não muda nada.", .on = look.as_left});
     choice(L"Tema", L"", PanelWindow::theme_group, {{PanelAct::theme_system, L"Do Windows", look.theme == Theme::system}, {PanelAct::theme_light, L"Claro", look.theme == Theme::light},
         {PanelAct::theme_dark, L"Escuro", look.theme == Theme::dark}});
     page.push_back({.kind = Block::Kind::row, .title = L"Opacidade", .detail = L"De 50% a 100%. O alto contraste do Windows vence esta escolha.", .percentage = look.opacity, .folding = true});
@@ -294,16 +312,18 @@ void looks(std::vector<Block>& page, const PanelFacts& all) {
     choice(L"Animações", L"Desligadas no Windows, continuam desligadas aqui.", PanelWindow::motion_group, {{PanelAct::follow_motion, L"Seguir o Windows", !look.still}, {PanelAct::no_motion, L"Desligadas", look.still}});
     page.push_back(toggle(PanelAct::notes, L"Avisos de sucesso", L"Inserido, copiado, palavra aprendida e conquista. Sem eles, desfazer fica no menu da bandeja. Avisos de problema aparecem sempre.", look.notes));
     page.push_back(heading(L"Sons"));
-    page.push_back(paragraph(L"Curtos e baixos, no volume do Windows. Com o microfone aberto, só o Pode falar toca."));
+    page.push_back(paragraph(L"Curtos e baixos, no volume do Windows. Com o microfone aberto, só tocam o Pode falar e o Falta 1 minuto."));
     page.push_back(toggle(PanelAct::sounds, L"Tocar sons", L"A chave geral. Embaixo, escolha quais grupos tocam.", look.sounds));
     struct Example { const wchar_t* text; const wchar_t* name; };
     // Na ordem de Cue.
     static constexpr Example examples[]{{L"Pode falar", L"Ouvir Pode falar"}, {L"Pausar", L"Ouvir Pausar"}, {L"Revisão terminada", L"Ouvir Revisão terminada"}, {L"Texto entregue", L"Ouvir Texto entregue"}, {L"Desfazer", L"Ouvir Desfazer"},
         {L"Abrir", L"Ouvir Abrir a janela"}, {L"Fechar", L"Ouvir Fechar a janela"}, {L"Modo pequeno", L"Ouvir Modo pequeno"}, {L"Modo grande", L"Ouvir Modo grande"}, {L"Precisa de atenção", L"Ouvir Precisa de atenção"},
-        {L"Abrir", L"Ouvir Abrir os painéis"}, {L"Fechar", L"Ouvir Fechar os painéis"}, {L"Ligar uma chave", L"Ouvir Ligar uma chave"}, {L"Desligar uma chave", L"Ouvir Desligar uma chave"}, {L"Palavra aprendida", L"Ouvir Palavra aprendida"}, {L"Conquista", L"Ouvir Conquista"}};
+        {L"Abrir", L"Ouvir Abrir os painéis"}, {L"Fechar", L"Ouvir Fechar os painéis"}, {L"Ligar uma chave", L"Ouvir Ligar uma chave"}, {L"Desligar uma chave", L"Ouvir Desligar uma chave"}, {L"Palavra aprendida", L"Ouvir Palavra aprendida"}, {L"Conquista", L"Ouvir Conquista"},
+        {L"Falta 1 minuto", L"Ouvir Falta 1 minuto para o limite"}, {L"Apagar", L"Ouvir Apagar um item"}, {L"Desfazer", L"Ouvir Desfazer nos painéis"}, {L"Não é possível", L"Ouvir Ação que não é possível"},
+        {L"Fim do teste", L"Ouvir O teste de digitação terminou"}, {L"Algo demorado terminou", L"Ouvir Algo demorado terminou"}};
     static_assert(std::size(examples) == cue_count);
     constexpr const wchar_t* names[]{L"Ditado", L"Janela", L"Avisos", L"Painéis"};
-    constexpr const wchar_t* details[]{L"Com caixa de som, o Pode falar pode entrar na gravação. Prefira fone.", L"Abrir, fechar e mudar o tamanho da janela do ditado.", L"Algo não saiu como pedido, uma palavra foi aprendida ou você alcançou uma conquista.", L"Esta janela e as chaves dela."};
+    constexpr const wchar_t* details[]{L"Com caixa de som, o Pode falar pode entrar na gravação. Prefira fone.", L"Abrir, fechar e mudar o tamanho da janela do ditado.", L"Algo não saiu como pedido, uma palavra foi aprendida ou você alcançou uma conquista. Com caixa de som, o Falta 1 minuto pode entrar na gravação.", L"Esta janela e as chaves dela."};
     for (int i = 0; i < cue_groups; ++i) {
         Block block{.kind = Block::Kind::row, .act = static_cast<PanelAct>(static_cast<int>(PanelAct::sound_dictation) + i), .title = names[i], .detail = details[i], .on = look.groups[i], .folding = true, .enabled = look.sounds};
         for (int k = 0; k < cue_count; ++k) if (group_of(static_cast<Cue>(k)) == static_cast<CueGroup>(i)) {
@@ -1651,7 +1671,7 @@ bool PanelWindow::open(PanelPage page, const PanelFacts& facts, Theme theme, con
     root_ = new PanelRoot(this);
     blocks_ = compose_page(page, facts_);
     recolor();
-    arrange();
+    arrange(Way::direct);
     if (options.screen && !surface_.create(window_)) { close(); return false; }
     if (options.screen) {
         ShowWindow(window_, SW_SHOWNORMAL);
@@ -1691,6 +1711,15 @@ void PanelWindow::close() {
     shown_ = {.trial = shown_.trial};
     bar_ = nothing;
     question_.reset();
+    ghosts_.clear();
+    slides_.clear(), tall_.clear(), warm_.clear(), turns_.clear();
+    zoom_.reset();
+    plot_ = {};
+    heading_ = {};
+    last_menu_ = last_toast_ = last_question_ = {};
+    lag_.set(0);
+    entered_ = false;
+    toned_ = -1e9;
     asked_from_ = nothing;
     dragging_ = false;
     offset_ = drift_ = mark_from_ = 0;
@@ -1716,13 +1745,20 @@ void PanelWindow::spare(Kit& kit) {
     HeapSetInformation(nullptr, HeapOptimizeResources, &all, sizeof(all));
 }
 
-double PanelWindow::now() const { return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
-float PanelWindow::progress(double start, double length) const { return motion_ ? static_cast<float>(std::clamp((now() - start) / length, 0., 1.)) : 1; }
+double PanelWindow::now() const { return options_.time ? options_.time() : std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
+float PanelWindow::progress(double start, double length) const { return motion_ && !whole_ ? static_cast<float>(std::clamp((now() - start) / length, 0., 1.)) : 1; }
 void PanelWindow::animate() {
     if (!window_) return;
     const double time = now();
     // "Guardado" some sozinho mesmo sem animações.
-    const bool wanted = options_.screen && (time - saved_ < 1.65 || (motion_ && ((facts_.audio.testing && page() == PanelPage::audio) || time - switched_ < .35 || time - paged_ < .5 || time - unfolded_ < .27 || time - asked_ < .35 || time - refused_ < .35 || (cue_ && time - cued_ < cue_length(*cue_) + .1))));
+    const bool wanted = options_.screen && (time - saved_ < 1.65 || (motion_ && ((facts_.audio.testing && page() == PanelPage::audio) || time - switched_ < .35 || time - paged_ < .5 || time - unfolded_ < .27 || time - asked_ < .35 || time - refused_ < .35 || stirring(time) || (cue_ && time - cued_ < cue_length(*cue_) + .1))));
+    std::erase_if(ghosts_, [&](const Ghost& one) { return one.seen.resting(time); });
+    std::erase_if(warm_, [&](const auto& one) { return one.second.resting(time) && one.second.goal() == 0; });
+    if (zoom_ && zoom_->resting(time)) zoom_.reset();
+    if (time - toned_ < .3 && tone_to_.back != palette_.back) {
+        const float part = progress(toned_, .25);
+        tone(part < 1 ? mixed(tone_from_, tone_to_, part) : tone_to_, part < 1 ? mixed(edge_from_, edge_to_, part) : edge_to_, part < 1 ? mixed(side_from_, side_to_, part) : side_to_);
+    }
     if (wanted && !moving_) SetTimer(window_, frame_timer, 15, nullptr);
     if (!wanted && moving_) KillTimer(window_, frame_timer);
     moving_ = wanted;
@@ -1735,14 +1771,26 @@ void PanelWindow::theme(Theme value) {
     if (window_) recolor();
 }
 void PanelWindow::recolor() {
-    palette_ = options_.colors ? *options_.colors : choose_palette(theme_);
-    const bool dark = GetRValue(palette_.back) < 128;
-    edge_ = palette_.contrast ? palette_.ink : dark ? RGB(0x76, 0x7c, 0x85) : RGB(0x86, 0x8d, 0x97);
-    side_ = palette_.contrast ? palette_.back : dark ? RGB(0x1a, 0x1c, 0x1f) : RGB(0xf5, 0xf6, 0xf8);
+    const auto next = options_.colors ? *options_.colors : choose_palette(theme_);
+    const bool dark = GetRValue(next.back) < 128;
+    tone_from_ = palette_, edge_from_ = edge_, side_from_ = side_;
+    tone_to_ = next;
+    edge_to_ = next.contrast ? next.ink : dark ? RGB(0x76, 0x7c, 0x85) : RGB(0x86, 0x8d, 0x97);
+    side_to_ = next.contrast ? next.back : dark ? RGB(0x1a, 0x1c, 0x1f) : RGB(0xf5, 0xf6, 0xf8);
+    // O alto contraste e a primeira vez valem na hora.
+    if (motion_ && options_.screen && !blocks_.empty() && !nodes_.empty() && !next.contrast && !palette_.contrast && next.back != palette_.back) {
+        toned_ = now();
+        animate();
+    } else {
+        toned_ = -1e9;
+        tone(tone_to_, edge_to_, side_to_);
+    }
     const BOOL on = dark;
     DwmSetWindowAttribute(window_, DWMWA_USE_IMMERSIVE_DARK_MODE, &on, sizeof(on));
     InvalidateRect(window_, nullptr, FALSE);
 }
+
+void PanelWindow::tone(const Palette& palette, COLORREF edge, COLORREF side_color) { palette_ = palette, edge_ = edge, side_ = side_color; }
 
 const PanelWindow::Node* PanelWindow::node(int id) const {
     const auto found = std::ranges::find(nodes_, id, &Node::id);
@@ -1783,8 +1831,8 @@ void PanelWindow::show(const PanelFacts& facts) {
     auto next = compose_page(page(), facts_, past_, words_, shown_);
     if (next == blocks_) return;
     const auto was_blocks = std::exchange(blocks_, std::move(next));
-    const auto old = std::move(nodes_);
-    arrange();
+    const auto old = nodes_;
+    arrange(shown_.trial.open() ? Way::direct : Way::flow);
     bool same = old.size() == nodes_.size();
     for (std::size_t i = 0; same && i < old.size(); ++i) same = old[i].id == nodes_[i].id;
     for (const auto& n : nodes_) {
@@ -1874,10 +1922,10 @@ void PanelWindow::saved(const std::wstring& text, bool aloud) {
     if (aloud) tell(text);
     animate();
 }
-void PanelWindow::sift() {
+void PanelWindow::sift(Way way) {
     if (!window_) return;
     blocks_ = compose_page(page(), facts_, past_, words_, shown_);
-    arrange();
+    arrange(way);
     root_->renewed();
     refocus();
 }
@@ -1907,6 +1955,7 @@ void PanelWindow::answer(bool yes) {
     if (!question_) return;
     const auto act = question_->act;
     question_.reset();
+    vanish(last_question_, .15);
     over_ = nothing;
     at_ = std::exchange(asked_from_, static_cast<int>(nothing));
     arrange();
@@ -1920,6 +1969,8 @@ void PanelWindow::toast(const std::wstring& text, PanelAct undo) {
     if (!window_) return;
     if (std::exchange(toast_, std::nullopt) && lapsed) lapsed();
     toast_ = Toast{text, undo};
+    toasting_.set(0);
+    toasting_.go(1, now(), motion_ ? .35 : 0);
     SetTimer(window_, toast_timer, 7000, nullptr);
     arrange();
     root_->renewed();
@@ -1928,6 +1979,7 @@ void PanelWindow::toast(const std::wstring& text, PanelAct undo) {
 void PanelWindow::untoast() {
     if (!toast_) return;
     toast_.reset();
+    vanish(last_toast_, .25);
     if (!window_) return;
     KillTimer(window_, toast_timer);
     arrange();
@@ -2980,8 +3032,15 @@ void PanelWindow::lay_question() {
 }
 
 // Tudo em pixels a 100%. O que rola guarda a posição dentro da página.
-void PanelWindow::arrange() {
+void PanelWindow::arrange(Way way) {
     if (!root_) return;
+    if (std::exchange(entered_, false)) way = Way::entry;
+    if (!motion_) way = Way::direct;
+    const double time = now();
+    const auto was = way == Way::flow ? snapshot(time) : Snapshot{};
+    const auto plotted = std::exchange(plot_, {});
+    const bool counted = facts_.figures.numbers && !facts_.figures.numbers->weeks.empty();
+    auto named = plotted.weeks && counted && way == Way::flow ? names_of(view_of(plotted.year)) : Names{};
     RECT client{};
     GetClientRect(window_, &client);
     const float s = unit();
@@ -2990,6 +3049,11 @@ void PanelWindow::arrange() {
     narrow_ = width_ < 720;
     nodes_.clear();
     marks_.clear();
+    mark_owner_.clear();
+    node_owner_.clear();
+    owners_.clear();
+    mark_moves_.clear();
+    node_moves_.clear();
     const float left = narrow_ ? 20.f : side + 32, wide = std::max(1.f, width_ - left - (narrow_ ? 20 : 32));
     const auto* now_page = heading_name();
     if (narrow_) {
@@ -3001,6 +3065,9 @@ void PanelWindow::arrange() {
         nodes_.push_back({.id = title, .kind = Kind::heading, .box = {left, 62, wide - 90, 32}, .name = now_page});
         if (at_ == pages) at_ = tabs;
     }
+    heading_.say(now_page, false, time, .24, way != Way::direct && !heading_.text.empty());
+    constexpr auto nobody = static_cast<std::size_t>(-1);
+    node_owner_.resize(nodes_.size(), nobody);
     float y = 6, pending = 0;
     std::optional<std::size_t> radios;
     for (std::size_t i = 0; i < blocks_.size(); ++i) {
@@ -3008,7 +3075,7 @@ void PanelWindow::arrange() {
         if (block.kind == Block::Kind::option && !radios) {
             y += std::exchange(pending, 0.f);
             radios = nodes_.size();
-            nodes_.push_back({.id = group, .kind = Kind::group, .box = {left - 12, y, wide + 24, 0}, .flow = true, .name = page() == PanelPage::audio ? L"Como iniciar" : page() == PanelPage::power ? L"Perfil de desempenho" : page() == PanelPage::transfer ? L"Como importar" : L"Modo de revisão"});
+            nodes_.push_back({.id = group, .kind = Kind::group, .box = {left - 12, y, wide + 24, 0}, .flow = true, .name = page() == PanelPage::audio ? L"Como iniciar" : page() == PanelPage::power ? L"Perfil de desempenho" : page() == PanelPage::transfer ? L"Como importar" : page() == PanelPage::look ? L"Ao começar a ditar" : L"Modo de revisão"});
         }
         // A primeira linha depois de um título não leva traço.
         const bool after_title = i && (blocks_[i - 1].kind == Block::Kind::heading ||
@@ -3016,6 +3083,14 @@ void PanelWindow::arrange() {
         const float across = block.slim ? std::min(640.f, wide) : wide;
         lay(block, left + (wide - across) / 2, across, y, pending, i == 0 || blocks_[i - 1].kind == Block::Kind::banner, !after_title && !block.bare);
         if (block.kind == Block::Kind::option) nodes_[*radios].box.h = y - nodes_[*radios].box.y;
+        // O nome do bloco não muda com o que ele mostra, para o número novo surgir no lugar do antigo.
+        const bool numbers = block.kind == Block::Kind::big || block.kind == Block::Kind::chart || block.kind == Block::Kind::metrics || block.kind == Block::Kind::clock || block.kind == Block::Kind::prizes_top;
+        auto own = std::format(L"{}|{}|{}|{}|{}|{}|", static_cast<int>(block.kind), static_cast<int>(block.act), block.kind == Block::Kind::years ? 0 : block.entry, block.kind == Block::Kind::years ? 0 : block.day, block.group, block.place.name) + (numbers ? L"" : block.title);
+        const auto twins = std::ranges::count_if(owners_, [&](const auto& one) { return one.starts_with(own + L'#'); });
+        owners_.push_back(own + L'#' + std::to_wstring(twins));
+        mark_owner_.resize(marks_.size(), i);
+        node_owner_.resize(nodes_.size(), i);
+        if (block.kind == Block::Kind::chart) plot_ = {true, shown_.period == Period::total && (shown_.year || block.bars.empty() || block.bars.front().key.starts_with(L"s")), shown_.period, shown_.year};
     }
     length_ = y + pending + (narrow_ ? 24 : 28);
     offset_ = std::clamp(offset_, 0.f, std::max(0.f, length_ - viewport().h));
@@ -3027,6 +3102,46 @@ void PanelWindow::arrange() {
         if (toast_->undo != PanelAct::none) nodes_.push_back({.id = static_cast<int>(toast_->undo), .kind = Kind::button, .box = {toast_box_.x + w - 16 - undo, toast_box_.y + 6, undo, 32}, .name = L"Desfazer"});
     }
     if (question_) lay_question();
+    mark_owner_.resize(marks_.size(), nobody);
+    node_owner_.resize(nodes_.size(), nobody);
+    if (way == Way::flow) flow(was, time);
+    else ghosts_.clear(), lag_.set(0), zoom_.reset(), turns_.clear();
+    // As opções lado a lado: o fundo da escolhida desliza até ela.
+    std::set<int> groups;
+    for (const auto& n : nodes_) {
+        if (n.kind != Kind::radio || !n.beside || !n.on) continue;
+        const auto* whole = node(n.parent);
+        if (!whole) continue;
+        groups.insert(n.parent);
+        auto& slide = slides_[n.parent];
+        const Box to{n.box.x - whole->box.x, n.box.y - whole->box.y, n.box.w, n.box.h};
+        const bool first = slide.on == nothing || way != Way::flow;
+        for (auto [glide, value] : {std::pair{&slide.x, to.x}, {&slide.y, to.y}, {&slide.w, to.w}, {&slide.h, to.h}}) {
+            if (first) glide->set(value);
+            else if (glide->goal() != value) glide->go(value, time, .35);
+        }
+        if (slide.on == n.id) continue;
+        slide.was = slide.on;
+        slide.on = n.id;
+        slide.ink.set(first ? 1.f : 0.f);
+        if (!first) slide.ink.go(1, time, .25, Ease::smooth);
+    }
+    std::erase_if(slides_, [&](const auto& one) { return !groups.contains(one.first); });
+    // As barras: as mesmas se ajustam, e as novas sobem da linha.
+    if (!plot_.there || way == Way::direct) tall_.clear();
+    else {
+        const auto before = std::exchange(tall_, {});
+        const bool same = way == Way::flow && plotted.there && plotted.period == plot_.period && plotted.year == plot_.year;
+        for (const auto& n : nodes_) if (n.kind == Kind::bar) {
+            const auto found = before.find(n.id);
+            auto& tall = tall_[n.id] = same && found != before.end() ? found->second : Glide(0);
+            if (tall.goal() != static_cast<float>(n.percent)) tall.go(static_cast<float>(n.percent), time, .5);
+        }
+    }
+    if (way == Way::flow && plotted.weeks && plot_.weeks && counted && (plotted.year != plot_.year || zoom_)) {
+        if (plotted.year != plot_.year) zoom(plotted, std::move(named), time);
+    } else zoom_.reset();
+    if (stirring(time)) animate();
     InvalidateRect(window_, nullptr, FALSE);
 }
 Box PanelWindow::viewport() const { const float left = narrow_ ? 0 : side; return {left, body_top, width_ - left, std::max(0.f, height_ - body_top)}; }
@@ -3076,7 +3191,7 @@ int PanelWindow::hit(float x, float y) const {
     if (seen.contains(x, y)) for (const auto& mark : marks_) if (mark.link && Box{mark.box.x - 4, mark.box.y + body_top - offset_, mark.box.w + 8, mark.box.h}.contains(x, y)) return mark.link;
     int around = nothing;
     for (const auto& n : nodes_) {
-        if (n.id == tabs || (n.flow && !seen.contains(x, y)) || !view(n.id).contains(x, y)) continue;
+        if (n.id == tabs || (n.flow && !seen.contains(x, y)) || !shown(n).contains(x, y)) continue;
         if (n.kind != Kind::group) return n.id;
         around = n.id;
     }
@@ -3113,7 +3228,7 @@ void PanelWindow::focus(int id, bool keyed) {
     if (!n || !n->enabled || (question_ && !n->above)) return;
     if (n->kind == Kind::field) use_field(id);
     if (n->kind == Kind::bar) bar_ = id;
-    if (open_ && id != open_) open_ = nothing;
+    if (open_ && id != open_) open_ = nothing, vanish(last_menu_, .15);
     at_ = id;
     keyed_ = keyed;
     if (GetFocus() != window_ && IsWindowVisible(window_)) SetFocus(window_);
@@ -3185,20 +3300,31 @@ void PanelWindow::step(bool back) {
 }
 void PanelWindow::reveal(const Box& box) {
     const auto seen = viewport();
-    if (box.y - 12 < seen.y) scroll(offset_ + box.y - 12 - seen.y);
-    else if (box.y + box.h + 12 > seen.y + seen.h) scroll(offset_ + std::min(box.y - 12 - seen.y, box.y + box.h + 12 - seen.y - seen.h));
+    if (box.y - 12 < seen.y) glide(offset_ + box.y - 12 - seen.y);
+    else if (box.y + box.h + 12 > seen.y + seen.h) glide(offset_ + std::min(box.y - 12 - seen.y, box.y + box.h + 12 - seen.y - seen.h));
 }
 void PanelWindow::scroll(float y) {
     const float next = std::clamp(y, 0.f, std::max(0.f, length_ - viewport().h));
     if (next == offset_) return;
     offset_ = next;
+    lag_.set(0);
     InvalidateRect(window_, nullptr, FALSE);
+}
+void PanelWindow::glide(float y) {
+    const float next = std::clamp(y, 0.f, std::max(0.f, length_ - viewport().h));
+    if (next == offset_) return;
+    if (!motion_) return scroll(y);
+    const double time = now();
+    lag_.set(lag_.at(time) + offset_ - next);
+    lag_.go(0, time, .25);
+    offset_ = next;
+    animate();
 }
 void PanelWindow::show_prizes(bool shown) {
     fold();
     shown_.prizes = shown;
     offset_ = 0;
-    paged_ = now();
+    turn_page();
     mark_from_ = tab_top(page_) + 19;
     sift();
     focus(static_cast<int>(shown ? PanelAct::leave_prizes : PanelAct::see_prizes), keyed_);
@@ -3225,7 +3351,7 @@ void PanelWindow::go(int page) {
     mark_from_ = tab_top(page_) + 19;
     page_ = page;
     offset_ = 0;
-    paged_ = now();
+    turn_page();
     bar_ = nothing;
     shown_.year = 0, shown_.prizes = false;
     blocks_ = compose_page(this->page(), facts_, past_, words_, shown_);
@@ -3255,6 +3381,7 @@ void PanelWindow::unfold(int list) {
 void PanelWindow::fold() {
     const int list = std::exchange(open_, static_cast<int>(nothing));
     if (!list) return;
+    vanish(last_menu_, .15);
     root_->changed(list, UIA_ExpandCollapseExpandCollapseStatePropertyId, ExpandCollapseState_Expanded, ExpandCollapseState_Collapsed);
     moved(focused());
     InvalidateRect(window_, nullptr, FALSE);
@@ -3621,9 +3748,9 @@ bool PanelWindow::command(WPARAM key) {
         return true;
     }
     if (press && n) { act(at_); return true; }
-    if (key == VK_NEXT || key == VK_PRIOR) { scroll(offset_ + (key == VK_NEXT ? 1 : -1) * viewport().h * .9f); return true; }
-    if (key == VK_HOME || key == VK_END) { scroll(key == VK_HOME ? 0 : length_); return true; }
-    if (key == VK_DOWN || key == VK_UP) { scroll(offset_ + (key == VK_DOWN ? 48 : -48)); return true; }
+    if (key == VK_NEXT || key == VK_PRIOR) { glide(offset_ + (key == VK_NEXT ? 1 : -1) * viewport().h * .9f); return true; }
+    if (key == VK_HOME || key == VK_END) { glide(key == VK_HOME ? 0 : length_); return true; }
+    if (key == VK_DOWN || key == VK_UP) { glide(offset_ + (key == VK_DOWN ? 48 : -48)); return true; }
     return false;
 }
 // ---------- o campo da frase nova e o da busca ----------
@@ -3794,7 +3921,7 @@ void PanelWindow::start_typing() {
     shown_.prizes = false;
     shown_.trial.begin();
     offset_ = 0;
-    paged_ = now();
+    turn_page();
     sift();
     focus(copy_field, keyed_);
     animate();
@@ -3828,13 +3955,14 @@ void PanelWindow::end_typing() {
     const bool done = shown_.trial.stage() == Trial::Stage::done;
     const auto speed = shown_.trial.speed();
     offset_ = 0;
-    paged_ = now();
+    turn_page();
     sift();
     focus(static_cast<int>(done ? PanelAct::leave_typing : PanelAct::start_typing), keyed_);
     std::wstring told;
     for (const auto& block : blocks_) if (block.kind != Block::Kind::actions && block.kind != Block::Kind::banner) told += (told.empty() ? L"" : L" ") + block.title + (block.kind == Block::Kind::heading ? L"." : block.title.empty() ? L"" : L" ") + block.detail;
     tell(told);
     animate();
+    if (chime) chime(Cue::typed);
     if (done && typed_speed) typed_speed(speed);
 }
 void PanelWindow::stop_typing(Trial::Stopped why) {
@@ -3842,7 +3970,7 @@ void PanelWindow::stop_typing(Trial::Stopped why) {
     wipe_typing();
     shown_.trial.stop(why);
     offset_ = 0;
-    paged_ = now();
+    turn_page();
     sift();
     focus(static_cast<int>(PanelAct::start_typing), keyed_);
     tell(L"Teste cancelado.");
@@ -3852,7 +3980,7 @@ void PanelWindow::leave_typing() {
     if (shown_.trial.open()) return;
     shown_.trial.leave();
     offset_ = 0;
-    paged_ = now();
+    turn_page();
     sift();
     const int period = static_cast<int>(PanelAct::period_today) + static_cast<int>(shown_.period);
     focus(node(period) ? period : static_cast<int>(PanelAct::start_typing), keyed_);
@@ -3862,6 +3990,7 @@ void PanelWindow::refuse_paste() {
     if (!shown_.trial.open()) return;
     shown_.trial.refuse_paste();
     refused_ = now();
+    if (chime) chime(Cue::refused);
     redraw_typing();
     tell(L"Colar não vale.");
     animate();
@@ -4009,7 +4138,7 @@ LRESULT PanelWindow::handle(UINT message, WPARAM w, LPARAM l) {
         return 0;
     case WM_NCACTIVATE: return DefWindowProcW(window_, message, w, -1);
     case WM_SIZE:
-        if (w != SIZE_MINIMIZED) { fold(); arrange(); }
+        if (w != SIZE_MINIMIZED) { fold(); arrange(Way::direct); }
         return 0;
     case WM_DPICHANGED: {
         if (options_.dpi) return 0;
@@ -4104,7 +4233,7 @@ LRESULT PanelWindow::handle(UINT message, WPARAM w, LPARAM l) {
         if (dragging_) { place_caret(field() == copy_field ? copy_at(x, y) : caret_at(x), true); return 0; }
         const int id = hit(x, y);
         if (id != over_) {
-            over_ = id;
+            warm(id);
             if (open_ && id >= choice0 && id < text0) point(id - choice0);
             TRACKMOUSEEVENT track{sizeof(track), TME_LEAVE, window_, 0};
             TrackMouseEvent(&track);
@@ -4132,7 +4261,7 @@ LRESULT PanelWindow::handle(UINT message, WPARAM w, LPARAM l) {
             sliding_ = false;
         }
         return 0;
-    case WM_MOUSELEAVE: over_ = nothing; InvalidateRect(window_, nullptr, FALSE); return 0;
+    case WM_MOUSELEAVE: warm(nothing); return 0;
     case WM_KEYDOWN:
         // Esc preso, depois de desistir de uma tecla ou de fechar uma lista, não fecha a janela.
         if (w == VK_ESCAPE && l & (1 << 30)) return 0;
@@ -4142,6 +4271,317 @@ LRESULT PanelWindow::handle(UINT message, WPARAM w, LPARAM l) {
     }
 }
 
+// ---------- movimento ----------
+
+bool PanelWindow::charted(std::size_t owner) const { return owner < owners_.size() && owners_[owner].starts_with(std::to_wstring(static_cast<int>(Block::Kind::chart)) + L'|'); }
+// A frase embaixo do desenho não anda com as barras. Ela muda como qualquer outro texto.
+bool PanelWindow::zooms(std::size_t i) const {
+    const auto* chart = node(chart_group);
+    return charted(mark_owner_[i]) && !(chart && marks_[i].what == Mark::What::text && marks_[i].box.y >= chart->box.y + 130);
+}
+template<class Each> void PanelWindow::pieces(Each each) const {
+    std::map<std::wstring, int> seen;
+    const auto numbered = [&](std::wstring name) { const int copy = seen[name]++; return name + L'#' + std::to_wstring(copy); };
+    for (std::size_t i = 0; i < marks_.size(); ++i) {
+        const auto& mark = marks_[i];
+        const auto owner = mark_owner_[i];
+        if (mark.above || owner >= owners_.size()) continue;
+        // Nestes blocos, outro texto é outra peça: o novo surge enquanto o de antes some. Nos demais, o texto muda no lugar.
+        const auto kind = static_cast<Block::Kind>(std::stoi(owners_[owner]));
+        const bool words = kind == Block::Kind::big || kind == Block::Kind::metrics || kind == Block::Kind::chart || kind == Block::Kind::phrases;
+        each(numbered(owners_[owner] + L'm' + std::to_wstring(static_cast<int>(mark.what)) + (words ? mark.text : L"")), i, false);
+    }
+    for (std::size_t i = 0; i < nodes_.size(); ++i) {
+        const auto& n = nodes_[i];
+        if (n.above || !n.flow || node_owner_[i] >= owners_.size() || n.kind == Kind::text || n.kind == Kind::heading) continue;
+        each(numbered(L"n" + std::to_wstring(n.id)), i, true);
+    }
+}
+PanelWindow::Snapshot PanelWindow::snapshot(double time) const {
+    Snapshot all;
+    const float up = offset_ + lag_.at(time);
+    for (const auto& ghost : ghosts_) {
+        if (ghost.seen.resting(time)) continue;
+        const float y = (ghost.mark ? ghost.mark->box.y : ghost.node->box.y) - up;
+        all.pieces[ghost.name] = {.ghost = ghost, .move = {.y = 0, .seen = ghost.seen}, .top = y, .base = y, .leaving = true};
+    }
+    pieces([&](const std::wstring& name, std::size_t i, bool node) {
+        const auto& moves = node ? node_moves_ : mark_moves_;
+        Piece one{.ghost = {.name = name, .chart = node ? charted(node_owner_[i]) : zooms(i)}};
+        if (node) one.ghost.node = nodes_[i];
+        else one.ghost.mark = marks_[i];
+        if (i < moves.size()) one.move = moves[i];
+        const float y = node ? nodes_[i].box.y : marks_[i].box.y;
+        one.base = y - offset_;
+        one.top = y + one.move.y.at(time) - up;
+        all.pieces[name] = std::move(one);
+    });
+    for (const auto& n : nodes_) if ((n.kind == Kind::radio && !n.beside) || n.kind == Kind::drawer) all.on[n.id] = n.on;
+    return all;
+}
+void PanelWindow::flow(const Snapshot& was, double time) {
+    const float up = offset_ + lag_.at(time), far_off = std::max(1.f, viewport().h);
+    mark_moves_.assign(marks_.size(), {});
+    node_moves_.assign(nodes_.size(), {});
+    std::set<std::wstring> kept;
+    pieces([&](const std::wstring& name, std::size_t i, bool node) {
+        kept.insert(name);
+        auto& move = node ? node_moves_[i] : mark_moves_[i];
+        const float y = node ? nodes_[i].box.y : marks_[i].box.y;
+        const auto found = was.pieces.find(name);
+        if (found == was.pieces.end()) {
+            move.seen.set(0);
+            move.seen.go(1, time, .3, Ease::smooth, .06);
+            return;
+        }
+        const auto& old = found->second;
+        move = old.move;
+        if (old.leaving) move.seen.go(1, time, .3, Ease::smooth);
+        // Parada no mesmo lugar, continua o caminho que já fazia.
+        if (!old.leaving && std::abs(old.base - (y - offset_)) < .01f) return;
+        move.y.set(std::clamp(old.top + up - y, -far_off, far_off));
+        move.y.go(0, time, .32);
+    });
+    ghosts_.clear();
+    for (const auto& [name, old] : was.pieces) {
+        if (kept.contains(name)) continue;
+        auto ghost = old.ghost;
+        if (ghost.node && (ghost.node->kind == Kind::field || ghost.node->kind == Kind::slider || ghost.node->kind == Kind::image || ghost.node->kind == Kind::group)) continue;
+        (ghost.mark ? ghost.mark->box.y : ghost.node->box.y) = old.top + up;
+        if (!old.leaving) ghost.seen = old.move.seen, ghost.seen.go(0, time, .14, Ease::smooth);
+        ghosts_.push_back(std::move(ghost));
+    }
+    std::erase_if(turns_, [&](const auto& one) { return !node(one.first); });
+    for (const auto& n : nodes_) {
+        const auto old = was.on.find(n.id);
+        if (old == was.on.end() || old->second == n.on) continue;
+        auto& turn = turns_.try_emplace(n.id, old->second ? 1.f : 0.f).first->second;
+        turn.go(n.on ? 1.f : 0.f, time, n.kind == Kind::drawer ? .3 : .25);
+    }
+}
+bool PanelWindow::stirring(double time) const {
+    const auto walking = [&](const auto& moves) { return std::ranges::any_of(moves, [&](const Move& one) { return !one.y.resting(time) || !one.seen.resting(time); }); };
+    const auto going = [&](const auto& map) { return std::ranges::any_of(map, [&](const auto& one) { return !one.second.resting(time); }); };
+    return walking(mark_moves_) || walking(node_moves_) || std::ranges::any_of(ghosts_, [&](const Ghost& one) { return !one.seen.resting(time); }) || going(tall_) || going(warm_) || going(turns_) || (zoom_ && !zoom_->resting(time)) || !lag_.resting(time) || !toasting_.resting(time) || !heading_.resting(time) ||
+        std::ranges::any_of(slides_, [&](const auto& one) { const auto& s = one.second; return !s.x.resting(time) || !s.y.resting(time) || !s.w.resting(time) || !s.h.resting(time) || !s.ink.resting(time); }) ||
+        last_menu_.fading(time) || last_toast_.fading(time) || last_question_.fading(time) || time - toned_ < .3 || (page() == PanelPage::figures && time - paged_ < .7);
+}
+Box PanelWindow::shown(const Node& n) const {
+    auto box = n.box;
+    if (!n.flow) return box;
+    box.y += body_top - drawn_offset();
+    if (const auto i = &n - nodes_.data(); i >= 0 && i < static_cast<std::ptrdiff_t>(node_moves_.size())) box.y += node_moves_[i].y.at(moment());
+    return box;
+}
+void PanelWindow::warm(int id) {
+    const double time = now();
+    if (motion_) {
+        if (over_ != nothing) warm_[over_].go(0, time, .15, Ease::smooth);
+        if (id != nothing) warm_[id].go(1, time, .15, Ease::smooth);
+    }
+    over_ = id;
+    if (motion_) animate();
+    InvalidateRect(window_, nullptr, FALSE);
+}
+float PanelWindow::warmth(int id) const {
+    if (const auto* n = node(id); n && !n->enabled) return 0;
+    const auto found = warm_.find(id);
+    if (!motion_ || palette_.contrast || found == warm_.end() || (found->second.goal() > 0) != (over_ == id)) return over_ == id ? 1.f : 0.f;
+    return found->second.at(moment());
+}
+float PanelWindow::turned_on(const Node& n) const {
+    const auto found = turns_.find(n.id);
+    return found == turns_.end() ? n.on ? 1.f : 0.f : found->second.at(moment());
+}
+float PanelWindow::tall_of(const Node& n) const {
+    const auto found = tall_.find(n.id);
+    return found == tall_.end() ? static_cast<float>(n.percent) : found->second.at(moment());
+}
+float PanelWindow::filled() const { return static_cast<float>(curve(progress(paged_ + .08, .6))); }
+
+void PanelWindow::overlay(Pen& pen, Fading& last, bool there, const std::function<void()>& paint) {
+    ComPtr<ID2D1DeviceContext> context;
+    if (FAILED(pen.target()->QueryInterface(IID_PPV_ARGS(&context)))) { if (there) paint(); return; }
+    if (there) {
+        last = {};
+        // Sem animações, nada some aos poucos, e o último desenho não precisa ficar guardado.
+        if (!motion_ || whole_) return paint();
+        last.image = recorded(context.Get(), paint);
+        mist(context.Get(), last.image.Get(), 1, 0, 0);
+    } else if (last.image) {
+        const double time = moment();
+        if (last.seen.resting(time)) last = {};
+        else mist(context.Get(), last.image.Get(), last.seen.at(time), 0, 0);
+    }
+}
+void PanelWindow::vanish(Fading& last, double length) {
+    if (!motion_ || !window_ || !last.image) { last = {}; return; }
+    last.seen.set(1);
+    last.seen.go(0, now(), length, Ease::smooth);
+    animate();
+}
+std::vector<PanelWindow::Veil> PanelWindow::veils(ID2D1DeviceContext* target) {
+    const double time = moment();
+    const auto seen = viewport();
+    const float by = body_top - drawn_offset();
+    const auto visible = [&](const Box& box) { return box.y + box.h + 8 > seen.y && box.y - 8 < seen.y + seen.h; };
+    // O que tem a mesma opacidade vai junto, em um desenho só.
+    struct Batch { std::vector<std::size_t> marks, nodes, ghosts; };
+    std::map<float, Batch> batches;
+    const bool zooming = zoom_ && !zoom_->resting(time);
+    for (std::size_t i = 0; i < mark_moves_.size(); ++i) if (const float part = mark_moves_[i].seen.at(time); part < 1 && part > 0 && !(zooming && zooms(i))) batches[part].marks.push_back(i);
+    for (std::size_t i = 0; i < node_moves_.size(); ++i) if (const float part = node_moves_[i].seen.at(time); part < 1 && part > 0 && !(zooming && nodes_[i].kind == Kind::bar)) batches[part].nodes.push_back(i);
+    for (std::size_t i = 0; i < ghosts_.size(); ++i) if (const float part = ghosts_[i].seen.at(time); part > 0) batches[std::min(part, .999f)].ghosts.push_back(i);
+    std::vector<Veil> all;
+    // O que some não é texto da página, então a medida dos textos não o vê.
+    for (const auto& [part, batch] : batches) {
+        auto image = recorded(target, [&] {
+            Pen pen(kit_, target);
+            auto* said = std::exchange(said_, nullptr);
+            for (const auto i : batch.ghosts) {
+                const auto& ghost = ghosts_[i];
+                if (ghost.node) { if (visible(shown(*ghost.node))) paint_node(pen, *ghost.node); continue; }
+                auto box = ghost.mark->box;
+                box.y += by;
+                if (visible(box)) paint_mark(pen, *ghost.mark, box);
+            }
+            said_ = said;
+            const auto behind = [](const Node& n) { return n.kind == Kind::radio || n.beside; };
+            for (const auto i : batch.nodes) if (behind(nodes_[i]) && visible(shown(nodes_[i]))) paint_node(pen, nodes_[i]);
+            for (const auto i : batch.marks) {
+                auto box = marks_[i].box;
+                box.y += by + mark_moves_[i].y.at(time);
+                if (visible(box)) paint_mark(pen, marks_[i], box);
+            }
+            for (const auto i : batch.nodes) if (!behind(nodes_[i]) && visible(shown(nodes_[i]))) paint_node(pen, nodes_[i]);
+        });
+        if (image) all.push_back({std::move(image), part});
+    }
+    return all;
+}
+
+// ---------- o ano que se abre ----------
+
+std::pair<std::vector<double>, int> PanelWindow::weeks() const {
+    const auto& figures = *facts_.figures.numbers;
+    const int last = std::max(facts_.figures.today, figures.days.empty() ? facts_.figures.today : figures.days.rbegin()->first);
+    const int first = std::min(week_of(last), figures.weeks.empty() ? week_of(last) : figures.weeks.begin()->first), count = (week_of(last) - first) / 7 + 1;
+    std::vector<double> all(static_cast<std::size_t>(count));
+    for (const auto& [week, sum] : figures.weeks) if (const int at = (week - first) / 7; at >= 0 && at < count) all[at] = static_cast<double>(sum.words);
+    // A semana de agora ainda está nos dias.
+    all.back() = static_cast<double>(figures.week(week_of(last)).words);
+    return {std::move(all), (count + bars_shown - 1) / bars_shown};
+}
+// De que semana a que semana o desenho vai, contadas da primeira do Total, e a maior barra dele.
+PanelWindow::View PanelWindow::view_of(int year) const {
+    const auto [single, group] = weeks();
+    const int count = static_cast<int>(single.size()), today = facts_.figures.today;
+    double most = 1;
+    if (!year) {
+        const int bars = (count + group - 1) / group;
+        for (int i = 0; i < bars; ++i) most = std::max(most, std::accumulate(single.begin() + i * group, single.begin() + std::min(count, (i + 1) * group), 0.));
+        return {0, static_cast<float>(std::max(9, bars) * group), static_cast<float>(most)};
+    }
+    const int first = week_of(facts_.figures.numbers->weeks.begin()->first);
+    int from = first;
+    while (year_of(from, today) >= year) from -= 7;
+    while (year_of(from, today) < year) from += 7;
+    int places = 0;
+    for (int week = from; year_of(week, today) == year; week += 7, ++places)
+        if (const int at = (week - first) / 7; at >= 0 && at < count) most = std::max(most, single[at]);
+    const int start = (from - first) / 7;
+    return {static_cast<float>(start), static_cast<float>(start + places), static_cast<float>(most)};
+}
+// Os nomes e os traços do desenho que está na página, em semanas.
+PanelWindow::Names PanelWindow::names_of(const View& view) const {
+    Names all;
+    const auto* chart = node(chart_group);
+    if (!chart || chart->box.w <= 0) return all;
+    const auto week = [&](float x) { return view.from + (x - chart->box.x) / chart->box.w * (view.to - view.from); };
+    for (std::size_t i = 0; i < marks_.size(); ++i) {
+        const auto& mark = marks_[i];
+        if (!zooms(i)) continue;
+        if (mark.what == Mark::What::rule && mark.box.h > 2) all.lines.push_back(week(mark.box.x));
+        // Só os nomes embaixo do desenho.
+        if (mark.what == Mark::What::text && mark.box.y >= chart->box.y + 119) all.words.emplace_back(week(mark.box.x - 4), mark.text);
+    }
+    return all;
+}
+void PanelWindow::zoom(const Plot& was, Names left, double time) {
+    const auto from = view_of(was.year), to = view_of(plot_.year);
+    if (!zoom_) {
+        zoom_.emplace();
+        zoom_->from.set(from.from), zoom_->to.set(from.to), zoom_->most.set(from.most), zoom_->apart.set(was.year ? 1.f : 0.f);
+        left.seen.set(1);
+        zoom_->names.push_back(std::move(left));
+    }
+    auto& all = *zoom_;
+    std::tie(all.single, all.group) = weeks();
+    all.joined.clear();
+    for (std::size_t i = 0; i < all.single.size(); i += all.group) all.joined.push_back(std::accumulate(all.single.begin() + i, all.single.begin() + std::min(all.single.size(), i + all.group), 0.));
+    all.before = std::max({all.before, static_cast<int>(-from.from), static_cast<int>(-to.from)});
+    all.from.go(to.from, time, .5), all.to.go(to.to, time, .5), all.most.go(to.most, time, .5), all.apart.go(plot_.year ? 1.f : 0.f, time, .5);
+    std::erase_if(all.names, [&](const Names& one) { return one.seen.resting(time) && one.seen.goal() == 0; });
+    for (auto& one : all.names) one.seen.go(0, time, .12, Ease::smooth);
+    auto next = names_of(to);
+    next.seen.go(1, time, .3, Ease::smooth, .1);
+    all.names.push_back(std::move(next));
+    // As barras e os nomes parados esperam prontos embaixo do movimento.
+    tall_.clear();
+    std::erase_if(ghosts_, [](const Ghost& one) { return one.chart; });
+    for (std::size_t i = 0; i < marks_.size(); ++i) if (zooms(i)) mark_moves_[i].seen.set(1);
+    for (std::size_t i = 0; i < nodes_.size(); ++i) if (nodes_[i].kind == Kind::bar) node_moves_[i].seen.set(1);
+}
+std::vector<PanelWindow::Drawn> PanelWindow::zoomed(float wide, double time) const {
+    const auto& all = *zoom_;
+    const float from = all.from.at(time), to = all.to.at(time), apart = all.apart.at(time), most = std::max(1.f, all.most.at(time)), step = wide / std::max(1.f, to - from);
+    const auto mix = [apart](float a, float b) { return a + (b - a) * apart; };
+    // A mesma conta das barras paradas.
+    const auto thick = [&](float column) { return std::min(8.f, column * (wide / column > 26 ? .62f : 1.f)); };
+    std::vector<Drawn> bars;
+    const int count = static_cast<int>(all.single.size());
+    for (int i = -all.before; i < count; ++i) {
+        const int g = i < 0 ? 0 : i / all.group;
+        // Paradas juntas, as semanas de um grupo são uma barra só.
+        if (apart <= 0 && (i < 0 || i % all.group)) continue;
+        const float middle = i < 0 ? i + .5f : mix((g + .5f) * all.group, i + .5f), x = (middle - from) * step;
+        if (x < -20 || x > wide + 20) continue;
+        const float words = i < 0 ? 0 : mix(static_cast<float>(all.joined[g]), static_cast<float>(all.single[i]));
+        const float edge = std::clamp(std::min(x + 14, wide - x + 14) / 16, 0.f, 1.f);
+        bars.push_back({x, mix(thick(step * all.group), thick(step)), std::max(2.f, words / most * 100), i < 0 ? edge * apart : edge});
+    }
+    return bars;
+}
+void PanelWindow::paint_zoom(Pen& pen, const Box& box, double time) {
+    constexpr Type tiny{Face::text, 12, 18};
+    const float from = zoom_->from.at(time), step = box.w / std::max(1.f, zoom_->to.at(time) - from);
+    for (const auto& names : zoom_->names) {
+        const float seen = names.seen.at(time);
+        if (seen <= 0) continue;
+        const auto near_edge = [&](float x) { return seen * std::clamp(std::min(x + 16, box.w - x + 16) / 16, 0.f, 1.f); };
+        for (const float week : names.lines) if (const float x = (week - from) * step, part = near_edge(x); part > 0) pen.fill({box.x + x, box.y, 1, 120}, tint(palette_.line, part));
+        auto* said = std::exchange(said_, nullptr);
+        for (const auto& [week, name] : names.words) if (const float x = (week - from) * step, part = near_edge(x); part > 0) write(pen, name, {box.x + x + 4, box.y + 120, kit_.width(name, tiny) + 1, 18}, tiny, palette_.dim, wrapped | flowing, part);
+        said_ = said;
+    }
+    for (const auto& one : zoomed(box.w, time)) pen.fill({box.x + one.x - one.w / 2, box.y + 60 - one.h / 2, one.w, one.h}, tint(palette_.dim, one.seen), std::min(4.f, std::min(one.w, one.h) / 2));
+}
+std::vector<std::wstring> PanelWindow::moving_names() const {
+    std::vector<std::wstring> all;
+    if (zoom_) for (const auto& names : zoom_->names) for (const auto& [week, name] : names.words) all.push_back(name);
+    return all;
+}
+std::vector<std::pair<float, float>> PanelWindow::drawn_bars() const {
+    std::vector<std::pair<float, float>> all;
+    const auto* chart = node(chart_group);
+    if (!chart) return all;
+    const double time = moment();
+    if (zoom_ && !zoom_->resting(time)) for (const auto& one : zoomed(chart->box.w, time)) all.emplace_back(chart->box.x + one.x, one.h);
+    else for (const auto& n : nodes_) if (n.kind == Kind::bar) all.emplace_back(n.box.x + n.box.w / 2, std::max(2.f, tall_of(n)));
+    std::ranges::sort(all);
+    return all;
+}
+
 // ---------- desenho ----------
 
 bool PanelWindow::present() {
@@ -4149,7 +4589,11 @@ bool PanelWindow::present() {
     GetClientRect(window_, &client);
     if (!client.right || !client.bottom) return true;
     const auto draw = [&] { return surface_.present(client.right, client.bottom, [&](ID2D1DeviceContext* target) { paint(target); }); };
-    if (!draw() && !(surface_.create(window_) && draw())) return false;
+    if (!draw()) {
+        // O que estava guardado era da placa que se perdeu.
+        last_menu_ = last_toast_ = last_question_ = {};
+        if (!surface_.create(window_) || !draw()) return false;
+    }
     ++frames;
     return true;
 }
@@ -4157,8 +4601,15 @@ bool PanelWindow::still(Image& image, std::vector<Said>* said) {
     RECT client{};
     GetClientRect(window_, &client);
     said_ = said;
+    // O que some é da placa da janela, e a imagem é de outra. Sem janela à vista, a imagem mostra tudo no fim.
+    Fading kept[3];
+    Fading* const parts[]{&last_menu_, &last_toast_, &last_question_};
+    for (int i = 0; i < 3; ++i) kept[i] = std::exchange(*parts[i], Fading{});
+    whole_ = !options_.screen && !options_.time;
     const bool made = surface_.picture(client.right, client.bottom, image, [&](ID2D1DeviceContext* target) { paint(target); });
     said_ = nullptr;
+    whole_ = false;
+    for (int i = 0; i < 3; ++i) *parts[i] = std::move(kept[i]);
     return made;
 }
 void PanelWindow::write(Pen& pen, const std::wstring& text, const Box& box, Type type, COLORREF color, unsigned style, float opacity, Range strong, const std::vector<Range>& more) {
@@ -4212,7 +4663,7 @@ void PanelWindow::paint(ID2D1DeviceContext* target) {
         for (int i = 0; i < panel_pages; ++i) {
             const auto box = view(tab0 + i);
             const bool chosen = i == page_, over = over_ == tab0 + i;
-            if (over) pen.fill(box, tint(palette_.contrast ? palette_.selection : palette_.button), 8);
+            if (const float heat = warmth(tab0 + i); heat > 0) pen.fill(box, tint(palette_.contrast ? palette_.selection : palette_.button, heat), 8);
             const auto ink = over && palette_.contrast ? palette_.selected : chosen || over ? palette_.ink : palette_.dim;
             if (!chosen) pen.fill({box.x + 14, box.y + 17.5f, 12, 3}, tint(over && palette_.contrast ? ink : edge_), 1.5f);
             write(pen, name(tab0 + i), {box.x + 42, box.y, box.w - 52, box.h}, chosen ? nav_strong : nav_type, ink, flowing);
@@ -4221,7 +4672,8 @@ void PanelWindow::paint(ID2D1DeviceContext* target) {
         const float goal = tab_top(page_) + 19, part = static_cast<float>(curve(progress(paged_, .45)));
         pen.fill({18, mark_from_ + (goal - mark_from_) * (mark_from_ ? part : 1) - 1.5f - drift_, 22, 3}, tint(palette_.live), 1.5f);
         target->PopAxisAlignedClip();
-        write(pen, heading_name(), view(title), title_type, palette_.ink);
+        const auto at = view(title);
+        spoken(target, heading_, moment(), s, [&](const std::wstring& text, bool, float) { write(pen, text, at, title_type, palette_.ink); });
     } else paint_select(pen, pages, page_name(page()));
     pen.fill({left, 110, wide, 2}, tint(palette_.line), 1);
     if (const double age = now() - saved_; age < 1.6) {
@@ -4232,6 +4684,8 @@ void PanelWindow::paint(ID2D1DeviceContext* target) {
         write(pen, praise_, {left + wide - 120, 62, 120, 32}, count_type, palette_.dim, right, motion_ ? static_cast<float>(std::clamp((1.6 - age) / .25, 0., 1.)) : 1);
     }
     const auto seen = viewport();
+    // O que surge ou some é desenhado à parte, antes de qualquer recorte, e entra na página com desfoque e opacidade.
+    const auto misty = veils(target);
     if (seen.h > 0) {
         target->PushAxisAlignedClip(seen.rect(), D2D1_ANTIALIAS_MODE_ALIASED);
         const float come = static_cast<float>(curve(progress(paged_, .32)));
@@ -4245,17 +4699,18 @@ void PanelWindow::paint(ID2D1DeviceContext* target) {
         paint_page(pen, false);
         if (faded) pen.solid();
         paint_page(pen, true);
+        for (const auto& one : misty) mist(target, one.image.Get(), one.seen, (1 - one.seen) * 4 * s, 0);
         if (come < 1) target->PopLayer();
         target->SetTransform(D2D1::Matrix3x2F::Scale(s, s));
         if (length_ > seen.h) {
-            const float thumb = std::max(32.f, seen.h * seen.h / length_), top = seen.y + offset_ / (length_ - seen.h) * (seen.h - thumb);
+            const float thumb = std::max(32.f, seen.h * seen.h / length_), top = seen.y + drawn_offset() / (length_ - seen.h) * (seen.h - thumb);
             pen.fill({width_ - 8, top + 2, 4, thumb - 4}, tint(edge_), 2);
         }
         target->PopAxisAlignedClip();
     }
-    if (toast_) paint_toast(pen);
-    if (open_) paint_menu(pen);
-    if (question_) paint_question(pen);
+    overlay(pen, last_toast_, toast_.has_value(), [&] { paint_toast(pen); });
+    overlay(pen, last_menu_, open_ != nothing, [&] { paint_menu(pen); });
+    overlay(pen, last_question_, question_.has_value(), [&] { paint_question(pen); });
 }
 void PanelWindow::paint_question(Pen& pen) {
     auto* target = pen.target();
@@ -4271,26 +4726,33 @@ void PanelWindow::paint_question(Pen& pen) {
     if (come < 1) target->PopLayer();
 }
 void PanelWindow::paint_page(Pen& pen, bool inside) {
-    const float by = body_top - offset_;
+    const float by = body_top - drawn_offset();
+    const double time = moment();
     const auto seen = viewport();
+    const auto whole = [&](const std::vector<Move>& moves, std::size_t i) { return i >= moves.size() || moves[i].seen.at(time) >= 1; };
+    const bool zooming = zoom_ && !zoom_->resting(time);
     const auto visible = [&](const Box& box) { return box.y + box.h + 8 > seen.y && box.y - 8 < seen.y + seen.h; };
     // O destaque de uma opção fica atrás do texto dela.
-    for (const auto& n : nodes_) if ((n.kind == Kind::radio || n.beside) && n.inside == inside && visible(view(n.id))) paint_node(pen, n);
-    for (const auto& mark : marks_) {
-        if (mark.inside != inside || mark.above) continue;
+    for (std::size_t i = 0; i < nodes_.size(); ++i) if (const auto& n = nodes_[i]; (n.kind == Kind::radio || n.beside) && n.inside == inside && whole(node_moves_, i) && visible(shown(n))) paint_node(pen, n);
+    for (std::size_t i = 0; i < marks_.size(); ++i) {
+        const auto& mark = marks_[i];
+        if (mark.inside != inside || mark.above || !whole(mark_moves_, i)) continue;
+        // Enquanto o ano se abre ou se fecha, os nomes e os traços são do movimento. A linha do meio fica.
+        if (zooming && zooms(i) && !(mark.what == Mark::What::rule && mark.box.h == 2)) continue;
         auto box = mark.box;
-        box.y += by;
+        box.y += by + (i < mark_moves_.size() ? mark_moves_[i].y.at(time) : 0);
         if (!visible(box)) continue;
         paint_mark(pen, mark, box);
     }
-    for (const auto& n : nodes_) if (n.kind != Kind::radio && !n.beside && n.inside == inside && n.flow && visible(view(n.id))) paint_node(pen, n);
+    for (std::size_t i = 0; i < nodes_.size(); ++i) if (const auto& n = nodes_[i]; n.kind != Kind::radio && !n.beside && n.inside == inside && n.flow && !(zooming && n.kind == Kind::bar) && whole(node_moves_, i) && visible(shown(n))) paint_node(pen, n);
+    if (const auto* chart = node(chart_group); zooming && chart && !inside) paint_zoom(pen, shown(*chart), time);
     if (const auto* n = node(at_); n && n->flow && n->inside == inside && keyed_ && ours() && !open_)
-        ring(pen, view(at_), n->look == Button::Look::cross ? 8.f : n->kind == Kind::toggle ? 12.f : n->beside ? 8.f : n->kind == Kind::radio ? 10.f : n->kind == Kind::bar ? 6.f : n->id == copy_field ? 12.f : 9.f, n->kind == Kind::radio && !n->beside ? 0.f : 2.f);
+        ring(pen, shown(*n), n->look == Button::Look::cross ? 8.f : n->kind == Kind::toggle ? 12.f : n->beside ? 8.f : n->kind == Kind::radio ? 10.f : n->kind == Kind::bar ? 6.f : n->id == copy_field ? 12.f : 9.f, n->kind == Kind::radio && !n->beside ? 0.f : 2.f);
     if (inside) return;
     // A nota de uma barra fica sobre as vizinhas. A do mouse vence a do teclado.
     const auto* tipped = node(over_);
     if (!tipped || tipped->kind != Kind::bar) tipped = node(at_);
-    if (tipped && tipped->kind == Kind::bar && lit(*tipped) && !question_) paint_tip(pen, *tipped);
+    if (tipped && tipped->kind == Kind::bar && lit(*tipped) && !question_ && !zooming) paint_tip(pen, *tipped);
 }
 void PanelWindow::paint_mark(Pen& pen, const Mark& mark, const Box& box) {
     const bool linked = mark.link && over_ == mark.link;
@@ -4345,16 +4807,17 @@ void PanelWindow::paint_mark(Pen& pen, const Mark& mark, const Box& box) {
     }
 }
 void PanelWindow::paint_node(Pen& pen, const Node& n) {
-    const auto box = view(n.id);
+    const auto box = shown(n);
     const bool over = over_ == n.id && n.enabled;
     if (n.beside) return paint_segment(pen, n);
     if (n.kind == Kind::slider) paint_slider(pen, n);
     if (n.kind == Kind::radio) {
-        if (over) pen.fill(box, tint(palette_.button), 10);
+        if (const float heat = warmth(n.id); heat > 0) pen.fill(box, tint(palette_.button, heat), 10);
         if (over && palette_.contrast) outline(pen, box, 10, tint(edge_));
         const Box dot{box.x + 12, box.y + 13, 18, 18};
         const auto active = palette_.contrast ? palette_.selection : palette_.blue;
-        outline(pen, dot, n.on ? 6.25f : 8.25f, tint(n.on ? active : edge_), n.on ? 5.5f : 1.5f);
+        const float full = turned_on(n);
+        outline(pen, dot, 8.25f - 2 * full, blend(edge_, active, full), 1.5f + 4 * full);
     }
     if (n.kind == Kind::toggle) {
         const bool faded = !n.enabled && !locked();
@@ -4377,7 +4840,7 @@ void PanelWindow::paint_node(Pen& pen, const Node& n) {
         const float size = chip ? 14.f : 20.f;
         // O ✓ que apaga o dia já vem com fundo e na cor de atenção.
         const bool wipes = n.glyph == Glyph::check;
-        if ((over || wipes) && !chip) pen.fill(box, tint(palette_.button), 8);
+        if (const float heat = wipes ? 1 : warmth(n.id); heat > 0 && !chip) pen.fill(box, tint(palette_.button, heat), 8);
         if (over && palette_.contrast) outline(pen, box, 8, tint(edge_));
         pen.icon(n.glyph, box.x + (box.w - size) / 2, box.y + (box.h - size) / 2, size, tint(wipes ? palette_.attention : over ? palette_.ink : palette_.dim));
         return;
@@ -4389,9 +4852,9 @@ void PanelWindow::paint_node(Pen& pen, const Node& n) {
         const bool key = n.look == Look::key || n.look == Look::live;
         const auto back = n.look == Look::primary ? palette_.inverse : n.look == Look::link ? palette_.back : n.inside ? palette_.back : palette_.button;
         if (n.look != Look::link && !key) pen.fill(box, tint(back), 9);
-        else if (over) pen.fill(box, tint(palette_.button), 9);
+        if (const float heat = warmth(n.id); heat > 0 && (n.look == Look::link || key)) pen.fill(box, tint(palette_.button, heat), 9);
         if (n.look == Look::live) outline(pen, box, 8, tint(palette_.live), 2);
-        else if (key || (palette_.contrast ? n.look != Look::link || over : over && n.look != Look::link)) outline(pen, box, 8.5f, tint(edge_));
+        else if (key || (palette_.contrast ? n.look != Look::link || over : warmth(n.id) > 0 && n.look != Look::link)) outline(pen, box, 8.5f, tint(edge_, key || palette_.contrast ? 1 : warmth(n.id)));
         const auto ink = n.look == Look::primary ? palette_.inverted : n.look == Look::link ? palette_.blue : n.look == Look::harsh ? palette_.attention : palette_.ink;
         const float pad = n.look == Look::link ? 8.f : 14.f, from = n.glyph == Glyph::none ? pad : pad + 25;
         if (n.glyph != Glyph::none) pen.icon(n.glyph, box.x + pad, box.y + (box.h - 17) / 2, 17, tint(ink));
@@ -4412,29 +4875,32 @@ void PanelWindow::paint_node(Pen& pen, const Node& n) {
     }
     if (n.kind == Kind::progress) {
         pen.fill(box, tint(palette_.line), 1.5f);
-        if (n.percent) pen.fill({box.x, box.y, box.w * std::min(n.percent, 100u) / 100, box.h}, tint(palette_.live), 1.5f);
+        // O caminho até o próximo marco enche uma vez, ao abrir a página.
+        if (n.percent) pen.fill({box.x, box.y, box.w * std::min(n.percent, 100u) / 100 * (n.id == next_mark ? filled() : 1), box.h}, tint(palette_.live), 1.5f);
         if (palette_.contrast) outline(pen, inset(box, -2), 2, tint(edge_));
     }
 }
 void PanelWindow::paint_bar(Pen& pen, const Node& n) {
-    const auto box = view(n.id);
+    const auto box = shown(n);
     const auto* chart = node(chart_group);
     // Muitas barras finas deixam um respiro entre elas.
-    const float w = std::min(8.f, box.w * (chart && chart->box.w / box.w > 26 ? .62f : 1.f)), h = std::max(2.f, static_cast<float>(n.percent));
+    const float w = std::min(8.f, box.w * (chart && chart->box.w / box.w > 26 ? .62f : 1.f)), h = std::max(2.f, tall_of(n));
     pen.fill({box.x + (box.w - w) / 2, box.y + 60 - h / 2, w, h}, tint(lit(n) ? palette_.live : palette_.dim), std::min(4.f, std::min(w, h) / 2));
 }
 void PanelWindow::paint_tip(Pen& pen, const Node& n) {
     auto box = n.tip;
-    box.y += body_top - offset_;
+    box.y += body_top - drawn_offset();
+    pen.fade(inset(box, -1), at_ == n.id && keyed_ && ours() ? 1 : warmth(n.id));
     pen.fill(box, tint(palette_.inverse), 6);
     if (palette_.contrast) outline(pen, box, 6, tint(edge_));
     write(pen, n.shown, {box.x + 9, box.y, box.w - 17, box.h}, count_type, palette_.inverted, flowing);
+    pen.solid();
 }
 // Em janela estreita, a página é escolhida em uma lista, no lugar do título.
 void PanelWindow::paint_select(Pen& pen, int id, const std::wstring& text) {
-    const auto box = view(id);
+    const auto box = shown(id);
     const bool open = open_ == id;
-    if (over_ == id) pen.fill(box, tint(palette_.button), 9);
+    if (const float heat = warmth(id); heat > 0) pen.fill(box, tint(palette_.button, heat), 9);
     outline(pen, box, 8.5f, tint(edge_));
     write(pen, text, {box.x + 12, box.y, box.w - 43, box.h}, control_type, palette_.ink, id == pages ? plain : flowing);
     const float turn = open ? 180 * static_cast<float>(curve(progress(unfolded_, .22))) : 0, x = box.x + box.w - 24, y = box.y + box.h / 2 - 8;
@@ -4447,16 +4913,20 @@ void PanelWindow::paint_select(Pen& pen, int id, const std::wstring& text) {
     if (id == pages && at_ == id && !open_ && keyed_ && ours()) ring(pen, box, 9);
 }
 void PanelWindow::paint_toast(Pen& pen) {
-    const auto& box = toast_box_;
     const int id = static_cast<int>(toast_->undo);
-    const auto button = view(id);
+    // Sobe 14 e surge. O clique já vale no lugar final.
+    const float come = toasting_.at(moment()), rise = 14 * (1 - come);
+    auto box = toast_box_, button = view(id);
+    box.y += rise, button.y += rise;
+    pen.fade(box, come);
     pen.fill(box, tint(palette_.inverse), 10);
     if (palette_.contrast) outline(pen, box, 10, tint(edge_));
     write(pen, toast_->text, {box.x + 16, box.y, (button.w > 0 ? button.x - box.x - 30 : box.w - 32) + 1, box.h}, control_type, palette_.inverted);
-    if (button.w <= 0) return;
+    if (button.w <= 0) return pen.solid();
     write(pen, L"Desfazer", {button.x, button.y, button.w + 1, button.h}, button_type, palette_.inverted);
     pen.fill({button.x, button.y + 25, button.w, over_ == id ? 2.f : 1.f}, tint(palette_.inverted));
     if (at_ == id && keyed_ && ours()) outline(pen, inset(button, -4), 6, tint(palette_.inverted), 2);
+    pen.solid();
 }
 // Cheio para o que já veio, um anel para o próximo e um contorno tracejado para o resto.
 void PanelWindow::paint_seal(Pen& pen, const Mark& mark, const Box& box) {
@@ -4475,39 +4945,49 @@ void PanelWindow::paint_seal(Pen& pen, const Mark& mark, const Box& box) {
     if (mark.state == State::got) pen.fill(box, tint(palette_.ink), 26);
     if (mark.state == State::next) {
         outline(pen, inset(box, 1), 25, tint(palette_.line), 3);
-        if (mark.percent) arc(24.5f, 0, mark.percent / 100.f, tint(palette_.live), 3);
+        if (mark.percent) arc(24.5f, 0, mark.percent / 100.f * filled(), tint(palette_.live), 3);
     }
     if (mark.state == State::later) for (int i = 0; i < 30; ++i) arc(25.25f, i / 30.f, .6f / 30, tint(palette_.line), 1.5f);
     pen.icon(mark.glyph, x - 12.5f, y - 12.5f, 25, tint(mark.state == State::got ? palette_.back : mark.state == State::next ? palette_.ink : palette_.dim, mark.state == State::later && !palette_.contrast ? .55f : 1));
 }
 void PanelWindow::paint_segment(Pen& pen, const Node& n) {
-    const auto box = view(n.id);
+    const auto box = shown(n);
     const bool over = over_ == n.id && n.enabled;
     if (n.kind == Kind::group) {
-        pen.fill(box, tint(palette_.button), 10);
-        if (palette_.contrast) outline(pen, box, 10, tint(edge_));
-        return;
-    }
-    if (n.parent == year_group) {
-        if (n.on || over) pen.fill(box, tint(palette_.button), 8);
-        if (n.on) {
+        if (n.id != year_group) pen.fill(box, tint(palette_.button), 10);
+        if (palette_.contrast && n.id != year_group) outline(pen, box, 10, tint(edge_));
+        // A marca vem antes dos nomes, que ficam por cima dela enquanto anda.
+        const auto found = slides_.find(n.id);
+        if (found == slides_.end()) return;
+        const double time = moment();
+        const auto& slide = found->second;
+        const Box at{box.x + slide.x.at(time), box.y + slide.y.at(time), slide.w.at(time), slide.h.at(time)};
+        if (n.id != year_group) return pen.fill(at, tint(palette_.inverse), 8);
+        pen.fill(at, tint(palette_.button), 8);
+        {
             // O traço azul acompanha a curva de baixo da ficha.
             auto* target = pen.target();
-            target->PushAxisAlignedClip({box.x, box.y + box.h - 9, box.x + box.w, box.y + box.h}, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
-            pen.fill(box, tint(palette_.blue), 8);
-            pen.fill({box.x, box.y, box.w, box.h - 2}, tint(palette_.button), 8);
+            target->PushAxisAlignedClip({at.x, at.y + at.h - 9, at.x + at.w, at.y + at.h}, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
+            pen.fill(at, tint(palette_.blue), 8);
+            pen.fill({at.x, at.y, at.w, at.h - 2}, tint(palette_.button), 8);
             target->PopAxisAlignedClip();
         }
+        return;
+    }
+    const auto slid_to = slides_.find(n.parent);
+    const float ink_part = slid_to == slides_.end() ? 1 : slid_to->second.ink.at(moment());
+    const float marked = n.on ? ink_part : slid_to != slides_.end() && slid_to->second.was == n.id ? 1 - ink_part : 0;
+    if (n.parent == year_group) {
+        if (const float heat = n.on ? 0 : warmth(n.id); heat > 0) pen.fill(box, tint(palette_.button, heat), 8);
         if (palette_.contrast && (n.on || over)) outline(pen, box, 8, tint(edge_));
         return void(write(pen, n.name, {box.x + 12, box.y, box.w - 23, box.h}, n.on ? button_type : control_type, n.on || over ? palette_.ink : palette_.dim, flowing));
     }
-    if (n.on) pen.fill(box, tint(palette_.inverse), 8);
-    else if (over && palette_.contrast) outline(pen, box, 8, tint(edge_));
+    if (!n.on && over && palette_.contrast) outline(pen, box, 8, tint(edge_));
     const auto type = n.on ? button_type : control_type;
-    write(pen, n.name, {box.x + 14, box.y, box.w - 27, box.h}, type, n.on ? palette_.inverted : palette_.ink, flowing);
+    write(pen, n.name, {box.x + 14, box.y, box.w - 27, box.h}, type, mixed(palette_.ink, palette_.inverted, marked), flowing);
 }
 void PanelWindow::paint_slider(Pen& pen, const Node& n) {
-    const auto box = view(n.id);
+    const auto box = shown(n);
     const float part = (static_cast<float>(n.percent) - opacity_least) / (opacity_most - opacity_least), middle = box.y + box.h / 2, x = box.x + 9 + (box.w - 18) * part;
     pen.fill({box.x, middle - 1.5f, box.w, 3}, tint(edge_), 1.5f);
     if (part > 0) pen.fill({box.x, middle - 1.5f, x - box.x, 3}, tint(palette_.ink), 1.5f);
@@ -4638,9 +5118,9 @@ void PanelWindow::paint_cord(Pen& pen, const Box& box, float swing, double t, CO
 }
 // A grafia certa, as variantes na mesma linha, o uso e a seta.
 void PanelWindow::paint_word(Pen& pen, const Node& n) {
-    const auto box = view(n.id);
+    const auto box = shown(n);
     const bool over = over_ == n.id && n.enabled;
-    if (over) pen.fill(box, tint(palette_.button), 8);
+    if (const float heat = warmth(n.id); heat > 0) pen.fill(box, tint(palette_.button, heat), 8);
     if (over && palette_.contrast) outline(pen, box, 8, tint(edge_));
     const float left = box.x + 10, wide = box.w - 20, names = wide * .34f, uses = kit_.width(n.side, count_type), text = kit_.height(n.shown, heading_type, names), room = wide - names - uses - 52;
     const unsigned line = n.struck ? struck : plain;
@@ -4650,7 +5130,7 @@ void PanelWindow::paint_word(Pen& pen, const Node& n) {
     const D2D1_POINT_2F at{left + wide - 8, box.y + box.h / 2};
     D2D1_MATRIX_3X2_F before{};
     pen.target()->GetTransform(&before);
-    pen.target()->SetTransform(D2D1::Matrix3x2F::Rotation(n.on ? 180.f : 0.f, at) * *D2D1::Matrix3x2F::ReinterpretBaseType(&before));
+    pen.target()->SetTransform(D2D1::Matrix3x2F::Rotation(180 * turned_on(n), at) * *D2D1::Matrix3x2F::ReinterpretBaseType(&before));
     pen.icon(Glyph::down, at.x - 8, at.y - 8, 16, tint(palette_.dim));
     pen.target()->SetTransform(before);
 }
@@ -4681,7 +5161,7 @@ void PanelWindow::paint_passage(Pen& pen, const Mark& mark, const Box& box) {
     });
 }
 void PanelWindow::paint_copy(Pen& pen, const Node& n) {
-    auto box = view(n.id);
+    auto box = shown(n);
     const bool here = at_ == n.id && ours();
     // Um texto colado faz o campo dizer que não.
     if (const float p = progress(refused_, .3); p < 1) box.x += 5 * (p < .25f ? -4 * p : p < .75f ? -1 + 4 * (p - .25f) : 4 * (1 - p));
@@ -4709,7 +5189,7 @@ void PanelWindow::paint_copy(Pen& pen, const Node& n) {
 }
 void PanelWindow::paint_field(Pen& pen, const Node& n) {
     if (n.id == copy_field) return paint_copy(pen, n);
-    const auto box = view(n.id);
+    const auto box = shown(n);
     const Box inner{box.x + 12, box.y, box.w - 24, box.h};
     const float pad = (box.h - 18) / 2;
     const bool here = at_ == n.id && ours();

@@ -1,6 +1,6 @@
 # G6B · Movimento, sons e janela que abre pequena
 
-**Estado em 29/12/2026.** Plano aprovado por Rennan, com quatro das cinco [decisões](#decisões-de-rennan) como recomendadas. Na quinta, o balanço do campo fica e ganha um som de erro. O [protótipo](../ux/movimento.html) também está aprovado, na terceira rodada, com o [visual e os tempos](../ux/README.md#movimento-e-janela-pequena-g6b) no guia. Nada foi programado nem medido no programa.
+**Estado em 30/12/2026.** Plano aprovado por Rennan, com quatro das cinco [decisões](#decisões-de-rennan) como recomendadas. Na quinta, o balanço do campo fica e ganha um som de erro. O [protótipo](../ux/movimento.html) também está aprovado, na terceira rodada, com o [visual e os tempos](../ux/README.md#movimento-e-janela-pequena-g6b) no guia. **Etapa encerrada em 30/12/2026.** Rennan aprovou a janela e depois a etapa inteira no uso. O que ficou no programa e o que foi medido estão no [Resultado](#resultado).
 
 Etapa extra, pedida por Rennan em 29/12/2026. Entra depois de [G6](g0.md#g6--avisos-e-som-de-conquista) e antes de [G7](g0.md#g7--aceite-do-bloco), o aceite do bloco G. Planejada sobre a main da PR #140, `777ad35`, com G6 ainda em andamento.
 
@@ -188,6 +188,46 @@ Se a parte 3 crescer demais, a ordem de corte é: primeiro tema, rolagem e fundo
 | `move_rest` | Terminado cada movimento, nenhum relógio ligado |
 | `sound_all`, `sound_mic` e `sound_priority`, de F6B | Passam a cobrir os sons novos. Com o microfone aberto, só **pode falar** e **falta 1 minuto** tocam |
 
+### Resultado esperado dos testes
+
+Escrito em 29/12/2026, antes do código. **P** é a janela pequena e **G**, a grande. A escolha é **Pequena, e abre ao pausar**, fora onde a linha diz outra coisa.
+
+| Teste | Situação | O que se espera |
+| --- | --- | --- |
+| `small_start` | Sem `editor.json`, com um antigo de `compact` falso e com um de `compact` verdadeiro | P na primeira cena, antes de o microfone abrir |
+| `small_start` | Ditado que terminou em G, e outro em seguida. O mesmo depois de fechar e abrir o programa | P de novo |
+| `small_pause` | Tecla de pausar, botão da janela e soltar a tecla em **segurar para falar** | G já na cena em que a parada foi pedida, com o microfone ainda fechando e nenhum texto. Uma mudança de tamanho só |
+| `small_pause` | Mouse 5 durante a fala, com o microfone demorando a fechar e a transcrição demorando 1 s | P em toda leitura, do começo da fala até o resultado sair. Zero mudança de tamanho |
+| `small_pause` | Mouse 5 durante a fala com **exigir pausa** ligado | Nada acontece, e a gravação continua em P |
+| `small_rules` | Pausar, retomar, pausar | G desde a primeira pausa, uma mudança só |
+| `small_rules` | Pausar, encolher à mão, retomar, pausar | P até o fim daquele ditado. O seguinte abre em P e volta a expandir na pausa |
+| `small_rules` | Microfone que falha ao abrir, motor ausente e destino que recusa o texto | P, com o triângulo. Clicar nele abre G com o aviso |
+| `small_rules` | Reabrir, abrir rascunhos e editor vazio | G na primeira cena |
+| `small_rules` | Novo rascunho com G à vista | G |
+| `small_limit` | 8 min 59 s e 9 min de um trecho | Nenhum aviso, e depois **Falta 1 minuto**, uma vez, com um som. Em P, um balão com a largura da janela, 12 abaixo. Em G, um cartão sem botão |
+| `small_limit` | Pausar aos 9 min 5 s, retomar e falar mais 9 min | O aviso some na pausa e só volta aos nove minutos do trecho novo |
+| `small_limit` | Dez minutos, em P, em P encolhida à mão e com **Do jeito que ficou** em P | G, com **A gravação parou** e **Entendi**. Toca **precisa de atenção**, e não **pausar**. O texto tem os dez minutos inteiros. **Entendi** tira o cartão e não muda o texto |
+| `small_limit` | Dez minutos com Mouse 5 já pedido | P, e a entrega segue |
+| `small_keep` | **Do jeito que ficou**, com o último em P e em G | Abre como ficou. Pausar não muda o tamanho |
+| `small_keep` | Expandir sozinha, cinco ditados seguidos | `editor.json` com os mesmos bytes |
+| `small_keep` | Fechar e abrir, exportar e importar | A escolha volta igual. Um arquivo sem ela vale o padrão |
+| `small_mic` | Pausar, encolher, retomar e expandir, 20 vezes, sem espera entre os comandos | Uma abertura e um fechamento por trecho, nenhum fora da ordem, e todas as amostras faladas no texto |
+| `small_deliver` | Mouse 5, Esc e dez letras digitadas a cada 50 ms do movimento | Uma entrega, com o texto e as dez letras, ou nenhuma com Esc |
+| `small_focus` | Pausar com outro programa na frente | A janela da frente continua a mesma, zero ativação. O nome para o leitor de tela já é o novo na primeira leitura |
+| `move_window` | Conta pura, de P para G e de volta, a cada 1% do tempo | Cada peça dentro da janela, sempre na direção do destino e sem passar dele. No fim, as medidas de sempre |
+| `move_window` | Trocar de novo com 30%, 50% e 80% do caminho | O primeiro ponto do novo caminho é o último do anterior |
+| `move_chart` | Três anos de semanas. De cada ano e de **Todos os anos** para os outros, ida e volta | No primeiro quadro, cada barra está onde estava. No fim, o mesmo desenho, ponto a ponto, de uma página aberta direto naquele ano. Os números e os nomes para o leitor de tela já são os finais desde o clique |
+| `move_chart` | Pedir 2024, 2026 e **Todos os anos** com 0,03, 0,1 e 0,25 s entre eles | Cada pedido parte de onde o desenho está, e o fim é o do último |
+| `move_chart` | Hoje, Semana e Total | As barras saem da linha e terminam no desenho de hoje |
+| `move_panels` | Tirar um termo do dicionário e devolver, com o aviso entrando e saindo no meio | Os de baixo sobem sem passar do lugar. No fim, o mesmo desenho de uma página aberta direto naquele estado |
+| `move_panels` | Clicar em um termo que ainda anda | Abre o termo que está embaixo do ponteiro |
+| `move_panels` | Opções e chaves de Áudio, Aparência e Desempenho | No fim, o mesmo desenho de hoje |
+| `move_still` | Animações desligadas no Windows e no Enuncy | O primeiro quadro depois da mudança já é o final |
+| `move_rest` | Depois de cada movimento | Nenhum relógio da janela, e nenhum quadro novo em 300 ms |
+| `sound_all` | Os seis sons novos | Cada um toca uma vez, só com a chave geral e a do grupo |
+| `sound_mic` | As sequências de F6B, com nove minutos de fala | Com o microfone aberto, só **pode falar** e **falta 1 minuto** |
+| `sound_priority` | Limite de dez minutos, pausa com a janela expandindo e janela que volta a P escondida | **Precisa de atenção**, **pausar** e nada |
+
 **Erros plantados e atrasos** só em `small_mic`, `small_deliver`, `small_limit` e no caso do Mouse 5 em `small_pause`: microfone, entrega e perda de texto. O resto fica com testes normais. As imagens do estado final continuam iguais às aprovadas em `panel_pages` e nas cenas do editor.
 
 **Na tela.** A thread confere sozinha nos dois monitores, nos dois temas, com microfone e motor falsos. Depois Rennan usa.
@@ -197,6 +237,35 @@ Se a parte 3 crescer demais, a ordem de corte é: primeiro tema, rolagem e fundo
 **Documentos da etapa.** O resultado neste arquivo. O visual e os tempos em [docs/ux](../ux/README.md). No [README](../../README.md), o modo pequeno, a escolha nova e a linha que diz que a janela lembra o tamanho. No roadmap, o alto da página e a tabela.
 
 **O que muda em G7.** A sessão guiada começa na janela pequena, inclui pausar e inserir direto, e confere a escolha nova na cópia da pasta de F13.
+
+## Resultado
+
+**Aprovada por Rennan no uso em 30/12/2026**, em duas vezes: primeiro a janela e os avisos de tempo, depois as estatísticas, os painéis e os sons. Ele não pediu mudanças.
+
+**No programa.** A janela em [editor_window.cpp](../../src/editor_window.cpp), o estado dela em [scene.cpp](../../src/scene.cpp), as estatísticas e os painéis em [panel_window.cpp](../../src/panel_window.cpp) e os sons em [sound.cpp](../../src/sound.cpp). Nada foi cortado: tema, rolagem e fundo dos botões também entraram.
+
+**Diferenças em relação ao plano**
+
+| Ponto | Como ficou |
+| --- | --- |
+| Relógio de 15 ms | A medida mostrou a moldura e o conteúdo fora do passo. Durante a troca de tamanho, a janela agora segue o ritmo da tela. Fora dela, nada mudou |
+| Frase embaixo do gráfico | Não anda com as barras. Troca como os outros textos |
+
+**Medido**
+
+- **A janela mudando de tamanho durante a transcrição**, nos dois monitores, quadro a quadro como a tela os mostrou. Antes, 32 de 82 quadros ao encolher tinham os botões cortados pela borda no primeiro monitor. Com a correção, nenhum, nos dois monitores, em três trocas em cada um. O maior intervalo entre dois quadros durante a troca foi de 36 ms. Ao pausar, o primeiro quadro novo leva até uns 0,1 s.
+- Os 23 testes com a etiqueta `G6B`, 13 deles novos, passam em Debug e em Release. Na suíte completa, com compilação limpa, passaram 540 de 543 em cada uma. Os três que caíram, `local_edit`, `local_profiles_pending` e `panel_access`, contavam com a janela grande durante a fala e com o número antigo de opções e botões. Só os testes mudaram, e os três passaram nas duas depois disso.
+- `panel_pages` compara as cenas dos painéis com o protótipo. Só a escolha nova e as linhas de som mudaram.
+- **Erros plantados**, oito, em `small_pause`, `small_limit`, `small_mic` e `small_deliver`. Sete foram pegos de primeira. O oitavo, a janela abrir no limite com Mouse 5 já pedido, mostrou que essa linha da tabela não tinha teste. O programa estava certo, e `small_limit` agora a confere.
+- `scripts/slow_tests.py -L "^G6B$"` rodou com os 14 atrasos. Só `sound_mic` passou do prazo de 120 s, com o título lento, sem erro nenhum: ele leva nove minutos de fala ao programa. O prazo dele agora é de 300 s.
+
+**Corrigido no caminho**
+
+- **Entendi**, no cartão dos dez minutos, não chegava ao programa.
+- A moldura e o conteúdo chegavam à tela com um quadro de diferença, e os botões apareciam cortados.
+- Na troca de ano, a frase **Cada barra soma uma semana** passava por cima dos meses. `move_chart` agora confere que só meses e anos andam com as barras.
+
+**Na tela.** Com as autorizações 1 e 2, em 30/12/2026, nos dois monitores, em claro e escuro, na versão Release. O roteiro passou inteiro sozinho, com números inventados e o motor, o microfone e o destino falsos. Depois Rennan experimentou com o fone.
 
 ## Decisões de Rennan
 
@@ -218,6 +287,8 @@ O plano não concede nenhuma. Pedir perto do uso.
 | --- | --- |
 | 1 | Abrir janelas na tela em uso, nos dois monitores, com teclado e mouse, durante um roteiro |
 | 2 | Tocar os sons do programa no fone |
+
+As duas foram concedidas e usadas em 30/12/2026.
 
 A etapa não usa microfone de verdade, modelos nem janela de administrador, e não baixa nada. Rennan só tem fone.
 

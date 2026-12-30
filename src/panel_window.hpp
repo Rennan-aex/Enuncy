@@ -5,6 +5,7 @@
 #include "chord.hpp"
 #include "resources.hpp"
 #include "sound.hpp"
+#include "motion.hpp"
 #include "surface.hpp"
 #include "tally.hpp"
 #include "typing.hpp"
@@ -39,6 +40,8 @@ enum class PanelAct : unsigned { none, direct, rules, model, startup, suspend, p
     tap, hold, twice, default_keys, undo_keys,
     // Aparência e sons.
     theme_system, theme_light, theme_dark, narrow_width, usual_width, wide_width, place_fixed, place_field, place_pointer, follow_motion, no_motion, notes,
+    // Com que tamanho a janela do ditado abre.
+    small_first, as_left,
     // A chave geral dos sons, a de cada grupo, na ordem de CueGroup, e um exemplo de cada som, na ordem de Cue.
     sounds, sound_dictation, sound_window, sound_warnings, sound_panels, hear, hear_last = hear + cue_count - 1,
     // Desempenho, com os perfis na ordem de Power.
@@ -418,6 +421,8 @@ public:
         SIZE size{960, 680};
         // O relógio do teste de digitação, em segundos. Nulo é o de verdade.
         double (*clock)() = nullptr;
+        // O relógio das animações, também em segundos. Os testes param nele no meio do caminho.
+        double (*time)() = nullptr;
     };
     // press é um botão que fica apertado, field, o campo de uma linha, e drawer, uma linha que abre embaixo dela.
     // bar é uma barra do desenho, que só mostra o número dela.
@@ -450,8 +455,8 @@ public:
     };
     // Cada texto desenhado: o espaço que pedia e o que recebeu.
     struct Said { std::wstring text; Box box; float width, height; bool wrapped, flow; };
-    enum : int { nothing = 0, tabs = 160, title, pages, group, engine_progress, reviewer_progress, microphone, level_meter,
-        theme_group, width_group, place_group, motion_group, opacity, idle, example, ram_bar, video_bar, phrase_field, search_field, term, question, word_spelling, word_heard, word_order, word_place, week_term, period_group, year_group, chart_group, next_mark, copy_field, tab0 = 200, choice0 = 300, text0 = 1000, slot0 = 100000 };
+    enum : int { nothing = 0, tabs = 170, title, pages, group, engine_progress, reviewer_progress, microphone, level_meter,
+        theme_group, width_group, place_group, motion_group, opacity, idle, example, ram_bar, video_bar, phrase_field, search_field, term, question, word_spelling, word_heard, word_order, word_place, week_term, period_group, year_group, chart_group, next_mark, copy_field, tab0 = 220, choice0 = 300, text0 = 1000, slot0 = 100000 };
     static constexpr std::size_t longest_phrase = 40, longest_search = 100, longest_copy = 1000;
     static_assert(static_cast<int>(PanelAct::count) <= tabs);
 
@@ -507,6 +512,8 @@ public:
     std::function<void()> lapsed;
     // O nível do teste, de 0 a 1. Só muda o desenho.
     void level(float value);
+    // Um acontecimento desta janela que tem som.
+    std::function<void(Cue)> chime;
     // Um exemplo de som começou, e o desenho dele acompanha.
     void sounding(Cue cue);
     // Um segundo depois de fechar, devolve a folga que o driver e a memória do processo guardam para o próximo desenho.
@@ -535,6 +542,14 @@ public:
     void scroll(float y);
     bool celebrating() const { return now() - saved_ < 1.6; }
     bool moving() const { return moving_; }
+    // Alguma peça ainda está a caminho.
+    bool stirring(double time) const;
+    // Onde um controle aparece agora, a caminho do lugar dele ou já parado.
+    Box shown(int id) const { const auto* n = node(id); return n ? shown(*n) : Box{}; }
+    // As barras do desenho como estão agora: o meio e a altura de cada uma, da esquerda para a direita.
+    std::vector<std::pair<float, float>> drawn_bars() const;
+    // Os nomes que andam com as barras enquanto o ano se abre ou se fecha.
+    std::vector<std::wstring> moving_names() const;
     bool still(Image& image, std::vector<Said>* said = nullptr);
     int frames = 0, failures = 0;
 
@@ -571,7 +586,9 @@ private:
     static LRESULT CALLBACK route(HWND window, UINT message, WPARAM w, LPARAM l);
     LRESULT handle(UINT message, WPARAM w, LPARAM l);
     void recolor();
-    void arrange();
+    // direct é o estado final na hora. flow leva cada peça de onde está até o lugar novo. entry é outra página.
+    enum class Way { direct, flow, entry };
+    void arrange(Way way = Way::flow);
     void lay(const PanelBlock& block, float left, float wide, float& y, float& pending, bool first, bool ruled);
     void lay_phrases(const PanelBlock& block, float left, float wide, float& y);
     void lay_place(const PanelBlock& block, float left, float wide, float& y);
@@ -649,6 +666,7 @@ private:
     void reveal(const Box& box);
     void go(int page);
     void drift(float y);
+    void turn_page() { paged_ = now(); entered_ = true; }
     void unfold(int list);
     float button_width(const PanelButton& button) const;
     void fold();
@@ -676,7 +694,7 @@ private:
     // O ditado deste controle. Nulo se ele saiu da lista.
     const Entry* found(const Slot& slot) const;
     // O histórico mudou de aparência sem os fatos mudarem.
-    void sift();
+    void sift(Way way = Way::flow);
     void answer(bool yes);
     // O campo em uso nesta página, e quanto cabe em um campo.
     int field() const { return page() == PanelPage::words ? field_ : page() == PanelPage::history ? search_field : page() == PanelPage::figures ? copy_field : phrase_field; }
@@ -719,6 +737,63 @@ private:
     void moved(int id);
     void animate();
     double now() const;
+
+    // ---------- movimento ----------
+    // Quanto uma peça da página ainda está longe do lugar dela, e quanto dela já se vê.
+    struct Move { Glide y{0}, seen{1}; };
+    // O que saiu da página e ainda some. A posição é a da página, como nas outras peças.
+    struct Ghost { std::wstring name; std::optional<Mark> mark; std::optional<Node> node; Glide seen{1}; bool chart = false; };
+    // top é onde a peça estava na tela, e base, onde estaria parada.
+    struct Piece { Ghost ghost; Move move; float top = 0, base = 0; bool leaving = false; };
+    struct Snapshot { std::map<std::wstring, Piece> pieces; std::map<int, bool> on; };
+    // As peças da página que são desenhadas, cada uma com um nome que não muda quando ela anda.
+    template<class Each> void pieces(Each each) const;
+    // A página como está desenhada agora, com o deslocamento da rolagem já descontado.
+    Snapshot snapshot(double time) const;
+    void flow(const Snapshot& was, double time);
+    // O desenho de Estatísticas: de um ano para todos, e de um período para outro.
+    struct Plot { bool there = false, weeks = false; Period period = Period::today; int year = 0; };
+    struct Names { std::vector<std::pair<float, std::wstring>> words; std::vector<float> lines; Glide seen{0}; };
+    struct Zoom {
+        // Semanas a partir da primeira do Total, com as palavras de cada uma e as de cada grupo.
+        // before é quantas semanas do primeiro ano vêm antes da primeira do Total.
+        int group = 1, before = 0;
+        std::vector<double> single, joined;
+        Glide from, to, apart, most;
+        std::vector<Names> names;
+        bool resting(double time) const { return from.resting(time) && to.resting(time); }
+    };
+    struct View { float from, to, most; };
+    // As palavras por semana desde a primeira do Total, e quantas semanas cada barra dele soma.
+    std::pair<std::vector<double>, int> weeks() const;
+    struct Drawn { float x, w, h, seen; };
+    std::vector<Drawn> zoomed(float wide, double time) const;
+    bool charted(std::size_t owner) const;
+    bool zooms(std::size_t mark) const;
+    float tall_of(const Node& n) const;
+    // O anel do próximo marco enche uma vez, ao entrar na página.
+    float filled() const;
+    // A hora do desenho. Nas imagens, tudo já chegou.
+    double moment() const { return whole_ ? 1e18 : now(); }
+    View view_of(int year) const;
+    Names names_of(const View& view) const;
+    void zoom(const Plot& was, Names left, double time);
+    void paint_zoom(Pen& pen, const Box& box, double time);
+    Box shown(const Node& n) const;
+    float drawn_offset() const { return offset_ + lag_.at(moment()); }
+    // Rola até ali deslizando, quando a pessoa usa as teclas.
+    void glide(float y);
+    float warmth(int id) const;
+    void warm(int id);
+    // De 0 a 1, quanto de um controle já está ligado.
+    float turned_on(const Node& n) const;
+    // O que está por cima da página e some depois de fechado: o último desenho dele.
+    struct Fading { ComPtr<ID2D1CommandList> image; Glide seen{0}; bool fading(double time) const { return image && !seen.resting(time); } };
+    void overlay(Pen& pen, Fading& last, bool there, const std::function<void()>& paint);
+    void vanish(Fading& last, double length);
+    void tone(const Palette& palette, COLORREF edge, COLORREF side);
+    struct Veil { ComPtr<ID2D1CommandList> image; float seen; };
+    std::vector<Veil> veils(ID2D1DeviceContext* target);
     float progress(double start, double length) const;
     bool ours() const { return !options_.screen || GetFocus() == window_; }
 
@@ -799,5 +874,25 @@ private:
     // O botão da tecla que está sendo trocada, para o foco voltar a ele.
     int left_key_ = nothing;
     std::vector<Said>* said_ = nullptr;
+
+    // De qual bloco é cada desenho e cada controle, e o nome de cada bloco.
+    std::vector<std::size_t> mark_owner_, node_owner_;
+    std::vector<std::wstring> owners_;
+    std::vector<Move> mark_moves_, node_moves_;
+    std::vector<Ghost> ghosts_;
+    // A opção marcada de cada grupo, em posições do grupo, e a que estava antes.
+    struct Slide { Glide x, y, w, h, ink{1}; int on = nothing, was = nothing; };
+    std::map<int, Slide> slides_;
+    std::map<int, Glide> tall_, warm_, turns_;
+    Plot plot_;
+    std::optional<Zoom> zoom_;
+    Glide lag_{0}, toasting_{1};
+    Phrase heading_;
+    Fading last_menu_, last_toast_, last_question_;
+    // entered_ é uma página nova ainda não arrumada. whole_ desenha tudo já no fim.
+    bool entered_ = false, whole_ = false;
+    Palette tone_from_{}, tone_to_{};
+    COLORREF edge_from_ = 0, edge_to_ = 0, side_from_ = 0, side_to_ = 0;
+    double toned_ = -1e9;
 };
 } // namespace enuncy

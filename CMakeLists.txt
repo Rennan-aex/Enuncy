@@ -53,7 +53,7 @@ add_library(enuncy_core STATIC src/preview.cpp src/capture.cpp src/audio_convert
 target_link_libraries(enuncy_core PUBLIC winmm psapi dxgi pdh shell32 ole32 oleaut32 advapi32 bcrypt crypt32 normaliz version)
 target_include_directories(enuncy_core PUBLIC src)
 # Janela do editor. Só quem monta o host precisa dela.
-add_library(enuncy_editor STATIC src/editor_window.cpp src/panel_window.cpp src/tray.cpp src/surface.cpp src/text_box.cpp)
+add_library(enuncy_editor STATIC src/editor_window.cpp src/panel_window.cpp src/tray.cpp src/motion.cpp src/surface.cpp src/text_box.cpp)
 target_link_libraries(enuncy_editor PUBLIC enuncy_core d2d1 d3d11 dcomp dwmapi dwrite dxgi dxguid imm32 ole32 oleaut32 shcore shell32 uiautomationcore wtsapi32)
 add_executable(enuncy WIN32 src/main.cpp $<TARGET_OBJECTS:launch_part> $<TARGET_OBJECTS:host_part> $<TARGET_OBJECTS:wasapi_part> $<TARGET_OBJECTS:local_part> $<TARGET_OBJECTS:whisper_files_part> $<TARGET_OBJECTS:llama_files_part> $<TARGET_OBJECTS:engine_files_part>)
 target_link_libraries(enuncy PRIVATE enuncy_editor shell32)
@@ -602,6 +602,8 @@ foreach(scenario IN ITEMS sound_all sound_groups sound_mic sound_priority sound_
 endforeach()
 add_test(NAME sound_undo COMMAND local_tests sound_undo)
 set_tests_properties(sound_all sound_groups sound_mic sound_priority sound_delay sound_undo PROPERTIES LABELS F6B TIMEOUT 120)
+# Leva ao programa nove minutos de fala. Com o título lento, são mais de dois minutos.
+set_tests_properties(sound_mic PROPERTIES TIMEOUT 300)
 set_property(TEST sound_off sound_events sound_absent cue_rules panel_look panel_pages APPEND PROPERTY LABELS F6B)
 foreach(scenario IN ITEMS voice_editor voice_file places_manage places_keys places_old)
     add_test(NAME ${scenario} COMMAND lists_tests ${scenario})
@@ -664,6 +666,13 @@ foreach(scenario IN ITEMS prize_note prize_note_small prize_quiet prize_mic priz
     add_test(NAME ${scenario} COMMAND privacy_tests ${scenario})
     set_tests_properties(${scenario} PROPERTIES LABELS G6 TIMEOUT 120)
 endforeach()
+foreach(scenario IN ITEMS small_start small_pause small_rules small_limit small_keep small_mic small_deliver small_focus move_window move_still move_rest move_chart move_panels)
+    add_test(NAME ${scenario} COMMAND looks_tests ${scenario})
+    set_tests_properties(${scenario} PROPERTIES LABELS G6B TIMEOUT 120)
+endforeach()
+# Leva ao programa quase uma hora de fala.
+set_tests_properties(small_limit PROPERTIES TIMEOUT 300)
+set_property(TEST panel_pages panel_look cue_rules sound_all sound_mic sound_priority sound_events prize_note_small prize_mic prize_sound APPEND PROPERTY LABELS G6B)
 set_tests_properties(learn_pairs learn_hands learn_random learn_count learn_file PROPERTIES LABELS F10 TIMEOUT 120)
 foreach(scenario IN ITEMS once reopen corrected time days marks random)
     add_test(NAME count_${scenario} COMMAND tally_tests ${scenario})
@@ -771,7 +780,7 @@ set(paced budget capture destination drafts edit editor engine host insertion ke
     transfer_warning transfer_use transfer_off
     stats_off stats_file stats_foreign stats_busy stats_secret stats_erase stats_transfer
     figures_live figures_reader figures_states figures_years figures_idle
-    typing_private typing_page typing_kept prize)
+    typing_private typing_page typing_kept prize small move)
 list(JOIN paced "|" paced)
 foreach(test IN LISTS every_test)
     if(test MATCHES "^(${paced})(_|$)" AND NOT test STREQUAL "local_setup")

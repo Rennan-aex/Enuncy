@@ -351,6 +351,7 @@ void Pen::paragraph(const std::wstring& text, const Box& box, Type type, const D
 }
 
 void Surface::drop() {
+    group_.Reset();
     visual_.Reset();
     target_.Reset();
     composition_.Reset();
@@ -380,6 +381,13 @@ bool Surface::create(HWND window) {
         SUCCEEDED(composition_->CreateVisual(&visual_)) && SUCCEEDED(visual_->SetContent(chain_.Get())) &&
         SUCCEEDED(target_->SetRoot(visual_.Get())) && SUCCEEDED(composition_->Commit());
 }
+void Surface::veil(float opacity, float rise) {
+    if (!visual_ || (!group_ && FAILED(composition_->CreateEffectGroup(&group_)))) return;
+    group_->SetOpacity(opacity);
+    visual_->SetEffect(group_.Get());
+    visual_->SetOffsetY(rise);
+    composition_->Commit();
+}
 bool Surface::begin(UINT width, UINT height) {
     if (!context_) return false;
     if (width > width_ || height > height_) {
@@ -397,12 +405,13 @@ bool Surface::begin(UINT width, UINT height) {
     context_->BeginDraw();
     return true;
 }
-bool Surface::finish() {
+bool Surface::drawn() {
     context_->SetTransform(D2D1::Matrix3x2F::Identity());
-    const auto drawn = context_->EndDraw();
+    const auto done = context_->EndDraw();
     context_->SetTarget(nullptr);
-    return SUCCEEDED(drawn) && SUCCEEDED(chain_->Present(0, 0));
+    return SUCCEEDED(done);
 }
+bool Surface::finish() { return SUCCEEDED(chain_->Present(0, 0)); }
 bool Surface::sketch(UINT width, UINT height) {
     ComPtr<IDXGIDevice> dxgi;
     ComPtr<ID2D1Device> device;

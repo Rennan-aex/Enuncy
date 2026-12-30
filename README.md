@@ -6,7 +6,7 @@ A fully offline, native Windows voice dictation app with real-time transcription
 
 O Enuncy transforma fala em texto editável no aplicativo que você já usa. A prioridade é escrever prompts e notas com naturalidade, sem conta, internet, telemetria ou serviços externos.
 
-**Estado em 29/12/2026.** O programa já dita, edita, insere no programa em uso, aprende nomes e tem as doze páginas de painéis, com a de estatísticas, que só conta e avisa se você ligar. Falta o instalador. Para usar, é preciso [compilar](#compilar-e-testar-a-base-b1) e ter os arquivos do [motor de fala](#modo-local-com-motor-real-c10), que o repositório não traz. Foi aceito com uma voz e um computador. O [roadmap](ROADMAP.md) diz o que está pronto e o que falta.
+**Estado em 30/12/2026.** O programa já dita, edita, insere no programa em uso, aprende nomes e tem as doze páginas de painéis, com a de estatísticas, que só conta e avisa se você ligar. Falta o instalador. Para usar, é preciso [compilar](#compilar-e-testar-a-base-b1) e ter os arquivos do [motor de fala](#modo-local-com-motor-real-c10), que o repositório não traz. Foi aceito com uma voz e um computador. O [roadmap](ROADMAP.md) diz o que está pronto e o que falta.
 
 As seções com uma sigla no fim, como (D4), descrevem o que existe, na ordem em que foi feito. Depois de [Um ditado do começo ao fim](#um-ditado-do-começo-ao-fim), o texto descreve o produto completo e diz o que ainda é plano.
 
@@ -50,7 +50,7 @@ Abra `out\build\win-x64-release\enuncy.exe` sem argumentos. Desde F3, ele abre o
 
 Use **Win+B** e as setas para localizar **Enuncy**. Expanda os ícones ocultos se necessário. Pressione **Enter** ou **Shift+F10** para abrir o menu. O alto do menu diz o estado. Use **S** para suspender, **R** para retomar e **A** para sair, ou as setas e **Enter**. **Esc** fecha o menu. A suspensão persiste entre sessões desde B4. Com `--shortcut-test`, os atalhos controlam uma sessão fictícia e nada captura áudio.
 
-O alvo adicional `host_tests.exe` simula a bandeja e usa a janela e a fila reais. Execute `ctest --preset win-x64-debug -L "^B3$" --no-tests=error --output-on-failure` e repita com `win-x64-release`. Espere cinco testes B3 e 530 na suíte completa. Veja o [roteiro de desktop](docs/plans/b0.md).
+O alvo adicional `host_tests.exe` simula a bandeja e usa a janela e a fila reais. Execute `ctest --preset win-x64-debug -L "^B3$" --no-tests=error --output-on-failure` e repita com `win-x64-release`. Espere cinco testes B3 e 543 na suíte completa. Veja o [roteiro de desktop](docs/plans/b0.md).
 
 ### Configurações locais (B4)
 
@@ -70,7 +70,7 @@ Se o menu indicar configuração incompatível, feche o programa e guarde uma c�
 
 O núcleo guarda os rascunhos em memória. Nos testes desta etapa, cada confirmação válida produz uma intenção em memória, sem inserir texto em outro aplicativo. No modo local, ela [insere o texto](#inserir-no-programa-e5).
 
-Após compilar, execute `ctest --preset win-x64-debug -L "^B5$" --no-tests=error --output-on-failure` e repita em Release. Espere sete cenários B5 e 530 testes por configuração na suíte completa.
+Após compilar, execute `ctest --preset win-x64-debug -L "^B5$" --no-tests=error --output-on-failure` e repita em Release. Espere sete cenários B5 e 543 testes por configuração na suíte completa.
 
 ### Atalhos contextuais (B6)
 
@@ -84,13 +84,13 @@ Veja o [roteiro de teste físico](docs/plans/b0.md#b6--atalhos-contextuais). `--
 
 Mantenha `enuncy_speech.exe` e `enuncy_review.exe` na pasta de `enuncy.exe`. A simulação padrão usa apenas fala. O perfil `--shortcut-test` também exercita a revisão fictícia. Ao pausar, é possível retomar com Mouse 4 durante a transcrição ou a revisão. Para confirmar, use Mouse 5. Se a fala ainda estiver sendo transcrita, aguarde o fim de **Processando**. Uma revisão em andamento não atrasa a confirmação. Esc cancela. Em caso de falha, o host conserva o texto já recebido em memória. Use Mouse 4 para retomar e pause novamente para outra tentativa.
 
-Execute `ctest --preset win-x64-debug -L "^B7$" --no-tests=error --output-on-failure` e repita em Release. Espere 13 testes B7 e 530 na suíte completa. Veja o [protocolo e os cenários](docs/plans/b0.md#b7--auxiliares-e-comunicação-local).
+Execute `ctest --preset win-x64-debug -L "^B7$" --no-tests=error --output-on-failure` e repita em Release. Espere 13 testes B7 e 543 na suíte completa. Veja o [protocolo e os cenários](docs/plans/b0.md#b7--auxiliares-e-comunicação-local).
 
 ### Prioridade e concorrência (B8)
 
 O ditado adia novas revisões. Retomar invalida a sugestão do trecho anterior e libera a próxima fala para começar mesmo durante o cancelamento. O texto original permanece no rascunho.
 
-Execute `ctest --preset win-x64-debug -L "^B8$" -V` e repita em Release. Espere 11 testes B8 e 530 na suíte completa. Veja as [medidas de fila e execução](docs/plans/b0.md#b8--prioridade-e-concorrência).
+Execute `ctest --preset win-x64-debug -L "^B8$" -V` e repita em Release. Espere 11 testes B8 e 543 na suíte completa. Veja as [medidas de fila e execução](docs/plans/b0.md#b8--prioridade-e-concorrência).
 
 ### Recursos e recuperação (B9)
 
@@ -98,7 +98,7 @@ No perfil em memória `--shortcut-test`, o auxiliar de fala sai após cada trans
 
 Ao suspender o Windows, o host interrompe a simulação e conserva em memória o texto recebido. Após o retorno, use Mouse 4 para continuar ou Mouse 5 para confirmar explicitamente no destino original. Encerrar o processo descarta o conteúdo, a não ser o que você [escolheu guardar](#privacidade-e-histórico-f8) no modo local.
 
-Execute `ctest --preset win-x64-debug -L "^B9$" --no-tests=error --output-on-failure` e repita em Release. Espere oito testes B9 e 530 no total por configuração. Veja os [ciclos de inatividade e as limitações das medições](docs/plans/b0.md#b9--recursos-inatividade-e-recuperação).
+Execute `ctest --preset win-x64-debug -L "^B9$" --no-tests=error --output-on-failure` e repita em Release. Espere oito testes B9 e 543 no total por configuração. Veja os [ciclos de inatividade e as limitações das medições](docs/plans/b0.md#b9--recursos-inatividade-e-recuperação).
 
 ### Aceite integrado (B10)
 
@@ -106,15 +106,15 @@ O [ensaio final de B10](docs/plans/b0.md#sessões-de-entrada-e-processos-do-job)
 
 ### Fila de áudio em memória (C1)
 
-A [fila do núcleo](src/audio_queue.hpp) recebe apenas dados sintéticos nos testes. O host continua simulado. Execute `ctest --preset win-x64-debug -L "^C1$" --no-tests=error --output-on-failure` e repita em Release. Espere oito [cenários de C1](docs/plans/c0.md#c1--fila-de-áudio-em-memória) e 530 testes na suíte completa.
+A [fila do núcleo](src/audio_queue.hpp) recebe apenas dados sintéticos nos testes. O host continua simulado. Execute `ctest --preset win-x64-debug -L "^C1$" --no-tests=error --output-on-failure` e repita em Release. Espere oito [cenários de C1](docs/plans/c0.md#c1--fila-de-áudio-em-memória) e 543 testes na suíte completa.
 
 ### Conversão e continuidade (C2)
 
-O [conversor](src/audio_converter.hpp) adapta pacotes sintéticos de 44,1 ou 48 kHz, mono ou estéreo, PCM16 ou float, aos quadros de 16 kHz da fila. O programa o usa sempre que abre o microfone. Execute `ctest --preset win-x64-debug -L "^C2$" --no-tests=error --output-on-failure` e repita em Release. Espere 12 [cenários de C2](docs/plans/c0.md#resultado-de-c2) e 530 testes na suíte completa.
+O [conversor](src/audio_converter.hpp) adapta pacotes sintéticos de 44,1 ou 48 kHz, mono ou estéreo, PCM16 ou float, aos quadros de 16 kHz da fila. O programa o usa sempre que abre o microfone. Execute `ctest --preset win-x64-debug -L "^C2$" --no-tests=error --output-on-failure` e repita em Release. Espere 12 [cenários de C2](docs/plans/c0.md#resultado-de-c2) e 543 testes na suíte completa.
 
 ### Fonte de áudio e privacidade (C3)
 
-A [captura](src/capture.hpp) liga uma fonte substituível à fila e ao conversor. Os testes usam apenas uma fonte falsa. Execute `ctest --preset win-x64-debug -L "^C3$" --no-tests=error --output-on-failure` e repita em Release. Espere 19 [cenários de C3](docs/plans/c0.md#resultado-de-c3) e 530 testes na suíte completa.
+A [captura](src/capture.hpp) liga uma fonte substituível à fila e ao conversor. Os testes usam apenas uma fonte falsa. Execute `ctest --preset win-x64-debug -L "^C3$" --no-tests=error --output-on-failure` e repita em Release. Espere 19 [cenários de C3](docs/plans/c0.md#resultado-de-c3) e 543 testes na suíte completa.
 
 O microfone real só pode ser aberto com `enuncy.exe --capture-test`, de texto fictício, ou no [modo local](#modo-local-com-motor-real-c10), por um ditado ou pelo [teste de nível](#áudio-e-atalhos-f5). Abrir o programa ou o menu não liga a entrada. Ao abrir, nos dois modos com microfone, o Enuncy consulta só o formato da saída de som, para [a primeira abertura não demorar](docs/plans/e0.md#demora-com-o-processador-cheio). Ctrl+Mouse 4 abre o dispositivo padrão do Windows, ou o escolhido nos painéis, Mouse 4 pausa ou retoma e Esc descarta. No modo local, o que Esc cancela [pode ser reaberto](#rascunhos-confirmar-e-reabrir-d6). O indicador mostra estado, tempo, nível e a espera até a primeira amostra. O áudio fica só em memória e segue as regras de C4 abaixo. Em `--capture-test`, o texto é fictício. Com o [microfone real](docs/plans/c0.md#resultado-de-c105), passaram a desconexão, o acesso negado e a suspensão. Trocar o microfone padrão durante a fala e usar um aparelho com outra taxa só foram testados com fonte falsa.
 
@@ -128,7 +128,7 @@ Se o auxiliar falhar ou o Windows suspender durante a transcrição, o trecho fi
 
 Cada trecho vai até dez minutos. No limite, o Enuncy fecha o microfone, transcreve o que recebeu e avisa no indicador. O que for falado depois disso não é gravado.
 
-Execute `ctest --preset win-x64-debug -L "^C4$" --no-tests=error --output-on-failure` e repita em Release. Espere 17 [cenários de C4](docs/plans/c0.md#resultado-de-c4) e 530 testes na suíte completa. Todos usam dados sintéticos.
+Execute `ctest --preset win-x64-debug -L "^C4$" --no-tests=error --output-on-failure` e repita em Release. Espere 17 [cenários de C4](docs/plans/c0.md#resultado-de-c4) e 543 testes na suíte completa. Todos usam dados sintéticos.
 
 ### Detecção de fala (C5)
 
@@ -136,7 +136,7 @@ Depois de receber o trecho inteiro, o auxiliar de fala separa voz de silêncio e
 
 Se não houver voz, o indicador mostra **Nenhuma fala detectada**. O trecho é encerrado sem texto e seu áudio fica em memória até a próxima decisão, como descrito em C6. O texto anterior continua no rascunho e só uma nova ação confirma. Se o detector falhar, o indicador mostra **Falha na detecção de fala** e o áudio fica retido para repetir com Mouse 4 ou descartar na bandeja. Silêncio durante a gravação não pausa nem confirma.
 
-Execute `ctest --preset win-x64-debug -L "^C5$" --no-tests=error --output-on-failure` e repita em Release. Espere dez [cenários de C5](docs/plans/c0.md#resultado-de-c5) e 530 testes na suíte completa. O Silero real foi usado nas [medições de C9](docs/plans/c0.md#resultado-de-c92).
+Execute `ctest --preset win-x64-debug -L "^C5$" --no-tests=error --output-on-failure` e repita em Release. Espere dez [cenários de C5](docs/plans/c0.md#resultado-de-c5) e 543 testes na suíte completa. O Silero real foi usado nas [medições de C9](docs/plans/c0.md#resultado-de-c92).
 
 ### Transcrição integral (C6)
 
@@ -146,7 +146,7 @@ Se o motor estiver ausente, sem memória ou fora da placa de vídeo pedida, o in
 
 O detector pode errar. Depois de **Nenhuma fala detectada** ou de uma falha dele, use **Transcrever trecho sem detector de fala**, na bandeja, para enviar o mesmo áudio inteiro ao motor. Confira o texto, porque um motor real pode inventar palavras no silêncio. O áudio sem voz detectada é apagado ao retomar, confirmar, descartar, cancelar ou sair.
 
-Execute `ctest --preset win-x64-debug -L "^C6$" --no-tests=error --output-on-failure` e repita em Release. Espere dez [cenários de C6](docs/plans/c0.md#resultado-de-c6) e 530 testes na suíte completa. O whisper.cpp e os modelos reais foram usados nas [medições de C9](docs/plans/c0.md#resultado-de-c92).
+Execute `ctest --preset win-x64-debug -L "^C6$" --no-tests=error --output-on-failure` e repita em Release. Espere dez [cenários de C6](docs/plans/c0.md#resultado-de-c6) e 543 testes na suíte completa. O whisper.cpp e os modelos reais foram usados nas [medições de C9](docs/plans/c0.md#resultado-de-c92).
 
 ### Prévia progressiva (C7)
 
@@ -154,7 +154,7 @@ No modo com microfone, o indicador mostra uma **Prévia** a cada dois segundos d
 
 Desligue **Mostrar prévia**, em **Painéis**, **Transcrição e revisão**, para usar o modo direto. A troca vale no próximo trecho e, no modo local, continua depois de fechar. Se a prévia falhar, o indicador avisa e o trecho segue sem ela. O motor fictício dos modos de teste mostra sempre o mesmo texto.
 
-Execute `ctest --preset win-x64-debug -L "^C7$" --no-tests=error --output-on-failure` e repita em Release. Espere 12 [cenários de C7](docs/plans/c0.md#resultado-de-c7) e 530 testes na suíte completa. A prévia com motor real foi medida em [C9](docs/plans/c0.md#resultado-de-c93).
+Execute `ctest --preset win-x64-debug -L "^C7$" --no-tests=error --output-on-failure` e repita em Release. Espere 12 [cenários de C7](docs/plans/c0.md#resultado-de-c7) e 543 testes na suíte completa. A prévia com motor real foi medida em [C9](docs/plans/c0.md#resultado-de-c93).
 
 ### Pausa, retomada e confirmação (C8)
 
@@ -166,7 +166,7 @@ Trecho sem fala, erro ou saída da janela de destino desfaz a confirmação e co
 
 O núcleo também aceita edições durante a espera, como descrito em [D3](#modelo-de-edição-d3). Na tela, elas são feitas na [janela do editor](#editar-retomar-e-copiar-d5).
 
-Execute `ctest --preset win-x64-debug -L "^C8$" --no-tests=error --output-on-failure` e repita em Release. Espere 13 [cenários de C8](docs/plans/c0.md#resultado-de-c8) e 530 testes na suíte completa. A retomada com o motor real passou em [C10](docs/plans/c0.md#resultado-de-c102).
+Execute `ctest --preset win-x64-debug -L "^C8$" --no-tests=error --output-on-failure` e repita em Release. Espere 13 [cenários de C8](docs/plans/c0.md#resultado-de-c8) e 543 testes na suíte completa. A retomada com o motor real passou em [C10](docs/plans/c0.md#resultado-de-c102).
 
 ### Recursos e desempenho (C9)
 
@@ -179,7 +179,7 @@ Se faltar memória, sai primeiro o que é opcional.
 - **Revisão.** O indicador mostra **Pausa — sem memória para a revisão**. O texto direto fica pronto e pode ser confirmado.
 - **Fala.** Se nem ela couber, o indicador mostra **Sem margem de memória**. O áudio de cada trecho fica retido para repetir com Mouse 4 ou descartar.
 
-Execute `ctest --preset win-x64-debug -L "^C9$" --no-tests=error --output-on-failure` e repita em Release. Espere 19 [cenários de C9](docs/plans/c0.md#resultado-parcial-de-c9) e 530 testes na suíte completa. As [medições com motor e modelos reais](docs/plans/c0.md#resultado-de-c95) aprovaram os recursos da fala em uma máquina com RTX 4060 de 8 GB e 16 GB de RAM. Isso não define requisitos mínimos.
+Execute `ctest --preset win-x64-debug -L "^C9$" --no-tests=error --output-on-failure` e repita em Release. Espere 19 [cenários de C9](docs/plans/c0.md#resultado-parcial-de-c9) e 543 testes na suíte completa. As [medições com motor e modelos reais](docs/plans/c0.md#resultado-de-c95) aprovaram os recursos da fala em uma máquina com RTX 4060 de 8 GB e 16 GB de RAM. Isso não define requisitos mínimos.
 
 A compilação também gera `enuncy_whisper.exe`, um [adaptador do whisper.cpp](docs/plans/c0.md#resultado-de-c91) usado em bancada e no [modo local](#modo-local-com-motor-real-c10). O motor fictício fica só nos modos de teste. O repositório traz apenas os [cabeçalhos](third_party/whisper.cpp/README.md) do motor, sem DLLs ou modelos.
 
@@ -197,7 +197,7 @@ out\build\win-x64-release\enuncy.exe --local "$env:LOCALAPPDATA\Enuncy-A3"
 - **Limites.** Confirmar [insere o texto](#inserir-no-programa-e5) onde o ditado começou, sem apertar Enter. O [revisor](#revisor-real-opcional-d8) é outro pedido, à parte. Dá para [editar e copiar](#editar-retomar-e-copiar-d5) o texto antes de confirmar. O áudio nunca é gravado em disco. O texto só é gravado se você ligar algo em [Privacidade](#privacidade-e-histórico-f8).
 - **Falhas.** Se faltar um arquivo ou o tamanho for outro, a janela mostra um aviso e o microfone não abre. O modo nunca troca o Turbo por outro modelo, pela CPU ou pelo motor fictício.
 
-Execute `ctest --preset win-x64-debug -L "^C10$" --no-tests=error --output-on-failure` e repita em Release. Espere 11 [cenários de C10](docs/plans/c0.md#resultado-de-c101) e 530 testes na suíte completa.
+Execute `ctest --preset win-x64-debug -L "^C10$" --no-tests=error --output-on-failure` e repita em Release. Espere 11 [cenários de C10](docs/plans/c0.md#resultado-de-c101) e 543 testes na suíte completa.
 
 ### Janela do editor (D4)
 
@@ -205,11 +205,11 @@ No modo local, a janela com o [visual Fio](docs/ux/README.md) substitui o indica
 
 - **Tema.** Nos painéis, em [Aparência e sons](#aparência-sons-e-desempenho-f6): seguir o Windows, claro ou escuro. A escolha não muda o tema do computador.
 - **Posição e tamanho.** Arraste pelo topo ou pela parte de baixo e redimensione pelas bordas, inclusive gravando. Se o monitor sumir ou a escala mudar, a janela volta inteira para uma área visível.
-- **Modo pequeno.** O botão no canto direito do topo deixa só o fio e os botões. Nos últimos 30 segundos de um trecho, a contagem aparece à esquerda do fio.
-- **O que fica gravado.** Tema, opacidade, posição, tamanho, modo, animações, avisos, sons e a estrela ficam em `editor.json`, na pasta de [configurações locais](docs/plans/b0.md#b4--configurações-locais). O arquivo só é criado quando você muda algo e nunca guarda texto. Um arquivo que o programa não entende não é substituído. A escolha entre inserir e copiar fica em [outro arquivo](#inserir-ou-copiar-por-programa-e7).
+- **Modo pequeno.** Todo ditado novo abre assim, só com o fio e os botões, e a janela [se abre quando você pausa](#movimento-e-janela-pequena-g6b). O botão no canto direito do topo troca o tamanho na hora que você quiser. Nos últimos 30 segundos de um trecho, a contagem aparece à esquerda do fio.
+- **O que fica gravado.** Tema, opacidade, posição, largura e altura, o último modo escolhido à mão, a escolha de como a janela abre, animações, avisos, sons e a estrela ficam em `editor.json`, na pasta de [configurações locais](docs/plans/b0.md#b4--configurações-locais). O arquivo só é criado quando você muda algo e nunca guarda texto. Um arquivo que o programa não entende não é substituído. A escolha entre inserir e copiar fica em [outro arquivo](#inserir-ou-copiar-por-programa-e7).
 - **Falha.** Se a janela não puder aparecer, o microfone fecha.
 
-Execute `ctest --preset win-x64-debug -L "^D4$" --no-tests=error --output-on-failure` e repita em Release. Espere 15 [cenários de D4](docs/plans/d0.md#resultado-de-d4) e 530 testes na suíte completa.
+Execute `ctest --preset win-x64-debug -L "^D4$" --no-tests=error --output-on-failure` e repita em Release. Espere 15 [cenários de D4](docs/plans/d0.md#resultado-de-d4) e 543 testes na suíte completa.
 
 ### Editar, retomar e copiar (D5)
 
@@ -223,7 +223,7 @@ Com o ditado pausado, clique no texto ou pressione **Ctrl+F2** e edite à vontad
 - **Só pelo teclado.** Tab percorre os botões e o texto. Ctrl+Espaço pausa ou retoma, Ctrl+Enter confirma, e Ctrl+F2 entra no editor e sai dele. Ctrl+F2 só é reservado com um ditado aberto. Se outro programa já usar essa combinação, o ditado segue sem ela.
 - **Esc.** Fecha primeiro a consulta de uma [correção](#regras-locais-e-destaques-d7). Depois, a lista de rascunhos. Sem nada aberto, cancela o ditado, que ainda [pode ser reaberto](#rascunhos-confirmar-e-reabrir-d6).
 
-Execute `ctest --preset win-x64-debug -L "^D5$" --no-tests=error --output-on-failure` e repita em Release. Espere 15 [cenários de D5](docs/plans/d0.md#resultado-de-d5) e 530 testes na suíte completa.
+Execute `ctest --preset win-x64-debug -L "^D5$" --no-tests=error --output-on-failure` e repita em Release. Espere 15 [cenários de D5](docs/plans/d0.md#resultado-de-d5) e 543 testes na suíte completa.
 
 ### Rascunhos, confirmar e reabrir (D6)
 
@@ -237,7 +237,7 @@ No modo local, dá para manter até cinco rascunhos ao mesmo tempo. Cada um guar
 - **Depois de confirmar.** Os rascunhos que sobraram ficam guardados. **Abrir rascunhos**, na bandeja, mostra a lista sem ligar o microfone.
 - **Só em memória, a menos que você escolha.** Sair do programa apaga tudo, se [Privacidade](#privacidade-e-histórico-f8) continuar desligada, como vem. Suspender os atalhos ou o computador conserva.
 
-Execute `ctest --preset win-x64-debug -L "^D6$" --no-tests=error --output-on-failure` e repita em Release. Espere 11 [cenários de D6](docs/plans/d0.md#resultado-de-d6) e 530 testes na suíte completa.
+Execute `ctest --preset win-x64-debug -L "^D6$" --no-tests=error --output-on-failure` e repita em Release. Espere 11 [cenários de D6](docs/plans/d0.md#resultado-de-d6) e 543 testes na suíte completa.
 
 ### Regras locais e destaques (D7)
 
@@ -257,7 +257,7 @@ Na dúvida, as regras não mexem. Perguntas, citações, condições, outra nega
 - **Nada confirma sozinho.** Passar o mouse, esperar ou perder o foco não aceita, não restaura e não confirma.
 - **Confirmar antes do texto chegar.** Vale o texto direto, porque você não teria visto a mudança.
 
-Execute `ctest --preset win-x64-debug -L "^D7$" --no-tests=error --output-on-failure` e repita em Release. Espere nove [cenários de D7](docs/plans/d0.md#resultado-de-d7) e 530 testes na suíte completa.
+Execute `ctest --preset win-x64-debug -L "^D7$" --no-tests=error --output-on-failure` e repita em Release. Espere nove [cenários de D7](docs/plans/d0.md#resultado-de-d7) e 543 testes na suíte completa.
 
 ### Revisor real opcional (D8)
 
@@ -279,7 +279,7 @@ out\build\win-x64-release\enuncy.exe --local "$env:LOCALAPPDATA\Enuncy-A3" --rev
 
 Um trecho sem destaque também pode ter erro. **Confira o texto antes de usá-lo.**
 
-Execute `ctest --preset win-x64-debug -L "^D8$" --no-tests=error --output-on-failure` e repita em Release. Espere 14 [cenários de D8](docs/plans/d0.md#resultado-de-d8) e 530 testes na suíte completa.
+Execute `ctest --preset win-x64-debug -L "^D8$" --no-tests=error --output-on-failure` e repita em Release. Espere 14 [cenários de D8](docs/plans/d0.md#resultado-de-d8) e 543 testes na suíte completa.
 
 Para ver quanto o revisor acerta e erra nos 388 ditados de ajuste, execute `python -B docs/benchmarks/triagem/medida_rodada3.py`. Ele compara o filtro atual com o da segunda prova sobre as mesmas respostas do modelo, já gravadas, e não carrega nada. Para ver as três provas, execute `medida_r4.py`, `medida_r4b.py` e `medida_r4c.py`, da mesma pasta e do mesmo jeito.
 
@@ -287,7 +287,7 @@ O [filtro que julga cada mudança](src/changes.cpp) é a [terceira versão](docs
 
 Depois de mudá-lo, grave de novo a saída com `review_tests apply`, de `respostas_r1.tsv` para `rodada3_r1.tsv` e do mesmo jeito para `r4`, `r4b` e `r5`, usando o `review_tests.exe` da pasta compilada. Os testes R1 e R3 e o [teste da medida](docs/benchmarks/triagem/test_rodada3.py) conferem o resultado. `ajuste_*.tsv`, `mudancas_*.tsv` e `base_*.tsv` são o registro de filtros já medidos e não mudam.
 
-Execute `ctest --preset win-x64-debug -L "^R3$" --no-tests=error --output-on-failure` e repita em Release. Espere 13 [cenários de R3](docs/plans/r0.md#resultado-da-terceira-versão-de-r3) e 530 testes na suíte completa.
+Execute `ctest --preset win-x64-debug -L "^R3$" --no-tests=error --output-on-failure` e repita em Release. Espere 13 [cenários de R3](docs/plans/r0.md#resultado-da-terceira-versão-de-r3) e 543 testes na suíte completa.
 
 ### Modelo de edição (D3)
 
@@ -297,7 +297,7 @@ O [modelo do núcleo](src/document.hpp) guarda o texto, o cursor, a seleção e 
 - **Edição.** O que foi digitado prevalece. Mudar uma sugestão por dentro remove o destaque.
 - **Desfazer.** Vale para edições, ditados, sugestões e restaurações, na ordem em que aconteceram.
 
-Execute `ctest --preset win-x64-debug -L "^D3$" --no-tests=error --output-on-failure` e repita em Release. Espere 13 [cenários de D3](docs/plans/d0.md#resultado-de-d3) e 530 testes na suíte completa.
+Execute `ctest --preset win-x64-debug -L "^D3$" --no-tests=error --output-on-failure` e repita em Release. Espere 13 [cenários de D3](docs/plans/d0.md#resultado-de-d3) e 543 testes na suíte completa.
 
 ### Destino do ditado (E4)
 
@@ -310,7 +310,7 @@ No modo local, a janela mostra em que programa o ditado começou, como **Destino
 - **Firefox recém-aberto.** Ele só informa o campo depois que o cursor sai e volta. A janela pede **Clique fora e volte ao campo**, e isso vale no mesmo ditado.
 - **Sugestões abertas.** Em uma pesquisa como a do YouTube, passar o mouse ou a seta sobre as sugestões não muda o destino. O campo continua sendo o que abriu a lista, quando a página diz qual é.
 
-Execute `ctest --preset win-x64-debug -L "^E4$" --no-tests=error --output-on-failure` e repita em Release. Espere nove [cenários de E4](docs/plans/e0.md#resultado-de-e4) e 530 testes na suíte completa.
+Execute `ctest --preset win-x64-debug -L "^E4$" --no-tests=error --output-on-failure` e repita em Release. Espere nove [cenários de E4](docs/plans/e0.md#resultado-de-e4) e 543 testes na suíte completa.
 
 ### Inserir no programa (E5)
 
@@ -330,7 +330,7 @@ No modo local, Mouse 5 coloca o texto no campo em que o ditado começou, no curs
 - **Esc.** Cancela enquanto nada foi escrito.
 - **Textos longos.** Alguns programas trocam o texto por um anexo. A janela avisa antes, e o resultado é **não conferido**.
 
-Execute `ctest --preset win-x64-debug -L "^E5$" --no-tests=error --output-on-failure` e repita em Release. Espere 22 [cenários de E5](docs/plans/e0.md#resultado-de-e5) e 530 testes na suíte completa. Eles usam janelas e área de transferência próprias.
+Execute `ctest --preset win-x64-debug -L "^E5$" --no-tests=error --output-on-failure` e repita em Release. Espere 22 [cenários de E5](docs/plans/e0.md#resultado-de-e5) e 543 testes na suíte completa. Eles usam janelas e área de transferência próprias.
 
 ### Desfazer e trocar de destino (E6)
 
@@ -341,7 +341,7 @@ Execute `ctest --preset win-x64-debug -L "^E5$" --no-tests=error --output-on-fai
 - **O que é guardado.** Só o trecho inserido e a posição dele, em memória, até o próximo ditado.
 - **Se o Enuncy for encerrado à força enquanto insere,** ele não repete nada ao abrir de novo. O que você tinha copiado antes pode se perder.
 
-Execute `ctest --preset win-x64-debug -L "^E6$" --no-tests=error --output-on-failure` e repita em Release. Espere 11 [cenários de E6](docs/plans/e0.md#resultado-de-e6) e 530 testes na suíte completa. Eles usam janelas e área de transferência próprias.
+Execute `ctest --preset win-x64-debug -L "^E6$" --no-tests=error --output-on-failure` e repita em Release. Espere 11 [cenários de E6](docs/plans/e0.md#resultado-de-e6) e 543 testes na suíte completa. Eles usam janelas e área de transferência próprias.
 
 ### Inserir ou copiar por programa (E7)
 
@@ -357,7 +357,7 @@ O nome do programa, no rodapé da janela, é um botão. Ele abre a escolha do qu
 - **Arquivo com erro.** Se o Enuncy não entender o arquivo, ele não o substitui, e todos os programas ficam em **Inserir**. A escolha feita nesse estado vale até fechar, e a janela avisa.
 - **Aplicativos da Microsoft Store.** Os que usam a moldura comum do Windows, como a Calculadora, dividem uma escolha só.
 
-Execute `ctest --preset win-x64-debug -L "^E7$" --no-tests=error --output-on-failure` e repita em Release. Espere seis [cenários de E7](docs/plans/e0.md#resultado-de-e7) e 530 testes na suíte completa. Eles usam janelas e área de transferência próprias.
+Execute `ctest --preset win-x64-debug -L "^E7$" --no-tests=error --output-on-failure` e repita em Release. Espere seis [cenários de E7](docs/plans/e0.md#resultado-de-e7) e 543 testes na suíte completa. Eles usam janelas e área de transferência próprias.
 
 ### Sites e envio (E8)
 
@@ -372,7 +372,7 @@ Em um navegador, a mesma escolha do rodapé vale para o **site** da página, com
 - **O que o aviso garante.** Que a tecla foi enviada, não que a mensagem chegou. Confira no programa. Depois de enviar não há **Desfazer**, e um rascunho reaberto só oferece **Inserir de novo**.
 - **Arquivo de escolhas.** A primeira escolha nova grava `profiles.json` na versão 2, com as anteriores. Uma versão antiga do Enuncy não entende esse arquivo, não o altera e usa **Inserir** em tudo.
 
-Execute `ctest --preset win-x64-debug -L "^E8$" --no-tests=error --output-on-failure` e repita em Release. Espere 15 [cenários de E8](docs/plans/e0.md#resultado-de-e8) e 530 testes na suíte completa. Eles usam janelas, teclado simulado e área de transferência próprios.
+Execute `ctest --preset win-x64-debug -L "^E8$" --no-tests=error --output-on-failure` e repita em Release. Espere 15 [cenários de E8](docs/plans/e0.md#resultado-de-e8) e 543 testes na suíte completa. Eles usam janelas, teclado simulado e área de transferência próprios.
 
 ### Comandos de voz (E9)
 
@@ -392,7 +392,7 @@ O botão com ondas no topo da janela, ao lado da estrela, liga oito comandos fal
 - **Os três últimos valem só sozinhos na fala.** "Quero desfazer" é texto. Se você editou o texto enquanto a fala era transcrita, eles também viram texto.
 - **Para escrever a frase,** diga "literalmente" antes, como em "O nome do capítulo é literalmente nova linha". Basta uma pausa depois. A palavra sai, a frase fica escrita, e Desfazer devolve a palavra. Se a fala continua, como em "foi literalmente nova linha de produtos", nada muda. **Limite:** "ele literalmente abre aspas", dito como comentário e seguido de pausa, também perde a palavra, mas não executa nada.
 - **Desfazer.** Cada comando é um passo. Ctrl+Z devolve as palavras ditas. A exceção é o **desfazer** falado: a volta dele é Ctrl+Y.
-- **O aviso** mostra o que foi reconhecido e some em 7 segundos. No modo pequeno, só o leitor de tela o recebe.
+- **O aviso** mostra o que foi reconhecido e some em 7 segundos. No modo pequeno, ele sai logo embaixo da janela.
 - **Nenhum comando confirma, insere ou envia.** Se você confirmar antes de o texto chegar e a fala apagar, desfizer ou selecionar algo, a confirmação cai, e você confere e confirma de novo.
 - **Em terminal,** uma quebra de linha muda a ação para **Copiar**.
 
@@ -404,7 +404,7 @@ O botão com ondas no topo da janela, ao lado da estrela, liga oito comandos fal
 
 Maiúscula, acento e espaço repetido não fazem diferença. Com uma frase vazia, repetida ou com pontuação, os comandos não ligam, e a janela diz o motivo. O Enuncy só escreve nesse arquivo quando você muda uma frase no painel, e nunca altera um que não entende.
 
-Execute `ctest --preset win-x64-debug -L "^E9$" --no-tests=error --output-on-failure` e repita em Release. Espere nove [cenários de E9](docs/plans/e0.md#resultado-de-e9) e 530 testes na suíte completa.
+Execute `ctest --preset win-x64-debug -L "^E9$" --no-tests=error --output-on-failure` e repita em Release. Espere nove [cenários de E9](docs/plans/e0.md#resultado-de-e9) e 543 testes na suíte completa.
 
 ### Entrega no núcleo (E1)
 
@@ -414,19 +414,19 @@ O [módulo de entrega](src/delivery.hpp) conduz uma [inserção](#inserir-no-pro
 - **Três resultados.** Inserido, não conferido ou não inserido. Nada é tentado de novo sozinho.
 - **Texto guardado.** Uma recusa devolve o rascunho como estava. Nos outros casos, ele pode ser reaberto e informa como terminou.
 
-Execute `ctest --preset win-x64-debug -L "^E1$" --no-tests=error --output-on-failure` e repita em Release. Espere 11 [cenários de E1](docs/plans/e0.md#resultado-de-e1) e 530 testes na suíte completa.
+Execute `ctest --preset win-x64-debug -L "^E1$" --no-tests=error --output-on-failure` e repita em Release. Espere 11 [cenários de E1](docs/plans/e0.md#resultado-de-e1) e 543 testes na suíte completa.
 
 ### Prova nos programas reais (E2)
 
 Uma [prova fora do produto](docs/plans/e0.md#resultado-de-e2) escreveu texto fictício nos programas que Rennan usa e conferiu se ele chegou. Ela definiu os caminhos usados na [inserção](#inserir-no-programa-e5). Em seis dos sete destinos deu para conferir. No OpenCode, o resultado será sempre **não conferido**.
 
-Execute `ctest --preset win-x64-debug -L "^E2$" --no-tests=error --output-on-failure` e repita em Release. Espere seis cenários de E2 e 530 testes na suíte completa. Eles usam janelas e área de transferência próprias.
+Execute `ctest --preset win-x64-debug -L "^E2$" --no-tests=error --output-on-failure` e repita em Release. Espere seis cenários de E2 e 543 testes na suíte completa. Eles usam janelas e área de transferência próprias.
 
 ### Prova da janela dos painéis (F2)
 
 Uma [prova fora do produto](docs/plans/f0.md#resultado-de-f2) desenhou a página mais difícil dos painéis, com 5.000 termos inventados, e mediu leitor de tela, teclado, tempo, escalas, custo e convivência com um ditado falso. A [janela do programa](#painéis-e-bandeja-f4) nasceu dela.
 
-Execute `ctest --preset win-x64-debug -L "^F2$" --no-tests=error --output-on-failure` e repita em Release. Espere cinco cenários de F2 e 530 testes na suíte completa. Eles usam uma área de trabalho própria. Os tempos e o custo saem de `panel_tests.exe measure` e `panel_tests.exe cost shared`, fora do CTest.
+Execute `ctest --preset win-x64-debug -L "^F2$" --no-tests=error --output-on-failure` e repita em Release. Espere cinco cenários de F2 e 543 testes na suíte completa. Eles usam uma área de trabalho própria. Os tempos e o custo saem de `panel_tests.exe measure` e `panel_tests.exe cost shared`, fora do CTest.
 
 ### Preferências e abertura sem argumento (F3)
 
@@ -441,7 +441,7 @@ Também dá para escrever no arquivo à mão, com o programa fechado. Use o cami
 - **Versões anteriores.** Arquivos das versões 1 e 2 são lidos sem perder valor. Na primeira mudança, o anterior fica em `settings.v2.json`. Um arquivo que o programa não entende não é alterado, e o que você mudar vale até fechar.
 - **Argumentos.** `--local` e `--review` vencem as pastas guardadas só naquela execução.
 
-Execute `ctest --preset win-x64-debug -L "^F3$" --no-tests=error --output-on-failure` e repita em Release. Espere nove [cenários de F3](docs/plans/f0.md#resultado-de-f3) e 530 testes na suíte completa. Eles usam pasta e chave do registro próprias, motor e microfone falsos.
+Execute `ctest --preset win-x64-debug -L "^F3$" --no-tests=error --output-on-failure` e repita em Release. Espere nove [cenários de F3](docs/plans/f0.md#resultado-de-f3) e 543 testes na suíte completa. Eles usam pasta e chave do registro próprias, motor e microfone falsos.
 
 ### Painéis e bandeja (F4)
 
@@ -455,7 +455,7 @@ Abra o menu do ícone da bandeja e escolha **Painéis**. As doze páginas do [vi
 - **Ícone.** Fio parado, círculo vermelho gravando e traço cortado com os atalhos suspensos. O texto do ícone diz o mesmo.
 - **Teclado.** **Tab** passa pelos controles, as setas trocam de página e de modo, **Espaço** muda uma chave e **Esc** fecha os painéis, sem cancelar um ditado aberto.
 
-Execute `ctest --preset win-x64-debug -L "^F4$" --no-tests=error --output-on-failure` e repita em Release. Espere nove [cenários de F4](docs/plans/f0.md#resultado-de-f4) e 530 testes na suíte completa. Eles usam área de trabalho, pasta e chave do registro próprias, motor e microfone falsos.
+Execute `ctest --preset win-x64-debug -L "^F4$" --no-tests=error --output-on-failure` e repita em Release. Espere nove [cenários de F4](docs/plans/f0.md#resultado-de-f4) e 543 testes na suíte completa. Eles usam área de trabalho, pasta e chave do registro próprias, motor e microfone falsos.
 
 ### Áudio e atalhos (F5)
 
@@ -471,7 +471,7 @@ A terceira página dos [painéis](#painéis-e-bandeja-f4) escolhe o microfone, a
 
 O Enuncy não instala gancho de teclado. As teclas são registradas no Windows, e fora de um ditado só a de iniciar está registrada.
 
-Execute `ctest --preset win-x64-debug -L "^F5$" --no-tests=error --output-on-failure` e repita em Release. Espere nove [cenários de F5](docs/plans/f0.md#resultado-de-f5) e 530 testes na suíte completa. Eles usam área de trabalho, pasta e chave do registro próprias, motor e microfone falsos.
+Execute `ctest --preset win-x64-debug -L "^F5$" --no-tests=error --output-on-failure` e repita em Release. Espere nove [cenários de F5](docs/plans/f0.md#resultado-de-f5) e 543 testes na suíte completa. Eles usam área de trabalho, pasta e chave do registro próprias, motor e microfone falsos.
 
 ### Aparência, sons e desempenho (F6)
 
@@ -479,11 +479,11 @@ Mais duas páginas dos [painéis](#painéis-e-bandeja-f4). Tudo vale na hora, se
 
 - **Janela.** Tema, opacidade de 50% a 100% com exemplo ao vivo e texto sempre legível, três larguras, animações e avisos de sucesso. Com o alto contraste do Windows, a janela fica sempre opaca. Animações desligadas no Windows continuam desligadas aqui.
 - **Posição.** **Fixa** é onde você a deixou. **Perto do campo** pergunta ao programa em uso onde você vai escrever, ao abrir o ditado. **Perto do mouse** abre junto do ponteiro. A janela não cobre o campo quando há espaço ao lado, não sai da tela e não anda sozinha durante o ditado. Se o programa não responder logo, ou o campo for de senha, **Perto do campo** usa a posição fixa, no monitor desse programa. Só a posição do campo é perguntada, nunca o conteúdo.
-- **Sons.** Todos desligados no começo. **Tocar sons** é a chave geral, e cada grupo tem a sua: Ditado, Janela, Avisos e Painéis. Cada som tem um botão para ouvir. **Pode falar** toca depois que o microfone já está recebendo, e é o único que toca com ele aberto. Quando dois acontecimentos caem juntos, toca só o mais importante. Tudo o que um som diz também está escrito na janela. Sem saída de som, o ditado segue igual.
+- **Sons.** Todos desligados no começo. **Tocar sons** é a chave geral, e cada grupo tem a sua: Ditado, Janela, Avisos e Painéis. Cada som tem um botão para ouvir. **Pode falar** toca depois que o microfone já está recebendo, e, com ele aberto, só toca também o **Falta 1 minuto**. Quando dois acontecimentos caem juntos, toca só o mais importante. Tudo o que um som diz também está escrito na janela. Sem saída de som, o ditado segue igual.
 - **Desempenho.** Cada perfil muda só quatro valores: carregar ao abrir, tempo parado até liberar, prévia e manter o revisor carregado. Mudar um deles passa para **Personalizado**. A página mostra a memória em uso e tem **Carregar modelos** e **Liberar agora**. A proteção de memória vale em todos os perfis.
 - **Auxiliar pronto.** Fora do **Econômico**, o programa deixa a fala carregada para o próximo ditado até o tempo escolhido acabar.
 
-Execute `ctest --preset win-x64-debug -L "^F6$" --no-tests=error --output-on-failure` e repita em Release. Espere 12 [cenários de F6](docs/plans/f0.md#resultado-de-f6) e 530 testes na suíte completa. Eles usam área de trabalho, pasta e chave do registro próprias, motor e microfone falsos, e não tocam nada. Os 12 cenários dos [sons no programa inteiro](docs/plans/f0.md#resultado-de-f6b) têm o rótulo `F6B`.
+Execute `ctest --preset win-x64-debug -L "^F6$" --no-tests=error --output-on-failure` e repita em Release. Espere 12 [cenários de F6](docs/plans/f0.md#resultado-de-f6) e 543 testes na suíte completa. Eles usam área de trabalho, pasta e chave do registro próprias, motor e microfone falsos, e não tocam nada. Os 12 cenários dos [sons no programa inteiro](docs/plans/f0.md#resultado-de-f6b) têm o rótulo `F6B`.
 
 ### Comandos de voz e destinos nos painéis (F7)
 
@@ -496,7 +496,7 @@ Mais duas páginas dos [painéis](#painéis-e-bandeja-f4), para o que antes pedi
 - **Enviar continua com as [cinco condições](#sites-e-envio-e8).** Escolher no painel não vale como ter visto a ação na janela do ditado. Para um navegador inteiro, ou onde o texto não pode ser conferido, o envio fica desligado e a linha diz por quê.
 - **O que fica gravado.** As frases, e o nome e a ação de cada lugar. Nenhum texto, título ou endereço de página.
 
-Execute `ctest --preset win-x64-debug -L "^F7$" --no-tests=error --output-on-failure` e repita em Release. Espere sete [cenários de F7](docs/plans/f0.md#resultado-de-f7) e 530 testes na suíte completa. Eles usam área de trabalho, pasta e chave do registro próprias, motor e microfone falsos.
+Execute `ctest --preset win-x64-debug -L "^F7$" --no-tests=error --output-on-failure` e repita em Release. Espere sete [cenários de F7](docs/plans/f0.md#resultado-de-f7) e 543 testes na suíte completa. Eles usam área de trabalho, pasta e chave do registro próprias, motor e microfone falsos.
 
 ### Privacidade e histórico (F8)
 
@@ -517,7 +517,7 @@ As duas páginas que decidem o que fica no disco. **Tudo começa desligado**, e 
 - **Apagar.** Um ditado sai com um clique. **Apagar o dia** pede ✓ ou ×. Nos dois, **Desfazer** vale por 7 segundos, e só depois o texto sai do disco. Sair da página, fechar a janela, apagar outro ou sair do programa encerra esse prazo. Se o programa cair antes, o ditado volta para a lista. **Privacidade** apaga um tipo na linha dele, ou tudo na primeira linha da página, na hora, com as cópias temporárias. Um arquivo em uso por outro programa é dito na página, com **Tentar de novo**. Apagar não garante a remoção física em um SSD nem em cópias de segurança.
 - **Arquivos.** Ficam em `historico`, `rascunhos` e `recuperacao`, na pasta de `settings.json`. `prazos` conta os dias, sem texto. Um arquivo que não abre nesta conta continua como está, até você pedir para apagar. A página lista todos os arquivos do Enuncy, com função e tamanho.
 
-Execute `ctest --preset win-x64-debug -L "^F8$" --no-tests=error --output-on-failure` e repita em Release. Espere 15 [cenários de F8](docs/plans/f0.md#resultado-de-f8) e 530 testes na suíte completa. Eles usam área de trabalho, pasta e chave do registro próprias, motor e microfone falsos.
+Execute `ctest --preset win-x64-debug -L "^F8$" --no-tests=error --output-on-failure` e repita em Release. Espere 15 [cenários de F8](docs/plans/f0.md#resultado-de-f8) e 543 testes na suíte completa. Eles usam área de trabalho, pasta e chave do registro próprias, motor e microfone falsos.
 
 ### Dicionário (F9)
 
@@ -532,7 +532,7 @@ Ensina ao Enuncy os nomes e as siglas que o motor de fala costuma errar. A pági
 
 Ele também pode [aprender com as suas correções](#aprender-com-as-correções-f10).
 
-Execute `ctest --preset win-x64-debug -L "^F9$" --no-tests=error --output-on-failure` e repita em Release. Espere 12 [cenários de F9](docs/plans/f0.md#resultado-de-f9) e 530 testes na suíte completa. Eles usam área de trabalho, pasta e chave do registro próprias, motor e microfone falsos.
+Execute `ctest --preset win-x64-debug -L "^F9$" --no-tests=error --output-on-failure` e repita em Release. Espere 12 [cenários de F9](docs/plans/f0.md#resultado-de-f9) e 543 testes na suíte completa. Eles usam área de trabalho, pasta e chave do registro próprias, motor e microfone falsos.
 
 ### Aprender com as correções (F10)
 
@@ -545,7 +545,7 @@ Começa **desligado**. A chave **Aprendizado** fica em **Privacidade**, e a pág
 - **Restaurar duas vezes** a mesma troca do dicionário pausa aquela variante, com **Voltar a trocar**.
 - **`correcoes`.** Guarda só os pares de palavras, sem a frase, cifrados pela sua conta do Windows. O que foi contado some em 30 dias. O que você recusou fica, para o Enuncy não perguntar de novo. **Apagar**, em **Aprendizado**, tira os nomes aprendidos e esse arquivo, e deixa os termos que você escreveu.
 
-Execute `ctest --preset win-x64-debug -L "^F10$" --no-tests=error --output-on-failure` e repita em Release. Espere 18 [cenários de F10](docs/plans/f0.md#resultado-de-f10) e 530 testes na suíte completa. Eles usam área de trabalho, pasta e chave do registro próprias, motor e microfone falsos.
+Execute `ctest --preset win-x64-debug -L "^F10$" --no-tests=error --output-on-failure` e repita em Release. Espere 18 [cenários de F10](docs/plans/f0.md#resultado-de-f10) e 543 testes na suíte completa. Eles usam área de trabalho, pasta e chave do registro próprias, motor e microfone falsos.
 
 ### Importar e exportar (F12)
 
@@ -559,7 +559,7 @@ Leva as suas escolhas para outro computador em um arquivo só. A página fica no
 - **Quando vale.** Na próxima fala. O texto de um ditado aberto não muda.
 - **Histórico em texto.** **Ver Histórico** abre a página dele. Lá, **Salvar como texto** grava os ditados guardados em um arquivo legível, depois de uma pergunta. O histórico cifrado continua no lugar.
 
-Execute `ctest --preset win-x64-debug -L "^F12$" --no-tests=error --output-on-failure` e repita em Release. Espere 13 [cenários de F12](docs/plans/f0.md#resultado-de-f12) e 530 testes na suíte completa. Eles usam área de trabalho, pasta e chave do registro próprias, motor e microfone falsos.
+Execute `ctest --preset win-x64-debug -L "^F12$" --no-tests=error --output-on-failure` e repita em Release. Espere 13 [cenários de F12](docs/plans/f0.md#resultado-de-f12) e 543 testes na suíte completa. Eles usam área de trabalho, pasta e chave do registro próprias, motor e microfone falsos.
 
 ### Guardar as estatísticas (G3)
 
@@ -572,7 +572,7 @@ A chave **Estatísticas** fica em **Privacidade** e começa **desligada**. Desli
 - **Se o disco recusar.** A entrega do texto não espera. O número vale na tela, a página avisa, e o Enuncy tenta de novo.
 - **Outro computador.** Importar e exportar não leva os números e nunca liga a chave.
 
-Execute `ctest --preset win-x64-debug -L "^G3$" --no-tests=error --output-on-failure` e repita em Release. Espere 12 [cenários de G3](docs/plans/g0.md#resultado-de-g3) e 530 testes na suíte completa. Eles usam área de trabalho, pasta e chave do registro próprias, motor e microfone falsos.
+Execute `ctest --preset win-x64-debug -L "^G3$" --no-tests=error --output-on-failure` e repita em Release. Espere 12 [cenários de G3](docs/plans/g0.md#resultado-de-g3) e 543 testes na suíte completa. Eles usam área de trabalho, pasta e chave do registro próprias, motor e microfone falsos.
 
 ### Página Estatísticas (G4)
 
@@ -588,7 +588,7 @@ Abra **Painéis** e escolha **Estatísticas**, logo depois de **Histórico**. De
 
 A página só lê o que já foi contado. Abrir não liga o microfone, e fechada ela não deixa nada rodando.
 
-Execute `ctest --preset win-x64-debug -L "^G4$" --no-tests=error --output-on-failure` e repita em Release. Espere dez [cenários de G4](docs/plans/g0.md#resultado-de-g4) e 530 testes na suíte completa. Eles usam área de trabalho, pasta e chave do registro próprias, números inventados, motor e microfone falsos.
+Execute `ctest --preset win-x64-debug -L "^G4$" --no-tests=error --output-on-failure` e repita em Release. Espere dez [cenários de G4](docs/plans/g0.md#resultado-de-g4) e 543 testes na suíte completa. Eles usam área de trabalho, pasta e chave do registro próprias, números inventados, motor e microfone falsos.
 
 ### Teste de digitação e tempo poupado (G5)
 
@@ -601,7 +601,7 @@ Em **Estatísticas**, **Fazer o teste** mostra um texto curto para copiar por um
 - **Tempo poupado.** O tempo que levaria para digitar as mesmas palavras, menos o tempo dos seus ditados, do início até confirmar. **É uma estimativa.** Sem ganho, a página diz **Ainda sem tempo poupado**.
 - **Refazer.** Troca o texto. Vale o último teste, e a estimativa inteira muda com ele.
 
-Execute `ctest --preset win-x64-debug -L "^G5$" --no-tests=error --output-on-failure` e repita em Release. Espere 16 testes, sete deles [novos em G5](docs/plans/g0.md#resultado-de-g5), e 530 na suíte completa. Eles usam área de trabalho, pasta e chave do registro próprias, textos e números inventados, motor e microfone falsos.
+Execute `ctest --preset win-x64-debug -L "^G5$" --no-tests=error --output-on-failure` e repita em Release. Espere 16 testes, sete deles [novos em G5](docs/plans/g0.md#resultado-de-g5), e 543 na suíte completa. Eles usam área de trabalho, pasta e chave do registro próprias, textos e números inventados, motor e microfone falsos.
 
 ### Avisos e som de conquista (G6)
 
@@ -614,7 +614,20 @@ Com as estatísticas ligadas, uma nota embaixo da janela de ditado conta quando 
 - **Desligar.** **Avisar conquistas**, no fim da página **Estatísticas**. Com **Avisos de sucesso** desligado em **Aparência e sons**, a nota também não aparece, e só o leitor de tela a diz.
 - **O som** faz parte do grupo **Avisos** e começa desligado, como os outros. O botão **Conquista**, em **Aparência e sons**, toca o exemplo.
 
-Execute `ctest --preset win-x64-debug -L "^G6$" --no-tests=error --output-on-failure` e repita em Release. Espere 21 testes, sete deles [novos em G6](docs/plans/g0.md#resultado-de-g6), e 530 na suíte completa. Eles usam área de trabalho, pasta e chave do registro próprias, números inventados, motor, microfone e saída de som falsos.
+Execute `ctest --preset win-x64-debug -L "^G6$" --no-tests=error --output-on-failure` e repita em Release. Espere 21 testes, sete deles [novos em G6](docs/plans/g0.md#resultado-de-g6), e 543 na suíte completa. Eles usam área de trabalho, pasta e chave do registro próprias, números inventados, motor, microfone e saída de som falsos.
+
+### Movimento e janela pequena (G6B)
+
+A janela do ditado começa pequena e se abre quando você pausa. Quem insere direto com o Mouse 5 só vê a pequena.
+
+- **Abrir.** Pausar mostra o texto, e a janela fica grande até aquele ditado terminar, também se você voltar a falar. Se você a encolher à mão, ela não se abre de novo sozinha naquele ditado, a não ser no limite de dez minutos.
+- **Escolher.** Em **Painéis**, **Aparência e sons**, **Ao começar a ditar**: **Pequena, e abre ao pausar**, que é o padrão, ou **Do jeito que ficou**, que abre no último tamanho escolhido à mão. Quando a janela se abre sozinha, esse tamanho não muda.
+- **Nove minutos.** Cada trecho gravado vai até dez minutos. Aos nove, aparece **Falta 1 minuto**, embaixo da janela pequena ou do texto. Pausar e retomar recomeça a conta.
+- **Dez minutos.** A gravação para, e a janela se abre com o que você falou e o cartão **A gravação parou**, que sai com **Entendi**.
+- **Movimentos.** A troca de tamanho, o ano nas estatísticas, as listas, as chaves e o tema mudam com transições de até 0,6 segundo. Nada espera por elas: cliques e teclas valem desde o início. Com as animações desligadas, no Windows ou em **Aparência e sons**, tudo vai direto ao fim.
+- **Sons novos.** Falta 1 minuto, apagar um item, desfazer nos painéis, ação que não é possível, fim do teste de digitação e fim de algo demorado, como conferir a pasta de um motor. Eles seguem as chaves dos grupos e começam desligados.
+
+Execute `ctest --preset win-x64-debug -L "^G6B$" --no-tests=error --output-on-failure` e repita em Release. Espere 23 testes, 13 deles [novos em G6B](docs/plans/g6b.md#etapa), e 543 na suíte completa. Eles usam área de trabalho, pasta e chave do registro próprias, números inventados, motor, microfone e saída de som falsos.
 
 ### CI nativo no Windows
 
@@ -697,7 +710,7 @@ Aprendizado externo opcional, limitado ao trecho recém-inserido, por tempo curt
 
 ### Estatísticas e conquistas
 
-**Em andamento.** O programa já [conta e guarda](#guardar-as-estatísticas-g3) os números, com a chave desligada no começo, e a [página](#página-estatísticas-g4) os mostra. O [teste de digitação](#teste-de-digitação-e-tempo-poupado-g5) estima o tempo poupado. Os avisos ainda não existem. A [contagem](docs/plans/g0.md#resultado-de-g2) fica no núcleo. Execute `ctest --preset win-x64-debug -L "^G2$" --no-tests=error --output-on-failure` e repita em Release. Espere sete testes de G2 e 530 na suíte completa. O [visual](docs/ux/README.md#estatísticas-e-conquistas-g1) e o som de conquista já foram aprovados. O plano diz [o que conta](docs/plans/g0.md#o-que-conta), [o que fica no disco](docs/plans/g0.md#o-que-fica-no-disco) e [quando um aviso aparece](docs/plans/g0.md#marcos-recordes-e-avisos).
+**Em andamento.** O programa já [conta e guarda](#guardar-as-estatísticas-g3) os números, com a chave desligada no começo, e a [página](#página-estatísticas-g4) os mostra. O [teste de digitação](#teste-de-digitação-e-tempo-poupado-g5) estima o tempo poupado. Os avisos ainda não existem. A [contagem](docs/plans/g0.md#resultado-de-g2) fica no núcleo. Execute `ctest --preset win-x64-debug -L "^G2$" --no-tests=error --output-on-failure` e repita em Release. Espere sete testes de G2 e 543 na suíte completa. O [visual](docs/ux/README.md#estatísticas-e-conquistas-g1) e o som de conquista já foram aprovados. O plano diz [o que conta](docs/plans/g0.md#o-que-conta), [o que fica no disco](docs/plans/g0.md#o-que-fica-no-disco) e [quando um aviso aparece](docs/plans/g0.md#marcos-recordes-e-avisos).
 
 Contar palavras confirmadas uma vez, sem contar prévias nem reenvios. Mostrar dia, semana, total, atividade, tempo falando, palavras por minuto, ditados, termos aprendidos e recordes. Manter agregados mesmo com o histórico textual desligado, se autorizado.
 

@@ -81,7 +81,10 @@ struct Desk {
         // Como no modo local, com vários rascunhos e a reabertura do último ditado.
         if (drafts) input.use_drafts(true);
         input.enable(nullptr, {});
-        ready = editor.create(look, options);
+        // No tamanho pedido, sem mudar sozinha. Isso é de small_app.hpp.
+        auto own = look;
+        own.as_left = true;
+        ready = editor.create(own, options);
         editor.ask = [this](Command command, unsigned) {
             asked.push_back(command);
             if (command == Command::rules) { input.use_rules(!*input.rules()); editor.review(*input.rules()); }

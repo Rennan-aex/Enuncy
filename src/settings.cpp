@@ -272,7 +272,7 @@ std::optional<Look> decode_look(View input) {
     std::size_t extra = 0;
     const auto chosen = [&](View name, bool& out) { return !fields.contains(name) || (++extra, boolean(fields, name, out)); };
     bool moving = true;
-    if (!chosen("review", look.review) || !chosen("voice", look.voice) || !chosen("animations", moving) || !chosen("successNotes", look.notes)) return {};
+    if (!chosen("review", look.review) || !chosen("voice", look.voice) || !chosen("animations", moving) || !chosen("successNotes", look.notes) || !chosen("openAsLeft", look.as_left)) return {};
     look.still = !moving;
     if (!chosen("sounds", look.sounds)) return {};
     for (std::size_t i = 0; i < look.groups.size(); ++i) if (!chosen(group_names[i], look.groups[i])) return {};
@@ -302,6 +302,7 @@ std::string encode(const Look& look) {
     if (look.placing != Placing::fixed) text += std::format(R"(,"placing":{})", placing_names[static_cast<int>(look.placing)]);
     if (look.still) text += R"(,"animations":false)";
     if (!look.notes) text += R"(,"successNotes":false)";
+    if (look.as_left) text += R"(,"openAsLeft":true)";
     if (look.sounds) text += R"(,"sounds":true)";
     for (std::size_t i = 0; i < look.groups.size(); ++i) if (look.groups[i]) text += std::format(R"(,"{}":true)", group_names[i]);
     return text + "}\n";

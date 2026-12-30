@@ -38,7 +38,7 @@ bool pictures(const std::wstring& folder, UINT dpi, const std::wstring& only) {
             EditorWindow editor;
             Look look;
             look.theme = theme;
-            look.compact = s.compact;
+            look.compact = s.compact, look.as_left = true;
             look.width = s.width;
             CHECK(editor.create(look, {false, dpi}));
             const auto shots = editor.still(s.scene, s.history, 1.2);
@@ -63,7 +63,9 @@ struct Bench {
     std::vector<std::pair<Command, unsigned>> asked;
     std::vector<Look> kept;
     bool ready = false;
+    // As cenas de sempre, no tamanho pedido. O tamanho que muda sozinho é de small_app.hpp.
     explicit Bench(Look look = {}, EditorWindow::Options options = {false, 96}) {
+        look.as_left = true;
         ready = editor.create(look, options);
         editor.ask = [this](Command command, unsigned generation) { asked.push_back({command, generation}); };
         editor.keep = [this](const Look& next) { kept.push_back(next); };

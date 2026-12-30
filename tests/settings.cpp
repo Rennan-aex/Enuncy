@@ -34,7 +34,7 @@ bool verify(std::string_view scenario, const Profile& profile, HKEY key) {
         CHECK(LookFile(file).current() == Look{} && !fs::exists(file));
         Look look;
         look.theme = Theme::dark;
-        look.compact = true;
+        look.compact = look.as_left = true;
         look.anchor = std::array{-1200, 40};
         look.width = 720;
         look.height = 300;

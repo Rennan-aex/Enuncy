@@ -427,11 +427,11 @@ bool notes() {
     d.show();
     CHECK(!d.editor.remark());
 
-    // No modo pequeno não há balão, e o fio continua.
+    // No modo pequeno a nota também aparece, embaixo da janela, e o fio continua.
     Look look;
     look.compact = true;
     Rig mini(L"Um. Nova linha. Dois.", look);
-    CHECK(mini.say(Action::start) && mini.kept() == L"Um.\nDois." && !mini.editor.remark() && !mini.editor.remarked());
+    CHECK(mini.say(Action::start) && mini.kept() == L"Um.\nDois." && mini.editor.remark() && mini.editor.remarked());
 
     // Sem rascunhos guardados, cada ditado começa outra sessão, e a nota ainda aparece.
     Desk plain(true, {false, 96, desk::front, desk::raise, [] { return false; }});

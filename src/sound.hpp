@@ -14,8 +14,10 @@
 
 namespace enuncy {
 // Na ordem em que a página mostra.
-enum class Cue { ready, paused, reviewed, delivered, undone, opened, closed, smaller, larger, attention, panel_opened, panel_closed, switched_on, switched_off, learned, achieved };
-constexpr int cue_count = 16;
+enum class Cue { ready, paused, reviewed, delivered, undone, opened, closed, smaller, larger, attention, panel_opened, panel_closed, switched_on, switched_off, learned, achieved,
+    // Falta um minuto para o limite. Dos painéis: apagar, desfazer, ação que não é possível, fim do teste de digitação e fim de algo demorado.
+    ending, erased, restored, refused, typed, finished };
+constexpr int cue_count = 22;
 // Cada grupo tem a sua chave.
 enum class CueGroup { dictation, window, warnings, panels };
 constexpr int cue_groups = 4;
@@ -45,8 +47,12 @@ struct CueMoment {
     std::uint64_t undone = 0, reviewed = 0;
     // Há um ditado aberto, e a janela dele está no modo pequeno.
     bool active = false, compact = false;
+    // Quantas vezes ela mudou de tamanho sem a pessoa pedir. Essas mudanças não têm som.
+    unsigned alone = 0;
     // A confirmação já foi pedida, ou o texto está saindo do destino.
     bool leaving = false;
+    // Falta um minuto para a gravação parar no limite.
+    bool soon = false;
     // O que impede o ditado agora, zero se nada, e de qual rascunho isso é.
     std::uint64_t trouble = 0, draft = 0;
 };

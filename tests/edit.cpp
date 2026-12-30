@@ -770,7 +770,7 @@ bool told() {
             for (const auto& c : cases) {
                 EditorWindow editor;
                 Look look;
-                look.compact = compact;
+                look.compact = compact, look.as_left = true;
                 EditorWindow::Options options{false};
                 options.motion = motion ? +[] { return true; } : +[] { return false; };
                 CHECK(editor.create(look, options));

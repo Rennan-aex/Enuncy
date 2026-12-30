@@ -115,11 +115,17 @@ public:
     bool create(HWND window);
     void drop();
     // O quadro só cresce. Encolher a janela não refaz os quadros a cada passo da animação.
-    template<class Paint> bool present(UINT width, UINT height, Paint paint) {
+    // ready roda com o desenho já feito, logo antes de ele ir para a tela.
+    template<class Paint, class Ready> bool present(UINT width, UINT height, Paint paint, Ready ready) {
         if (!begin(width, height)) return false;
         paint(context_.Get());
+        if (!drawn()) return false;
+        ready();
         return finish();
     }
+    template<class Paint> bool present(UINT width, UINT height, Paint paint) { return present(width, height, paint, [] {}); }
+    // Opacidade e altura do que já está desenhado, sem desenhar de novo. Vale até a próxima chamada.
+    void veil(float opacity, float rise = 0);
     template<class Paint> bool picture(UINT width, UINT height, Image& image, Paint paint) {
         if (!sketch(width, height)) return false;
         paint(offline_.Get());
@@ -128,6 +134,7 @@ public:
 
 private:
     bool begin(UINT width, UINT height);
+    bool drawn();
     bool finish();
     bool sketch(UINT width, UINT height);
     bool keep(Image& image);
@@ -142,5 +149,6 @@ private:
     ComPtr<IDCompositionDevice> composition_;
     ComPtr<IDCompositionTarget> target_;
     ComPtr<IDCompositionVisual> visual_;
+    ComPtr<IDCompositionEffectGroup> group_;
 };
 } // namespace enuncy

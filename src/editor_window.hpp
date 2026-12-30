@@ -1,5 +1,6 @@
 #pragma once
 // Janela do editor com o visual Fio aprovado. Mostra uma cena, pede as edições e nunca decide sobre o ditado.
+#include "motion.hpp"
 #include "surface.hpp"
 #include "text_box.hpp"
 
@@ -90,11 +91,16 @@ public:
     // Devolve o foco à janela lembrada, se ela ainda existir e o editor estiver na frente.
     void leave();
     HWND origin() const { return origin_; }
+    // O tamanho à vista, e quantas vezes ele mudou sem a pessoa pedir. O escolhido à mão fica em look().compact.
+    bool little() const { return small_; }
+    unsigned alone() const { return alone_; }
+    // Falta um minuto para a gravação parar, e a janela já o diz.
+    bool ending() const { return scene_.soon; }
     // Fecha a escolha da ação, a consulta aberta ou a lista de rascunhos. Falso se não havia nenhuma.
     bool dismiss();
     // Aviso curto embaixo da janela.
     void tell(const std::wstring& text);
-    // Nota embaixo da janela, que sai sozinha. O fio continua. O modo pequeno só fala com o leitor de tela.
+    // Nota embaixo da janela, também da pequena, que sai sozinha. O fio continua.
     // Com um botão, ele também fica ao alcance do Tab e pede note.command.
     void notice(const Note& note);
     // Nota que vem depois do resultado da entrega, com a janela já fora da tela, também no modo pequeno. id volta com o pedido do botão.
@@ -108,6 +114,14 @@ public:
 
     // Só para testes e bancada.
     std::vector<Shot> still(const Scene& scene, std::vector<float> history, double time);
+    // Como a janela fica depois de tantos segundos do movimento em curso, e as peças dela. Vazio se nada se move.
+    std::optional<Shot> passing(double seconds);
+    std::optional<Pose> posed(double seconds) const;
+    const Pose& pose() const { return pose_; }
+    // Nenhum movimento em curso, nem relógio.
+    bool resting() const { return !timer_ && !ghosting_ && !moving(now()); }
+    // O balão de Falta 1 minuto. Nulo quando não está à vista.
+    HWND warned() const;
     TextBox& text() { return box_; }
     POINT middle(Command command) const;
     // Botão de um rascunho na lista, ou de um traço na lateral.
@@ -177,7 +191,28 @@ private:
     float unit() const { return dpi_ / 96.f; }
     // Os ícones do topo acendem com o mouse ou com o foco do teclado.
     bool awake() const { return inside_ || GetFocus() == window_; }
-    bool compact() const { return look_.compact; }
+    bool compact() const { return small_; }
+    // Muda o tamanho à vista. Quem chama refaz as medidas em seguida.
+    void resize(bool little);
+    // O tamanho que esta cena pede, sem a pessoa escolher.
+    void suit(const Scene& scene, bool visible);
+    // Algo além da janela se move: frases, ícones, cartões, balões.
+    bool moving(double time) const;
+    Pose drawn(const Layout& layout) const;
+    // Onde está um botão agora, em posições da janela.
+    Box now_at(const Hit& hit) const;
+    // Quanto do que só existe na grande está à vista, e na pequena.
+    float seen_large(double time) const { return (small_ ? going_ : coming_).at(time); }
+    float seen_small(double time) const { return (small_ ? coming_ : going_).at(time); }
+    void trail();
+    void warn(double time);
+    void beat();
+    void await_frame();
+    void frame_in();
+    // Sai de cena recolhendo. A janela já está escondida quando isto se vê.
+    void depart();
+    void tick_ghost(bool over = false);
+    bool lit_tool(int index) const;
     std::optional<Berth> moor();
     std::optional<std::array<int, 2>> nearby() const;
     bool live() const { return scene_.mood == Mood::recording || scene_.mood == Mood::opening; }
@@ -199,14 +234,21 @@ private:
     bool present();
 
     void paint(ID2D1DeviceContext* target, double time);
-    void paint_text(ID2D1DeviceContext* target, double time);
+    // Desenha com as medidas de um dos tamanhos, também quando ele já é o que some.
+    template<class Paint> void sized(bool little, Paint paint);
+    void fade_bubbles(double time);
+    void drop_bubble(Bubble& bubble, bool slowly);
+    void paint_text(ID2D1DeviceContext* target, double time, float seen);
+    void paint_words(ID2D1DeviceContext* target, double time, float seen, ID2D1Bitmap* bitmap);
     void paint_layer(ID2D1DeviceContext* target, double time);
     void paint_arrival(ID2D1RenderTarget* layer, const Arrival& arrival, double time, int& letters);
     void paint_marks(ID2D1RenderTarget* layer);
-    void paint_top(Pen& pen);
-    void paint_card(Pen& pen);
+    void paint_top(Pen& pen, double time);
+    void paint_card(Pen& pen, const Card& card, const Box& box, const Box& button);
     void paint_wave(Pen& pen, double time);
-    void paint_bottom(Pen& pen);
+    void paint_hint(Pen& pen, double time);
+    void paint_button(Pen& pen, Part part, double time);
+    void paint_mini(Pen& pen);
     void paint_drafts(Pen& pen, double time);
     // De 0 a 1, quanto da lista já se abriu.
     float unfolded(double time) const;
@@ -248,7 +290,7 @@ private:
     void paint_offer();
     double staying() const;
     void paint_note(Pen& pen, const Note& note, float width, float drawn);
-    void paint_compact(Pen& pen);
+    void paint_compact(Pen& pen, double time);
     void bubbles(bool visible);
 
     const Hit* hit(POINT point) const;
@@ -346,6 +388,39 @@ private:
     std::optional<double> sliding_;
     double pace_ = .5;
     LONG shift_ = 0;
+
+    // O tamanho à vista. Expandir sozinha não muda o que a pessoa escolheu.
+    bool small_ = false;
+    unsigned alone_ = 0;
+    // O ditado em que a pessoa encolheu a janela, e se o limite dele já foi mostrado.
+    std::optional<std::uint64_t> shrunk_;
+    bool limited_ = false;
+    // As medidas do outro tamanho, enquanto ele some, e o topo que a janela tinha nele.
+    Layout past_;
+    LONG past_top_ = 0;
+    Pose pose_, pose_from_, goal_;
+    Glide coming_{1}, going_{0};
+    Phrase state_, action_, consent_, hint_;
+    Glyph action_glyph_ = Glyph::none, action_past_ = Glyph::none, consent_glyph_ = Glyph::none, consent_past_ = Glyph::none;
+    Glide action_turn_{1}, consent_turn_{1}, star_, mute_, extra_{1}, card_in_{1}, card_out_{0};
+    int extra_kind_ = 0;
+    // O cartão à vista. O de falta um minuto é da janela, e não tem botão.
+    std::optional<Card> card_, card_past_;
+    Box card_box_, card_press_;
+    // Onde cada linha da lista de rascunhos está, para as de baixo subirem quando uma sai.
+    std::map<Id, Glide> rows_seen_;
+    std::array<float, 8> glow_{};
+    Glide warning_;
+    bool warning_under_ = true;
+    double warned_ = 0;
+    // Durante a troca de tamanho, a moldura espera o desenho, para os dois chegarem à tela no mesmo quadro.
+    bool holding_ = false, hurried_ = false;
+    std::optional<RECT> bound_;
+    std::unique_ptr<Bubble> warn_, ghost_;
+    bool ghosting_ = false;
+    double ghosted_ = 0;
+    // A caixa do botão quando ele foi apertado. Ele pode andar antes de a pessoa soltar.
+    Box down_box_;
 
     bool inside_ = false;
     std::optional<Hit> over_, down_;

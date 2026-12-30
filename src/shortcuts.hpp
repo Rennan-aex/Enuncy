@@ -190,6 +190,8 @@ public:
     std::function<void(Id serial, Barrier)> declined;
     // Tira o aviso da última recusa.
     void excuse() { signs().refused = Barrier::none; }
+    // A pessoa viu que a gravação parou no limite.
+    void noted() { signs().limited = false; }
     // O próximo ditado entra aqui. Vale também durante a gravação, sem mover o trecho em curso.
     bool select(Range range) { return active_ && session_.select_text(range); }
     std::optional<Range> dictating_at() const { return session_.dictating_at(); }

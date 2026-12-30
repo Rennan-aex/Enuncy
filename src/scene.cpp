@@ -373,6 +373,8 @@ Scene Composer::compose(Shortcuts& input) {
         glimpses_.clear();
         active_ = true;
     }
+    scene.limited = now.limited;
+    scene.leaving = input.confirming();
     if (input.drafting()) dictation_ = draft.serial;
     scene.dictation = dictation_;
     if (place) scene.aim = place(draft.serial);
@@ -451,6 +453,7 @@ Scene Composer::compose(Shortcuts& input) {
         const auto& view = capture->view();
         const auto length = view.samples / sample_rate, most = segment_limit / sample_rate;
         spoken += view.samples * 1000 / sample_rate;
+        scene.soon = !now.opening && !now.stopping && length + 60 >= most;
         if (!now.opening && !now.stopping && length + 30 >= most) scene.left = static_cast<unsigned>(most - std::min<Id>(length, most));
         // De -48 dB até a escala cheia, como o indicador anterior.
         if (view.peak) scene.level = std::clamp(1.f + 20.f * std::log10(view.peak / 32768.f) / 48.f, 0.f, 1.f);
@@ -514,6 +517,8 @@ Scene Composer::compose(Shortcuts& input) {
     } else {
         scene.hint = scene.keys[0] + L" para falar";
     }
+    if (now.limited && !scene.leaving && !scene.card && !now.delivering && (!dictating || now.stopping))
+        scene.card = Card{L"A gravação parou", L"O limite de dez minutos acabou. O que você falou está aqui.", L"Entendi", Command::noted};
     // O que se sabe antes de confirmar vale mais do que a dica de sempre.
     if (scene.mood == Mood::recording || ((scene.mood == Mood::transcribing || scene.mood == Mood::reviewing || scene.mood == Mood::paused) && kept_text)) {
         const wchar_t* known = scene.act == Act::copy ? scene.aim.wanted.act == Act::copy ? nullptr : obstacle(scene.aim) :

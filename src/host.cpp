@@ -309,6 +309,19 @@ struct Host {
     std::optional<bool> startup_wanted{};
     // A pessoa parou a conferência do revisor. Ela não recomeça sozinha.
     bool halted = false;
+    // O que a pessoa pediu nos painéis e ainda não acabou. O som do fim é só para o que ela pediu.
+    bool asked_engine = false, asked_reviewer = false, asked_models = false;
+    void done_waiting() {
+        const auto over = [&](bool& asked, const std::shared_ptr<FolderCheck>& folder) {
+            if (!asked || !folder || folder->state() == FolderState::waiting || folder->state() == FolderState::checking) return;
+            asked = false;
+            if (folder->state() == FolderState::cancelled) return;
+            click(folder->state() == FolderState::ready ? Cue::finished : Cue::attention);
+        };
+        over(asked_engine, shell.engine);
+        over(asked_reviewer, shell.reviewer);
+        if (asked_models && input.loaded()) asked_models = false, click(Cue::finished);
+    }
     // A última revisão não coube na memória.
     bool cramped = false;
     std::shared_ptr<Line> line = std::make_shared<Line>();
@@ -818,14 +831,15 @@ struct Host {
         if (!editor || !capture) return;
         const auto now = input.situation();
         const auto& view = capture->view();
-        CueMoment moment{.run = capture->runs(), .heard = view.state == CaptureState::recording && view.latency.has_value(), .open = open_microphone(), .undone = input.undone(), .reviewed = input.reviewed(), .active = now.active, .compact = editor->look().compact, .leaving = input.confirming()};
+        CueMoment moment{.run = capture->runs(), .heard = view.state == CaptureState::recording && view.latency.has_value(), .open = open_microphone(), .undone = input.undone(), .reviewed = input.reviewed(), .active = now.active, .compact = editor->little(), .alone = editor->alone(), .leaving = input.confirming()};
         moment.draft = input.draft().serial;
         if (const auto& done = input.conclusion()) {
             moment.ended = done->closed;
             moment.fine = outcome_note(*done, aim(done->serial), {}).fine;
         }
         if (now.active) moment.trouble = static_cast<std::uint64_t>(now.capture) | static_cast<std::uint64_t>(now.failure) << 8 | static_cast<std::uint64_t>(now.refused) << 16 |
-            static_cast<std::uint64_t>(now.unsure) << 24 | static_cast<std::uint64_t>(now.silent) << 25;
+            static_cast<std::uint64_t>(now.unsure) << 24 | static_cast<std::uint64_t>(now.silent) << 25 | static_cast<std::uint64_t>(now.limited && !input.confirming()) << 26;
+        moment.soon = editor->ending();
         if (const auto cue = watch.next(moment, [this](Cue one) { return wants(one); })) sound(*cue);
     }
     // O modelo da primeira fala, se o perfil pede. Sem memória ou sem motor conferido, a fala carrega como sempre.
@@ -843,7 +857,11 @@ struct Host {
         if (!input.situation().active) input.require_pause(settings.require_pause);
         warm();
         const bool monitor = input.maintain(GetTickCount64());
-        if (input.take_load_failure()) balloon(L"Não deu para carregar os modelos", L"Pode faltar memória na placa de vídeo. O próximo ditado tenta de novo.");
+        if (input.take_load_failure()) {
+            balloon(L"Não deu para carregar os modelos", L"Pode faltar memória na placa de vídeo. O próximo ditado tenta de novo.");
+            if (std::exchange(asked_models, false)) click(Cue::attention);
+        }
+        done_waiting();
         if (const auto waived = input.situation().waived; waived == Failure::memory || waived == Failure::resources) cramped = true;
         else if (input.reviewing()) cramped = false;
         follow();
@@ -1087,6 +1105,7 @@ struct Host {
         withheld = std::move(next);
         update_worker();
         panel->toast(said, PanelAct::undo_wipe);
+        click(Cue::erased);
     }
     void withhold_day(int day) {
         Withheld next{{}, day};
@@ -1169,6 +1188,7 @@ struct Host {
         if (change_phrases([&](Phrases& list) { say = list.owner(text); return (at = list.remove(text)).has_value(); })) {
             back = [this, text, say = *say, at = *at] { change_phrases([&](Phrases& list) { return list.add(text, say, at) == Phrases::Flaw::none; }); };
             panel->toast(L"“" + text + L"” removida", PanelAct::undo_change);
+            click(Cue::erased);
         }
         update_worker();
     }
@@ -1477,6 +1497,7 @@ struct Host {
                 if (!whole && panel) panel->tell(all ? L"Alguns termos não voltaram, porque outros já usam as mesmas palavras" : L"O termo não voltou, porque outro já usa a mesma palavra");
             };
             panel->toast(all ? std::wstring(L"Dicionário limpo") : out.front().spelling + L" saiu do dicionário", PanelAct::undo_change);
+            click(Cue::erased);
         } else if (changed && wish.what == What::unhear) {
             back = [this, word = wish.word, heard = wish.text, place] {
                 bool whole = false;
@@ -1490,6 +1511,7 @@ struct Host {
                 if (!whole && panel) panel->tell(L"A variante não voltou, porque outro termo já usa a mesma palavra");
             };
             panel->toast(L"“" + wish.text + L"” removida", PanelAct::undo_change);
+            click(Cue::erased);
         }
         update_worker();
         if (changed) return {};
@@ -1517,6 +1539,7 @@ struct Host {
             // Um site fora da lista segue a escolha do navegador, se houver uma.
             const bool led = at.site && std::ranges::any_of(profiles.places(), [](const Profiles::Place& one) { return !one.site && browses(one.name) && one.wish.act != Act::insert; });
             panel->toast(at.name + (led ? L" volta a seguir o navegador" : L" volta a usar Inserir"), PanelAct::undo_change);
+            click(Cue::erased);
         }
     }
     AudioFacts audio_facts() const {
@@ -1618,6 +1641,7 @@ struct Host {
             };
             panel->past = [this](const Entry& entry, PanelWindow::Past what) { recall(entry, what); };
             panel->drop_day = [this](int day) { if (keeper && !closing) withhold_day(day); };
+            panel->chime = [this](Cue cue) { click(cue); };
             panel->lapsed = [this] { if (withheld) { let_go(); update_worker(); } };
             // Depois de a janela terminar a mensagem dela.
             panel->pressed = [window = icon.hWnd](const Chord& chord) { PostMessageW(window, chorded, chord.key, chord.mods); };
@@ -1745,6 +1769,7 @@ struct Host {
         if (closing || !chosen) return;
         kept = {chosen->wstring(), {}};
         folder.choose(*chosen);
+        (&folder == shell.engine.get() ? asked_engine : asked_reviewer) = true;
         folder.ready();
         telling = true;
         persist();
@@ -1842,6 +1867,7 @@ struct Host {
         if (!theirs) {
             ending = Ending{false, L"Arquivo recusado", std::wstring(why == Refused::newer ? L"Ele foi feito por uma versão mais nova do Enuncy." : why == Refused::large ? L"Ele passa de 5 MB, o limite de um arquivo do Enuncy." :
                 why == Refused::unread ? L"Não deu para ler este arquivo." : L"Ele está incompleto, foi alterado ou não é do Enuncy.") + L" Nada mudou aqui."};
+            click(Cue::attention);
             return;
         }
         incoming = Incoming{std::move(*theirs), path->filename().wstring()};
@@ -1864,6 +1890,7 @@ struct Host {
         if (carried != Carried::done) {
             ending = carried == Carried::undone ? Ending{false, L"Nada foi importado", L"O disco recusou a gravação, e tudo voltou a ser como antes."} :
                 Ending{false, L"A importação não terminou", L"Outro programa está usando um arquivo do Enuncy. Feche e abra o Enuncy, e tudo volta a ser como antes."};
+            click(Cue::attention);
             return;
         }
         ending = Ending{true, L"Importado", conclude(shown)};
@@ -1884,6 +1911,7 @@ struct Host {
         look_again();
         if (keeper) keeper->look();
         panel->saved(L"Importado");
+        click(Cue::finished);
     }
     void save_history() {
         const auto list = keeper ? seen_history(keeper->shelf().history) : nullptr;
@@ -1959,6 +1987,8 @@ struct Host {
         case PanelAct::place_pointer: restyle(&Look::placing, Placing::pointer); break;
         case PanelAct::follow_motion: restyle(&Look::still, false); break;
         case PanelAct::no_motion: restyle(&Look::still, true); break;
+        case PanelAct::small_first: restyle(&Look::as_left, false); break;
+        case PanelAct::as_left: restyle(&Look::as_left, true); break;
         case PanelAct::notes: restyle(&Look::notes, !editor->look().notes); break;
         case PanelAct::sounds: {
             // Ligar sem nenhum grupo escolhido não mudaria nada. Então liga todos.
@@ -2027,10 +2057,11 @@ struct Host {
         } else if (act == PanelAct::default_phrases) {
             if (phrases.current()) usual_phrases();
         } else if (act == PanelAct::undo_wipe) {
+            if (withheld) click(Cue::restored);
             withheld.reset();
             panel->untoast();
         } else if (act == PanelAct::undo_change) {
-            if (const auto undo = std::exchange(back, {})) undo();
+            if (const auto undo = std::exchange(back, {})) undo(), click(Cue::restored);
             panel->untoast();
         } else if (act == PanelAct::save_again) {
             if (!phrases.lasting()) phrases.save();
@@ -2087,10 +2118,11 @@ struct Host {
         case PanelAct::preload: tune([&] { settings.preload = !settings.preload; }); break;
         case PanelAct::keep_reviewer: tune([&] { settings.keep_reviewer = !settings.keep_reviewer; }); break;
         case PanelAct::load:
-            if (input.load()) panel->tell(L"Carregando os modelos. O microfone continua fechado");
+            if (input.load()) asked_models = !input.loaded(), panel->tell(L"Carregando os modelos. O microfone continua fechado");
             weigh();
             break;
         case PanelAct::release:
+            asked_models = false;
             input.unload();
             panel->tell(L"Modelos liberados");
             weigh();
@@ -2114,7 +2146,7 @@ struct Host {
         case PanelAct::tell_prizes: change(&Settings::prizes, !settings.prizes); break;
         case PanelAct::require_pause: change(&Settings::require_pause, !settings.require_pause); break;
         case PanelAct::engine_stop: if (shell.engine) shell.engine->cancel(); break;
-        case PanelAct::engine_check: if (shell.engine) shell.engine->again(); break;
+        case PanelAct::engine_check: if (shell.engine) shell.engine->again(), asked_engine = true; break;
         case PanelAct::engine_choose: if (shell.engine) choose_folder(*shell.engine, settings.engine); break;
         case PanelAct::reviewer_stop:
             halted = true;
@@ -2122,7 +2154,7 @@ struct Host {
             break;
         case PanelAct::reviewer_check:
             halted = false;
-            if (shell.reviewer) shell.reviewer->again();
+            if (shell.reviewer) shell.reviewer->again(), asked_reviewer = true;
             break;
         case PanelAct::reviewer_choose:
             halted = false;
@@ -2152,7 +2184,7 @@ struct Host {
             panel->toast(L"Teclas padrão de volta", PanelAct::undo_keys);
             break;
         case PanelAct::undo_keys:
-            if (const auto was = std::exchange(restored, std::nullopt)) set_keys(*was);
+            if (const auto was = std::exchange(restored, std::nullopt)) set_keys(*was), click(Cue::restored);
             panel->untoast();
             break;
         case PanelAct::save_again:
@@ -2260,8 +2292,9 @@ struct Host {
             if (command == Command::undo ? input.undo() : input.redo()) update_worker();
             return;
         }
-        if (command == Command::copy) {
-            input.excuse();
+        if (command == Command::copy || command == Command::noted) {
+            if (command == Command::noted) input.noted();
+            else input.excuse();
             update_worker();
             return;
         }
@@ -2570,7 +2603,7 @@ LRESULT CALLBACK dispatch(HWND window, UINT message, WPARAM w, LPARAM l) {
         }
         if (message == request) {
             const auto command = static_cast<Command>(w & 255);
-            if (command >= Command::add) host->manage(command, static_cast<Id>(w >> 8), static_cast<unsigned>(l));
+            if (command >= Command::add && command != Command::noted) host->manage(command, static_cast<Id>(w >> 8), static_cast<unsigned>(l));
             else host->obey(command, static_cast<unsigned>(l));
             return 0;
         }
