@@ -263,6 +263,7 @@ Escrito em 29/12/2026, antes do código. **P** é a janela pequena e **G**, a gr
 
 - **Entendi**, no cartão dos dez minutos, não chegava ao programa.
 - A moldura e o conteúdo chegavam à tela com um quadro de diferença, e os botões apareciam cortados.
+- Depois da PR #144, o CI mostrou mais um. Um ditado começado enquanto a janela grande ainda contava o resultado do anterior, por menos de 1 s, continuava grande. Agora começa pequeno, e `small_start` confere. O teste antigo que caiu, `local_rules`, espera o resultado na janela pequena, que fica dez segundos à vista.
 - Na troca de ano, a frase **Cada barra soma uma semana** passava por cima dos meses. `move_chart` agora confere que só meses e anos andam com as barras.
 
 **Na tela.** Com as autorizações 1 e 2, em 30/12/2026, nos dois monitores, em claro e escuro, na versão Release. O roteiro passou inteiro sozinho, com números inventados e o motor, o microfone e o destino falsos. Depois Rennan experimentou com o fone.

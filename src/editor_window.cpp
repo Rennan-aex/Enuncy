@@ -973,7 +973,9 @@ void EditorWindow::suit(const Scene& scene, bool visible) {
         ++alone_;
         resize(little);
     };
-    if (!visible) {
+    // A janela ainda conta como terminou o ditado anterior, e outro já começou.
+    const bool over = scene.dictation != scene_.dictation && (scene_.mood == Mood::delivering || scene_.mood == Mood::done);
+    if (!visible || over) {
         shrunk_.reset();
         // Um erro sem texto nem ditado aberto só existe para ser lido.
         const bool speaking = mood == Mood::opening || mood == Mood::recording || leaving || (mood == Mood::error && !scene.fleeting && scene.text.empty());
