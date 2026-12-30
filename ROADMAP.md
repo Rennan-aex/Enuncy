@@ -48,6 +48,7 @@ O [plano de G0](docs/plans/g0.md) define sete etapas, cinco autorizações e [se
 - [x] G4 — [Página Estatísticas](docs/plans/g0.md#resultado-de-g4), aprovada em 29/12/2026: hoje, semana, total, um ano em detalhe, recordes, marcos e a tela de conquistas, na 12ª página dos painéis
 - [x] G5 — [Teste de digitação e tempo poupado](docs/plans/g0.md#resultado-de-g5), aprovado em 29/12/2026: um minuto copiando um texto, só a velocidade e a data no disco, e o tempo poupado sempre dito como estimativa
 - [ ] G6 — [Avisos e som de conquista](docs/plans/g0.md#g6--avisos-e-som-de-conquista). O som foi [aprovado em F6B](docs/plans/f0.md#resultado-de-f6b), e nada o toca ainda
+- [ ] G6B — [Movimento, sons e janela que abre pequena](docs/plans/g6b.md), etapa extra a pedido do titular: a janela começa pequena e abre ao pausar, as trocas ganham transições limpas, e alguns acontecimentos mudos ganham som
 - [ ] G7 — [Aceite do bloco](docs/plans/g0.md#g7--aceite-do-bloco)
 
 ### Bloco H · Estabilização e distribuição
