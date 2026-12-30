@@ -1,0 +1,42 @@
+# Monta em TO/Enuncy a pasta que o instalador leva, só com o que é do produto, e confere o resultado.
+# Chamado pelo alvo pacote do CMakeLists.txt. Não acessa a rede.
+cmake_minimum_required(VERSION 3.25)
+if(NOT CONFIG STREQUAL "Release")
+    message(FATAL_ERROR "O pacote só sai de Release. As bibliotecas de Debug do Visual C++ não podem ser distribuídas.")
+endif()
+file(GLOB runtime LIST_DIRECTORIES true "${REDIST}/x64/Microsoft.VC*.CRT")
+file(GLOB openmp LIST_DIRECTORIES true "${REDIST}/x64/Microsoft.VC*.OpenMP")
+list(LENGTH runtime found)
+list(LENGTH openmp found_openmp)
+if(REDIST STREQUAL "" OR NOT found EQUAL 1 OR NOT found_openmp EQUAL 1)
+    message(FATAL_ERROR "Bibliotecas do Visual C++ não encontradas em \"${REDIST}\". Configure de novo no terminal x64 do Visual Studio.")
+endif()
+
+# A mesma lista está em tests/package.cpp, que reprova qualquer arquivo a mais ou a menos.
+set(folder "${TO}/Enuncy")
+file(REMOVE_RECURSE "${folder}")
+file(MAKE_DIRECTORY "${folder}")
+foreach(name IN ITEMS enuncy.exe enuncy_whisper.exe enuncy_llama.exe)
+    file(COPY_FILE "${FROM}/${name}" "${folder}/${name}")
+endforeach()
+foreach(name IN ITEMS msvcp140.dll msvcp140_atomic_wait.dll vcruntime140.dll vcruntime140_1.dll)
+    file(COPY_FILE "${runtime}/${name}" "${folder}/${name}")
+endforeach()
+file(COPY_FILE "${openmp}/vcomp140.dll" "${folder}/vcomp140.dll")
+file(COPY_FILE "${ROOT}/LICENSE" "${folder}/LICENSE.txt")
+file(COPY_FILE "${ROOT}/AVISOS.txt" "${folder}/AVISOS.txt")
+
+execute_process(COMMAND "${FROM}/package_tests.exe" folder "${folder}" RESULT_VARIABLE result)
+if(NOT result EQUAL 0)
+    message(FATAL_ERROR "A pasta montada foi recusada.")
+endif()
+
+# Fica ao lado da pasta, e não dentro.
+file(GLOB files RELATIVE "${folder}" "${folder}/*")
+set(sums "")
+foreach(name IN LISTS files)
+    file(SHA256 "${folder}/${name}" sum)
+    string(APPEND sums "${sum}  ${name}\n")
+endforeach()
+file(WRITE "${TO}/SHA256.txt" "${sums}")
+message(STATUS "Pacote em ${folder}\n${sums}")
