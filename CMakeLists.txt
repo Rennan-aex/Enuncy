@@ -5,7 +5,7 @@ endif()
 
 # Evita depender do servidor de PDB durante a compilação e as sondagens do CMake.
 set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT "$<$<CONFIG:Debug,RelWithDebInfo>:Embedded>")
-project(Enuncy LANGUAGES CXX)
+project(Enuncy VERSION 1.0.0 LANGUAGES CXX RC)
 
 if(NOT WIN32 OR NOT CMAKE_CXX_COMPILER_ID STREQUAL "MSVC"
    OR NOT CMAKE_CXX_COMPILER_ARCHITECTURE_ID STREQUAL "x64")
@@ -367,9 +367,39 @@ target_compile_definitions(scene_tests PRIVATE WORKER_TEST)
 target_link_libraries(scene_tests PRIVATE enuncy_core)
 add_dependencies(scene_tests speech_engine enuncy_speech)
 
-foreach(target IN LISTS shared_parts ITEMS transfer_tests tally_tests learning_tests words_tests panes_real looks_real looks_tests lists_tests privacy_tests sounds_tests panes_tests prefs_tests together_tests enuncy_llama review_llama fake_llama llama_tests review_tests changes_tests real_review_tests enuncy_editor panel_tests editor_tests edit_tests drafts_tests rules_tests voice_tests scene_tests document_tests delivery_tests destination_tests insertion_tests targets_tests window_tests onset_tests audit_tests contention_tests gpu_occupier overlap_tests local_tests setup_tests whisper_measured resident_tests real_tests enuncy_whisper speech_whisper fake_whisper whisper_tests budget_tests speech_measured measure_tests resume_tests preview_tests speech_engine engine_tests speech_detect detection_tests speech_exact transport_tests capture_tests audio_converter_tests audio_queue_tests resource_tests review_barrier priority_tests enuncy_speech enuncy_review worker_tests enuncy_core enuncy enuncy_tests host_tests settings_tests session_tests shortcut_tests)
+# O que é do produto. Só estes executáveis têm versão e entram no pacote.
+function(add_version program description)
+    configure_file(src/version.rc.in "${CMAKE_CURRENT_BINARY_DIR}/${program}.rc" @ONLY)
+    target_sources(${program} PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/${program}.rc")
+endfunction()
+add_version(enuncy "Enuncy")
+add_version(enuncy_whisper "Enuncy, motor de fala")
+add_version(enuncy_llama "Enuncy, revisor")
+# A pasta das bibliotecas do Visual C++ que podem ir com um programa. O terminal x64 a informa.
+if(DEFINED ENV{VCToolsRedistDir})
+    file(TO_CMAKE_PATH "$ENV{VCToolsRedistDir}" redist)
+    set(ENUNCY_REDIST "${redist}" CACHE PATH "Bibliotecas do Visual C++ que podem ser distribuidas" FORCE)
+endif()
+# Confere o pacote: lista exata, bibliotecas pedidas, versão e inventário de licenças.
+add_executable(package_tests tests/package.cpp $<TARGET_OBJECTS:whisper_files_part> $<TARGET_OBJECTS:llama_files_part> $<TARGET_OBJECTS:engine_files_part>)
+target_include_directories(package_tests PRIVATE src)
+target_compile_definitions(package_tests PRIVATE "ENUNCY_ROOT=\"${CMAKE_SOURCE_DIR}\"" "ENUNCY_BUILD=\"${CMAKE_BINARY_DIR}\"" "ENUNCY_VERSION=\"${PROJECT_VERSION}\"")
+target_link_libraries(package_tests PRIVATE crypt32 shell32 version wintrust)
+# Uma DLL em outra pasta que pede outra, que só existe ao lado do executável. É o caso de VCOMP140.dll.
+add_library(runtime_double SHARED tests/runtime_double.cpp)
+target_compile_definitions(runtime_double PRIVATE RUNTIME_DOUBLE)
+add_library(needs_runtime SHARED tests/runtime_double.cpp)
+target_link_libraries(needs_runtime PRIVATE runtime_double)
+set_target_properties(needs_runtime PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/package_loader")
+add_dependencies(package_tests runtime_double needs_runtime enuncy enuncy_whisper enuncy_llama enuncy_speech)
+# Monta a pasta do produto em pacote/Enuncy e confere: cmake --build --preset win-x64-release --target pacote
+set(package_arguments "-DCONFIG=$<CONFIG>" "-DFROM=${CMAKE_BINARY_DIR}" "-DROOT=${CMAKE_SOURCE_DIR}" "-DREDIST=${ENUNCY_REDIST}")
+add_custom_target(pacote COMMAND "${CMAKE_COMMAND}" ${package_arguments} "-DTO=${CMAKE_BINARY_DIR}/pacote"
+    -P "${CMAKE_SOURCE_DIR}/scripts/package.cmake" DEPENDS package_tests VERBATIM)
+
+foreach(target IN LISTS shared_parts ITEMS package_tests runtime_double needs_runtime transfer_tests tally_tests learning_tests words_tests panes_real looks_real looks_tests lists_tests privacy_tests sounds_tests panes_tests prefs_tests together_tests enuncy_llama review_llama fake_llama llama_tests review_tests changes_tests real_review_tests enuncy_editor panel_tests editor_tests edit_tests drafts_tests rules_tests voice_tests scene_tests document_tests delivery_tests destination_tests insertion_tests targets_tests window_tests onset_tests audit_tests contention_tests gpu_occupier overlap_tests local_tests setup_tests whisper_measured resident_tests real_tests enuncy_whisper speech_whisper fake_whisper whisper_tests budget_tests speech_measured measure_tests resume_tests preview_tests speech_engine engine_tests speech_detect detection_tests speech_exact transport_tests capture_tests audio_converter_tests audio_queue_tests resource_tests review_barrier priority_tests enuncy_speech enuncy_review worker_tests enuncy_core enuncy enuncy_tests host_tests settings_tests session_tests shortcut_tests)
     target_compile_definitions(${target} PRIVATE UNICODE _UNICODE)
-    target_compile_options(${target} PRIVATE /W4 /permissive- /utf-8)
+    target_compile_options(${target} PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:/W4;/permissive-;/utf-8>")
 endforeach()
 
 add_dependencies(shortcut_tests enuncy_speech enuncy_review)
@@ -769,6 +799,17 @@ add_test(NAME local_destination COMMAND local_tests destination)
 set_tests_properties(local_destination PROPERTIES LABELS E4 TIMEOUT 60)
 add_test(NAME local_small_undo COMMAND local_tests small_undo)
 set_tests_properties(local_small_undo PROPERTIES LABELS G7 TIMEOUT 60)
+
+foreach(scenario IN ITEMS names libraries inventory versions loader)
+    add_test(NAME package_${scenario} COMMAND package_tests ${scenario})
+endforeach()
+# Em Release, monta a pasta de verdade. Em Debug, a montagem tem de ser recusada.
+add_test(NAME package_build COMMAND "${CMAKE_COMMAND}" ${package_arguments} "-DTO=${CMAKE_BINARY_DIR}/pacote-teste"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/package_build.cmake")
+# Um ditado inteiro, com revisão, em uma pasta sem os auxiliares fictícios.
+add_test(NAME local_alone COMMAND "${CMAKE_COMMAND}" "-DFROM=${CMAKE_BINARY_DIR}" "-DTO=${CMAKE_BINARY_DIR}/sozinho"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/alone.cmake")
+set_tests_properties(package_names package_libraries package_inventory package_versions package_loader package_build local_alone PROPERTIES LABELS H1 TIMEOUT 120)
 
 # Testes que abrem janelas, iniciam auxiliares ou esperam por tempo real. Dependem da máquina, então no CI rodam à parte e não barram a PR.
 # Um teste novo barra, a não ser que o nome dele entre aqui.

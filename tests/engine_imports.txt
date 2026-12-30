@@ -1,0 +1,20 @@
+# O que cada biblioteca dos motores pede ao Windows, lido dos arquivos fixados em src/whisper_files.cpp e src/llama_files.cpp.
+# Conferir com os arquivos de verdade: package_tests engines <pasta da fala> <pasta do revisor>
+# As do Windows que começam com api-ms-win- ficam de fora: são nomes do próprio sistema.
+fala ggml-base.dll kernel32.dll msvcp140.dll vcomp140.dll vcruntime140.dll vcruntime140_1.dll
+fala ggml.dll ggml-base.dll kernel32.dll msvcp140.dll vcruntime140.dll vcruntime140_1.dll
+fala whisper.dll ggml-base.dll ggml.dll kernel32.dll msvcp140.dll vcruntime140.dll vcruntime140_1.dll
+fala ggml-cpu-haswell.dll advapi32.dll ggml-base.dll kernel32.dll msvcp140.dll vcomp140.dll vcruntime140.dll vcruntime140_1.dll
+fala cudart64_12.dll
+fala cublasLt64_12.dll kernel32.dll
+fala cublas64_12.dll cublaslt64_12.dll kernel32.dll
+fala ggml-cuda.dll cublas64_12.dll cublaslt64_12.dll cudart64_12.dll ggml-base.dll kernel32.dll msvcp140.dll nvcuda.dll vcruntime140.dll vcruntime140_1.dll
+revisor libomp.dll kernel32.dll psapi.dll
+revisor ggml-base.dll kernel32.dll libomp.dll msvcp140.dll vcruntime140.dll
+revisor ggml.dll ggml-base.dll kernel32.dll msvcp140.dll vcruntime140.dll
+revisor llama.dll ggml-base.dll ggml.dll kernel32.dll msvcp140.dll vcruntime140.dll vcruntime140_1.dll
+revisor ggml-cpu-haswell.dll advapi32.dll ggml-base.dll kernel32.dll libomp.dll msvcp140.dll vcruntime140.dll
+revisor cudart64_12.dll
+revisor cublasLt64_12.dll kernel32.dll
+revisor cublas64_12.dll cublaslt64_12.dll kernel32.dll
+revisor ggml-cuda.dll cublas64_12.dll cublaslt64_12.dll cudart64_12.dll ggml-base.dll kernel32.dll msvcp140.dll nvcuda.dll vcruntime140.dll vcruntime140_1.dll

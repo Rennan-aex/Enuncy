@@ -48,3 +48,10 @@ jobs:
         run: |
           call "%VCVARS%" || exit /b 1
           ctest --preset %PRESET% --parallel 4 -LE "^janela$" --no-tests=error || exit /b 1
+      # A mesma lista de arquivos que sai no computador de quem compila. Só mostra, sem publicar nada.
+      - name: Package
+        if: matrix.preset == 'win-x64-release'
+        shell: cmd
+        run: |
+          call "%VCVARS%" || exit /b 1
+          cmake --build --preset win-x64-release --target pacote || exit /b 1
