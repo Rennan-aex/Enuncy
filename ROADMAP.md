@@ -2,11 +2,11 @@
 
 [Produto e requisitos](README.md) · [Fluxo dos agentes](AGENTS.md)
 
-**Atualizado em 30/12/2026.** Sete dos oito blocos estão encerrados, de A a G, e a etapa extra do revisor também. O titular confirmou o encerramento do bloco **G**, estatísticas e conquistas, com as ressalvas do [Resultado de G7](docs/plans/g0.md#resultado-de-g7). Na sessão, a contagem bateu com as palavras contadas à mão, e a auditoria não achou nenhuma conexão. O [plano do bloco **H**](docs/plans/h0.md), que deixa o programa pronto para instalar, foi aprovado pelo titular em 30/12/2026. **H1**, o pacote do programa, e **H2**, a pasta dos motores com proteção contra troca de arquivo, estão prontas. O próximo passo é **H3**, instalar, atualizar e remover.
+**Atualizado em 30/12/2026.** Sete dos oito blocos estão encerrados, de A a G, e a etapa extra do revisor também. O titular confirmou o encerramento do bloco **G**, estatísticas e conquistas, com as ressalvas do [Resultado de G7](docs/plans/g0.md#resultado-de-g7). Na sessão, a contagem bateu com as palavras contadas à mão, e a auditoria não achou nenhuma conexão. O [plano do bloco **H**](docs/plans/h0.md), que deixa o programa pronto para instalar, foi aprovado pelo titular em 30/12/2026. **H1**, o pacote do programa, **H2**, a pasta dos motores com proteção contra troca de arquivo, e **H3**, o instalador, estão prontas. O próximo passo é **H4**, o Narrador com outro programa na frente.
 
 ## O que o Enuncy já faz
 
-Funciona no computador do titular, compilado do código. Um comando monta a pasta do programa, e outro, a dos motores. Ainda não há instalador.
+Funciona no computador do titular, compilado do código. Já há um instalador, testado em um Windows limpo, mas ainda sem versão publicada.
 
 - **Ditar.** Ctrl + Mouse 4 abre o microfone, o Whisper Turbo transcreve na placa de vídeo, sem internet, e uma prévia aparece durante a fala.
 - **Editar.** A janela flutuante deixa corrigir, ditar no meio do texto, desfazer e manter até cinco rascunhos.
@@ -29,7 +29,7 @@ Nada do que se fala vai para o disco, a menos que a pessoa ligue em **Privacidad
 | [x] R | [Revisor que corrige mais](docs/plans/r0.md), etapa extra | [Concluída](docs/plans/r0.md#resultado-da-terceira-prova) em 26/12/2026 |
 | [x] F | [Personalização e aprendizado](docs/plans/f0.md) | [Encerrado com ressalvas](docs/plans/f0.md#resultado-de-f13) em 29/12/2026 |
 | [x] G | [Estatísticas e conquistas](docs/plans/g0.md) | [Encerrado com ressalvas](docs/plans/g0.md#resultado-de-g7) em 30/12/2026 |
-| [ ] H | [Estabilização e distribuição](docs/plans/h0.md) | Plano aprovado em 30/12/2026. [H1](docs/plans/h0.md#resultado-de-h1) e [H2](docs/plans/h0.md#resultado-de-h2) prontas |
+| [ ] H | [Estabilização e distribuição](docs/plans/h0.md) | Plano aprovado em 30/12/2026. [H1](docs/plans/h0.md#resultado-de-h1), [H2](docs/plans/h0.md#resultado-de-h2) e [H3](docs/plans/h0.md#resultado-de-h3) prontas |
 
 Cada bloco começa por uma etapa de planejamento. Em X0, leia os requisitos, defina escolhas, riscos, dependências e testes, e desdobre apenas esse bloco em X1, X2 e quantas entregas pequenas forem necessárias. Planejamento termina com critérios verificáveis para X1. Aguarde uma tarefa de implementação para começar X1.
 
@@ -58,7 +58,7 @@ O [plano de H0](docs/plans/h0.md) define sete etapas, um último passo local, oi
 - [x] H0 — [Plano do bloco](docs/plans/h0.md), aprovado em 30/12/2026
 - [x] H1 — [Pacote do programa, versão e avisos de licença](docs/plans/h0.md#resultado-de-h1), aprovado em 30/12/2026: um comando monta a pasta só com o produto, na versão 1.0.0, sob a licença MIT, com uma linha de licença por arquivo
 - [x] H2 — [Montar os motores e proteger contra troca de arquivo](docs/plans/h0.md#resultado-de-h2), aprovado em 30/12/2026: um script monta e confere as pastas, o programa acha os motores ao lado dele e segura os arquivos enquanto está aberto
-- [ ] H3 — [Instalar, atualizar e remover](docs/plans/h0.md#h3--instalar-atualizar-e-remover), sem internet
+- [x] H3 — [Instalar, atualizar e remover](docs/plans/h0.md#resultado-de-h3), aprovado em 30/12/2026: um arquivo só, em português e sem internet, que atualiza sem tocar nos dados e, ao remover, pergunta o que fazer com eles
 - [ ] H4 — [Narrador com outro programa na frente](docs/plans/h0.md#h4--narrador-com-outro-programa-na-frente)
 - [ ] H5 — [Requisitos mínimos e guia de compilação](docs/plans/h0.md#h5--requisitos-mínimos-e-guia-de-compilação), com o passo a passo dos motores e o aviso sobre o Qwen
 - [ ] H6 — [Testes finais com o programa instalado](docs/plans/h0.md#h6--testes-finais-com-o-programa-instalado): acessibilidade, desempenho e privacidade
@@ -78,6 +78,7 @@ O plano de H0 [dá um destino a cada linha](docs/plans/h0.md#pendências-sem-blo
 | Os sons não foram medidos com caixa de som | [F6](docs/plans/f0.md#resultado-de-f6), o titular só tem fone |
 | Semanas, meses, marcos grandes e o recorde de velocidade só foram vistos com números inventados | [G7](docs/plans/g0.md#resultado-de-g7), aceito. Só o tempo de uso prova |
 | Ninguém falou dez minutos seguidos com o microfone de verdade | [G7](docs/plans/g0.md#resultado-de-g7), aceito |
+| O programa instalado ainda não foi usado em uma conta comum nem com a placa de vídeo | [H3](docs/plans/h0.md#resultado-de-h3), fica para H6 |
 | Tudo foi aceito com uma voz e um computador, com RTX 4060 de 8 GB | Aceites de C a G |
 
 **Ideias que ficaram fora de F**, sem etapa: idioma automático, outros modelos e uso sem placa de vídeo, instruções próprias, intensidade, gírias, números e estilo por destino no revisor, teclas por programa e aprender com o texto já inserido em outro programa. Os motivos estão nas [decisões 8 a 10](docs/plans/f0.md#decisões-de-rennan) e na [matriz de F13](docs/plans/f0.md#resultado-de-f13). O vocabulário no motor de fala foi [medido e reprovado](docs/plans/f0.md#resultado-de-f11).
