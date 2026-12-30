@@ -1,6 +1,6 @@
 # G6B · Movimento, sons e janela que abre pequena
 
-**Estado em 29/12/2026.** Plano proposto, à espera da aprovação de Rennan. Nada foi programado, desenhado, medido ou ouvido.
+**Estado em 29/12/2026.** Plano aprovado por Rennan, com quatro das cinco [decisões](#decisões-de-rennan) como recomendadas. Na quinta, o balanço do campo fica e ganha um som de erro. O próximo passo é o protótipo. Nada foi programado, medido ou ouvido.
 
 Etapa extra, pedida por Rennan em 29/12/2026. Entra depois de [G6](g0.md#g6--avisos-e-som-de-conquista) e antes de [G7](g0.md#g7--aceite-do-bloco), o aceite do bloco G. Planejada sobre a main da PR #140, `777ad35`, com G6 ainda em andamento.
 
@@ -60,7 +60,7 @@ A janela que expande **não toma o foco**. O teclado continua no outro programa 
 
 Valem para tudo nesta etapa. O pedido é movimento limpo e moderno, sem cara de efeito pronto.
 
-1. **Uma curva só**, a já aprovada `(0.2, 1, 0.3, 1)`: sai rápido, desacelera e para. Nada passa do ponto e volta. Sem elástico, salto, tremor ou giro de enfeite.
+1. **Uma curva só**, a já aprovada `(0.2, 1, 0.3, 1)`: sai rápido, desacelera e para. Nada passa do ponto e volta. Sem elástico, salto, tremor ou giro de enfeite. A única exceção é o [campo que balança](#painéis).
 2. **Curto.** De 0,15 a 0,2 s para cor e fundo, 0,3 s para uma peça, 0,45 a 0,5 s para a janela e o gráfico. Nada novo passa de 0,6 s.
 3. **O que continua existindo se move. O que é novo surge no lugar.** O mesmo botão não some de um lado para aparecer do outro.
 4. **Texto usa o padrão da casa:** cor, desfoque, posição e opacidade, como as palavras ditadas. Um trecho longo entra inteiro, e não letra por letra.
@@ -118,7 +118,7 @@ Levantado no código em 29/12/2026. **Hoje** é o que o programa faz, e não o q
 | Trocar o tema | Corte | As cores passam de um tema para o outro em 0,25 s, nas duas janelas |
 | Rolar com as teclas ou ir a um item | Pula | Desliza em 0,25 s. A roda do mouse continua direta |
 
-**Uma troca.** No teste de digitação, tentar colar faz o campo balançar de um lado para o outro. Isso contraria a regra 1. A proposta é tirar o balanço e acender o contorno do campo em laranja por um instante.
+**Uma exceção à regra 1.** No teste de digitação, tentar colar faz o campo balançar de um lado para o outro. Rennan quis manter, porque é um caso único, e pediu um [som de erro](#onde-falta-som) junto.
 
 **O que fica como está, de propósito**
 
@@ -138,6 +138,7 @@ Hoje há 16 sons. Propostas para ouvir antes de programar, com duas versões de 
 | Apagar um item nos painéis | Mudo | Som novo, abafado, descendo | Painéis |
 | **Desfazer** nos painéis | Mudo | As notas de apagar, ao contrário | Painéis |
 | Fim de algo demorado: conferir a pasta do motor, carregar modelos pedidos no painel, importar | Mudo | Um som só para os três. Se der errado, **precisa de atenção** | Painéis |
+| Ação que não é possível: colar no teste de digitação | Mudo. O campo balança | Som novo de erro, curto e grave, diferente de **precisa de atenção**. Pedido de Rennan | Painéis |
 | Limite de dez minutos | Toca **pausar**, como se a pessoa tivesse pausado | **Precisa de atenção**, que já existe, no lugar do de pausar | Avisos |
 
 **Ficam sem som, de propósito:** expandir ao pausar, porque **pausar** já toca. Trocar de página, de ano ou de opção, passar o mouse e digitar, porque cansam. Comando de voz reconhecido e **restam 30 s**, porque o microfone está aberto.
@@ -194,15 +195,15 @@ Se a parte 3 crescer demais, a ordem de corte é: primeiro tema, rolagem e fundo
 
 ## Decisões de Rennan
 
-Todas à espera de resposta. Aceitar uma decisão não concede nenhuma autorização.
+**Respondidas por Rennan em 29/12/2026.** As quatro primeiras valem como recomendadas. Na quinta, ele escolheu manter. Aceitar uma decisão não concede nenhuma autorização.
 
 | # | Decisão | Recomendação | Alternativa |
 | --- | --- | --- | --- |
 | 1 | Quando a janela começa pequena | **Em todo ditado novo** | Só no primeiro depois de abrir o programa |
 | 2 | Voltar a falar depois de pausar | **Continua grande** até aquele ditado terminar | Encolhe ao retomar e cresce na próxima pausa. Muda de tamanho mais vezes |
 | 3 | Aviso de comando de voz na janela pequena | **Mostrar a nota abaixo dela** | Continuar sem aviso visível |
-| 4 | Sons novos | **Os quatro da tabela**, e **atenção** no limite de dez minutos. Ele ouve e escolhe antes | Nenhum, ou só parte deles |
-| 5 | Balanço do campo ao tentar colar no teste de digitação | **Trocar** por um contorno laranja | Manter |
+| 4 | Sons novos | **Os quatro propostos na tabela**, e **atenção** no limite de dez minutos. Ele ouve e escolhe antes | Nenhum, ou só parte deles |
+| 5 | Balanço do campo ao tentar colar no teste de digitação | Trocar por um contorno laranja | **Manter, com um som de erro.** Foi a escolha dele |
 
 ## Autorizações necessárias
 
