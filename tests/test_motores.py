@@ -83,6 +83,10 @@ class Engines(unittest.TestCase):
     def junction(self, link, to):
         subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(to)], check=True, capture_output=True)
 
+    def named(self, said, flaw, path):
+        """O arquivo é dito pelo caminho. O começo dele muda com o Windows, que pode encurtar a pasta temporária ou trocar um acento."""
+        self.assertRegex(said, "(?m)" + re.escape(flaw) + r": .*\\" + re.escape(str(path.relative_to(self.root))) + "$")
+
     def test_whisper_alone_then_qwen(self):
         source = self.loose()
         before = self.contents(source)
@@ -107,8 +111,10 @@ class Engines(unittest.TestCase):
         model.write_bytes(b"x" + model.read_bytes()[1:])
         library.write_bytes(library.read_bytes()[:-1])
         said = self.run_script("-Origem", source, code=1)
-        for part in ("falta: fala/modelo.bin", "trocado: " + str(model), "falta: fala/cuda/motor.dll", "outro tamanho: " + str(library), (self.official / "modelo.bin").as_uri()):
+        for part in ("falta: fala/modelo.bin", "falta: fala/cuda/motor.dll", (self.official / "modelo.bin").as_uri()):
             self.assertIn(part, said)
+        self.named(said, "trocado", model)
+        self.named(said, "outro tamanho", library)
         self.assertEqual(self.contents(), {"fala/cuda/placa.dll": FILES["fala"]["cuda/placa.dll"]})
         # Com uma origem boa, o que faltou se completa.
         self.run_script("-Origem", f"{source};{self.official}")
@@ -121,9 +127,9 @@ class Engines(unittest.TestCase):
         data = bytearray(package.read_bytes())
         data[len(data) // 2] ^= 0xFF
         package.write_bytes(data)
-        self.assertIn("trocado: " + str(package), self.run_script("-Origem", source, code=1))
+        self.named(self.run_script("-Origem", source, code=1), "trocado", package)
         package.write_bytes(data[:-9])
-        self.assertIn("outro tamanho: " + str(package), self.run_script("-Origem", source, code=1))
+        self.named(self.run_script("-Origem", source, code=1), "outro tamanho", package)
         self.assertFalse([name for name in self.contents() if name.endswith(".parte")])
 
     def test_source_link(self):
