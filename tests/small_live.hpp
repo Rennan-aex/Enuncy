@@ -4,6 +4,7 @@
 namespace live::moved {
 using namespace ::learning;
 using live::learning::facing_place;
+using live::numbers::sized;
 
 // Uma voz de mentira, no ritmo de quem fala, enquanto o microfone falso está aberto.
 class Voice {
@@ -333,17 +334,23 @@ int play(const fs::path& where, bool rehearsing, bool only_you, bool all, bool m
             Opened app;
             // Quem clica no campo é a pessoa, quando puder.
             good = up();
-            if (all) guide.say(L"AGORA É COM VOCÊ, de fone, por uns 5 minutos. Os números são inventados, e a fala é de mentira.\n1. Bandeja, Painéis, Estatísticas, Total: clique em um ano, troque de ano no meio e volte para Todos os anos.\n2. Faça o teste de digitação e tente colar nele.\n3. Em Dicionário, ponha uma palavra, apague e desfaça.\n4. Em Aparência e sons, ouça os seis sons novos e troque o tema.\n5. Dite com Ctrl+Mouse 4, pause com Mouse 4, insira com Mouse 5.\n\nEncerrar termina.");
-            else guide.say(L"AGORA É COM VOCÊ, de fone, por uns 5 minutos. O microfone não abre, e a fala é de mentira. Clique antes no campo de teste.\n1. Ctrl+Mouse 4 começa. Mouse 4 pausa, e a janela se abre.\n2. Comece de novo e aperte Mouse 5 direto.\n3. Encolha e expanda pelo botão da janela.\n4. Gravando, F8 adianta para perto de 9 minutos. F8 de novo, para perto de 10.\n5. Bandeja, Painéis, Aparência e sons: a escolha nova.\n\nEncerrar termina.");
+            // O teste não põe ícone na bandeja. Os painéis abrem pelo roteiro.
+            guide.say(all ? L"AGORA É COM VOCÊ, de fone. Tudo é de mentira: números, fala e microfone.\nF9: abrir os painéis, se você os fechar.\nCtrl+Mouse 4 começa a ditar. Mouse 4 pausa. Mouse 5 insere.\nO que experimentar está na conversa.\n\nEncerrar termina." :
+                L"AGORA É COM VOCÊ, de fone. A fala é de mentira. Clique antes no campo de teste.\nCtrl+Mouse 4 começa. Mouse 4 pausa. Mouse 5 insere.\nF8: adiantar para 9 minutos, e depois para 10.\nF9: abrir os painéis.\n\nEncerrar termina.");
+            if (all && good) good = panel(::counted) && sized(panes::window(), 960, areas[0]);
             guide.closable();
-            if (!rehearsal) RegisterHotKey(nullptr, 1, MOD_NOREPEAT, VK_F8);
+            if (!rehearsal) RegisterHotKey(nullptr, 1, MOD_NOREPEAT, VK_F8), RegisterHotKey(nullptr, 2, MOD_NOREPEAT, VK_F9);
             const auto end = GetTickCount64() + (rehearsal ? 2000 : 1500000);
             while (good && GetTickCount64() < end && !stopped() && !guide.ended()) {
                 MSG message{};
-                if (PeekMessageW(&message, nullptr, WM_HOTKEY, WM_HOTKEY, PM_REMOVE)) voice.jump(voice.fed < 53700 ? 537 : 595);
+                if (PeekMessageW(&message, nullptr, WM_HOTKEY, WM_HOTKEY, PM_REMOVE)) {
+                    if (message.wParam == 1) voice.jump(voice.fed < 53700 ? 537 : 595);
+                    else if (panel(all ? ::counted : visuals)) SetForegroundWindow(panes::window());
+                }
                 Sleep(15);
             }
-            if (!rehearsal) UnregisterHotKey(nullptr, 1);
+            if (!rehearsal) UnregisterHotKey(nullptr, 1), UnregisterHotKey(nullptr, 2);
+            if (panes::window()) live::numbers::closed();
             if (!shows(L"| Repouso |")) press(cancel), resting();
             good = app.close() && good;
         }
