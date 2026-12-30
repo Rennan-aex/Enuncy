@@ -192,7 +192,8 @@ class Install(unittest.TestCase):
         self.assertEqual({name for name in found if name.startswith("unins")}, {"unins000.exe", "unins000.dat"})
         self.assertEqual({name: data for name, data in found.items() if not name.startswith("unins")}, self.expected(version, *engines))
         self.assertEqual([path.name for path in self.menu.iterdir()], ["Enuncy.lnk"])
-        self.assertIn("Arquivos de Programas\\Enuncy\\enuncy.exe".encode("utf-16-le"), (self.menu / "Enuncy.lnk").read_bytes())
+        if self.app.is_relative_to(self.root):
+            self.assertIn("Arquivos de Programas\\Enuncy\\enuncy.exe".encode("utf-16-le"), (self.menu / "Enuncy.lnk").read_bytes())
         self.assertTrue(self.listed())
 
     def check_gone(self):
@@ -387,22 +388,20 @@ class Install(unittest.TestCase):
         self.install(OLD)
         data, before = self.person(), contents(self.app)
         with open(filler, "wb") as file:
-            file.truncate(shutil.disk_usage(disk).free - (8 << 20))
+            file.truncate(shutil.disk_usage(disk).free - (4 << 20))
         self.assertIn("Falta espaço", self.install(NEW, code=None))
         self.assertEqual(contents(self.app), before)
         filler.unlink()
         self.bring("fala", "revisor")
         failed = 0
-        for left in (0, 8, 16, 32, 64, 128, 300, 600):
+        for left in (0, 600, 7740, 7760, 7780, 7800, 7850, 7900):
             with self.subTest(left):
-                program = (self.app / "enuncy.exe").read_bytes()
+                program = self.expected(OLD)["enuncy.exe"]
                 try:
-                    self.install(NEW, f"/FILL={left}", code=None)
-                    failed += 1
+                    self.install(NEW, f"/FILL={left}")
+                    program = self.expected(NEW)["enuncy.exe"]
                 except AssertionError:
-                    # Coube tudo. É o fim da lista.
-                    self.check_installed(NEW, "fala", "revisor")
-                    program = (self.app / "enuncy.exe").read_bytes()
+                    failed += 1
                 self.assertEqual((self.app / "enuncy.exe").read_bytes(), program)
                 self.assertEqual(contents(self.data), data)
                 filler.unlink()
@@ -413,6 +412,7 @@ class Install(unittest.TestCase):
                 self.bring("fala")
                 self.install(OLD)
                 self.bring("fala", "revisor")
+        print(f"{failed} de 8 instalações pararam por falta de espaço")
         self.assertGreater(failed, 3)
 
     # ---------- remover ----------

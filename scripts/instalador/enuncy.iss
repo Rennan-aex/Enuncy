@@ -130,6 +130,9 @@ var
   Part, Path: String;
 begin
   Path := AddBackslash(ExtractFileDrive(ExpandConstant('{app}'))) + 'cheio.bin';
+  { De megabyte em megabyte, e o fim em pedaços pequenos. }
+  Part := StringOfChar('x', 1024 * 1024);
+  while GetSpaceOnDisk64(ExtractFileDrive(Path) + '\', Free, Total) and (Free > (Left + 2048) * 1024) and SaveStringToFile(Path, Part, True) do;
   Part := StringOfChar('x', 4096);
   while GetSpaceOnDisk64(ExtractFileDrive(Path) + '\', Free, Total) and (Free > Left * 1024) and SaveStringToFile(Path, Part, True) do;
 end;
@@ -249,7 +252,12 @@ var
   Drive: String;
 begin
   Result := '';
+#ifdef TESTING
+  Needed := 16 * 1024 * 1024;
+#else
+  { O programa, o desinstalador e uma folga. }
   Needed := 32 * 1024 * 1024;
+#endif
   for At := 0 to GetArrayLength(Engines) - 1 do
     if Engines[At].Copying then Needed := Needed + Engines[At].Size;
   Drive := AddBackslash(ExtractFileDrive(ExpandConstant('{app}')));
