@@ -1,6 +1,6 @@
 # G6B · Movimento, sons e janela que abre pequena
 
-**Estado em 29/12/2026.** Plano aprovado por Rennan, com quatro das cinco [decisões](#decisões-de-rennan) como recomendadas. Na quinta, o balanço do campo fica e ganha um som de erro. O [protótipo](../ux/movimento.html) também está aprovado, na terceira rodada, com o [visual e os tempos](../ux/README.md#movimento-e-janela-pequena-g6b) no guia. Nada foi programado nem medido no programa.
+**Estado em 30/12/2026.** Plano aprovado por Rennan, com quatro das cinco [decisões](#decisões-de-rennan) como recomendadas. Na quinta, o balanço do campo fica e ganha um som de erro. O [protótipo](../ux/movimento.html) também está aprovado, na terceira rodada, com o [visual e os tempos](../ux/README.md#movimento-e-janela-pequena-g6b) no guia. **Etapa encerrada em 30/12/2026.** Rennan aprovou a janela e depois a etapa inteira no uso. O que ficou no programa e o que foi medido estão no [Resultado](#resultado).
 
 Etapa extra, pedida por Rennan em 29/12/2026. Entra depois de [G6](g0.md#g6--avisos-e-som-de-conquista) e antes de [G7](g0.md#g7--aceite-do-bloco), o aceite do bloco G. Planejada sobre a main da PR #140, `777ad35`, com G6 ainda em andamento.
 
@@ -238,6 +238,35 @@ Escrito em 29/12/2026, antes do código. **P** é a janela pequena e **G**, a gr
 
 **O que muda em G7.** A sessão guiada começa na janela pequena, inclui pausar e inserir direto, e confere a escolha nova na cópia da pasta de F13.
 
+## Resultado
+
+**Aprovada por Rennan no uso em 30/12/2026**, em duas vezes: primeiro a janela e os avisos de tempo, depois as estatísticas, os painéis e os sons. Ele não pediu mudanças.
+
+**No programa.** A janela em [editor_window.cpp](../../src/editor_window.cpp), o estado dela em [scene.cpp](../../src/scene.cpp), as estatísticas e os painéis em [panel_window.cpp](../../src/panel_window.cpp) e os sons em [sound.cpp](../../src/sound.cpp). Nada foi cortado: tema, rolagem e fundo dos botões também entraram.
+
+**Diferenças em relação ao plano**
+
+| Ponto | Como ficou |
+| --- | --- |
+| Relógio de 15 ms | A medida mostrou a moldura e o conteúdo fora do passo. Durante a troca de tamanho, a janela agora segue o ritmo da tela. Fora dela, nada mudou |
+| Frase embaixo do gráfico | Não anda com as barras. Troca como os outros textos |
+
+**Medido**
+
+- **A janela mudando de tamanho durante a transcrição**, nos dois monitores, quadro a quadro como a tela os mostrou. Antes, 32 de 82 quadros ao encolher tinham os botões cortados pela borda no primeiro monitor. Com a correção, nenhum, nos dois monitores, em três trocas em cada um. O maior intervalo entre dois quadros durante a troca foi de 36 ms. Ao pausar, o primeiro quadro novo leva até uns 0,1 s.
+- @@SUITE@@
+- `panel_pages` compara as cenas dos painéis com o protótipo. Só a escolha nova e as linhas de som mudaram.
+- @@PLANTADOS@@
+- @@ATRASOS@@
+
+**Corrigido no caminho**
+
+- **Entendi**, no cartão dos dez minutos, não chegava ao programa.
+- A moldura e o conteúdo chegavam à tela com um quadro de diferença, e os botões apareciam cortados.
+- Na troca de ano, a frase **Cada barra soma uma semana** passava por cima dos meses. `move_chart` agora confere que só meses e anos andam com as barras.
+
+**Na tela.** Com as autorizações 1 e 2, em 30/12/2026, nos dois monitores, em claro e escuro, na versão Release. O roteiro passou inteiro sozinho, com números inventados e o motor, o microfone e o destino falsos. Depois Rennan experimentou com o fone.
+
 ## Decisões de Rennan
 
 **Respondidas por Rennan em 29/12/2026.** As quatro primeiras valem como recomendadas. Na quinta, ele escolheu manter. Aceitar uma decisão não concede nenhuma autorização.
@@ -258,6 +287,8 @@ O plano não concede nenhuma. Pedir perto do uso.
 | --- | --- |
 | 1 | Abrir janelas na tela em uso, nos dois monitores, com teclado e mouse, durante um roteiro |
 | 2 | Tocar os sons do programa no fone |
+
+As duas foram concedidas e usadas em 30/12/2026.
 
 A etapa não usa microfone de verdade, modelos nem janela de administrador, e não baixa nada. Rennan só tem fone.
 

@@ -211,6 +211,52 @@ std::uint64_t samples_shown() {
     for (std::size_t at = 0; (at = text.find(L"ação ", at)) != text.npos;) all += std::wcstoull(text.c_str() + (at += 5), nullptr, 10);
     return all;
 }
+// Segura a thread da janela, para dois acontecimentos chegarem a ela na mesma volta.
+std::atomic<bool> holding = false, held_up = false, limited_leaving = false;
+LRESULT CALLBACK hold_up(int code, WPARAM w, LPARAM l) {
+    if (code >= 0 && holding) {
+        held_up = true;
+        while (holding) Sleep(1);
+        held_up = false;
+    }
+    return CallNextHookEx(nullptr, code, w, l);
+}
+// Mouse 5 chega antes de a janela ver os últimos quadros, que passam do limite.
+bool limit_while_leaving() {
+    adjust = [](Shell& shell) {
+        shell.sound = listen_to;
+        shell.staged = [](Scene& now) {
+            if (now.limited && now.leaving) limited_leaving = true;
+            std::lock_guard lock(text_mutex);
+            staged = now;
+        };
+    };
+    CHECK(ready_to_talk({}, {{"preview", "false"}}));
+    Opened app;
+    CHECK(ready());
+    device.flowing = false;
+    copied.clear();
+    press(::start);
+    device.feed(59900, {.5f});
+    CHECK(until([] { return device.drained() && scene().seconds >= 598; }, 60000) && settled(true));
+    Watching eye;
+    const auto hook = SetWindowsHookExW(WH_GETMESSAGE, hold_up, nullptr, GetWindowThreadProcessId(tray, nullptr));
+    CHECK(hook);
+    holding = true;
+    PostMessageW(tray, WM_NULL, 0, 0);
+    const bool stopped = until([] { return held_up.load(); });
+    device.feed(300, {.5f});
+    const bool fed = until([] { return device.drained(); });
+    press(confirm);
+    limited_leaving = false;
+    holding = false;
+    const bool done = resting();
+    UnhookWindowsHookEx(hook);
+    if (!stopped || !fed || !done || !limited_leaving || copied.find(L"9600000") == copied.npos) { std::printf("presa %d, lida %d, fim %d, limite saindo %d, texto %ls\n", stopped, fed, done, limited_leaving.load(), copied.c_str()); return false; }
+    Sleep(900);
+    if (eye.most > 60 || eye.looks < 20) { std::printf("altura %ld em %d leituras\n", eye.most.load(), eye.looks.load()); return false; }
+    return app.close();
+}
 bool limit() {
     adjust = [](Shell& shell) { shell.sound = listen_to; };
     const Place place;
@@ -282,7 +328,7 @@ bool limit() {
         CHECK(chosen() && deliver() && app.close());
         { std::lock_guard lock(device.mutex); device.packets.clear(); }
     }
-    return true;
+    return limit_while_leaving();
 }
 
 // ---------- a escolha ----------

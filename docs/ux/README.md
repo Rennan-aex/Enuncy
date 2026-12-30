@@ -369,7 +369,7 @@ Sempre com **Cerca de**, porque são estimativas.
 
 ## Movimento e janela pequena (G6B)
 
-**Aprovado por Rennan em 29/12/2026**, na terceira rodada. O [complemento](movimento.html) mostra só o que muda: a janela que abre pequena, a troca de tamanho, a troca de ano, uma amostra dos movimentos dos painéis, os avisos de tempo e os sons novos. Abre com dois cliques e sem internet, com textos e números inventados. **Lenta, 4 vezes** ajuda a ver os detalhes, e **Como é hoje** imita os cortes atuais. **Ainda não está no programa.** As regras e a lista completa estão no [plano de G6B](../plans/g6b.md#regras-do-movimento).
+**Aprovado por Rennan em 29/12/2026**, na terceira rodada. O [complemento](movimento.html) mostra só o que muda: a janela que abre pequena, a troca de tamanho, a troca de ano, uma amostra dos movimentos dos painéis, os avisos de tempo e os sons novos. Abre com dois cliques e sem internet, com textos e números inventados. **Lenta, 4 vezes** ajuda a ver os detalhes, e **Como é hoje** imita os cortes atuais. Está no programa desde G6B, em 30/12/2026. As regras e a lista completa estão no [plano de G6B](../plans/g6b.md#regras-do-movimento).
 
 | Movimento | Como é | Tempo |
 | --- | --- | --- |
