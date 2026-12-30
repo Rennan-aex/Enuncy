@@ -894,9 +894,19 @@ bool small_undo() {
                 const auto began = GetTickCount64();
                 click();
                 click();
-                CHECK(until([&] { return visible() && scene().editable && scene().mood == Mood::paused && !tiny(); }));
+                CHECK(until([&] { return visible() && scene().editable && scene().mood == Mood::paused && !tiny(); }) && until([&] { return outside.text(101) == base; }));
                 // O botão ainda anda enquanto a janela se abre, então o clique o persegue até o prazo.
-                while (GetTickCount64() - began + 60 < GetDoubleClickTime()) if (place(L"Retomar")) click();
+                const auto within = [&] { return GetTickCount64() - began < GetDoubleClickTime(); };
+                bool late = !within();
+                while (GetTickCount64() - began + 60 < GetDoubleClickTime()) if (place(L"Retomar") && within()) {
+                    click();
+                    late = !within();
+                }
+                // Com o computador ocupado, o último clique pode chegar depois do prazo. Aí ele vale, e não há o que conferir.
+                if (late) {
+                    std::printf("computador lento, último clique fora do prazo\n");
+                    return true;
+                }
                 CHECK(quiet() && attempts == device.attempts);
             } else std::printf("computador lento, clique colado sem conferir\n");
         }
