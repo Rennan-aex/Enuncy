@@ -327,11 +327,12 @@ int play(const fs::path& where, bool rehearsing, bool only_you, bool all, bool m
             if (!rehearsal) SetCursorPos(start_at.x, start_at.y);
         }
         if (good && !measuring && (rehearsal || only_you)) {
-            SetWindowPos(place.outside.window, HWND_TOP, areas[0].left + 40, areas[0].top + 40, 560, 220, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+            SetWindowPos(place.outside.window, HWND_TOPMOST, areas[0].left + 40, areas[0].top + 40, 560, 220, SWP_NOACTIVATE | SWP_SHOWWINDOW);
             prepare(areas[0], false, true);
             if (all) write_bytes(file(Store::statistics), encode_record(live::figured::invented(live::figured::Story::million, local_moment().day)));
             Opened app;
-            good = up() && facing_place(place.outside.window);
+            // Quem clica no campo é a pessoa, quando puder.
+            good = up();
             if (all) guide.say(L"AGORA É COM VOCÊ, de fone, por uns 5 minutos. Os números são inventados, e a fala é de mentira.\n1. Bandeja, Painéis, Estatísticas, Total: clique em um ano, troque de ano no meio e volte para Todos os anos.\n2. Faça o teste de digitação e tente colar nele.\n3. Em Dicionário, ponha uma palavra, apague e desfaça.\n4. Em Aparência e sons, ouça os seis sons novos e troque o tema.\n5. Dite com Ctrl+Mouse 4, pause com Mouse 4, insira com Mouse 5.\n\nEncerrar termina.");
             else guide.say(L"AGORA É COM VOCÊ, de fone, por uns 5 minutos. O microfone não abre, e a fala é de mentira. Clique antes no campo de teste.\n1. Ctrl+Mouse 4 começa. Mouse 4 pausa, e a janela se abre.\n2. Comece de novo e aperte Mouse 5 direto.\n3. Encolha e expanda pelo botão da janela.\n4. Gravando, F8 adianta para perto de 9 minutos. F8 de novo, para perto de 10.\n5. Bandeja, Painéis, Aparência e sons: a escolha nova.\n\nEncerrar termina.");
             guide.closable();
