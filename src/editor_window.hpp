@@ -175,7 +175,7 @@ private:
     static bool above(Part part) { return part == Part::tool || part == Part::mini || part == Part::open || part == Part::drop; }
     struct Layout {
         float width = 0, height = 0;
-        Box status, scroll, corrections, card, card_button, wave, bottom, hint, move, aim, main, confirm, expand, alert, count, note, note_button, panel;
+        Box status, scroll, corrections, card, card_button, wave, bottom, hint, move, aim, main, confirm, expand, alert, count, note, panel;
         std::array<Box, 8> tools{};
         std::vector<Hit> hits;
         float rest = 0;
@@ -363,7 +363,7 @@ private:
     // A área útil do monitor do último ditado, que continua valendo depois que a janela sai.
     RECT yard_{};
     // Início da animação da entrega, e a cena que espera por ela.
-    double put_ = 0;
+    double put_ = 0, answered_ = -1, replied_ = -1;
     // Quando a saída de um envio começa. Só existe depois de a tecla ter saído.
     std::optional<double> away_;
     std::optional<Scene> later_;

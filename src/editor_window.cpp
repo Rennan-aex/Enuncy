@@ -69,8 +69,16 @@ const Note& soon_note() {
     return note;
 }
 const wchar_t* consent(const Scene& scene) { return scene.act == Act::copy ? L"Copiar" : scene.act == Act::send ? L"Inserir e enviar" : scene.again ? L"Inserir de novo" : L"Inserir"; }
-Glyph consent_glyph(const Scene& scene) { return scene.act == Act::copy ? Glyph::copy : scene.act == Act::send ? Glyph::plane : Glyph::check; }
 bool sends(const Scene& scene) { return scene.act == Act::send; }
+// Já se sabe que não dá para inserir, ou algo falhou. O mesmo vale para um envio que virou só inserir.
+bool alarmed(const Scene& scene) {
+    return scene.mood == Mood::error || (scene.warning && (scene.act == Act::copy || (scene.act == Act::insert && scene.aim.wanted.act == Act::send)));
+}
+// Na pequena, o resultado à vista empresta o botão de confirmar, que já não serve, para Desfazer ou Reabrir.
+bool answers(const Scene& scene) {
+    return scene.note && !scene.note->button.empty() && !alarmed(scene) && scene.mood != Mood::recording && scene.mood != Mood::opening && scene.mood != Mood::delivering;
+}
+Glyph consent_glyph(const Scene& scene, bool compact) { return compact && answers(scene) ? Glyph::undo : scene.act == Act::copy ? Glyph::copy : scene.act == Act::send ? Glyph::plane : Glyph::check; }
 const wchar_t* action(Mood mood) {
     return mood == Mood::recording ? L"Pausar" : mood == Mood::opening ? L"Cancelar" : mood == Mood::idle ? L"Ditar" : L"Retomar";
 }
@@ -606,16 +614,9 @@ void EditorWindow::measure() {
     const bool confirm = (text || scene_.mood == Mood::recording) && scene_.mood != Mood::done && scene_.mood != Mood::opening && !delivering;
     if (compact()) {
         const bool noted = scene_.note && !running && !error;
-        // Já se sabe que não dá para inserir, ou algo falhou.
-        // O mesmo vale para um envio que virou só inserir.
-        const bool alert = error || (scene_.warning && (scene_.act == Act::copy || (scene_.act == Act::insert && scene_.aim.wanted.act == Act::send)));
-        const float ok = sends(scene_) ? 4 + 36 + 9 + kit_.width(send_word, button_type) + 13 : 42;
-        // Só o resultado à vista tem o que responder, como Desfazer.
-        const bool answers = noted && !alert && !delivering && !scene_.note->button.empty();
-        const float reply = answers ? kit_.width(scene_.note->button, button_type) + 24 : 0;
+        const bool alert = alarmed(scene_), reply = answers(scene_);
+        const float ok = sends(scene_) && !reply ? 4 + 36 + 9 + kit_.width(send_word, button_type) + 13 : 42;
         made.width = alert ? 424.f : noted ? sends(scene_) ? 480.f : 430.f : 380.f;
-        // O título inteiro e o botão, se couberem na tela.
-        if (answers) made.width = std::max(made.width, std::min(room, 48 + std::ceil(kit_.width(scene_.note->title, button_type)) + 14 + reply + 8 + 94 + ok));
         made.height = 56;
         const float right = made.width - 94 - ok;
         made.wave = {0, 0, right, 56};
@@ -624,12 +625,8 @@ void EditorWindow::measure() {
             made.wave = {50, 0, right - 50, 56};
             hits.push_back({made.alert, Part::alert, true, 0});
         } else if (noted) {
-            made.note = {0, 0, right - (answers ? reply + 18 : 0), 56};
+            made.note = {0, 0, right, 56};
             made.wave = {};
-            if (answers) {
-                made.note_button = {right - reply - 8, 9, reply, 38};
-                hits.push_back({made.note_button, Part::note, true, 0});
-            }
         } else if (scene_.left) {
             made.count = {18, 0, 40, 56};
             made.wave = {50, 0, right - 50, 56};
@@ -638,7 +635,7 @@ void EditorWindow::measure() {
         made.confirm = {right + 46, 7, ok, 42};
         made.expand = {right + 50 + ok, 11, 36, 34};
         hits.push_back({made.main, Part::main, act, 0});
-        hits.push_back({made.confirm, Part::confirm, confirm, 0});
+        hits.push_back({made.confirm, reply ? Part::note : Part::confirm, reply || confirm, 0});
         hits.push_back({made.expand, Part::mini, true, 0});
         if (remark_ && !remark_->button.empty()) hits.push_back({{}, Part::guide, true, 0});
         layout_ = std::move(made);
@@ -867,7 +864,7 @@ Pose EditorWindow::drawn(const Layout& layout) const {
 }
 Box EditorWindow::now_at(const Hit& hit) const {
     if (hit.part == Part::main) return pose_.main;
-    if (hit.part == Part::confirm) return pose_.confirm;
+    if (hit.part == Part::confirm || hit.part == Part::note) return pose_.confirm;
     if (hit.part == Part::mini) return pose_.expand;
     auto box = hit.box;
     box.y += shift_ / unit();
@@ -1038,6 +1035,7 @@ void EditorWindow::adopt(const Scene& scene, bool moving) {
     if (!asked_) linger(false);
     if (scene.marks != scene_.marks || scene.consult != scene_.consult) stale_ = true;
     const bool moved = scene.aim.program != scene_.aim.program || scene.aim.site != scene_.aim.site || scene.dictation != scene_.dictation;
+    if (compact() && answers(scene) && !answers(scene_)) answered_ = time;
     scene_ = scene;
     const bool lively = visible && motion_ && !frozen_;
     // O estado do microfone nunca chega atrasado.
@@ -1052,7 +1050,7 @@ void EditorWindow::adopt(const Scene& scene, bool moving) {
         if (lively) at.go(1, time, .2);
     };
     turn(action_glyph_, action_past_, action_turn_, action_glyph(scene.mood));
-    turn(consent_glyph_, consent_past_, consent_turn_, consent_glyph(scene));
+    turn(consent_glyph_, consent_past_, consent_turn_, consent_glyph(scene, compact()));
     const auto strike = [&](Glide& line, bool struck) {
         if (!lively) line.set(struck);
         else if (line.goal() != static_cast<float>(struck)) line.go(struck, time, .3);
@@ -1325,7 +1323,7 @@ void EditorWindow::hide() {
 bool EditorWindow::restless() const {
     if (leave_ || copied_ || remark_ || turn_ || later_ || scene_.mood == Mood::delivering || now() - folded_ < fold_time || sliding_ || moving(now()) || !arrivals_.empty() || live() || scene_.mood == Mood::transcribing || scene_.mood == Mood::reviewing) return true;
     const auto close_to = [](float a, float b) { return std::abs(a - b) < .004f; };
-    const bool main = over_ && over_->part == Part::main && over_->enabled, ok = over_ && over_->part == Part::confirm && over_->enabled;
+    const bool main = over_ && over_->part == Part::main && over_->enabled, ok = over_ && (over_->part == Part::confirm || over_->part == Part::note) && over_->enabled;
     return !close_to(settle_, history_.size() > 4 ? 1.f : 0.f) || !close_to(swing_, 0) || !close_to(warm_, awake() ? 1.f : 0.f) ||
         !close_to(stroke_, main ? 1.f : 0.f) || !close_to(lift_, ok ? 1.f : 0.f);
 }
@@ -1381,7 +1379,7 @@ void EditorWindow::tick() {
         sampled_ = time;
     }
     const bool main = recording || (over_ && over_->part == Part::main && over_->enabled);
-    const bool ok = over_ && over_->part == Part::confirm && over_->enabled;
+    const bool ok = over_ && (over_->part == Part::confirm || over_->part == Part::note) && over_->enabled;
     if (motion_) {
         settle_ = toward(settle_, live() || history_.size() <= 4 ? 0.f : 1.f, .09f, passed);
         swing_ = toward(swing_, recording ? .05f + level_ : scene_.mood == Mood::opening ? .05f : 0.f, .25f, passed);
@@ -1518,7 +1516,7 @@ void EditorWindow::paint(ID2D1DeviceContext* target, double time) {
     if (const auto* found = GetFocus() == window_ ? chosen() : nullptr; found && found->part != Part::restore && found->part != Part::choice && found->part != Part::guide) {
         // Contorno de 2, afastado 2 do botão.
         const auto b = now_at(*found);
-        const float round = found->part == Part::main || found->part == Part::confirm ? 15.f : found->part == Part::card ? 12.f : found->part == Part::aim ? 10.f : 11.f;
+        const float round = found->part == Part::main || found->part == Part::confirm || found->part == Part::note ? 15.f : found->part == Part::card ? 12.f : found->part == Part::aim ? 10.f : 11.f;
         target->DrawRoundedRectangle({{b.x - 3, b.y - 3, b.x + b.w + 3, b.y + b.h + 3}, round, round},
                                      pen.brush(tint(palette_.contrast ? palette_.ink : palette_.blue)).Get(), 2);
     }
@@ -1739,7 +1737,8 @@ void EditorWindow::paint_button(Pen& pen, Part part, double time) {
     auto* target = pen.target();
     const float s = unit(), k = pose_.size, large = seen_large(time), little = seen_small(time);
     // Enviar tem um bloco próprio, para não ser confundido com inserir.
-    const bool block = !main && sends(scene_), ready = std::ranges::any_of(layout_.hits, [&](const Hit& h) { return h.part == part && h.enabled; });
+    const bool reply = !main && compact() && answers(scene_), block = !main && sends(scene_) && !reply;
+    const bool ready = std::ranges::any_of(layout_.hits, [&](const Hit& h) { return h.part == (reply ? Part::note : part) && h.enabled; });
     const auto back = main ? p.button : p.inverse, ink = main ? p.ink : p.inverted;
     const auto& phrase = main ? action_ : consent_;
     const auto& turn = main ? action_turn_ : consent_turn_;
@@ -1878,12 +1877,7 @@ void EditorWindow::paint_compact(Pen& pen, double) {
     if (layout_.count && scene_.left) pen.text(std::to_wstring(*scene_.left) + L" s", layout_.count, strong_type, tint(p.attention));
     if (layout_.note && scene_.note) {
         pen.icon(scene_.note->glyph, 18, 18, 20, tint(scene_.note->attention ? p.attention : p.live));
-        pen.text(scene_.note->title, {48, 0, layout_.note.w - (layout_.note_button ? 48 : 52), 56}, button_type, tint(p.ink));
-        if (const auto& box = layout_.note_button) {
-            pen.fill(box, tint(over_ && over_->part == Part::note ? p.line : p.button), 10);
-            if (p.contrast) pen.target()->DrawRoundedRectangle({box.rect(), 10, 10}, pen.brush(tint(p.ink)).Get(), 1);
-            pen.text(scene_.note->button, box, button_type, tint(p.ink), true);
-        }
+        pen.text(scene_.note->title, {48, 0, layout_.note.w - 52, 56}, button_type, tint(p.ink));
     }
 }
 
@@ -2573,9 +2567,9 @@ const EditorWindow::Hit* EditorWindow::hit(POINT point) const {
     const bool covered = layout_.panel && layout_.panel.contains(x, y);
     // O botão que anda fica por cima do que ainda chega.
     if (sliding_ && !covered)
-        for (const auto& h : layout_.hits) if ((h.part == Part::main || h.part == Part::confirm || h.part == Part::mini) && now_at(h).contains(x, flat)) return &h;
+        for (const auto& h : layout_.hits) if ((h.part == Part::main || h.part == Part::confirm || h.part == Part::note || h.part == Part::mini) && now_at(h).contains(x, flat)) return &h;
     for (const auto& h : layout_.hits) {
-        if (sliding_ && (h.part == Part::main || h.part == Part::confirm || h.part == Part::mini)) continue;
+        if (sliding_ && (h.part == Part::main || h.part == Part::confirm || h.part == Part::note || h.part == Part::mini)) continue;
         const bool draft = h.part == Part::open || h.part == Part::drop;
         if ((draft || !covered) && h.part != Part::restore && h.part != Part::choice && h.part != Part::guide && h.box.contains(x, y)) return &h;
     }
@@ -2820,6 +2814,7 @@ void EditorWindow::press(const Hit found) {
         // O mesmo pedido do aviso da grande. O texto volta em uma janela que se abre de novo.
         if (const auto closed = parked_; closed && scene_.mood == Mood::done && scene_.note) {
             const auto command = scene_.note->command;
+            replied_ = now();
             hide();
             if (manage) manage(command, closed, 0);
         }
@@ -3539,7 +3534,10 @@ LRESULT EditorWindow::handle(UINT message, WPARAM w, LPARAM l) {
         // O botão do destino fecha ao soltar. Qualquer outro lugar fecha já.
         if (const auto* found = hit(p); !found || found->part != Part::aim) unfurl(false);
         if (const auto* found = hit(p)) {
-            if (found->enabled) {
+            // O segundo clique de quem confirmou não pode desfazer, nem o de quem desfez cair em um botão da janela que se abre.
+            const double twice = GetDoubleClickTime() / 1000.;
+            const bool early = (found->part == Part::note && now() - answered_ < twice) || now() - replied_ < twice;
+            if (found->enabled && !early) {
                 down_ = *found;
                 down_box_ = now_at(*found);
                 SetCapture(window_);

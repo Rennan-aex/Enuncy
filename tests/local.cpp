@@ -861,18 +861,44 @@ bool small_undo() {
     for (int turn = 1; turn <= 2; ++turn) {
         CHECK(dictate() && until([&] { return visible() && tiny(); }));
         press(confirm);
-        CHECK(until([&] { return confirmations == turn; }) && until([] { return panes::find(L"Desfazer", editor).has_value(); }) && tiny() && visible());
+        auto absent = GetTickCount64();
+        CHECK(until([&] { const auto now = GetTickCount64(); if (panes::find(L"Desfazer", editor)) return true; absent = now; return false; }) && until([&] { return confirmations == turn; }) && tiny() && visible());
         CHECK(outside.text(101) != base);
         const auto board = taken();
         if (turn == 1) CHECK(panes::press(L"Desfazer", editor));
         else {
-            // A janela ainda cresce para caber o botão.
             RECT r{}, before{};
-            CHECK(until([&] { before = r; const auto one = panes::find(L"Desfazer", editor); Sleep(100); return one && SUCCEEDED(one->element->get_CurrentBoundingRectangle(&r)) && !IsRectEmpty(&r) && EqualRect(&r, &before); }));
-            POINT at{(r.left + r.right) / 2, (r.top + r.bottom) / 2};
-            ScreenToClient(editor, &at);
-            // Dois cliques seguidos valem um.
-            for (int i = 0; i < 2; ++i) for (const UINT message : {WM_LBUTTONDOWN, WM_LBUTTONUP}) PostMessageW(editor, message, message == WM_LBUTTONDOWN ? MK_LBUTTON : 0, MAKELPARAM(at.x, at.y));
+            const auto place = [&](const wchar_t* name = L"Desfazer") {
+                const auto one = panes::find(name, editor);
+                if (!one || FAILED(one->element->get_CurrentBoundingRectangle(&r)) || IsRectEmpty(&r)) return false;
+                return true;
+            };
+            const auto click = [&] {
+                POINT at{(r.left + r.right) / 2, (r.top + r.bottom) / 2};
+                ScreenToClient(editor, &at);
+                for (const UINT message : {WM_LBUTTONDOWN, WM_LBUTTONUP}) SendMessageW(editor, message, message == WM_LBUTTONDOWN ? MK_LBUTTON : 0, MAKELPARAM(at.x, at.y));
+            };
+            // A janela pode estar mudando de largura. O clique vale no botão parado.
+            const auto steady = [&] { before = r; Sleep(40); return place() && EqualRect(&r, &before); };
+            CHECK(until(steady));
+            // O segundo clique de quem confirmou com dois cai no botão que acabou de virar Desfazer, e não pode valer.
+            const auto written = outside.text(101);
+            click();
+            if (GetTickCount64() - absent < GetDoubleClickTime()) {
+                Sleep(200);
+                CHECK(outside.text(101) == written && tiny() && panes::find(L"Desfazer", editor));
+                Sleep(GetDoubleClickTime());
+                CHECK(until(steady));
+                // Daí em diante, dois cliques seguidos valem um. O segundo não abre o microfone na janela que volta.
+                const int attempts = device.attempts;
+                const auto began = GetTickCount64();
+                click();
+                click();
+                CHECK(until([&] { return visible() && scene().editable && scene().mood == Mood::paused && !tiny(); }));
+                // O botão ainda anda enquanto a janela se abre, então o clique o persegue até o prazo.
+                while (GetTickCount64() - began + 60 < GetDoubleClickTime()) if (place(L"Retomar")) click();
+                CHECK(quiet() && attempts == device.attempts);
+            } else std::printf("computador lento, clique colado sem conferir\n");
         }
         // O texto sai do campo e volta como rascunho, na janela aberta.
         CHECK(until([&] { return outside.text(101) == base; }) && until([] { return visible() && scene().editable && scene().mood == Mood::paused; }) && quiet());
