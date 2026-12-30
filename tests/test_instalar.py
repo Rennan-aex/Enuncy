@@ -95,7 +95,10 @@ class Install(unittest.TestCase):
         winreg.CreateKey(winreg.HKEY_CURRENT_USER, self.run).Close()
         self.addCleanup(self.forget, self.run)
         self.addCleanup(self.forget, rf"{UNINSTALL}\Enuncy.Teste.{self.case}_is1")
-        self.environment = os.environ | {"ENUNCY_INSTALLED_DATA": str(self.data), "ENUNCY_INSTALLED_NAME": rf"Local\Enuncy.H3.{self.case}"}
+        # O instalador que cai deixa a cópia temporária dele. Aqui ela some com a pasta do teste.
+        self.temporary = self.root / "Temporários"
+        self.temporary.mkdir()
+        self.environment = os.environ | {"TEMP": str(self.temporary), "TMP": str(self.temporary)} | {"ENUNCY_INSTALLED_DATA": str(self.data), "ENUNCY_INSTALLED_NAME": rf"Local\Enuncy.H3.{self.case}"}
         self.opened = []
         self.addCleanup(self.close_all)
         self.logs = 0
