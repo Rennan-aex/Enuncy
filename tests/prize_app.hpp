@@ -44,7 +44,8 @@ void silence() { std::lock_guard lock(ringing); rung.clear(); }
 std::set<std::wstring> others() {
     std::set<std::wstring> seen;
     bubble({}, &seen);
-    std::erase_if(seen, [](const auto& one) { return one.starts_with(L"Inserido") || one.starts_with(L"Copiado") || one == L"Confirmado" || one == L"Ditado cancelado"; });
+    // A janela que se fecha some aos poucos em outra, sem título. Uma nota sempre diz algo.
+    std::erase_if(seen, [](const auto& one) { return one.empty() || one.starts_with(L"Inserido") || one.starts_with(L"Copiado") || one == L"Confirmado" || one == L"Ditado cancelado"; });
     return seen;
 }
 // Mais do que uma nota demoraria. Nenhuma outra aparece nesse tempo.

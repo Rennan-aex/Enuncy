@@ -138,15 +138,15 @@ bool panels() {
     // Parte de onde estava, e anda sempre para o lugar novo.
     const int moved = before[3];
     const auto goal = page.panel.view(moved).y;
-    float last = page.panel.shown(moved).y;
-    CHECK(goal < old_y - 10 && std::abs(last - old_y) < .1f);
+    float latest = page.panel.shown(moved).y;
+    CHECK(goal < old_y - 10 && std::abs(latest - old_y) < .1f);
     for (int i = 0; i < 8; ++i) {
         at_time += .01;
         const float y = page.panel.shown(moved).y;
-        CHECK(y <= last + .01f && y >= goal - .01f && !page.picture().empty());
-        last = y;
+        CHECK(y <= latest + .01f && y >= goal - .01f && !page.picture().empty());
+        latest = y;
     }
-    CHECK(last > goal + .05f);
+    CHECK(latest > goal + .05f);
     // O clique vale no que está à vista, e não no lugar final.
     const auto here = page.panel.shown(moved);
     const auto spot = MAKELPARAM(static_cast<int>(here.x + 40), static_cast<int>(here.y + here.h / 2));

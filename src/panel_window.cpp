@@ -4357,7 +4357,7 @@ void PanelWindow::flow(const Snapshot& was, double time) {
 bool PanelWindow::stirring(double time) const {
     const auto walking = [&](const auto& moves) { return std::ranges::any_of(moves, [&](const Move& one) { return !one.y.resting(time) || !one.seen.resting(time); }); };
     const auto going = [&](const auto& map) { return std::ranges::any_of(map, [&](const auto& one) { return !one.second.resting(time); }); };
-    return walking(mark_moves_) || walking(node_moves_) || !ghosts_.empty() || going(tall_) || going(warm_) || going(turns_) || zoom_ || !lag_.resting(time) || !toasting_.resting(time) || !heading_.resting(time) ||
+    return walking(mark_moves_) || walking(node_moves_) || std::ranges::any_of(ghosts_, [&](const Ghost& one) { return !one.seen.resting(time); }) || going(tall_) || going(warm_) || going(turns_) || (zoom_ && !zoom_->resting(time)) || !lag_.resting(time) || !toasting_.resting(time) || !heading_.resting(time) ||
         std::ranges::any_of(slides_, [&](const auto& one) { const auto& s = one.second; return !s.x.resting(time) || !s.y.resting(time) || !s.w.resting(time) || !s.h.resting(time) || !s.ink.resting(time); }) ||
         last_menu_.fading(time) || last_toast_.fading(time) || last_question_.fading(time) || time - toned_ < .3 || (page() == PanelPage::figures && time - paged_ < .7);
 }

@@ -917,12 +917,12 @@ std::optional<EditorWindow::Shot> EditorWindow::passing(double seconds) {
     return made ? std::optional(std::move(shot)) : std::nullopt;
 }
 
-void EditorWindow::resize(bool small) {
-    if (small_ == small) return;
+void EditorWindow::resize(bool little) {
+    if (small_ == little) return;
     const auto time = now();
     past_ = layout_;
     past_top_ = to_.top;
-    small_ = small;
+    small_ = little;
     // O que chegava passa a sair de onde está, e o contrário também.
     const float in = going_.at(time), out = coming_.at(time);
     if (IsWindowVisible(window_) && motion_ && !frozen_) {
@@ -946,10 +946,10 @@ void EditorWindow::suit(const Scene& scene, bool visible) {
     if (scene.rest || mood == Mood::done) return;
     const bool leaving = scene.leaving || mood == Mood::delivering, reached = scene.limited && !limited_ && !leaving;
     limited_ = scene.limited;
-    const auto alone = [&](bool small) {
-        if (small_ == small) return;
+    const auto alone = [&](bool little) {
+        if (small_ == little) return;
         ++alone_;
-        resize(small);
+        resize(little);
     };
     if (!visible) {
         shrunk_.reset();
@@ -1413,8 +1413,8 @@ bool EditorWindow::present() {
     return !broken_;
 }
 
-template<class Paint> void EditorWindow::sized(bool small, Paint paint) {
-    if (small == small_) return paint();
+template<class Paint> void EditorWindow::sized(bool little, Paint paint) {
+    if (little == small_) return paint();
     // O que sai continua onde estava na tela.
     const auto shift = shift_;
     std::swap(layout_, past_);
@@ -1430,7 +1430,7 @@ void EditorWindow::paint(ID2D1DeviceContext* target, double time) {
     target->SetTransform(D2D1::Matrix3x2F::Identity());
     target->Clear(tint(palette_.back, translucent_ || frozen_ ? palette_.opacity : 1));
     Pen pen(kit_, target);
-    const float s = unit(), large = seen_large(time), small = seen_small(time);
+    const float s = unit(), large = seen_large(time), little = seen_small(time);
     const auto base = [&] { return scaled(s, static_cast<float>(shift_)); };
     // Só com texto na tela, o que fica embaixo dele acompanha a borda.
     const auto lower = [&] { return pose_.size < 1 || compact() ? base() : scaled(s, (pose_.wave.y - layout_.wave.y) * s); };
@@ -1456,9 +1456,9 @@ void EditorWindow::paint(ID2D1DeviceContext* target, double time) {
         if (layout_.card && card_) arriving(card_in_.at(time) * large, 5, -6, [&] { paint_card(pen, *card_, layout_.card, layout_.card_button); });
         arriving(large, 6, 6, [&] { paint_hint(pen, time); });
     });
-    if (small > 0) sized(true, [&] {
+    if (little > 0) sized(true, [&] {
         target->SetTransform(base());
-        arriving(small * extra_.at(time), 7, 6, [&] { paint_compact(pen, time); });
+        arriving(little * extra_.at(time), 7, 6, [&] { paint_compact(pen, time); });
     });
     target->SetTransform(scaled(s));
     paint_wave(pen, time);
@@ -1695,7 +1695,7 @@ void EditorWindow::paint_button(Pen& pen, Part part, double time) {
     auto box = main ? pose_.main : pose_.confirm;
     if (!box) return;
     auto* target = pen.target();
-    const float s = unit(), k = pose_.size, large = seen_large(time), small = seen_small(time);
+    const float s = unit(), k = pose_.size, large = seen_large(time), little = seen_small(time);
     // Enviar tem um bloco próprio, para não ser confundido com inserir.
     const bool block = !main && sends(scene_), ready = std::ranges::any_of(layout_.hits, [&](const Hit& h) { return h.part == part && h.enabled; });
     const auto back = main ? p.button : p.inverse, ink = main ? p.ink : p.inverted;
@@ -1728,7 +1728,7 @@ void EditorWindow::paint_button(Pen& pen, Part part, double time) {
         const float turned = turn.at(time);
         if (turned < 1 && past != Glyph::none) icon(past, 1 - turned);
         if (turned > 0) icon(glyph, turned);
-        if (small > 0 && block) pen.text(send_word, {x + 49, box.y, std::max(1.f, box.w - 49), box.h}, button_type, tint(ink, small));
+        if (little > 0 && block) pen.text(send_word, {x + 49, box.y, std::max(1.f, box.w - 49), box.h}, button_type, tint(ink, little));
         if (large <= 0) return;
         const auto& full = main ? whole.main : whole.confirm;
         veiled(target, large, (1 - large) * 4 * s, 0, [&] {

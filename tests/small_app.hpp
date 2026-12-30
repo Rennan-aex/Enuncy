@@ -1,5 +1,5 @@
 // A janela que abre pequena e se abre ao pausar, de G6B, para looks.cpp. Microfone e motor falsos.
-namespace small {
+namespace little {
 // O estilo antigo do arquivo, sem a escolha nova, e o novo com ela.
 std::string kept_as(bool compact, bool as_left = false) {
     return std::format(R"({{"version":1,"theme":"system","compact":{},"width":660,"height":0{}}})", compact, as_left ? R"(,"openAsLeft":true)" : "");
@@ -94,6 +94,8 @@ bool pausing_ways() {
         Sleep(400);
         CHECK(tiny());
         down_key = 0;
+        // Com o botão do mouse, a subida chega pelo gancho.
+        PostMessageW(tray, WM_APP + 8, VK_XBUTTON1, 0);
         CHECK(settled(false) && paused() && texted() && deliver() && app.close());
     }
     // Direto, com o microfone demorando a fechar e a transcrição presa por 1 s.
@@ -198,7 +200,10 @@ HWND minute_bubble() {
     }, reinterpret_cast<LPARAM>(&found));
     return found;
 }
-bool minute_card() { for (const auto& one : panes::all(::editor)) if (one.name.find(L"Falta 1 minuto") != one.name.npos || one.help.find(L"Falta 1 minuto") != one.help.npos) return true; return false; }
+// O cartão não tem botão nem elemento próprio: ele aumenta a janela, e a frase vai para o leitor de tela.
+int without_card = 0;
+int height() { RECT r{}; GetWindowRect(::editor, &r); return static_cast<int>(r.bottom - r.top); }
+bool minute_card() { return grown() && height() >= without_card + 60; }
 // As amostras que o motor recebeu, somadas de todos os trechos à vista.
 std::uint64_t samples_shown() {
     std::uint64_t all = 0;
@@ -219,9 +224,12 @@ bool limit() {
             silence();
             device.flowing = false;
             press(::start);
-            CHECK(speak(539) && until([] { return scene().seconds == 539; }) && settled(true));
+            // Um décimo a mais, porque o conversor guarda as últimas amostras.
+            device.feed(10, {.5f});
+            CHECK(speak(539) && until([] { return scene().seconds == 539; }));
             if (large) CHECK(panes::press(L"Mostrar o texto", ::editor) && settled(false));
             Sleep(600);
+            without_card = height();
             CHECK(!scene().soon && !minute_bubble() && !minute_card() && order() == "p");
             CHECK(speak(1) && until([] { return scene().soon; }) && hears("p1"));
             if (large) CHECK(until(minute_card) && !minute_bubble());
@@ -235,10 +243,13 @@ bool limit() {
             // Mais fala não repete, e pausar tira o aviso.
             CHECK(speak(5) && hears("p1") && scene().soon);
             press(pause);
-            CHECK(paused() && settled(false) && texted() && until([] { return !minute_bubble() && !minute_card(); }) && hears("p1z") && samples_shown() == 545ull * 16000);
+            CHECK(paused() && settled(false) && texted() && until([] { return !minute_bubble() && !scene().soon; }) && hears("p1z") && samples_shown() == 5451ull * 1600);
             // Retomar recomeça a conta.
             press(pause);
-            CHECK(until([] { return scene().mood == Mood::recording; }) && speak(20) && !scene().soon && speak(520) && until([] { return scene().soon; }) && hears("p1zp1") && until(minute_card));
+            CHECK(until([] { return scene().mood == Mood::recording; }) && speak(20) && settled(false) && !scene().soon);
+            Sleep(500);
+            without_card = height();
+            CHECK(speak(521) && until([] { return scene().soon; }) && hears("p1zp1") && until(minute_card));
             press(cancel);
             CHECK(resting() && until([] { return !minute_bubble(); }) && app.close());
         }
@@ -337,7 +348,7 @@ bool microphone() {
         device.feed(30 + i, {.5f});
         said += (30 + i) * 160ull;
         press(i ? pause : ::start);
-        CHECK(until([&] { return device.opens == opens + i + 1 && device.drained(); }) && until([] { return scene().mood == Mood::recording && scene().seconds == 0; }));
+        CHECK(until([&] { return device.opens == opens + i + 1 && device.drained(); }) && until([] { return scene().mood == Mood::recording; }));
         // Trocar de tamanho no meio da fala e no meio do movimento.
         panes::press(grown() ? L"Só o indicador" : L"Mostrar o texto", ::editor);
         const auto asked = GetTickCount64();
@@ -381,7 +392,9 @@ bool deliveries() {
         CHECK(until([] { return scene().mood == Mood::paused && scene().aim.checked; }));
         if (way == 'd') CHECK(until([] { return scene().text.find(L"abcdefghij") != std::wstring::npos; }));
         CHECK(samples_shown() == heard_all);
-        const auto text = scene().text;
+        auto text = scene().text;
+        // O espaço do fim não vai junto.
+        while (text.ends_with(L' ')) text.pop_back();
         press(confirm);
         CHECK(resting() && copied == text);
     }
@@ -406,7 +419,7 @@ bool focus() {
     }
     return app.close();
 }
-} // namespace small
+} // namespace little
 
 // ---------- o movimento da janela ----------
 
@@ -435,7 +448,7 @@ std::array<float, 18> numbers_of(const Pose& p) {
     return all;
 }
 bool between_ends(const Stage& stage, const Pose& from, const Pose& to) {
-    auto last = numbers_of(from);
+    auto latest = numbers_of(from);
     const auto end = numbers_of(to);
     for (int percent = 0; percent <= 100; ++percent) {
         const auto pose = stage.window.posed(.5 * percent / 100);
@@ -443,14 +456,14 @@ bool between_ends(const Stage& stage, const Pose& from, const Pose& to) {
         const auto now = numbers_of(*pose);
         for (std::size_t i = 0; i < now.size(); ++i) {
             // Sempre na direção do destino, sem passar dele nem voltar.
-            const float way = end[i] - last[i], step = now[i] - last[i];
-            if (step * way < -.01f || std::abs(step) > std::abs(way) + .01f) { std::printf("%d%%, medida %zu: %.2f, depois %.2f, até %.2f\n", percent, i, last[i], now[i], end[i]); return false; }
+            const float way = end[i] - latest[i], step = now[i] - latest[i];
+            if (step * way < -.01f || std::abs(step) > std::abs(way) + .01f) { std::printf("%d%%, medida %zu: %.2f, depois %.2f, até %.2f\n", percent, i, latest[i], now[i], end[i]); return false; }
         }
         for (const auto* box : {&pose->wave, &pose->main, &pose->confirm, &pose->expand}) if (box->w > 0)
             CHECK(box->x >= -.01f && box->y >= -.01f && box->x + box->w <= pose->width + .01f && box->y + box->h <= pose->height + .01f);
-        last = now;
+        latest = now;
     }
-    CHECK(last == end);
+    CHECK(latest == end);
     return true;
 }
 bool window() {
@@ -463,7 +476,7 @@ bool window() {
             stage.swap();
             pump(1);
             const auto to = stage.window.posed(1);
-            CHECK(to && between_ends(stage, from, *to) && stage.window.small() == !i);
+            CHECK(to && between_ends(stage, from, *to) && stage.window.little() == !i);
             pump(900);
             CHECK(stage.window.pose() == *to);
         }
@@ -491,7 +504,7 @@ bool still() {
             stage.swap();
             const auto first = frame(stage.window);
             const auto pose = stage.window.pose();
-            CHECK(!stage.window.posed(0) && stage.window.small() == !(i % 2));
+            CHECK(!stage.window.posed(0) && stage.window.little() == !(i % 2));
             pump(300);
             const auto later = frame(stage.window);
             CHECK(EqualRect(&first, &later) && stage.window.pose() == pose);

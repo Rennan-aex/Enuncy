@@ -455,8 +455,8 @@ public:
     };
     // Cada texto desenhado: o espaço que pedia e o que recebeu.
     struct Said { std::wstring text; Box box; float width, height; bool wrapped, flow; };
-    enum : int { nothing = 0, tabs = 160, title, pages, group, engine_progress, reviewer_progress, microphone, level_meter,
-        theme_group, width_group, place_group, motion_group, opacity, idle, example, ram_bar, video_bar, phrase_field, search_field, term, question, word_spelling, word_heard, word_order, word_place, week_term, period_group, year_group, chart_group, next_mark, copy_field, tab0 = 200, choice0 = 300, text0 = 1000, slot0 = 100000 };
+    enum : int { nothing = 0, tabs = 170, title, pages, group, engine_progress, reviewer_progress, microphone, level_meter,
+        theme_group, width_group, place_group, motion_group, opacity, idle, example, ram_bar, video_bar, phrase_field, search_field, term, question, word_spelling, word_heard, word_order, word_place, week_term, period_group, year_group, chart_group, next_mark, copy_field, tab0 = 220, choice0 = 300, text0 = 1000, slot0 = 100000 };
     static constexpr std::size_t longest_phrase = 40, longest_search = 100, longest_copy = 1000;
     static_assert(static_cast<int>(PanelAct::count) <= tabs);
 

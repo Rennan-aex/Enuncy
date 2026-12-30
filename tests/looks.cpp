@@ -654,7 +654,10 @@ bool cues() {
     for (int i = 0; i < cue_count; ++i) {
         const auto cue = static_cast<Cue>(i);
         const auto samples = synthesize(cue);
-        CHECK(cue_length(cue) <= (cue == Cue::achieved ? 1.2 : .7) && peak_of(cue) > .02f && peak_of(cue) <= .18f && std::abs(samples.front()) < .01f && std::abs(samples.back()) < .01f);
+        // O de ação que não é possível é grave, e o ouvido pede mais amplitude para o mesmo volume.
+        const float peak = cue == Cue::refused ? .25f : .18f;
+        if (peak_of(cue) > peak) std::printf("%c: pico %.3f\n", letters[i], peak_of(cue));
+        CHECK(cue_length(cue) <= (cue == Cue::achieved ? 1.2 : .7) && peak_of(cue) > .02f && peak_of(cue) <= peak && std::abs(samples.front()) < .01f && std::abs(samples.back()) < .01f);
         const auto wave = cue_wave(cue);
         CHECK(!std::memcmp(wave.data(), "RIFF", 4) && wave.size() == 44 + samples.size() * 2);
         different.insert(wave);
@@ -838,7 +841,7 @@ bool sound_mic() {
     }
     // Nove minutos de fala, com o mesmo de antes acontecendo depois do aviso.
     silence();
-    CHECK(dictate() && hears("p") && speak(539) && hears("p1") && !heard()[1].closed);
+    CHECK(dictate() && hears("p") && speak(540) && hears("p1") && !heard()[1].closed);
     voiced.emplace();
     CHECK(shrink(false) && shrink(true) && panel(visuals) && flip(L"Avisos de sucesso") && flip(L"Avisos de sucesso") && shut_panel() && hears("p1") && !device.closed());
     voiced.reset();
@@ -1223,7 +1226,7 @@ int wmain(int argc, wchar_t** argv) {
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     const std::pair<std::wstring_view, bool (*)()> scenarios[] = {{L"look_opacity", opacity}, {L"look_place", place}, {L"look_motion", motion}, {L"sound_off", sound_off},
         {L"sound_events", sound_events}, {L"sound_absent", sound_absent}, {L"sound_all", sound_all}, {L"sound_groups", sound_groups}, {L"sound_mic", sound_mic}, {L"sound_priority", sound_priority}, {L"sound_delay", sound_delay}, {L"power_profiles", powers_all}, {L"panel_look", look_page},
-        {L"small_start", small::start}, {L"small_pause", small::pausing_ways}, {L"small_rules", small::rules}, {L"small_limit", small::limit}, {L"small_keep", small::keep}, {L"small_mic", small::microphone}, {L"small_deliver", small::deliveries}, {L"small_focus", small::focus},
+        {L"small_start", little::start}, {L"small_pause", little::pausing_ways}, {L"small_rules", little::rules}, {L"small_limit", little::limit}, {L"small_keep", little::keep}, {L"small_mic", little::microphone}, {L"small_deliver", little::deliveries}, {L"small_focus", little::focus},
         {L"move_window", move::window}, {L"move_still", move::still}, {L"move_rest", move::rest}, {L"move_chart", move::chart}, {L"move_panels", move::panels}};
     for (const auto& [key, scenario] : scenarios) if (key == argv[2]) {
         Folder mine;

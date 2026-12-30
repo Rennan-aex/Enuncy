@@ -831,7 +831,7 @@ struct Host {
         if (!editor || !capture) return;
         const auto now = input.situation();
         const auto& view = capture->view();
-        CueMoment moment{.run = capture->runs(), .heard = view.state == CaptureState::recording && view.latency.has_value(), .open = open_microphone(), .undone = input.undone(), .reviewed = input.reviewed(), .active = now.active, .compact = editor->small(), .alone = editor->alone(), .leaving = input.confirming()};
+        CueMoment moment{.run = capture->runs(), .heard = view.state == CaptureState::recording && view.latency.has_value(), .open = open_microphone(), .undone = input.undone(), .reviewed = input.reviewed(), .active = now.active, .compact = editor->little(), .alone = editor->alone(), .leaving = input.confirming()};
         moment.draft = input.draft().serial;
         if (const auto& done = input.conclusion()) {
             moment.ended = done->closed;
@@ -2603,7 +2603,7 @@ LRESULT CALLBACK dispatch(HWND window, UINT message, WPARAM w, LPARAM l) {
         }
         if (message == request) {
             const auto command = static_cast<Command>(w & 255);
-            if (command >= Command::add) host->manage(command, static_cast<Id>(w >> 8), static_cast<unsigned>(l));
+            if (command >= Command::add && command != Command::noted) host->manage(command, static_cast<Id>(w >> 8), static_cast<unsigned>(l));
             else host->obey(command, static_cast<unsigned>(l));
             return 0;
         }

@@ -92,7 +92,7 @@ public:
     void leave();
     HWND origin() const { return origin_; }
     // O tamanho à vista, e quantas vezes ele mudou sem a pessoa pedir. O escolhido à mão fica em look().compact.
-    bool small() const { return small_; }
+    bool little() const { return small_; }
     unsigned alone() const { return alone_; }
     // Falta um minuto para a gravação parar, e a janela já o diz.
     bool ending() const { return scene_.soon; }
@@ -193,7 +193,7 @@ private:
     bool awake() const { return inside_ || GetFocus() == window_; }
     bool compact() const { return small_; }
     // Muda o tamanho à vista. Quem chama refaz as medidas em seguida.
-    void resize(bool small);
+    void resize(bool little);
     // O tamanho que esta cena pede, sem a pessoa escolher.
     void suit(const Scene& scene, bool visible);
     // Algo além da janela se move: frases, ícones, cartões, balões.
@@ -232,7 +232,7 @@ private:
 
     void paint(ID2D1DeviceContext* target, double time);
     // Desenha com as medidas de um dos tamanhos, também quando ele já é o que some.
-    template<class Paint> void sized(bool small, Paint paint);
+    template<class Paint> void sized(bool little, Paint paint);
     void fade_bubbles(double time);
     void drop_bubble(Bubble& bubble, bool slowly);
     void paint_text(ID2D1DeviceContext* target, double time, float seen);
