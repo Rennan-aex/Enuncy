@@ -18,6 +18,7 @@ enum class Reviewing { direct, rules, model };
 // Perfil de desempenho. Cada um é só um nome para quatro valores. custom diz que a pessoa mudou um deles à parte.
 enum class Power { economy, balanced, custom };
 // Pasta de um motor, como a pessoa escreveu, e o que a última conferência aceita deixou. Ver FolderCheck.
+// Sem caminho, vale a que veio com a instalação.
 struct EngineFolder {
     std::wstring path{};
     std::string seal{};

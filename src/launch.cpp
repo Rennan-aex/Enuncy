@@ -32,13 +32,19 @@ Shell make_shell(const Request& request, const Profile& profile, const Settings&
     if (!local) return shell;
     shell.sound = machine.sound;
     shell.burden = machine.burden;
+    // Sem uma pasta escolhida, vale a que está ao lado do programa, se houver.
+    const auto beside = [&](const wchar_t* name) {
+        std::error_code error;
+        const auto folder = machine.motors / name;
+        return EnginePlace{!machine.motors.empty() && std::filesystem::is_directory(folder, error) ? folder : std::filesystem::path{}, machine.guarded};
+    };
     if (request.engine.empty()) {
-        shell.engine = engine_check(settings.engine.path, settings.engine.seal);
+        shell.engine = engine_check(settings.engine.path, settings.engine.seal, beside(L"fala"));
         shell.speech = local_setup(shell.engine, machine.speech);
     } else shell.speech = local_setup(request.engine, machine.speech);
     // O revisor fica sempre preparado, e quem decide se ele trabalha é o modo de revisão, a cada fala.
     if (request.reviewer.empty()) {
-        shell.reviewer = reviewer_check(settings.reviewer.path, settings.reviewer.seal);
+        shell.reviewer = reviewer_check(settings.reviewer.path, settings.reviewer.seal, beside(L"revisor"));
         add_reviewer(shell.speech, shell.reviewer, machine.review);
     } else {
         add_reviewer(shell.speech, request.reviewer, machine.review);

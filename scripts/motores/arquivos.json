@@ -1,0 +1,34 @@
+{
+  "fala": [
+    {"nome": "cuda/ggml-base.dll", "bytes": 698880, "sha256": "b54a7ed111effca72ed1b9b06b826a246441539f05c54077c2358d32201ac25c", "origem": "whisper-bin-win-cuda-12.4.0-x64.zip", "dentro": "Release/ggml-base.dll"},
+    {"nome": "cuda/ggml.dll", "bytes": 60416, "sha256": "2f78d9b76139cec82e8b6e039e5e79167bd3f51382fd69032969b8b0d701fffe", "origem": "whisper-bin-win-cuda-12.4.0-x64.zip", "dentro": "Release/ggml.dll"},
+    {"nome": "cuda/whisper.dll", "bytes": 1313792, "sha256": "c7d9775804955884e1a12bb2cdefb92d66150e5ddd15fee9d665737cc380c842", "origem": "whisper-bin-win-cuda-12.4.0-x64.zip", "dentro": "Release/whisper.dll"},
+    {"nome": "cuda/ggml-cpu-haswell.dll", "bytes": 984576, "sha256": "8204e9a317921f307ae72bf66a7b1551fb67c9bcfa3e771f7fbfcffe97c6859c", "origem": "whisper-bin-win-cuda-12.4.0-x64.zip", "dentro": "Release/ggml-cpu-haswell.dll"},
+    {"nome": "cuda/cudart64_12.dll", "bytes": 553984, "sha256": "d28e42265da7462162a54da6b7a99ea4fa2caf8139d862bb500db875d0b32dfc", "origem": "whisper-bin-win-cuda-12.4.0-x64.zip", "dentro": "Release/cudart64_12.dll"},
+    {"nome": "cuda/cublasLt64_12.dll", "bytes": 473551360, "sha256": "2a896460bef60ed57ef32b0875812f355a6984e671d638bb632f5e8c1d7a831f", "origem": "whisper-bin-win-cuda-12.4.0-x64.zip", "dentro": "Release/cublasLt64_12.dll"},
+    {"nome": "cuda/cublas64_12.dll", "bytes": 100033536, "sha256": "e40202fe4223c1cd2d2dce7beec59e1ed61c7801bd827309183be9b50e358f4c", "origem": "whisper-bin-win-cuda-12.4.0-x64.zip", "dentro": "Release/cublas64_12.dll"},
+    {"nome": "cuda/ggml-cuda.dll", "bytes": 681573376, "sha256": "8d3577a656c3cee098d59f607feb979f88b92512a7c07d58c928db40a92fcdff", "origem": "whisper-bin-win-cuda-12.4.0-x64.zip", "dentro": "Release/ggml-cuda.dll"},
+    {"nome": "ggml-large-v3-turbo.bin", "bytes": 1624555275, "sha256": "1fc70f774d38eb169993ac391eea357ef47c88757ef72ee5943879b7e8e2bc69", "origem": "ggml-large-v3-turbo.bin"},
+    {"nome": "vad.bin", "bytes": 885098, "sha256": "2aa269b785eeb53a82983a20501ddf7c1d9c48e33ab63a41391ac6c9f7fb6987", "origem": "ggml-silero-v6.2.0.bin"}
+  ],
+  "revisor": [
+    {"nome": "cuda/libomp.dll", "bytes": 856064, "sha256": "1e4222f195d84e7355109d778e751dfe3c085e42c947f7fe3d7853181329dd40", "origem": "llama-b13519-bin-win-cuda-12.4-x64.zip", "dentro": "libomp.dll"},
+    {"nome": "cuda/ggml-base.dll", "bytes": 889856, "sha256": "675276aeb266fc0768d94d559f29894e0a2a6862b846f6aac1c22f6055ad15ed", "origem": "llama-b13519-bin-win-cuda-12.4-x64.zip", "dentro": "ggml-base.dll"},
+    {"nome": "cuda/ggml.dll", "bytes": 78848, "sha256": "741c356b22f30b262fdff8bcd27302f9434b8cd5954f5e6a8288c9bfc60b3358", "origem": "llama-b13519-bin-win-cuda-12.4-x64.zip", "dentro": "ggml.dll"},
+    {"nome": "cuda/llama.dll", "bytes": 4687872, "sha256": "2e89ab62819efcbd75fc9523ac7ac513168576184694bc8ddf3d843f18471de2", "origem": "llama-b13519-bin-win-cuda-12.4-x64.zip", "dentro": "llama.dll"},
+    {"nome": "cuda/ggml-cpu-haswell.dll", "bytes": 1553920, "sha256": "cf756fdbb954519d47cb1a0ea98f5815e05663e83cab09780137355e3c80be8c", "origem": "llama-b13519-bin-win-cuda-12.4-x64.zip", "dentro": "ggml-cpu-haswell.dll"},
+    {"nome": "cuda/cudart64_12.dll", "bytes": 553984, "sha256": "d28e42265da7462162a54da6b7a99ea4fa2caf8139d862bb500db875d0b32dfc", "origem": "cudart-llama-bin-win-cuda-12.4-x64.zip", "dentro": "cudart64_12.dll"},
+    {"nome": "cuda/cublasLt64_12.dll", "bytes": 473551360, "sha256": "2a896460bef60ed57ef32b0875812f355a6984e671d638bb632f5e8c1d7a831f", "origem": "cudart-llama-bin-win-cuda-12.4-x64.zip", "dentro": "cublasLt64_12.dll"},
+    {"nome": "cuda/cublas64_12.dll", "bytes": 100033536, "sha256": "e40202fe4223c1cd2d2dce7beec59e1ed61c7801bd827309183be9b50e358f4c", "origem": "cudart-llama-bin-win-cuda-12.4-x64.zip", "dentro": "cublas64_12.dll"},
+    {"nome": "cuda/ggml-cuda.dll", "bytes": 835443712, "sha256": "e59b978aea61defcd20d6f777eaf6e6adcf836a93df7a406357423e1b96056f1", "origem": "llama-b13519-bin-win-cuda-12.4-x64.zip", "dentro": "ggml-cuda.dll"},
+    {"nome": "Qwen3-4B-Instruct-2507-Q4_K_M.gguf", "bytes": 2497281120, "sha256": "3605803b982cb64aead44f6c1b2ae36e3acdb41d8e46c8a94c6533bc4c67e597", "origem": "Qwen3-4B-Instruct-2507-Q4_K_M.gguf"}
+  ],
+  "origens": [
+    {"nome": "whisper-bin-win-cuda-12.4.0-x64.zip", "bytes": 735571214, "sha256": "34f872ce724ca1ff0a4afca481853e5ee74250f8cb22153e499f953562846039", "url": "https://github.com/ggml-org/whisper.cpp/releases/download/b5907/whisper-bin-win-cuda-12.4.0-x64.zip"},
+    {"nome": "ggml-large-v3-turbo.bin", "bytes": 1624555275, "sha256": "1fc70f774d38eb169993ac391eea357ef47c88757ef72ee5943879b7e8e2bc69", "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3-turbo.bin"},
+    {"nome": "ggml-silero-v6.2.0.bin", "bytes": 885098, "sha256": "2aa269b785eeb53a82983a20501ddf7c1d9c48e33ab63a41391ac6c9f7fb6987", "url": "https://huggingface.co/ggml-org/whisper-vad/resolve/9ffd54a1e1ee413ddf265af9913beaf518d1639b/ggml-silero-v6.2.0.bin"},
+    {"nome": "llama-b13519-bin-win-cuda-12.4-x64.zip", "bytes": 407802363, "sha256": "5eea392f4338394dffe79741aedc78f521764c3466912167f3f2e29a7c225514", "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13519/llama-b13519-bin-win-cuda-12.4-x64.zip"},
+    {"nome": "cudart-llama-bin-win-cuda-12.4-x64.zip", "bytes": 391443627, "sha256": "8c79a9b226de4b3cacfd1f83d24f962d0773be79f1e7b75c6af4ded7e32ae1d6", "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13519/cudart-llama-bin-win-cuda-12.4-x64.zip"},
+    {"nome": "Qwen3-4B-Instruct-2507-Q4_K_M.gguf", "bytes": 2497281120, "sha256": "3605803b982cb64aead44f6c1b2ae36e3acdb41d8e46c8a94c6533bc4c67e597", "url": "https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/a06e946bb6b655725eafa393f4a9745d460374c9/Qwen3-4B-Instruct-2507-Q4_K_M.gguf"}
+  ]
+}

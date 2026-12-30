@@ -1,6 +1,7 @@
 #include "engine_check.hpp"
 
 #include <bcrypt.h>
+#include <shlobj.h>
 #include <algorithm>
 #include <cwctype>
 #include <system_error>
@@ -39,7 +40,57 @@ struct File {
     File& operator=(File&&) = delete;
     ~File() { if (handle != INVALID_HANDLE_VALUE) CloseHandle(handle); }
 };
+
+// O caminho de um arquivo aberto, sem atalho nenhum. Vazio se ele está em outro computador ou em uma unidade sem letra.
+std::filesystem::path place_of(HANDLE handle) {
+    std::wstring text(32768, 0);
+    text.resize(GetFinalPathNameByHandleW(handle, text.data(), static_cast<DWORD>(text.size()), FILE_NAME_NORMALIZED | VOLUME_NAME_DOS));
+    if (!text.starts_with(L"\\\\?\\")) return {};
+    std::filesystem::path path(text.substr(4));
+    if (!local_folder(path)) return {};
+    return path;
+}
+bool same(std::wstring_view one, std::wstring_view other) {
+    return CompareStringOrdinal(one.data(), static_cast<int>(one.size()), other.data(), static_cast<int>(other.size()), TRUE) == CSTR_EQUAL;
+}
+
+// Esta conta pode mudar o arquivo, a pasta ou as permissões deles. O que não dá para saber conta como sim.
+bool changeable(const std::filesystem::path& path) {
+    for (const DWORD right : {DWORD{FILE_WRITE_DATA}, DWORD{FILE_APPEND_DATA}, DWORD{FILE_WRITE_ATTRIBUTES}, DWORD{FILE_DELETE_CHILD}, DWORD{DELETE}, DWORD{WRITE_DAC}, DWORD{WRITE_OWNER}}) {
+        const auto handle = CreateFileW(path.c_str(), right, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
+            FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+        if (handle != INVALID_HANDLE_VALUE) {
+            CloseHandle(handle);
+            return true;
+        }
+        if (GetLastError() != ERROR_ACCESS_DENIED) return true;
+    }
+    const auto found = GetFileAttributesW(path.c_str());
+    return found == INVALID_FILE_ATTRIBUTES || (found & FILE_ATTRIBUTE_REPARSE_POINT);
+}
 } // namespace
+
+struct FolderCheck::Hold {
+    std::vector<File> files;
+    std::filesystem::path place;
+};
+
+bool guarded_folder(const std::filesystem::path& folder, const std::vector<EngineFile>& files) {
+    PWSTR found = nullptr;
+    const bool known = SUCCEEDED(SHGetKnownFolderPath(FOLDERID_ProgramFiles, KF_FLAG_DEFAULT, nullptr, &found));
+    const std::filesystem::path programs = known ? found : L"";
+    CoTaskMemFree(found);
+    // Do caminho escrito, e não do verdadeiro: um atalho de fora para dentro ainda poderia mudar.
+    auto up = folder.lexically_normal();
+    if (!up.has_filename()) up = up.parent_path();
+    if (!known || !same(up.native(), std::filesystem::path(folder).make_preferred().native())) return false;
+    for (; !same(up.native(), programs.native()); up = up.parent_path())
+        if (up == up.parent_path() || changeable(up)) return false;
+    return !changeable(programs) && std::ranges::none_of(files, [&](const EngineFile& file) {
+        const auto path = folder / file.name;
+        return changeable(path) || changeable(path.parent_path());
+    });
+}
 
 bool local_folder(const std::filesystem::path& folder) {
     const auto& path = folder.native();
@@ -49,9 +100,21 @@ bool local_folder(const std::filesystem::path& folder) {
     return GetDriveTypeW(root) != DRIVE_REMOTE;
 }
 
-FolderCheck::FolderCheck(std::filesystem::path folder, std::vector<EngineFile> files, std::string seal)
-    : files_(std::move(files)), folder_(std::move(folder)), accepted_(std::move(seal)),
+FolderCheck::FolderCheck(std::filesystem::path folder, std::vector<EngineFile> files, std::string seal, EnginePlace place)
+    : files_(std::move(files)), place_(std::move(place)), folder_(folder.empty() ? place_.installed : std::move(folder)), accepted_(std::move(seal)),
       state_(folder_.empty() ? FolderState::none : local_folder(folder_) ? FolderState::waiting : FolderState::foreign) {}
+
+FolderCheck::~FolderCheck() = default;
+
+bool FolderCheck::shielded() const {
+    if (!shield_) shield_ = place_.guarded(folder_, files_);
+    return *shield_;
+}
+
+bool FolderCheck::repeats() const {
+    std::lock_guard lock(mutex_);
+    return !shielded();
+}
 
 std::string FolderCheck::seal() const {
     std::lock_guard lock(mutex_);
@@ -84,7 +147,8 @@ void FolderCheck::choose(std::filesystem::path folder, std::string seal) {
     std::lock_guard lock(mutex_);
     thread_.request_stop();
     ++turn_;
-    folder_ = std::move(folder.make_preferred());
+    folder_ = folder.empty() ? place_.installed : std::move(folder.make_preferred());
+    shield_.reset();
     accepted_ = std::move(seal);
     rejected_.clear();
     when_.reset();
@@ -136,12 +200,16 @@ bool FolderCheck::ready() {
 
 std::optional<std::filesystem::path> FolderCheck::accepted() {
     std::lock_guard lock(mutex_);
-    return consult() ? std::optional(folder_) : std::nullopt;
+    if (!consult()) return {};
+    return held_ ? held_->place : folder_;
 }
 
 std::optional<std::filesystem::path> FolderCheck::lasting() const {
     std::lock_guard lock(mutex_);
-    return !good_.empty() && stamp(good_) == good_stamp_ ? std::optional(good_) : std::nullopt;
+    if (good_.empty()) return {};
+    const auto now = stamp(good_);
+    if (!now || (!held_ && *now != good_stamp_)) return {};
+    return held_ ? held_->place : good_;
 }
 
 bool FolderCheck::consult() {
@@ -151,12 +219,17 @@ bool FolderCheck::consult() {
         refuse();
         return false;
     }
-    if (*now == accepted_) {
+    // Presos, os arquivos são os que foram lidos, mesmo que alguém mude a data deles.
+    const bool held = held_ && good_ == folder_ && !accepted_.empty();
+    if (held || (*now == accepted_ && shielded())) {
         state_ = FolderState::ready;
         flaw_ = FolderFlaw::none;
         changed_ = false;
-        good_ = folder_;
-        good_stamp_ = *now;
+        if (!held) {
+            held_.reset();
+            good_ = folder_;
+            good_stamp_ = *now;
+        }
         return true;
     }
     // Reprovada, só vale a pena ler tudo de novo se algo mudou.
@@ -167,7 +240,7 @@ bool FolderCheck::consult() {
     }
     percent_ = 0;
     flaw_ = FolderFlaw::none;
-    changed_ = !accepted_.empty();
+    changed_ = !accepted_.empty() && *now != accepted_;
     state_ = FolderState::checking;
     running_ = true;
     try {
@@ -180,14 +253,22 @@ bool FolderCheck::consult() {
     return false;
 }
 
-FolderCheck::Verdict FolderCheck::compare(const std::stop_token& stop, const std::filesystem::path& folder) {
-    std::vector<File> held;
+FolderCheck::Verdict FolderCheck::compare(const std::stop_token& stop, const std::filesystem::path& folder, Hold& hold) {
+    auto& held = hold.files;
     std::uintmax_t total = 0, done = 0;
     for (const auto& file : files_) {
         held.emplace_back(folder / file.name);
         if (held.back().handle == INVALID_HANDLE_VALUE) return Verdict::unread;
         total += file.bytes;
     }
+    // Com um arquivo aberto dentro dela, o Windows não deixa renomear nem apagar nenhuma pasta do caminho. Então o lugar vale enquanto durar.
+    const auto root = CreateFileW(folder.c_str(), FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr);
+    if (root == INVALID_HANDLE_VALUE) return Verdict::unread;
+    hold.place = place_of(root);
+    CloseHandle(root);
+    // Um atalho para outro lugar, em um arquivo ou em uma subpasta, não é o conjunto.
+    for (std::size_t i = 0; i < files_.size(); ++i)
+        if (hold.place.empty() || !same(place_of(held[i].handle).native(), (hold.place / files_[i].name).native())) return Verdict::other;
     std::vector<unsigned char> buffer(1 << 20);
     for (std::size_t i = 0; i < files_.size(); ++i) {
         Digest digest;
@@ -208,8 +289,9 @@ FolderCheck::Verdict FolderCheck::compare(const std::stop_token& stop, const std
 void FolderCheck::check(const std::stop_token& stop, const std::filesystem::path& folder, const std::string& stamp, unsigned turn) {
     SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
     auto verdict = Verdict::unread;
+    auto hold = std::make_unique<Hold>();
     try {
-        verdict = compare(stop, folder);
+        verdict = compare(stop, folder, *hold);
     } catch (const std::exception&) {
         // Sem memória para ler, vale como não lido.
     }
@@ -225,6 +307,8 @@ void FolderCheck::check(const std::stop_token& stop, const std::filesystem::path
                 accepted_ = stamp;
                 good_ = folder;
                 good_stamp_ = stamp;
+                // Em uma pasta protegida ninguém troca nada, e quem instala precisa poder atualizar.
+                held_ = shielded() ? nullptr : std::move(hold);
                 when_.emplace();
                 GetLocalTime(&*when_);
                 changed_ = false;
@@ -232,7 +316,7 @@ void FolderCheck::check(const std::stop_token& stop, const std::filesystem::path
             }
             // Um arquivo só ocupado por outro programa pode ser tentado de novo.
             rejected_ = verdict == Verdict::other ? stamp : std::string{};
-            if (verdict == Verdict::other && good_ == folder) good_.clear();
+            if (verdict == Verdict::other && good_ == folder) good_.clear(), held_.reset();
             flaw_ = verdict == Verdict::other ? FolderFlaw::other : verdict == Verdict::unread ? FolderFlaw::lacking : FolderFlaw::none;
             state_ = verdict == Verdict::same ? FolderState::ready : verdict == Verdict::stopped ? FolderState::cancelled : FolderState::refused;
         }

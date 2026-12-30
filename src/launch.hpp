@@ -1,4 +1,5 @@
 #pragma once
+#include "engine_check.hpp"
 #include "host.hpp"
 #include "settings.hpp"
 
@@ -25,6 +26,9 @@ struct Machine {
     // Só o programa de verdade traz os dois. Um teste que não os troca não toca nada nem pergunta à placa.
     SoundOutput sound = {};
     std::function<Burden()> burden = {};
+    // A pasta motores que veio com a instalação, com fala e revisor. Pode não existir.
+    std::filesystem::path motors = {};
+    decltype(EnginePlace::guarded) guarded = guarded_folder;
 };
 // Só para shortcuts, capture e local. Nada aqui abre o microfone ou um motor.
 Shell make_shell(const Request& request, const Profile& profile, const Settings& settings, const Machine& machine);

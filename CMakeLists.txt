@@ -391,13 +391,18 @@ target_compile_definitions(runtime_double PRIVATE RUNTIME_DOUBLE)
 add_library(needs_runtime SHARED tests/runtime_double.cpp)
 target_link_libraries(needs_runtime PRIVATE runtime_double)
 set_target_properties(needs_runtime PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/package_loader")
+# A proteção das pastas dos motores. swapped.cpp fica à parte porque também se compila com o programa de antes de H2.
+add_executable(motors_tests tests/motors.cpp tests/swapped.cpp $<TARGET_OBJECTS:local_part> $<TARGET_OBJECTS:whisper_files_part> $<TARGET_OBJECTS:llama_files_part> $<TARGET_OBJECTS:engine_files_part>)
+target_include_directories(motors_tests PRIVATE src)
+target_link_libraries(motors_tests PRIVATE enuncy_core shell32)
+add_dependencies(motors_tests runtime_double needs_runtime)
 add_dependencies(package_tests runtime_double needs_runtime enuncy enuncy_whisper enuncy_llama enuncy_speech)
 # Monta a pasta do produto em pacote/Enuncy e confere: cmake --build --preset win-x64-release --target pacote
 set(package_arguments "-DCONFIG=$<CONFIG>" "-DFROM=${CMAKE_BINARY_DIR}" "-DROOT=${CMAKE_SOURCE_DIR}" "-DREDIST=${ENUNCY_REDIST}")
 add_custom_target(pacote COMMAND "${CMAKE_COMMAND}" ${package_arguments} "-DTO=${CMAKE_BINARY_DIR}/pacote"
     -P "${CMAKE_SOURCE_DIR}/scripts/package.cmake" DEPENDS package_tests VERBATIM)
 
-foreach(target IN LISTS shared_parts ITEMS package_tests runtime_double needs_runtime transfer_tests tally_tests learning_tests words_tests panes_real looks_real looks_tests lists_tests privacy_tests sounds_tests panes_tests prefs_tests together_tests enuncy_llama review_llama fake_llama llama_tests review_tests changes_tests real_review_tests enuncy_editor panel_tests editor_tests edit_tests drafts_tests rules_tests voice_tests scene_tests document_tests delivery_tests destination_tests insertion_tests targets_tests window_tests onset_tests audit_tests contention_tests gpu_occupier overlap_tests local_tests setup_tests whisper_measured resident_tests real_tests enuncy_whisper speech_whisper fake_whisper whisper_tests budget_tests speech_measured measure_tests resume_tests preview_tests speech_engine engine_tests speech_detect detection_tests speech_exact transport_tests capture_tests audio_converter_tests audio_queue_tests resource_tests review_barrier priority_tests enuncy_speech enuncy_review worker_tests enuncy_core enuncy enuncy_tests host_tests settings_tests session_tests shortcut_tests)
+foreach(target IN LISTS shared_parts ITEMS motors_tests package_tests runtime_double needs_runtime transfer_tests tally_tests learning_tests words_tests panes_real looks_real looks_tests lists_tests privacy_tests sounds_tests panes_tests prefs_tests together_tests enuncy_llama review_llama fake_llama llama_tests review_tests changes_tests real_review_tests enuncy_editor panel_tests editor_tests edit_tests drafts_tests rules_tests voice_tests scene_tests document_tests delivery_tests destination_tests insertion_tests targets_tests window_tests onset_tests audit_tests contention_tests gpu_occupier overlap_tests local_tests setup_tests whisper_measured resident_tests real_tests enuncy_whisper speech_whisper fake_whisper whisper_tests budget_tests speech_measured measure_tests resume_tests preview_tests speech_engine engine_tests speech_detect detection_tests speech_exact transport_tests capture_tests audio_converter_tests audio_queue_tests resource_tests review_barrier priority_tests enuncy_speech enuncy_review worker_tests enuncy_core enuncy enuncy_tests host_tests settings_tests session_tests shortcut_tests)
     target_compile_definitions(${target} PRIVATE UNICODE _UNICODE)
     target_compile_options(${target} PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:/W4;/permissive-;/utf-8>")
 endforeach()
@@ -810,6 +815,22 @@ add_test(NAME package_build COMMAND "${CMAKE_COMMAND}" ${package_arguments} "-DT
 add_test(NAME local_alone COMMAND "${CMAKE_COMMAND}" "-DFROM=${CMAKE_BINARY_DIR}" "-DTO=${CMAKE_BINARY_DIR}/sozinho"
     -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/alone.cmake")
 set_tests_properties(package_names package_libraries package_inventory package_versions package_loader package_build local_alone PROPERTIES LABELS H1 TIMEOUT 120)
+
+foreach(scenario IN ITEMS swap hold links guard installed planted)
+    add_test(NAME motors_${scenario} COMMAND motors_tests ${scenario})
+    set_tests_properties(motors_${scenario} PROPERTIES LABELS H2 TIMEOUT 60)
+endforeach()
+# O script que monta as pastas, com arquivos inventados e sem baixar nada.
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+foreach(scenario IN ITEMS whisper_alone_then_qwen packages bad_source bad_package source_link target_refused target_repaired target_link interrupted download table)
+    add_test(NAME motors_script_${scenario} COMMAND Python3::Interpreter -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_motores.py" Engines.test_${scenario})
+    set_tests_properties(motors_script_${scenario} PROPERTIES LABELS H2 TIMEOUT 120)
+endforeach()
+set_tests_properties(motors_script_target_refused motors_script_target_repaired PROPERTIES COST 30)
+foreach(scenario IN ITEMS installed swapped)
+    add_test(NAME prefs_${scenario} COMMAND prefs_tests ${scenario})
+    set_tests_properties(prefs_${scenario} PROPERTIES LABELS H2 TIMEOUT 90)
+endforeach()
 
 # Testes que abrem janelas, iniciam auxiliares ou esperam por tempo real. Dependem da máquina, então no CI rodam à parte e não barram a PR.
 # Um teste novo barra, a não ser que o nome dele entre aqui.

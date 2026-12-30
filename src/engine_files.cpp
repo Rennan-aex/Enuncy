@@ -28,13 +28,12 @@ std::string utf8(const std::filesystem::path& path) {
 }
 
 EngineStatus Modules::open(const std::filesystem::path& folder, const std::vector<EngineFile>& libraries) {
-    // Só a pasta do motor e a do sistema.
-    if (!SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32 | LOAD_LIBRARY_SEARCH_USER_DIRS)) return EngineStatus::failed;
+    if (!SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32)) return EngineStatus::failed;
     for (const auto& file : libraries) {
         const auto full = folder / file.name;
-        // O motor também carrega bibliotecas por conta própria.
-        if (!AddDllDirectory(full.parent_path().c_str())) return EngineStatus::failed;
-        const auto module = LoadLibraryExW(full.c_str(), nullptr, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
+        // As do conjunto já estão abertas quando outra pede por elas, porque a lista segue essa ordem. O resto só vem do programa ou do
+        // Windows: a pasta do motor não é procurada, e um arquivo a mais nela nunca é carregado.
+        const auto module = LoadLibraryExW(full.c_str(), nullptr, LOAD_LIBRARY_SEARCH_APPLICATION_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32);
         if (!module) {
             const auto error = GetLastError();
             return error == ERROR_NOT_ENOUGH_MEMORY || error == ERROR_COMMITMENT_LIMIT ? EngineStatus::memory : EngineStatus::missing;

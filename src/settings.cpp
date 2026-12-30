@@ -34,7 +34,8 @@ std::optional<std::string> packed(std::wstring_view text);
 bool valid(const EngineFolder& folder) {
     if (folder.path.size() > 1024 || (!folder.path.empty() && !packed(folder.path)) ||
         std::ranges::any_of(folder.path, [](wchar_t c) { return c < L' ' || c == L'"'; })) return false;
-    return folder.seal.empty() || (!folder.path.empty() && folder.seal.size() == 64 &&
+    // Sem caminho, a conferência é da pasta que veio com a instalação.
+    return folder.seal.empty() || (folder.seal.size() == 64 &&
         folder.seal.find_first_not_of("0123456789abcdef") == std::string::npos);
 }
 
