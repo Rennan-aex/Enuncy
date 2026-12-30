@@ -49,7 +49,7 @@ Conferido em 30/12/2026. É a leitura dos termos por quem programa, não um pare
 
 ### O que cada pessoa monta no próprio computador
 
-As pastas `fala` e `revisor` são as que H2 vai montar. Nada daqui é publicado pelo projeto.
+As pastas `fala` e `revisor` são as que o [script de H2](../../scripts/motores/montar.ps1) monta. Nada daqui é publicado pelo projeto.
 
 | Arquivo | Origem oficial | Versão | SHA-256 | Licença | Decisão |
 | --- | --- | --- | --- | --- | --- |
@@ -76,7 +76,7 @@ As pastas `fala` e `revisor` são as que H2 vai montar. Nada daqui é publicado 
 
 **Como foi conferido.** O SHA-256 de cada pacote baixado em A3 e A4 é o que o GitHub informa hoje para o arquivo da versão: `34f872ce…` no whisper.cpp, `5eea392f…` e `8c79a9b2…` no llama.cpp. Cada DLL dentro deles tem o SHA-256 da tabela. Os dois modelos e o detector têm o SHA-256 que o Hugging Face informa na revisão fixada.
 
-**O que não tem prova.** Nenhuma DLL dos motores é assinada, nem as três da NVIDIA. A origem delas é o pacote oficial do motor, e não um arquivo da NVIDIA comparado byte a byte. O pacote do whisper.cpp não traz nenhum texto de licença, e o do llama.cpp traz só o do LLVM. Por isso ficam fora do que é publicado, e H2 precisa pôr os textos de licença nas pastas montadas.
+**O que não tem prova.** Nenhuma DLL dos motores é assinada, nem as três da NVIDIA. A origem delas é o pacote oficial do motor, e não um arquivo da NVIDIA comparado byte a byte. O pacote do whisper.cpp não traz nenhum texto de licença, e o do llama.cpp traz só o do LLVM. Por isso ficam fora do que é publicado, e o script de H2 põe os textos de [fala](../../scripts/motores/fala.txt) e [revisor](../../scripts/motores/revisor.txt) em `motores\licencas`.
 
 ## A4 · Inspeção local do pacote b13519
 
