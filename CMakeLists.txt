@@ -55,8 +55,10 @@ target_include_directories(enuncy_core PUBLIC src)
 # Janela do editor. Só quem monta o host precisa dela.
 add_library(enuncy_editor STATIC src/editor_window.cpp src/panel_window.cpp src/tray.cpp src/motion.cpp src/surface.cpp src/text_box.cpp)
 target_link_libraries(enuncy_editor PUBLIC enuncy_core d2d1 d3d11 dcomp dwmapi dwrite dxgi dxguid imm32 ole32 oleaut32 shcore shell32 uiautomationcore wtsapi32)
-add_executable(enuncy WIN32 src/main.cpp $<TARGET_OBJECTS:launch_part> $<TARGET_OBJECTS:host_part> $<TARGET_OBJECTS:wasapi_part> $<TARGET_OBJECTS:local_part> $<TARGET_OBJECTS:whisper_files_part> $<TARGET_OBJECTS:llama_files_part> $<TARGET_OBJECTS:engine_files_part>)
-target_link_libraries(enuncy PRIVATE enuncy_editor shell32)
+# Só o desinstalador usa. Apaga os dados da pessoa, a pedido dela.
+add_part(removal_part src/removal.cpp)
+add_executable(enuncy WIN32 src/main.cpp $<TARGET_OBJECTS:removal_part> $<TARGET_OBJECTS:launch_part> $<TARGET_OBJECTS:host_part> $<TARGET_OBJECTS:wasapi_part> $<TARGET_OBJECTS:local_part> $<TARGET_OBJECTS:whisper_files_part> $<TARGET_OBJECTS:llama_files_part> $<TARGET_OBJECTS:engine_files_part>)
+target_link_libraries(enuncy PRIVATE enuncy_editor shell32 userenv)
 add_executable(host_tests tests/host.cpp $<TARGET_OBJECTS:host_part>)
 target_link_libraries(host_tests PRIVATE enuncy_editor shell32)
 add_executable(enuncy_tests tests/core.cpp)
@@ -402,7 +404,33 @@ set(package_arguments "-DCONFIG=$<CONFIG>" "-DFROM=${CMAKE_BINARY_DIR}" "-DROOT=
 add_custom_target(pacote COMMAND "${CMAKE_COMMAND}" ${package_arguments} "-DTO=${CMAKE_BINARY_DIR}/pacote"
     -P "${CMAKE_SOURCE_DIR}/scripts/package.cmake" DEPENDS package_tests VERBATIM)
 
-foreach(target IN LISTS shared_parts ITEMS motors_tests package_tests runtime_double needs_runtime transfer_tests tally_tests learning_tests words_tests panes_real looks_real looks_tests lists_tests privacy_tests sounds_tests panes_tests prefs_tests together_tests enuncy_llama review_llama fake_llama llama_tests review_tests changes_tests real_review_tests enuncy_editor panel_tests editor_tests edit_tests drafts_tests rules_tests voice_tests scene_tests document_tests delivery_tests destination_tests insertion_tests targets_tests window_tests onset_tests audit_tests contention_tests gpu_occupier overlap_tests local_tests setup_tests whisper_measured resident_tests real_tests enuncy_whisper speech_whisper fake_whisper whisper_tests budget_tests speech_measured measure_tests resume_tests preview_tests speech_engine engine_tests speech_detect detection_tests speech_exact transport_tests capture_tests audio_converter_tests audio_queue_tests resource_tests review_barrier priority_tests enuncy_speech enuncy_review worker_tests enuncy_core enuncy enuncy_tests host_tests settings_tests session_tests shortcut_tests)
+# Monta o instalador com a pasta do pacote: cmake --build --preset win-x64-release --target instalador
+find_program(ENUNCY_INNO ISCC PATHS "$ENV{ENUNCY_INNO}" NO_DEFAULT_PATH DOC "Inno Setup 7.1.1, preparado por scripts/instalador/inno.ps1")
+add_custom_target(instalador COMMAND "${CMAKE_COMMAND}" "-DINNO=${ENUNCY_INNO}" "-DPACKAGE=${CMAKE_BINARY_DIR}/pacote/Enuncy" "-DROOT=${CMAKE_SOURCE_DIR}"
+    "-DENGINES=${CMAKE_SOURCE_DIR}/scripts/motores/arquivos.json" "-DTO=${CMAKE_BINARY_DIR}/instalador" "-DVERSION=${PROJECT_VERSION}"
+    -P "${CMAKE_SOURCE_DIR}/scripts/instalador/montar.cmake" VERBATIM)
+add_dependencies(instalador pacote)
+# O que os testes instalam no lugar do programa, em duas versões. Apaga os dados com o código de verdade, em uma pasta do teste.
+foreach(version IN ITEMS 1.0.0 1.1.0)
+    string(REPLACE "." "_" program "installed_${version}")
+    add_executable(${program} WIN32 tests/installed.cpp $<TARGET_OBJECTS:removal_part>)
+    target_link_libraries(${program} PRIVATE enuncy_core userenv)
+    list(APPEND installed_doubles ${program})
+    set(kept "${PROJECT_VERSION}")
+    string(REPLACE "." ";" parts "${version}")
+    list(GET parts 0 PROJECT_VERSION_MAJOR)
+    list(GET parts 1 PROJECT_VERSION_MINOR)
+    list(GET parts 2 PROJECT_VERSION_PATCH)
+    set(PROJECT_VERSION "${version}")
+    add_version(${program} "Programa de teste")
+    set(PROJECT_VERSION "${kept}")
+    string(REPLACE "." ";" parts "${kept}")
+    list(GET parts 0 PROJECT_VERSION_MAJOR)
+    list(GET parts 1 PROJECT_VERSION_MINOR)
+    list(GET parts 2 PROJECT_VERSION_PATCH)
+endforeach()
+
+foreach(target IN LISTS shared_parts installed_doubles ITEMS motors_tests package_tests runtime_double needs_runtime transfer_tests tally_tests learning_tests words_tests panes_real looks_real looks_tests lists_tests privacy_tests sounds_tests panes_tests prefs_tests together_tests enuncy_llama review_llama fake_llama llama_tests review_tests changes_tests real_review_tests enuncy_editor panel_tests editor_tests edit_tests drafts_tests rules_tests voice_tests scene_tests document_tests delivery_tests destination_tests insertion_tests targets_tests window_tests onset_tests audit_tests contention_tests gpu_occupier overlap_tests local_tests setup_tests whisper_measured resident_tests real_tests enuncy_whisper speech_whisper fake_whisper whisper_tests budget_tests speech_measured measure_tests resume_tests preview_tests speech_engine engine_tests speech_detect detection_tests speech_exact transport_tests capture_tests audio_converter_tests audio_queue_tests resource_tests review_barrier priority_tests enuncy_speech enuncy_review worker_tests enuncy_core enuncy enuncy_tests host_tests settings_tests session_tests shortcut_tests)
     target_compile_definitions(${target} PRIVATE UNICODE _UNICODE)
     target_compile_options(${target} PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:/W4;/permissive-;/utf-8>")
 endforeach()
@@ -832,6 +860,28 @@ foreach(scenario IN ITEMS installed swapped)
     set_tests_properties(prefs_${scenario} PROPERTIES LABELS H2 TIMEOUT 90)
 endforeach()
 
+# O pedido do instalador ao programa aberto.
+add_test(NAME prefs_leave COMMAND prefs_tests leave)
+set_tests_properties(prefs_leave PROPERTIES LABELS H3 TIMEOUT 90)
+# O instalador inteiro, com programa e motores inventados, em pastas próprias e sem administrador. Só com o Inno Setup preparado.
+if(ENUNCY_INNO)
+    set(install_script "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_instalar.py")
+    add_test(NAME install_make COMMAND Python3::Interpreter -B "${install_script}" --make)
+    set(install_tests install_make)
+    foreach(scenario IN ITEMS fresh engines_absent kept older compared busy bad_engine stop_fresh stop_update grabbed remove_keep remove_erase remove_links remove_other remove_busy ask)
+        add_test(NAME install_${scenario} COMMAND Python3::Interpreter -B "${install_script}" Install.test_${scenario})
+        set_tests_properties(install_${scenario} PROPERTIES FIXTURES_REQUIRED install)
+        list(APPEND install_tests install_${scenario})
+    endforeach()
+    set_tests_properties(install_make PROPERTIES FIXTURES_SETUP install)
+    set_tests_properties(${install_tests} PROPERTIES LABELS H3 TIMEOUT 180 ENVIRONMENT "ENUNCY_INNO=${ENUNCY_INNO};ENUNCY_BUILD=${CMAKE_BINARY_DIR}")
+    set_tests_properties(install_stop_fresh install_stop_update PROPERTIES COST 60)
+elseif(DEFINED ENV{CI})
+    message(FATAL_ERROR "O CI precisa do Inno Setup para testar o instalador. Veja scripts/instalador/inno.ps1.")
+else()
+    message(STATUS "Sem o Inno Setup, os testes do instalador ficam de fora. Veja scripts/instalador/inno.ps1.")
+endif()
+
 # Testes que abrem janelas, iniciam auxiliares ou esperam por tempo real. Dependem da máquina, então no CI rodam à parte e não barram a PR.
 # Um teste novo barra, a não ser que o nome dele entre aqui.
 get_directory_property(every_test TESTS)
@@ -844,7 +894,7 @@ set(paced budget capture destination drafts edit editor engine host insertion ke
     transfer_warning transfer_use transfer_off
     stats_off stats_file stats_foreign stats_busy stats_secret stats_erase stats_transfer
     figures_live figures_reader figures_states figures_years figures_idle
-    typing_private typing_page typing_kept prize small move)
+    typing_private typing_page typing_kept prize small move install_ask)
 list(JOIN paced "|" paced)
 foreach(test IN LISTS every_test)
     if(test MATCHES "^(${paced})(_|$)" AND NOT test STREQUAL "local_setup")

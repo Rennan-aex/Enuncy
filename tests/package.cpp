@@ -35,7 +35,7 @@ const Names runtimes{"msvcp140.dll", "msvcp140_atomic_wait.dll", "vcruntime140.d
 const Names papers{"LICENSE.txt", "AVISOS.txt"};
 // O que vem com o Windows 11. Um nome novo reprova até alguém conferir de onde ele vem.
 const Names windows{"advapi32.dll", "bcrypt.dll", "crypt32.dll", "d2d1.dll", "d3d11.dll", "dcomp.dll", "dwmapi.dll", "dwrite.dll", "dxgi.dll",
-    "gdi32.dll", "imm32.dll", "kernel32.dll", "normaliz.dll", "ole32.dll", "oleaut32.dll", "pdh.dll", "psapi.dll", "shcore.dll", "shell32.dll",
+    "gdi32.dll", "imm32.dll", "kernel32.dll", "normaliz.dll", "ole32.dll", "oleaut32.dll", "pdh.dll", "psapi.dll", "shcore.dll", "shell32.dll", "userenv.dll",
     "uiautomationcore.dll", "user32.dll", "version.dll", "winmm.dll", "wtsapi32.dll"};
 // Vem com o driver da placa NVIDIA, que é um requisito do computador.
 const Names driver{"nvcuda.dll"};

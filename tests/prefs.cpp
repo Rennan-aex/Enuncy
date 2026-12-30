@@ -559,9 +559,10 @@ bool review() {
 // Um argumento vence a preferência só naquela execução.
 bool arguments() {
     const auto kind = [](std::vector<std::wstring> all) { return read_request(all).kind; };
-    CHECK(kind({}) == Kind::local && kind({L"--self-test"}) == Kind::self_test && kind({L"--shortcut-test"}) == Kind::shortcuts && kind({L"--capture-test"}) == Kind::capture);
+    CHECK(kind({}) == Kind::local && kind({L"--self-test"}) == Kind::self_test && kind({L"--shortcut-test"}) == Kind::shortcuts && kind({L"--capture-test"}) == Kind::capture &&
+        kind({L"--erase-data"}) == Kind::erase && kind({L"--erase-own-data"}) == Kind::erase_own);
     for (const auto& all : std::vector<std::vector<std::wstring>>{{L""}, {L"--local"}, {L"--local", L"pasta"}, {L"--local", L"C:pasta"}, {L"--local", L"\\pasta"}, {L"--local", L"C:\\a", L"sobra"}, {L"--local", L"C:\\a", L"--review"},
-            {L"--local", L"C:\\a", L"--review", L"b"}, {L"--local", L"a", L"--review", L"C:\\b"}, {L"--review", L"C:\\b"}, {L"--self-test", L"C:\\a"}, {L"--capture-test", L"--local"}, {L"--Local", L"C:\\a"}, {L"--local", L"C:\\a", L"--review", L"C:\\b", L"c"}})
+            {L"--local", L"C:\\a", L"--review", L"b"}, {L"--local", L"a", L"--review", L"C:\\b"}, {L"--review", L"C:\\b"}, {L"--self-test", L"C:\\a"}, {L"--capture-test", L"--local"}, {L"--Local", L"C:\\a"}, {L"--erase-data", L"C:\\a"}, {L"--local", L"--erase-data"}, {L"--Erase-data"}, {L"--local", L"C:\\a", L"--review", L"C:\\b", L"c"}})
         CHECK(kind(all) == Kind::refused);
     const auto one = read_request(std::vector<std::wstring>{L"--local", L"C:\\a"}), two = read_request(std::vector<std::wstring>{L"--local", L"C:\\a", L"--review", L"C:\\b"});
     CHECK(one.kind == Kind::local && one.engine == L"C:\\a" && one.reviewer.empty() && two.kind == Kind::local && two.engine == L"C:\\a" && two.reviewer == L"C:\\b");
@@ -655,6 +656,35 @@ bool starting() {
     CHECK(look_at_menu().grayed(startup) && app.close());
     return true;
 }
+
+// O instalador pergunta se pode trocar o programa. Um texto, um rascunho ou uma página aberta fica, e sem nada disso ele fecha.
+bool leave_when_asked() {
+    write_bytes(folder->file(Store::settings), third({{"engine", json(folder->root / L"motor")}}));
+    const auto message = RegisterWindowMessageW(leave_message);
+    const auto ask_leave = [&](WPARAM go) {
+        DWORD_PTR answer = 0;
+        return SendMessageTimeoutW(tray, message, go, 0, SMTO_ABORTIFHUNG, 10000, &answer) ? static_cast<Leave>(answer) : Leave{};
+    };
+    Opened app;
+    CHECK(until([] { return shows(L"| Turbo |"); }) && resting() && ask_leave(0) == Leave::leaving);
+    // Perguntar não fecha.
+    CHECK(resting() && dictate() && ask_leave(1) == Leave::staying);
+    press(pause);
+    CHECK(paused());
+    const auto text = scene().text;
+    CHECK(!text.empty() && ask_leave(1) == Leave::staying && ask_leave(1) == Leave::staying && scene().text == text && scene().mood == Mood::paused);
+    // O texto vira rascunho, e um ditado vazio toma o lugar dele. Cancelado, sobra só o rascunho.
+    PostMessageW(tray, WM_APP + 3, static_cast<WPARAM>(Command::add), scene().generation);
+    CHECK(until([] { return scene().drafts.size() == 2; }) && ask_leave(1) == Leave::staying && scene().drafts.size() == 2);
+    press(cancel);
+    CHECK(caught_up() && ask_leave(1) == Leave::staying);
+    for (int tries = 0; tries < 4 && !shows(L"| Repouso |"); ++tries) { press(cancel); CHECK(caught_up()); }
+    CHECK(resting() && panel(L"Geral") && ask_leave(1) == Leave::staying && panes::window());
+    PostMessageW(panes::window(), WM_CLOSE, 0, 0);
+    CHECK(until([] { return !panes::window() || !IsWindowVisible(panes::window()); }) && ask_leave(1) == Leave::leaving);
+    CHECK(until([] { return !IsWindow(tray); }) && app.close());
+    return true;
+}
 } // namespace
 
 int wmain(int argc, wchar_t** argv) {
@@ -665,7 +695,7 @@ int wmain(int argc, wchar_t** argv) {
     Folder made;
     folder = &made;
     const std::map<std::wstring_view, bool (*)()> all{{L"upgrade", upgrade}, {L"foreign", foreign}, {L"local", local}, {L"crash", crash}, {L"open", open},
-        {L"folder", folders}, {L"review", review}, {L"arguments", arguments}, {L"startup", starting}, {L"installed", installed}, {L"swapped", swapped}};
+        {L"folder", folders}, {L"review", review}, {L"arguments", arguments}, {L"startup", starting}, {L"installed", installed}, {L"swapped", swapped}, {L"leave", leave_when_asked}};
     const auto found = all.find(argv[2]);
     const bool passed = found != all.end() && found->second();
     const bool clean = until(exited);

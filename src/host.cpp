@@ -2359,6 +2359,11 @@ struct Host {
         PostQuitMessage(code);
     }
 
+    // O que só existe na tela ou na memória sai pela mão da pessoa, e nunca porque um instalador pediu.
+    bool leavable() const {
+        return !input.situation().active && input.drafts().empty() && !input.confirming() && !(panel && panel->window() && IsWindowVisible(panel->window()));
+    }
+
     // Sem a janela do editor, só nos testes manuais dos atalhos e do microfone.
     HMENU plain_menu() const {
         const bool busy = pending.valid();
@@ -2671,6 +2676,11 @@ LRESULT CALLBACK dispatch(HWND window, UINT message, WPARAM w, LPARAM l) {
         if (message == WM_CLOSE) {
             host->close(0);
             return 0;
+        }
+        if (static const auto leave = RegisterWindowMessageW(leave_message); leave && message == leave) {
+            if (!host->leavable()) return static_cast<LRESULT>(Leave::staying);
+            if (w == 1) host->close(0);
+            return static_cast<LRESULT>(Leave::leaving);
         }
         if (message == host->taskbar && host->icon.hWnd) {
             if (host->local()) host->measure_bar();

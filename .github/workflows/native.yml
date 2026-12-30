@@ -27,6 +27,11 @@ jobs:
           $vs = & $finder -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
           if (!$vs) { throw 'MSVC x64 unavailable' }
           "VCVARS=$vs\VC\Auxiliary\Build\vcvars64.bat" >> $env:GITHUB_ENV
+      # Só para montar o instalador e testá-lo. O script confere o tamanho, o SHA-256 e a assinatura do arquivo oficial.
+      - name: Inno Setup
+        run: |
+          & scripts/instalador/inno.ps1 -Destino "$env:RUNNER_TEMP\inno" -Baixar
+          "ENUNCY_INNO=$env:RUNNER_TEMP\inno" >> $env:GITHUB_ENV
       - name: Configure and build
         shell: cmd
         env:
@@ -54,4 +59,4 @@ jobs:
         shell: cmd
         run: |
           call "%VCVARS%" || exit /b 1
-          cmake --build --preset win-x64-release --target pacote || exit /b 1
+          cmake --build --preset win-x64-release --target instalador || exit /b 1

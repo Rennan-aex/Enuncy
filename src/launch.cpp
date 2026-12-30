@@ -7,7 +7,7 @@ Request read_request(std::span<const std::wstring> arguments) {
     if (arguments.empty()) return {Kind::local};
     const auto& first = arguments[0];
     if (arguments.size() == 1) return {first == L"--self-test" ? Kind::self_test : first == L"--shortcut-test" ? Kind::shortcuts :
-        first == L"--capture-test" ? Kind::capture : Kind::refused};
+        first == L"--capture-test" ? Kind::capture : first == L"--erase-data" ? Kind::erase : first == L"--erase-own-data" ? Kind::erase_own : Kind::refused};
     // O revisor é outro pedido, com a pasta dele.
     const bool review = arguments.size() == 4 && arguments[2] == L"--review";
     if (first != L"--local" || (arguments.size() != 2 && !review)) return {};
