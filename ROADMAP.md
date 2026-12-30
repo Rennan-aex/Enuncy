@@ -56,7 +56,7 @@ O [plano de G0](docs/plans/g0.md) define sete etapas, cinco autorizações e [se
 O [plano de H0](docs/plans/h0.md) define sete etapas, um último passo local, oito autorizações e [cinco decisões](docs/plans/h0.md#decisões-de-rennan), que o titular aceitou como recomendadas. O programa e o instalador nunca acessam a internet.
 
 - [x] H0 — [Plano do bloco](docs/plans/h0.md), aprovado em 30/12/2026
-- [x] H1 — [Pacote do programa, versão e avisos de licença](docs/plans/h0.md#resultado-de-h1), em 30/12/2026: um comando monta a pasta só com o produto, na versão 1.0.0, sob a licença MIT, com uma linha de licença por arquivo
+- [x] H1 — [Pacote do programa, versão e avisos de licença](docs/plans/h0.md#resultado-de-h1), aprovado em 30/12/2026: um comando monta a pasta só com o produto, na versão 1.0.0, sob a licença MIT, com uma linha de licença por arquivo
 - [ ] H2 — [Montar os motores e proteger contra troca de arquivo](docs/plans/h0.md#h2--montar-os-motores-e-proteger-contra-troca)
 - [ ] H3 — [Instalar, atualizar e remover](docs/plans/h0.md#h3--instalar-atualizar-e-remover), sem internet
 - [ ] H4 — [Narrador com outro programa na frente](docs/plans/h0.md#h4--narrador-com-outro-programa-na-frente)
