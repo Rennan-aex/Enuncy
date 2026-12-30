@@ -1,0 +1,16 @@
+espera	20	Deixe tudo parado por 20 segundos. O microfone fica fechado.¶¶O Enuncy está aberto, com o ícone perto do relógio. O próximo passo aparece sozinho.
+campo	0	Ditado com pausa. Clique no campo aqui embaixo, no fim do que já está escrito.¶Ctrl + Mouse 4 começa, com a janela pequena. Espere aparecer Gravando, leia e aperte Mouse 4. A janela se abre com o texto. Confira e aperte Mouse 5.¶¶> O afinador de pianos chegou cedo à estação.¶¶As estatísticas ainda estão desligadas. Este ditado não deve contar.
+tarefa	0	Ligar as estatísticas. Encontre nos painéis onde se liga e ligue. O número deve começar em zero.¶¶Depois feche os painéis. Com eles abertos, os avisos de conquista não aparecem.
+campo	0	Ditado direto. Clique no fim do campo, comece com Ctrl + Mouse 4, leia e aperte só Mouse 5, sem pausar.¶¶> A tecelã pendurou o tapete na varanda nova.¶¶A janela deve ficar pequena do começo ao fim. Logo depois do resultado, um aviso comemora o primeiro ditado.
+tarefa	0	Ver o número subir. Encontre quantas palavras você ditou hoje.¶¶Conte à mão as palavras da frase anterior. Os dois números devem ser iguais. Depois feche os painéis.
+desfaz	0	Desfazer. Clique no fim do campo, dite a frase e confirme. Depois tire o texto do campo pelo aviso do Enuncy, sem apagar à mão.¶¶> O relojoeiro consertou o pêndulo da sala amarela.¶¶O texto volta para o Enuncy. Encerre com Esc, sem confirmar.
+tarefa	0	Ver o número voltar. Confira nos painéis que as palavras de hoje são as mesmas de antes da frase do relojoeiro. Depois feche os painéis.
+campo	0	Reabrir e confirmar. Clique no fim do campo. Reabra o último ditado, pelo ícone perto do relógio, e confirme com Mouse 5, sem ditar de novo.¶¶A frase do relojoeiro deve entrar no campo uma vez, e o número deve subir uma vez.
+campo	0	Uma conquista. Com os painéis fechados, clique no fim do campo, dite tudo de uma vez e confirme do jeito que preferir.¶¶> Ontem a orquestra ensaiou no coreto, e a vizinhança trouxe cadeiras, cobertores e chocolate quente. Quando o maestro levantou a batuta, até os passarinhos ficaram quietos. No fim, todo mundo pediu para ouvir a última valsa outra vez.¶¶Um aviso deve dizer que você chegou a 50 palavras.
+tarefa	0	Achar um recorde. Encontre nos painéis quantas palavras teve o seu maior ditado.¶¶Deve ser o da orquestra, com perto de 38 palavras.
+tarefa	0	Teste de digitação. Faça o teste, que dura um minuto, e veja quanto tempo o Enuncy estima que você poupou.¶¶A página deve dizer que é uma estimativa.
+teste	0	Teclado e Narrador. Ligue o Narrador com Ctrl + Windows + Enter. Só com o teclado, passe pela página Estatísticas, ouça algumas barras do desenho e abra e feche o teste de digitação.¶¶Desligue o Narrador com a mesma combinação.
+tarefa	0	Apagar os números. Apague só o que as estatísticas guardaram, sem desligar a chave. Depois feche os painéis.
+campo	0	Começar do zero. Clique no fim do campo, dite e confirme.¶¶> A carroça azul subiu a ladeira sem pressa.¶¶Olhe nos painéis. O total deve ter só as palavras desta frase.
+tarefa	0	Apagar tudo. Faça o Enuncy apagar tudo o que guardou no disco. Depois feche os painéis.
+campo	0	O último. Clique no fim do campo, dite e confirme.¶¶> O padeiro embrulhou as roscas em papel pardo.¶¶O total deve ter de novo só as palavras desta frase.

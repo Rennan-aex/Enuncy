@@ -1,0 +1,6 @@
+espera	20	Deixe tudo parado por 20 segundos. O microfone fica fechado.¶¶São seis passos curtos, só com o que mudou. O próximo aparece sozinho.
+tarefa	0	Ligar as estatísticas. Ligue nos painéis, em Estatísticas, e feche os painéis.
+campo	0	Ditado direto. Clique no fim do campo, comece com Ctrl + Mouse 4, leia e aperte só Mouse 5, sem pausar.¶¶> A tecelã pendurou o tapete na varanda nova.¶¶O resultado aparece na janela pequena, e o botão de confirmar vira uma seta para trás. Desta vez, não aperte.
+desfaz	0	Desfazer na janela pequena. Clique no fim do campo, dite direto de novo e, no resultado, aperte a seta para trás, no lugar do botão de confirmar. O aviso fica uns 7 segundos, e mais enquanto o mouse estiver em cima.¶¶> O relojoeiro consertou o pêndulo da sala amarela.¶¶O texto sai do campo e volta para o Enuncy, na janela grande. Encerre com Esc, sem confirmar.
+tarefa	0	Ver o número voltar. Hoje deve ter 8 palavras, só as da tecelã. Depois feche os painéis.
+campo	0	Reabrir e confirmar. Clique no fim do campo. Reabra o último ditado, pelo ícone perto do relógio, e confirme com Mouse 5, sem ditar de novo e sem mudar o texto.¶¶A frase do relojoeiro deve entrar inteira, uma vez. O total deve ir a 16.

@@ -3,11 +3,13 @@
 Uso: python -B tests/test_audit.py
 Cada erro plantado precisa reprovar, e o mesmo registro sem ele precisa passar.
 """
+import calendar
 import contextlib
 import ctypes
 import io
 import json
 import os
+import re
 import sys
 import tempfile
 import unittest
@@ -129,6 +131,12 @@ class Folder(unittest.TestCase):
         self.put("statistics.json", NUMBERS)
         self.assertEqual(self.faults(False), [])
 
+    def test_opening_choice(self):
+        self.put("editor.json", {**LOOK, "openAsLeft": True})
+        self.assertEqual(self.faults(True), [])
+        self.put("editor.json", {**LOOK, "openAsLeft": "uma frase"})
+        self.assertTrue(self.faults(True))
+
     def test_unsealed(self):
         self.keep()
         self.put("rascunhos", sealed(SAID[0])[8:])
@@ -234,6 +242,24 @@ class Traces(unittest.TestCase):
         self.assertFalse(self.files(False, *self.written(self.OWN + r"\editor.json", 13)))
         self.assertFalse(self.files(False, event(26, 10, FileObject="0x5", FileName=r"\Device\HarddiskVolume3\outra\coisa.txt")))
 
+    @unittest.skipUnless(os.name == "nt", "o caminho é do Windows")
+    def test_reused_number(self):
+        """Páginas com o número de uma abertura antiga só passam se o arquivo daquele nome não mudou."""
+        paths = []
+        for age in (0, 400 * 86400):
+            with tempfile.NamedTemporaryFile(dir=os.environ["TEMP"], delete=False) as made:
+                paths.append(made.name)
+            self.addCleanup(os.unlink, made.name)
+            moment = calendar.timegm((2026, 12, 28, 12, 0, 0)) - age
+            os.utime(made.name, (moment, moment))
+        fresh, old = (path[2:] for path in paths)
+        born = (calendar.timegm((2026, 12, 28, 11, 59, 0)) + 11644473600) * 10_000_000
+        lives = {pid: (born, 1 << 62) for pid in self.PROCESSES}
+        for target, size, flags, right in ((old, 4096, "393283", True), (old, 4096, "0", False), (old, 300, "393283", False), (fresh, 4096, "393283", False), (r"\nada\some.dll", 4096, "393283", False)):
+            with self.subTest(target=target, size=size, flags=flags), mock.patch.object(self, "LIVES", lives):
+                name = r"\Device\HarddiskVolume3" + target
+                self.assertEqual(self.files(False, event(12, 10, FileObject="0x77", FileName=name), event(16, 10, FileObject="0x77", IOSize=size, ByteOffset=0, IOFlags=flags)), right)
+
     def test_save_window(self):
         base = self.OWN.rsplit("\\", 1)[0] + r"\Microsoft"
         made = [event(30, 10, FileObject=hex(90 + at), FileName=base + name) for at, name in enumerate(("", r"\Windows", r"\Windows\Caches", r"\Windows\Explorer"))]
@@ -301,6 +327,80 @@ class Accounts(unittest.TestCase):
                 (home / name).write_bytes(data)
             with self.subTest(part=part, name=name):
                 self.assertFalse(self.finish(part, plant, session if part == "sessao" else ()))
+
+    def test_numbers_before_the_key(self):
+        """statistics.json só pode existir depois de a chave das estatísticas aparecer ligada."""
+        for on in (False, True):
+            folder = audit.account(Path(self.temporary.name) / str(on), "numeros")
+            vigil = audit.Vigil(folder, SAID, NAMES)
+            if on:
+                kept = json.loads((folder / "settings.json").read_text(encoding="utf-8"))
+                (folder / "settings.json").write_text(json.dumps({**kept, "statistics": True}), encoding="utf-8")
+                vigil.look()
+            (folder / "statistics.json").write_text(json.dumps(NUMBERS), encoding="utf-8")
+            vigil.look()
+            vigil.look()
+            with self.subTest(on=on):
+                self.assertEqual(bool(vigil.faults), not on)
+
+    def test_copied_account(self):
+        """Uma cópia de uma conta antiga passa se as escolhas ficam, e reprova se uma muda ou se aparecem números."""
+        source = Path(self.temporary.name) / "origem"
+        old = source / "AppData/Local/Enuncy"
+        old.mkdir(parents=True)
+        for name, value in CHOICES.items():
+            (old / name).write_text(json.dumps(value), encoding="utf-8")
+        for at, (name, value, good) in enumerate(((None, None, True), ("settings.json", {**SETTINGS, "statistics": False}, True), ("settings.json", {**SETTINGS, "review": "rules"}, False),
+                                                  ("editor.json", {**LOOK, "theme": "light"}, False), ("statistics.json", NUMBERS, False))):
+            folder = audit.account(Path(self.temporary.name) / f"copia{at}", f"copia {at}", source=source)
+            if name:
+                (folder / name).write_text(json.dumps(value), encoding="utf-8")
+            with self.subTest(name=name, good=good), contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(audit.judge_end(f"copia {at}", folder, SAID, audit.Vigil(folder, SAID, NAMES), source=source), good)
+        self.assertEqual(json.loads((old / "settings.json").read_text(encoding="utf-8")), SETTINGS)
+
+
+class Session(unittest.TestCase):
+    # O campo e o arquivo a cada passo de accept_figures.txt, com o motor escrevendo cada frase como ela é.
+    RIGHT = [(0, None), (8, None), (0, None), (8, (8, 1)), (0, (8, 1)), (0, (8, 1)), (0, (8, 1)), (8, (16, 2)), (38, (54, 3)),
+             (0, (54, 3)), (0, (54, 3)), (0, (54, 3)), (0, None), (8, (8, 1)), (0, None), (8, (8, 1))]
+
+    def told(self, rows):
+        return "".join(f"conta {at}: no campo {field}, statistics.json: {'não existe' if kept is None else f'palavras {kept[0]}, ditados {kept[1]}'}\r\nresposta {at} (campo): entrou certo\r\n"
+                       for at, (field, kept) in enumerate(rows, 1))
+
+    def test_right(self):
+        rows = audit.tallied(self.told(self.RIGHT))
+        self.assertEqual(rows, self.RIGHT)
+        self.assertEqual(audit.judge_tally(rows), [])
+        # O aviso de antes do primeiro passo repete o número dele.
+        first = "conta 1: no campo 0, statistics.json: não existe\r\nresposta 1 (continuar): funcionou\r\n"
+        self.assertEqual(audit.tallied(first + self.told(self.RIGHT)), self.RIGHT)
+        again = [(0, None), (0, None), (8, (8, 1)), (0, (8, 1)), (0, (8, 1)), (8, (16, 2))]
+        self.assertEqual(audit.judge_tally(again, audit.AGAIN), [])
+        self.assertEqual(len((audit.ROOT / "tests/accept_figures_again.txt").read_text(encoding="utf-8").splitlines()), len(audit.AGAIN))
+        # Desfazer que não tira da conta, e reabrir que perde palavras.
+        self.assertTrue(audit.judge_tally([*again[:3], (0, (16, 2)), *again[4:]], audit.AGAIN))
+        self.assertTrue(audit.judge_tally([*again[:5], (5, (16, 2))], audit.AGAIN))
+
+    def test_steps(self):
+        """Uma linha de STEPS por passo do roteiro, e as frases com as palavras que a conta de cima diz."""
+        lines = (audit.ROOT / "tests/accept_figures.txt").read_text(encoding="utf-8").splitlines()
+        self.assertEqual(len(lines), len(audit.STEPS))
+        for line, (field, _) in zip(lines, self.RIGHT):
+            kind, _, text = line.split("\t")
+            said = [len(phrase.split()) for phrase in re.findall(r"> ([^¶]+)", text)]
+            # Reabrir não tem frase, e a de desfazer sai do campo.
+            if said and kind == "campo":
+                self.assertEqual(said, [field])
+
+    def test_wrong(self):
+        for at, row in ((1, (8, (8, 1))), (3, (8, (9, 1))), (6, (0, (16, 2))), (7, (8, (24, 3))), (7, (0, (8, 1))), (12, (0, (54, 3))), (13, (8, (62, 4))), (14, (0, (0, 0))), (15, (8, None))):
+            rows = [*self.RIGHT]
+            rows[at] = row
+            with self.subTest(step=at + 1, row=row):
+                self.assertTrue(audit.judge_tally(rows))
+        self.assertTrue(audit.judge_tally(self.RIGHT[:-1]))
 
 
 if __name__ == "__main__":

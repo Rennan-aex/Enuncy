@@ -117,7 +117,7 @@ No modo pequeno, **Inserindo**, **Enviando** e **Copiando** chegam letra por let
 
 | Resultado | Nota |
 | --- | --- |
-| Inserido | A já aprovada, com **Desfazer** |
+| Inserido | A já aprovada, com **Desfazer**. No modo pequeno, o botão de confirmar vira **Desfazer**, com a seta para trás, ou **Reabrir**, se não deu para conferir. Ideia de Rennan, desde [G7](../plans/g0.md#resultado-de-g7) |
 | Copiado | **Copiado**, com a contagem e **Cole com Ctrl + V** |
 | Enviado | **Inserido e Enter enviado**, com o pedido de conferir se a mensagem saiu. Sem **Desfazer** |
 | Não conferido | **Não conferido no OpenCode**, com olho laranja, fio **ondulado** e **Reabrir** |

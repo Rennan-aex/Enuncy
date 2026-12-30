@@ -169,7 +169,7 @@ private:
     using Clock = std::chrono::steady_clock;
     friend class EditorRoot;
     friend class EditorButton;
-    enum class Part { none, main, confirm, mini, card, alert, tool, open, drop, next, restore, move, aim, choice, guide };
+    enum class Part { none, main, confirm, mini, card, alert, tool, open, drop, next, restore, move, aim, choice, guide, note };
     struct Hit { Box box; Part part; bool enabled; int index; int key() const { return static_cast<int>(part) * 16 + index; } };
     // Na ordem da tela, os botões do topo e os rascunhos vêm antes do texto.
     static bool above(Part part) { return part == Part::tool || part == Part::mini || part == Part::open || part == Part::drop; }
@@ -363,7 +363,7 @@ private:
     // A área útil do monitor do último ditado, que continua valendo depois que a janela sai.
     RECT yard_{};
     // Início da animação da entrega, e a cena que espera por ela.
-    double put_ = 0;
+    double put_ = 0, answered_ = -1, replied_ = -1;
     // Quando a saída de um envio começa. Só existe depois de a tecla ter saído.
     std::optional<double> away_;
     std::optional<Scene> later_;

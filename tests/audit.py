@@ -1,8 +1,9 @@
-"""Auditoria de C10, D10, E10 e F13 em cópias Release. Só roda em bancada autorizada.
+"""Auditoria de C10, D10, E10, F13 e G7 em cópias Release. Só roda em bancada autorizada.
 
 Uso: python tests/audit.py <pasta do motor> <pasta da voz sintética> [segundos] [--sem-monitor]
      python tests/audit.py <pasta do motor> <pasta da voz sintética> --vivo|--fisico [--ensaio] [--sem-monitor]
      python tests/audit.py <pasta do motor> <pasta da voz sintética> <pasta do revisor> --aceite|--repetir|--destinos|--comandos|--paineis [--ensaio] [--sem-monitor]
+     python tests/audit.py <pasta do motor> <pasta da voz sintética> --estatisticas [--repetir] [--copia=<pasta do usuário>]... [--ensaio] [--sem-monitor]
 
 --vivo e --fisico abrem a janela com os passos de tests/live.txt ou tests/physical.txt para a pessoa ditar.
 --aceite é a sessão de D10: perfil simulado, os passos de tests/accept.txt e, no fim, os de tests/accept_review.txt com o revisor real.
@@ -11,6 +12,8 @@ Uso: python tests/audit.py <pasta do motor> <pasta da voz sintética> [segundos]
 --comandos é a segunda parte dela, com os comandos de voz de tests/accept_commands.txt.
 --paineis é a de F13, com quatro contas de teste: sem nenhum arquivo e tudo desligado, com arquivos das versões anteriores, com tudo ligado, e a da
 sessão da pessoa, com os passos de tests/accept_panels.txt. --partes=desligado,antiga,ligado,sessao escolhe quais.
+--estatisticas é a de G7, sem o revisor: tudo desligado, uma cópia de cada pasta de --copia, tudo ligado e a sessão de tests/accept_figures.txt.
+As partes são desligado, copia, ligado e sessao. A pasta copiada só é lida.
 --ensaio passa os passos sozinho, sem microfone e sem modelo. Com --aceite, ainda aperta os botões do perfil simulado.
 
 Em todos os modos, o programa usa uma pasta do usuário criada para a rodada. A pasta de verdade só é comparada antes e depois, sem ser lida.
@@ -49,6 +52,8 @@ PROBE = re.compile(r"\\(locallow|locallow\\NVIDIA|Local\\NVIDIA|Local\\[0-9a-f]{
 ICONS = re.compile(r"\\Local\\Microsoft(\\Windows(\\Caches|\\Explorer(\\iconcache_\w+\.db)?)?)?", re.IGNORECASE)
 CACHE = r"\\(NVIDIA[^\\]*\\.*cache|D3DSCache\\)"
 PAGE = 4096
+# IRP_PAGING_IO, a marca do Windows em uma escrita do gerenciador de memória.
+PAGING = 0x2
 # Os arquivos que o programa pode gravar saem de local_files(), a mesma lista da página Privacidade.
 LISTED = re.compile(r'\{Store::(\w+), L"([^"]+)", L"[^"]+"\}')
 # Escolhas da pessoa, sem lugar para um ditado. O resto da lista só pode existir com alguma chave ligada.
@@ -208,7 +213,7 @@ def plain(kind, data):
                     {"start": key, "pause": key, "confirm": key, "cancel": key, "microphone": r"[!-~]{0,300}", "engine": folder, "reviewer": folder,
                      "engineSeal": r"[0-9a-f]{0,128}", "reviewerSeal": r"[0-9a-f]{0,128}"})
     if kind == "look":
-        return only({"compact", "review", "voice", "animations", "successNotes", "sounds"} | SOUNDS, {"width", "height", "x", "y", "opacity"},
+        return only({"compact", "review", "voice", "animations", "successNotes", "openAsLeft", "sounds"} | SOUNDS, {"width", "height", "x", "y", "opacity"},
                     {"theme": ("system", "light", "dark"), "placing": ("fixed", "field", "pointer")})
     if kind == "profiles":
         keys = ("", "ctrl+", "alt+", "shift+", "ctrl+alt+", "ctrl+shift+", "alt+shift+", "ctrl+alt+shift+")
@@ -343,16 +348,30 @@ def judge_network(path, processes, controls=2):
         and not broken and not strangers
 
 
+def settled(target, born):
+    """Verdadeiro se o arquivo existe e não muda desde antes de born, em FILETIME."""
+    # Uma biblioteca de tipos é pedida pelo número dela dentro do arquivo, como em nome.dll\5.
+    place = re.sub(r"(\.dll)\\\d+$", r"\1", target.split("\\", 3)[-1], flags=re.IGNORECASE)
+    try:
+        changed = os.stat(os.environ.get("SYSTEMDRIVE", "C:") + "\\" + place).st_mtime
+    except (OSError, ValueError):
+        return False
+    return (changed + 11644473600) * 10_000_000 < born
+
+
 def judge_files(path, processes, lives, needed, home, off=True, wanted=(), saving=False):
     """Escritas por processo. O cache e os registros do driver de vídeo são separados.
 
     Uma escrita sem abertura vista é do Windows quando vem em páginas inteiras, porque o processo foi
     acompanhado desde o início e só escreve por conta própria no que abriu. Qualquer outro tamanho reprova.
+    O número de uma abertura já fechada também volta em páginas de outro arquivo. Vale só se o Windows marcou a escrita
+    como paginação e o arquivo do nome antigo não muda desde antes de o programa abrir.
     home é a pasta do usuário da bancada. Só enuncy.exe grava nela, e só os arquivos de local_files(). Com off, só os de escolhas.
     saving aceita também o que a pessoa mandou salvar em Documentos.
     """
     names, written, changed = {}, collections.defaultdict(list), collections.Counter()
     total = reused = icons = 0
+    opener = {}
     for number, pid, data, when in events(path):
         if pid not in processes:
             continue
@@ -367,7 +386,8 @@ def judge_files(path, processes, lives, needed, home, off=True, wanted=(), savin
         if number in (12, 30):
             names[key] = target
         if number == 16:
-            written[processes[pid][1], names.get(key, "desconhecido")].append((int(data.get("IOSize", "0"), 0), int(data.get("ByteOffset", "0"), 0)))
+            written[processes[pid][1], names.get(key, "desconhecido")].append((int(data.get("IOSize", "0"), 0), bool(int(data.get("IOFlags", "0"), 0) & PAGING)))
+            opener[processes[pid][1]] = min(born, opener.get(processes[pid][1], born))
         elif number in (19, 26, 27, 30):
             changed[processes[pid][1], target or names.get(key, "desconhecido"), number] += 1
     controls = [sum(size for size, _ in parts) for (name, target), parts in written.items()
@@ -408,6 +428,8 @@ def judge_files(path, processes, lives, needed, home, off=True, wanted=(), savin
             # Uma pasta não recebe páginas. O número dela foi reaproveitado por um arquivo cuja abertura não foi vista.
             elif (target == "desconhecido" or os.path.isdir(os.environ.get("SYSTEMDRIVE", "C:") + "\\" + target.split("\\", 3)[-1])) and all(part and part % PAGE == 0 for part, _ in parts):
                 system[name] += size
+            elif all(part and part % PAGE == 0 and paged for part, paged in parts) and settled(target, opener[name]):
+                system[name] += size
             else:
                 other.append((name, target, size))
     for (name, target, number), times in changed.items():
@@ -447,12 +469,15 @@ TERMS = ["Zuleikha", "Zuleica"]
 TAUGHT = ["Thayná", "Tainá", "Taynná", "Kauê", "Cauê"]
 
 
-def account(home, part, engine="", reviewer=""):
-    """Uma pasta do usuário só da rodada, com os arquivos que cada parte pede."""
+def account(home, part, engine="", reviewer="", source=None):
+    """Uma pasta do usuário só da rodada, com os arquivos que cada parte pede. source é a pasta de usuário que a parte copia."""
     for name in ("AppData/Local", "AppData/Roaming", "Documents", "Desktop"):
         (home / name).mkdir(parents=True)
     folder = home / "AppData/Local/Enuncy"
-    if part not in ("antiga", "ligado", "sessao"):
+    if source:
+        shutil.copytree(source / "AppData/Local/Enuncy", folder)
+        return folder
+    if part not in ("antiga", "ligado", "sessao", "numeros"):
         return folder
     folder.mkdir()
 
@@ -467,20 +492,25 @@ def account(home, part, engine="", reviewer=""):
         return folder
     kept = {"version": 3, **keys, "suspended": False, "requirePause": False, "idleSeconds": 300, "startup": False, "microphone": "", "review": "direct", "preview": True,
             "power": "balanced", "engine": str(engine), "engineSeal": "", "reviewer": str(reviewer), "reviewerSeal": ""}
-    if part == "ligado":
-        kept.update({"history": True, "drafts": True, "recovery": True, "learning": True, "statistics": True})
+    if part in ("ligado", "numeros"):
+        # Na sessão das estatísticas, quem liga a chave delas é a pessoa. O resto já está ligado, para a auditoria ver tudo junto.
+        kept.update({"history": True, "drafts": True, "recovery": True, "learning": True, "statistics": part == "ligado"})
         put("dictionary.json", {"version": 1, "terms": [{"term": TERMS[0], "heard": [TERMS[1]]}]})
+    if part == "numeros":
+        # Sons ligados, e o último tamanho grande, para a sessão mostrar que o ditado começa na janela pequena mesmo assim.
+        put("editor.json", {"version": 1, "theme": "system", "compact": False, "width": 660, "height": 0, "sounds": True,
+                            "soundDictation": True, "soundWindow": True, "soundWarnings": True, "soundPanels": True})
     put("settings.json", kept)
     return folder
 
 
-def keeping(folder):
-    """Verdadeiro se alguma chave de Privacidade está ligada no arquivo."""
+def keeping(folder, names=("history", "drafts", "recovery", "learning", "statistics")):
+    """Verdadeiro se alguma destas chaves de Privacidade está ligada no arquivo."""
     try:
         kept = json.loads((folder / "settings.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return False
-    return any(kept.get(name) is True for name in ("history", "drafts", "recovery", "learning", "statistics"))
+    return any(kept.get(name) is True for name in names)
 
 
 class Vigil:
@@ -488,7 +518,7 @@ class Vigil:
 
     def __init__(self, folder, phrases, names):
         self.folder, self.phrases, self.names = folder, phrases, names
-        self.seen, self.faults, self.last, self.looks, self.kept = set(), set(), set(), 0, False
+        self.seen, self.faults, self.last, self.looks, self.kept, self.counted = set(), set(), set(), 0, False, False
         self.stopping = threading.Event()
         self.thread = threading.Thread(target=self.run, daemon=True)
 
@@ -496,7 +526,10 @@ class Vigil:
         faults, sizes = judge_folder(self.folder, True, self.phrases, self.names)
         # Lida depois da pasta. Quem ligou uma chave no meio desta olhada já está coberto.
         self.kept |= keeping(self.folder)
+        self.counted |= keeping(self.folder, ("statistics",))
         now = {fault for fault in faults if not fault.startswith("sobra de gravação") and not (self.kept and fault.startswith("guarda conteúdo"))}
+        if "statistics" in sizes and not self.counted:
+            now.add("statistics.json com a chave das estatísticas desligada")
         self.faults |= now & self.last
         self.last = now
         self.seen |= set(sizes)
@@ -527,8 +560,59 @@ def startup():
         return None
 
 
-def judge_end(part, folder, phrases, vigil, rehearsed=False):
+def tallied(told):
+    """O que o roteiro disse em cada passo: palavras no campo, e palavras e ditados do arquivo, ou None se ele não existe."""
+    found = re.findall(r"^conta (\d+): no campo (\d+), statistics\.json: (?:palavras (-?\d+), ditados (-?\d+)|não existe)", told, re.MULTILINE)
+    # Com o monitor, um aviso vem antes do primeiro passo e usa o número dele. Vale a última linha de cada um.
+    return [(int(field), (int(words), int(times)) if words else None) for _, field, words, times in {row[0]: row for row in found}.values()]
+
+
+# O que cada passo de tests/accept_figures.txt faz com o total: soma o que entrou no campo, não muda ou volta a zero.
+# Antes de a pessoa ligar a chave, e logo depois de apagar, o arquivo não existe.
+STEPS = "nada antes liga soma igual igual igual soma soma igual igual igual zera soma zera soma".split()
+# E os de tests/accept_figures_again.txt, só com o que mudou depois da primeira sessão.
+AGAIN = "nada liga soma igual igual soma".split()
+
+
+def judge_tally(rows, steps=STEPS):
+    """Compara, passo a passo, o arquivo com as palavras que entraram no campo. Devolve as falhas, em palavras."""
+    if len(rows) != len(steps):
+        return [f"a sessão tem {len(rows)} passos de {len(steps)}"]
+    faults, total, times = [], 0, 0
+    for at, (does, (field, kept)) in enumerate(zip(steps, rows), 1):
+        if does == "zera":
+            total = times = 0
+        elif does == "soma":
+            total, times = total + field, times + 1
+            if not field:
+                faults.append(f"passo {at}: nada entrou no campo")
+        # Zerado pode ser sem arquivo ou com zero palavra.
+        if (kept or (0, 0)) != (total, times):
+            faults.append(f"passo {at}: esperadas {total} palavras em {times} ditados, no arquivo {kept or 'nada'}")
+        if does in ("nada", "antes", "zera") and kept:
+            faults.append(f"passo {at}: statistics.json existe")
+    return faults
+
+
+def judge_end(part, folder, phrases, vigil, rehearsed=False, source=None, told="", steps=STEPS):
     """O que ficou em uma conta de teste depois da rodada."""
+    if source or part == "numeros":
+        faults, sizes = judge_folder(folder, False, phrases, TERMS)
+        faults += [f"durante a rodada, {fault}" for fault in vigil.faults]
+        if source:
+            old = source / "AppData/Local/Enuncy"
+            for path in sorted(old.glob("*.json")):
+                was, now = json.loads(path.read_text(encoding="utf-8")), json.loads((folder / path.name).read_text(encoding="utf-8"))
+                faults += [f"{path.name} mudou em {name}" for name, value in was.items() if now.get(name) != value]
+            if "statistics" in sizes:
+                faults.append("statistics.json apareceu sem ninguém ligar a chave")
+        elif not rehearsed:
+            faults += [f"não apareceu em disco durante a sessão: {name}" for name in ("history", "statistics") if name not in vigil.seen]
+            faults += judge_tally(tallied(told), steps)
+        print(f"conta {part}: arquivos no fim {dict(sizes) or 'nenhum'}, vistos durante a rodada {sorted(vigil.seen) or 'nenhum'} em {vigil.looks} olhadas, falhas {len(faults)}")
+        for fault in faults:
+            print(f"  {fault}")
+        return not faults
     # A sessão termina com tudo apagado. Os outros arquivos da conta só podem ser os que a pessoa mandou salvar.
     faults, sizes = judge_folder(folder, part != "ligado", phrases, TAUGHT if part == "sessao" else TERMS)
     if part == "sessao":
@@ -567,19 +651,23 @@ def main():
     values = [item for item in sys.argv[1:] if not item.startswith("--")]
     again = "--repetir" in options
     commanding = "--comandos" in options
-    paneling = "--paineis" in options
+    figuring = "--estatisticas" in options
+    paneling = "--paineis" in options or figuring
     chosen = [item for item in options if item.startswith("--partes=")]
-    options = [item for item in options if item not in chosen]
-    parts = chosen[0].partition("=")[2].split(",") if chosen else ["desligado", "antiga", "ligado", "sessao"] if paneling else ["perfil"]
+    copies = [Path(item.partition("=")[2]).resolve() for item in options if item.startswith("--copia=")]
+    options = [item for item in options if item not in chosen and not item.startswith("--copia=")]
+    known = ["desligado", "copia" if figuring else "antiga", "ligado", "sessao"]
+    parts = chosen[0].partition("=")[2].split(",") if chosen else known if paneling else ["perfil"]
     targeting = "--destinos" in options or commanding or paneling
     accepting = "--aceite" in options or again or targeting
-    if len(values) not in ((3,) if accepting else (2, 3)) or set(options) - {"--sem-monitor", "--vivo", "--fisico", "--ensaio", "--aceite", "--repetir", "--destinos", "--comandos", "--paineis"} \
-            or len(chosen) > (1 if paneling else 0) or paneling and not set(parts) <= {"desligado", "antiga", "ligado", "sessao"}:
+    if len(values) not in ((2,) if figuring else (3,) if accepting else (2, 3)) or set(options) - {"--sem-monitor", "--vivo", "--fisico", "--ensaio", "--aceite", "--repetir", "--destinos", "--comandos", "--paineis", "--estatisticas"} \
+            or len(chosen) > (1 if paneling else 0) or paneling and not set(parts) <= set(known) or bool(copies) > figuring \
+            or figuring and ("--paineis" in options or "copia" in parts and not copies) or not all((copy / "AppData/Local/Enuncy").is_dir() for copy in copies):
         sys.exit(__doc__)
     engine, sounds = Path(values[0]).resolve(), Path(values[1]).resolve()
     seconds = values[2] if len(values) == 3 and not accepting else "60"
     monitored = "--sem-monitor" not in options
-    script = ROOT / ("tests/accept_panels.txt" if paneling else "tests/accept_commands.txt" if commanding else "tests/accept_destinations.txt" if targeting else "tests/accept_again.txt" if again else "tests/accept.txt" if accepting else "tests/live.txt" if "--vivo" in options else "tests/physical.txt")
+    script = ROOT / ("tests/accept_figures_again.txt" if figuring and again else "tests/accept_figures.txt" if figuring else "tests/accept_panels.txt" if paneling else "tests/accept_commands.txt" if commanding else "tests/accept_destinations.txt" if targeting else "tests/accept_again.txt" if again else "tests/accept.txt" if accepting else "tests/live.txt" if "--vivo" in options else "tests/physical.txt")
     dictated = accepting or "--vivo" in options or "--fisico" in options
     if dictated and len(values) == 3 and not accepting or "--ensaio" in options and not dictated:
         sys.exit(__doc__)
@@ -635,18 +723,22 @@ def main():
             sys.exit("Monitor indisponível. Rodada anulada.")
     rehearsed = "--ensaio" in options
     everyone, turns = {}, []
-    for part in parts:
+    rounds = [(f"copia {at}", copy) for at, copy in enumerate(copies, 1)]
+    # A sessão das estatísticas tem outra conta e outro julgamento.
+    listed = [pair for part in parts for pair in (rounds if part == "copia" else [("numeros" if figuring and part == "sessao" else part, None)])]
+    reviewer = Path(values[2]).resolve() if accepting and not figuring else ""
+    for part, source in listed:
         output, home = work / part, work / f"conta {part}"
         output.mkdir()
-        folder = account(home, part, engine, Path(values[2]).resolve() if accepting else "")
+        folder = account(home, part, engine, reviewer, source)
         environment = {**os.environ, "USERPROFILE": str(home), "LOCALAPPDATA": str(home / "AppData/Local")}
         # Direto em arquivo. Se este programa cair no meio, as respostas da pessoa continuam lá.
         told = output / "roteiro.txt"
-        given = script if part in ("perfil", "sessao") else "=" if part == "antiga" else "-"
+        given = script if part in ("perfil", "sessao", "numeros") else "=" if part == "antiga" or source else "-"
         mode = ("--rehearse-panels" if rehearsed else "--panels") if paneling else "--rehearse-accept" if rehearsed else "--accept"
         print(f"== {part}", flush=True)
         with told.open("wb") as saved, Vigil(folder, phrases, TAUGHT if part == "sessao" else TERMS) as vigil:
-            ran = subprocess.run([programs / "audit_tests.exe", *([mode, output, engine, given, "60", Path(values[2]).resolve(), sounds] if accepting else
+            ran = subprocess.run([programs / "audit_tests.exe", *([mode, output, engine, given, "60", reviewer or "-", sounds] if accepting else
                                                                ["--rehearse" if rehearsed else "--live", output, engine, script, "60"]
                                                                if dictated else ["--audit", output, engine, sounds, seconds]),
                                   *(["--blocked"] if monitored else [])],
@@ -671,13 +763,13 @@ def main():
         asked = not any(name == "enuncy_llama.exe" and "revisor" not in phase for phase, name in rows)
         print(f"revisor real fora das partes com revisor: {'zero' if asked else 'iniciado'}")
         ok &= asked and idle and bool(processes)
-        ok &= judge_end(part, folder, phrases, vigil, rehearsed)
+        ok &= judge_end(part, folder, phrases, vigil, rehearsed, source, told.read_text(encoding="utf-8", errors="replace"), AGAIN if again else STEPS)
         # Um PID pode voltar em outra conta. Se um dos donos é do programa, ele responde pelo evento.
         for pid, owner in processes.items():
             if pid not in everyone or owner[1].startswith("enuncy"):
                 everyone[pid] = owner
         # Cada executável usado precisa ter aberturas vistas.
-        needed = ["enuncy.exe"] if rehearsed or part == "antiga" else ["enuncy.exe", "enuncy_whisper.exe", "enuncy_llama.exe"] if paneling \
+        needed = ["enuncy.exe"] if rehearsed or part == "antiga" or source else ["enuncy.exe", "enuncy_whisper.exe"] if figuring else ["enuncy.exe", "enuncy_whisper.exe", "enuncy_llama.exe"] if paneling \
             else PROGRAMS[:-1] if accepting and not again else ["enuncy.exe", "enuncy_whisper.exe"]
         turns.append((part, processes, lives, needed, home))
     if monitored:
@@ -695,7 +787,7 @@ def main():
         ok &= network.exists() and judge_network(network, everyone, 2 * len(turns))
         for part, processes, lives, needed, home in turns:
             print(f"== {part}")
-            ok &= files.exists() and judge_files(files, processes, lives, needed, home, part not in ("ligado", "sessao"), wanted, part == "sessao")
+            ok &= files.exists() and judge_files(files, processes, lives, needed, home, part in ("desligado", "antiga"), wanted, part == "sessao")
     same = snapshot([real])[0] == kept and startup() == began
     print(f"pasta de verdade e início com o Windows: {'intactos' if same else 'MUDARAM'}")
     ok &= same
