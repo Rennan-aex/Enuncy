@@ -61,23 +61,11 @@ Um script baixa três arquivos das origens oficiais, confere cada um e monta a p
 powershell -ExecutionPolicy Bypass -File .\montar.ps1 -Destino "$HOME\Downloads\Enuncy\motores" -Baixar "$HOME\Downloads\Enuncy\baixados"
 ~~~
 
-Espere a linha que começa com **Pronto. 10 arquivos conferidos em fala**. Se a internet cair, cole a mesma linha de novo: ela continua de onde parou. Depois, a pasta `baixados` pode ser apagada.
+Espere a linha que começa com **Pronto. 10 arquivos conferidos em fala**. A pasta `motores` está montada, e não é preciso mover nada. Se quiser também o [Qwen, opcional](#o-qwen-opcional), junte agora, na mesma janela. Senão, vá para [2. Instalar](#2-instalar).
+
+Se a internet cair, cole a mesma linha de novo: ela continua de onde parou. Se não conseguir baixar por aqui, há [outro jeito, pelo navegador](#baixar-pelo-navegador).
 
 **O que o script confere.** O tamanho e o SHA-256 de cada arquivo, que é uma impressão digital do conteúdo. Um arquivo cortado, trocado ou a mais é recusado, com o nome dele. O programa confere de novo antes de usar.
-
-**Se preferir baixar pelo navegador,** guarde os três arquivos em uma pasta só, sem extrair nem mudar nada:
-
-| Arquivo | Origem | Tamanho |
-| --- | --- | --- |
-| [whisper-bin-win-cuda-12.4.0-x64.zip](https://github.com/ggml-org/whisper.cpp/releases/download/b5907/whisper-bin-win-cuda-12.4.0-x64.zip) | whisper.cpp, no GitHub | 736 MB |
-| [ggml-large-v3-turbo.bin](https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3-turbo.bin) | Modelo Whisper Turbo, no Hugging Face | 1,6 GB |
-| [ggml-silero-v6.2.0.bin](https://huggingface.co/ggml-org/whisper-vad/resolve/9ffd54a1e1ee413ddf265af9913beaf518d1639b/ggml-silero-v6.2.0.bin) | Detector de voz Silero, no Hugging Face | 0,9 MB |
-
-Depois, no passo 4, use esta linha, com o caminho da sua pasta em `-Origem`:
-
-~~~powershell
-powershell -ExecutionPolicy Bypass -File .\montar.ps1 -Destino "$HOME\Downloads\Enuncy\motores" -Origem "$HOME\Downloads\baixados"
-~~~
 
 ### 2. Instalar
 
@@ -121,7 +109,7 @@ Sem esses botões no mouse, troque os atalhos em **Painéis**, página **Áudio 
 - Pede perto de **4,2 GB livres na placa, além do que o Whisper usa**. Na prática, uma placa de 8 GB sem jogo aberto. Sem essa folga, o programa segue com as regras locais e avisa.
 - São mais 3,3 GB para baixar e 3,9 GB depois de pronto.
 
-Para incluir, repita o passo 4 da montagem com `-Revisor` no fim. Com as pastas ainda lá, só o Qwen é baixado:
+Para incluir, cole esta linha na mesma janela do [passo 4 da montagem](#1-montar-o-motor-de-fala), a que foi aberta na pasta `scripts\motores`. Com as pastas ainda lá, só o Qwen é baixado:
 
 ~~~powershell
 powershell -ExecutionPolicy Bypass -File .\montar.ps1 -Destino "$HOME\Downloads\Enuncy\motores" -Baixar "$HOME\Downloads\Enuncy\baixados" -Revisor
@@ -130,6 +118,27 @@ powershell -ExecutionPolicy Bypass -File .\montar.ps1 -Destino "$HOME\Downloads\
 Os três arquivos a mais são o [llama.cpp](https://github.com/ggml-org/llama.cpp/releases/download/b13519/llama-b13519-bin-win-cuda-12.4-x64.zip), as [bibliotecas da NVIDIA para ele](https://github.com/ggml-org/llama.cpp/releases/download/b13519/cudart-llama-bin-win-cuda-12.4-x64.zip) e o [modelo Qwen3-4B](https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/a06e946bb6b655725eafa393f4a9745d460374c9/Qwen3-4B-Instruct-2507-Q4_K_M.gguf).
 
 Abra o instalador de novo, com a pasta ao lado, e ligue em **Painéis**, página **Transcrição e revisão**, opção **Regras e modelo**.
+
+### Baixar pelo navegador
+
+Só para quem não conseguiu baixar pelo passo 4 da [montagem](#1-montar-o-motor-de-fala). Se ele terminou com **Pronto**, pule esta parte.
+
+1. Crie a pasta `Enuncy` dentro de Downloads e, dentro dela, a pasta `baixados`.
+2. Baixe os três arquivos e ponha em `Downloads\Enuncy\baixados`, sem extrair nem mudar o nome:
+
+| Arquivo | Origem | Tamanho |
+| --- | --- | --- |
+| [whisper-bin-win-cuda-12.4.0-x64.zip](https://github.com/ggml-org/whisper.cpp/releases/download/b5907/whisper-bin-win-cuda-12.4.0-x64.zip) | whisper.cpp, no GitHub | 736 MB |
+| [ggml-large-v3-turbo.bin](https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3-turbo.bin) | Modelo Whisper Turbo, no Hugging Face | 1,6 GB |
+| [ggml-silero-v6.2.0.bin](https://huggingface.co/ggml-org/whisper-vad/resolve/9ffd54a1e1ee413ddf265af9913beaf518d1639b/ggml-silero-v6.2.0.bin) | Detector de voz Silero, no Hugging Face | 0,9 MB |
+
+3. Faça os passos 1 a 3 da [montagem](#1-montar-o-motor-de-fala). No passo 4, no lugar da linha de lá, cole esta. Se usou as pastas acima, não mude nada nela:
+
+~~~powershell
+powershell -ExecutionPolicy Bypass -File .\montar.ps1 -Destino "$HOME\Downloads\Enuncy\motores" -Origem "$HOME\Downloads\Enuncy\baixados"
+~~~
+
+Quando aparecer **Pronto**, siga em [2. Instalar](#2-instalar).
 
 ### Se não funcionar
 
