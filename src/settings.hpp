@@ -88,8 +88,8 @@ struct Look {
     // Avisos de sucesso. Os de problema aparecem sempre.
     bool notes = true;
     // A chave geral dos sons, e a de cada grupo, na ordem de CueGroup.
-    bool sounds = false;
-    std::array<bool, 4> groups{};
+    bool sounds = true;
+    std::array<bool, 4> groups{true, true, true, true};
     bool operator==(const Look&) const = default;
 };
 bool valid(const Look& look);

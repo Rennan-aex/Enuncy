@@ -353,7 +353,6 @@ bool texted() { return until([] { return scene().mood == Mood::paused && !scene(
 bool chosen() { return until([] { return scene().aim.checked && scene().act == Act::copy; }); }
 
 bool sound_off() {
-    CHECK((!Look{}.sounds && Look{}.groups == std::array<bool, cue_groups>{}));
     adjust = [](Shell& shell) { shell.sound = listen_to; };
     write_bytes(folder->file(Store::settings), with());
     choose_copy();
@@ -361,7 +360,7 @@ bool sound_off() {
     facing = place.window;
     // Sem a chave geral, os grupos ligados também ficam em silêncio.
     for (const bool chosen_groups : {false, true}) {
-        if (chosen_groups) sounding({true, true, true, true}, false);
+        sounding(chosen_groups ? std::array{true, true, true, true} : std::array<bool, cue_groups>{}, false);
         Opened app;
         CHECK(ready());
         // Um ditado entregue, um que o motor não transcreve, um cancelado e um com o microfone recusado.
@@ -1127,14 +1126,15 @@ bool look_page() {
         Opened app;
         CHECK(ready() && panel(visuals));
         Look expected = looked();
+        CHECK(expected.sounds && std::ranges::count(expected.groups, true) == cue_groups && panes::on(master) && panes::on(group_names[0]));
         const std::vector<std::pair<const wchar_t*, std::function<void(Look&)>>> controls{
             {L"Claro", [](Look& l) { l.theme = Theme::light; }}, {L"Escuro", [](Look& l) { l.theme = Theme::dark; }}, {L"Do Windows", [](Look& l) { l.theme = Theme::system; }},
             {L"Estreita", [](Look& l) { l.width = 380; }}, {L"Larga", [](Look& l) { l.width = 900; }}, {L"Padrão", [](Look& l) { l.width = 660; }},
             {L"Perto do campo", [](Look& l) { l.placing = Placing::field; }}, {L"Perto do mouse", [](Look& l) { l.placing = Placing::pointer; }}, {L"Fixa", [](Look& l) { l.placing = Placing::fixed; }},
             {L"Do jeito que ficou", [](Look& l) { l.as_left = true; }}, {L"Pequena, e abre ao pausar", [](Look& l) { l.as_left = false; }},
             {L"Desligadas", [](Look& l) { l.still = true; }}, {L"Seguir o Windows", [](Look& l) { l.still = false; }}, {L"Avisos de sucesso", [](Look& l) { l.notes = false; }},
-            // A chave geral, da primeira vez, liga os quatro grupos. Depois, cada um guarda a sua escolha.
-            {master, [](Look& l) { l.sounds = true, l.groups.fill(true); }}, {group_names[0], [](Look& l) { l.groups[0] = false; }}, {group_names[3], [](Look& l) { l.groups[3] = false; }},
+            // Tudo começa ligado. A chave geral cala os quatro, e cada um guarda a sua escolha.
+            {master, [](Look& l) { l.sounds = false; }}, {master, [](Look& l) { l.sounds = true; }}, {group_names[0], [](Look& l) { l.groups[0] = false; }}, {group_names[3], [](Look& l) { l.groups[3] = false; }},
             {master, [](Look& l) { l.sounds = false; }}, {master, [](Look& l) { l.sounds = true; }}, {group_names[1], [](Look& l) { l.groups[1] = false; }}, {group_names[2], [](Look& l) { l.groups[2] = false; }},
             {group_names[1], [](Look& l) { l.groups[1] = true; }}};
         const auto settings = read_bytes(folder->file(Store::settings));
@@ -1183,6 +1183,18 @@ bool look_page() {
         std::array<bool, cue_groups> wanted{};
         wanted[group] = true;
         CHECK(read.sounds && read.groups == wanted);
+    }
+    // Um arquivo de quando os sons começavam desligados só dizia os ligados.
+    const auto read = [](const char* chosen) { return parse_look(R"({"version":1,"theme":"system","compact":false,"width":660,"height":0)"s + chosen + "}").value(); };
+    CHECK(read("") == Look{} && !read(R"(,"soundWindow":true)").sounds);
+    const auto some = read(R"(,"sounds":true,"soundWindow":true)");
+    CHECK((some.sounds && some.groups == std::array{false, true, false, false}));
+    // Desligar é o que fica escrito, em qualquer combinação.
+    for (int mask = 0; mask < 32; ++mask) {
+        Look one;
+        one.sounds = mask & 16;
+        for (int i = 0; i < cue_groups; ++i) one.groups[i] = mask >> i & 1;
+        CHECK(parse_look(write_look(one)) == one);
     }
     // As outras páginas são do outro arquivo.
     CHECK(panel(powers) && panes::enabled(preloading) && panel(visuals));

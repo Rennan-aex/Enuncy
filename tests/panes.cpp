@@ -72,7 +72,7 @@ PanelFacts facts_of(const std::string& scene) {
     facts.look.listening = has("-live");
     if (has("visual-outro")) look.placing = Placing::field, look.opacity = 84, look.width = 380;
     if (has("stat-mudo")) look.notes = false;
-    if (has("visual-som")) look.sounds = true, look.groups.fill(true);
+    if (!has("visual-som")) look.sounds = false, look.groups = {};
     // Desempenho.
     auto& power = facts.power;
     Settings chosen;

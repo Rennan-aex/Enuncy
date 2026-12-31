@@ -238,7 +238,7 @@ As notas chegam ao programa em [F10](../plans/f0.md#resultado-de-f10). O que ela
 
 ### Sons
 
-Todos começam desligados. O timbre é de corda dedilhada, feito por cálculo dentro do próprio arquivo. Rennan aprovou os três primeiros em F1 e pediu sons no programa inteiro. Em 27/12/2026, em [F6B](../plans/f0.md#resultado-de-f6b), ele ouviu duas versões de cada som novo, escolheu uma e trocou o **pode falar**, que era uma nota só, de 880 Hz.
+Todos começam ligados desde 31/12/2026, por decisão de Rennan depois de usar o programa instalado. Antes, começavam desligados, como no protótipo. O timbre é de corda dedilhada, feito por cálculo dentro do próprio arquivo. Rennan aprovou os três primeiros em F1 e pediu sons no programa inteiro. Em 27/12/2026, em [F6B](../plans/f0.md#resultado-de-f6b), ele ouviu duas versões de cada som novo, escolheu uma e trocou o **pode falar**, que era uma nota só, de 880 Hz.
 
 | Grupo | Som | Notas | Duração |
 | --- | --- | --- | --- |
