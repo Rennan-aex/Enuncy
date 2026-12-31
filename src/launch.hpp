@@ -27,6 +27,8 @@ struct Machine {
     // Só o programa de verdade traz os dois. Um teste que não os troca não toca nada nem pergunta à placa.
     SoundOutput sound = {};
     std::function<Burden()> burden = {};
+    // O que este computador tem. Vazia, só o motor diz se serve.
+    std::function<Computer()> computer = {};
     // A pasta motores que veio com a instalação, com fala e revisor. Pode não existir.
     std::filesystem::path motors = {};
     decltype(EnginePlace::guarded) guarded = guarded_folder;

@@ -218,6 +218,8 @@ struct PanelFacts {
     // A estrela suspendeu o modo escolhido.
     bool resting = false;
     FolderFacts engine{}, reviewer{};
+    // Por que o motor nunca vai funcionar neste computador.
+    std::optional<Card> unfit{};
     // O revisor trabalha agora, ou a última revisão não coube na memória.
     bool reviewing = false, cramped = false;
     // A janela do editor pode abrir agora.

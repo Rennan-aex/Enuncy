@@ -2,7 +2,7 @@
 
 [Produto e requisitos](README.md) · [Fluxo dos agentes](AGENTS.md)
 
-**Atualizado em 30/12/2026.** Sete dos oito blocos estão encerrados, de A a G, e a etapa extra do revisor também. O titular confirmou o encerramento do bloco **G**, estatísticas e conquistas, com as ressalvas do [Resultado de G7](docs/plans/g0.md#resultado-de-g7). Na sessão, a contagem bateu com as palavras contadas à mão, e a auditoria não achou nenhuma conexão. O [plano do bloco **H**](docs/plans/h0.md), que deixa o programa pronto para instalar, foi aprovado pelo titular em 30/12/2026. **H1**, o pacote do programa, **H2**, a pasta dos motores com proteção contra troca de arquivo, **H3**, o instalador, e **H4**, o Narrador com outro programa na frente, estão prontas. O próximo passo é **H5**, os requisitos mínimos e o guia de compilação.
+**Atualizado em 30/12/2026.** Sete dos oito blocos estão encerrados, de A a G, e a etapa extra do revisor também. O titular confirmou o encerramento do bloco **G**, estatísticas e conquistas, com as ressalvas do [Resultado de G7](docs/plans/g0.md#resultado-de-g7). Na sessão, a contagem bateu com as palavras contadas à mão, e a auditoria não achou nenhuma conexão. O [plano do bloco **H**](docs/plans/h0.md), que deixa o programa pronto para instalar, foi aprovado pelo titular em 30/12/2026. **H1**, o pacote do programa, **H2**, a pasta dos motores com proteção contra troca de arquivo, **H3**, o instalador, **H4**, o Narrador com outro programa na frente, e **H5**, os requisitos mínimos e o guia de compilação, estão prontas. O próximo passo é **H6**, os testes finais com o programa instalado.
 
 ## O que o Enuncy já faz
 
@@ -60,7 +60,7 @@ O [plano de H0](docs/plans/h0.md) define sete etapas, um último passo local, oi
 - [x] H2 — [Montar os motores e proteger contra troca de arquivo](docs/plans/h0.md#resultado-de-h2), aprovado em 30/12/2026: um script monta e confere as pastas, o programa acha os motores ao lado dele e segura os arquivos enquanto está aberto
 - [x] H3 — [Instalar, atualizar e remover](docs/plans/h0.md#resultado-de-h3), aprovado em 30/12/2026: um arquivo só, em português e sem internet, que atualiza sem tocar nos dados e, ao remover, pergunta o que fazer com eles
 - [x] H4 — [Narrador com outro programa na frente](docs/plans/h0.md#resultado-de-h4), aprovado em 30/12/2026: ele diz o resultado e o que impede ditar, uma vez, sem ler o ditado nem tirar o foco
-- [ ] H5 — [Requisitos mínimos e guia de compilação](docs/plans/h0.md#h5--requisitos-mínimos-e-guia-de-compilação), com o passo a passo dos motores e o aviso sobre o Qwen
+- [x] H5 — [Requisitos mínimos e guia de compilação](docs/plans/h0.md#resultado-de-h5), aprovado em 30/12/2026: README para usar e para compilar, com o passo a passo dos motores, o que foi testado e o aviso sobre o Qwen. O programa diz por que o motor não funciona em um computador, sem ligar o microfone
 - [ ] H6 — [Testes finais com o programa instalado](docs/plans/h0.md#h6--testes-finais-com-o-programa-instalado): acessibilidade, desempenho e privacidade
 - [ ] H7 — [Publicar a versão e encerrar](docs/plans/h0.md#h7--publicar-e-encerrar-no-github)
 - [ ] Último passo — [Limpar o computador do titular](docs/plans/h0.md#último-passo--limpar-o-computador), a pedido dele. É local e não gera PR
@@ -79,6 +79,7 @@ O plano de H0 [dá um destino a cada linha](docs/plans/h0.md#pendências-sem-blo
 | Semanas, meses, marcos grandes e o recorde de velocidade só foram vistos com números inventados | [G7](docs/plans/g0.md#resultado-de-g7), aceito. Só o tempo de uso prova |
 | Ninguém falou dez minutos seguidos com o microfone de verdade | [G7](docs/plans/g0.md#resultado-de-g7), aceito |
 | O programa instalado ainda não foi usado em uma conta comum nem com a placa de vídeo | [H3](docs/plans/h0.md#resultado-de-h3), fica para H6 |
+| Outra placa, outro processador, outro driver ou menos memória nunca foram testados. As faltas foram simuladas | [H5](docs/plans/h0.md#resultado-de-h5), falta o aparelho |
 | Dos leitores de tela, só o Narrador foi testado | [H4](docs/plans/h0.md#resultado-de-h4) |
 | Tudo foi aceito com uma voz e um computador, com RTX 4060 de 8 GB | Aceites de C a G |
 
@@ -174,7 +175,7 @@ Encerrado com ressalvas em 22/12/2026. O [plano de C0](docs/plans/c0.md) e a [ma
 
 Encerrado com ressalvas. O [plano de execução e aceite](docs/plans/b0.md) é a referência para cada entrega. B terminou com o programa na bandeja, offline, com auxiliares simulados.
 
-- [x] B1 — [Compilação x64 reproduzível e teste mínimo](README.md#compilar-e-testar-a-base-b1)
+- [x] B1 — [Compilação x64 reproduzível e teste mínimo](docs/etapas.md#compilar-e-testar-a-base-b1)
 - [x] B2 — [CI nativo no Windows](.github/workflows/native.yml)
 - [x] B3 — Host Win32, instância única e bandeja com navegação por teclado
 - [x] B4 — Configurações locais versionadas

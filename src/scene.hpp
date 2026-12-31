@@ -35,6 +35,8 @@ struct Card {
     Command command = Command::none;
     bool operator==(const Card&) const = default;
 };
+// Por que o motor de fala não funciona neste computador agora. Vazio sem nada faltando.
+std::optional<Card> explain(Lack lack);
 struct Underline {
     Range range;
     bool attention = false;
@@ -145,6 +147,8 @@ struct Scene {
     std::wstring hint;
     // A dica pede atenção.
     bool warning = false;
+    // O microfone nem abriu, por falta do motor ou do que ele precisa. Só há o motivo para ler.
+    bool barred = false;
     std::optional<Card> card;
     // O cartão explica por que o texto não foi inserido, ou por que não foi desfeito.
     bool refused = false;

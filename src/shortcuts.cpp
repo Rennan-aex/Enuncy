@@ -622,8 +622,12 @@ void Shortcuts::reset_capture() {
 void Shortcuts::open_source() {
     if (!capture_) return;
     reset_capture();
-    // Sem o motor, a pessoa falaria em vão.
-    if (!resources_.present()) return interrupt(CaptureError::engine);
+    // Sem o motor, ou em um computador que não o carrega, a pessoa falaria em vão.
+    const auto lack = resources_.lack();
+    const bool present = lasting(lack) || resources_.present();
+    signs().lack = lack;
+    if (!present) return interrupt(CaptureError::engine);
+    if (lack != Lack::none) return interrupt(CaptureError::computer);
     capture_->start();
     if (capture_->view().state == CaptureState::failed) interrupt(capture_->view().error);
     // A captura começa antes da carga.
@@ -798,6 +802,7 @@ Situation Shortcuts::situation() const {
     now.silent = signs().silent;
     now.waived = signs().waived;
     now.capture = signs().capture;
+    now.lack = signs().lack;
     now.failure = signs().failure;
     now.begin_ms = begin_;
     now.delivering = delivering();
@@ -848,6 +853,7 @@ const wchar_t* Shortcuts::status() const {
     case CaptureError::discontinuity: return L"Falha de continuidade do áudio — retome ou cancele";
     case CaptureError::indicator: return L"Falha do indicador — microfone fechado";
     case CaptureError::engine: return L"Motor de fala ausente — retome ou cancele";
+    case CaptureError::computer: return lasting(signs().lack) ? L"Computador sem suporte ao motor — cancele" : L"Sem memória para o motor — retome ou cancele";
     case CaptureError::failed: return L"Falha no microfone — retome ou cancele";
     }
     if (signs().failure == Failure::resources) return L"Sem margem de memória — retome ou cancele";

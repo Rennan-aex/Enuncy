@@ -11,7 +11,7 @@
 
 namespace enuncy {
 enum class CaptureError {
-    none, denied, missing, unsupported, lost, stalled, full, discontinuity, indicator, engine, failed
+    none, denied, missing, unsupported, lost, stalled, full, discontinuity, indicator, engine, computer, failed
 };
 
 struct SourceReading {

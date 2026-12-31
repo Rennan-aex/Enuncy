@@ -467,6 +467,60 @@ bool swapped() {
     return true;
 }
 
+// Um computador sem o que o motor precisa. O programa abre, diz o motivo e não liga o microfone nem abre processo.
+bool unfit() {
+    write_bytes(folder->file(Store::settings), third({{"engine", json(folder->root / L"motor")}}));
+    const auto room = roomy;
+    const auto done = [&](bool passed) { machine.computer = {}; roomy = room; return passed; };
+    struct Case { Computer computer; Memory memory; const wchar_t* title; const wchar_t* detail; bool lasting; };
+    const Case cases[]{{{false, true, 61088}, room, L"Processador sem AVX2", L"processador", true}, {{true, false, {}}, room, L"Falta uma placa NVIDIA", L"placa de vídeo NVIDIA", true},
+        {{true, true, 47212}, room, L"Driver da NVIDIA antigo", L"528.33", true}, {{true, true, 0}, room, L"Driver da NVIDIA antigo", L"528.33", true},
+        {{true, true, 61088}, {2700, 8192}, L"Pouca memória livre", L"2,7 GB", false}, {{true, true, 61088}, {8192, 2900}, L"Pouca memória na placa de vídeo", L"2,9 GB", false},
+        {{true, true, 61088}, {8192, {}}, L"Memória da placa sem leitura", L"não informou", false}};
+    const auto run = [&](const Case& one) {
+        machine.computer = [one] { return one.computer; };
+        roomy = one.memory;
+        const auto before = created();
+        const int attempts = device.attempts;
+        Opened app;
+        CHECK(until([] { return announced() == 1; }) && balloon().title == one.title && balloon().body.find(one.detail) != std::wstring::npos && balloon().body.find(L" microfone não abre.") != std::wstring::npos);
+        CHECK(until([&] { return shows(one.lasting ? L"| computador sem suporte ao motor |" : L"| Turbo |"); }));
+        const auto shown = look_at_menu();
+        CHECK(shown.has(L"Iniciar ditado") != one.lasting && shown.has(L"Carregar modelos") != one.lasting);
+        press(start);
+        CHECK(until([&] { return scene().mood == Mood::error && scene().card && scene().card->title == one.title; }) && silent());
+        CHECK(scene().card->body.find(one.detail) != std::wstring::npos);
+        // O motivo já aparece escrito, sem abrir a janela pequena.
+        CHECK(until([] { return panes::find(L"Só o indicador", editor).has_value(); }) && !panes::find(L"Mostrar o texto", editor));
+        // Tentar de novo não abre nada enquanto o motivo valer.
+        ask(Command::retry);
+        CHECK(caught_up() && silent() && device.attempts == attempts && created() == before);
+        press(cancel);
+        CHECK(resting() && panel(L"Geral") && until([&] { return panes::says(L"Este computador não serve para ditar") == one.lasting; }));
+        if (!one.lasting) {
+            // Com a memória de volta, a mesma abertura do programa dita.
+            roomy = room;
+            CHECK(speaks());
+        }
+        CHECK(app.close());
+        return true;
+    };
+    for (const auto& one : cases) if (!run(one)) {
+        std::fprintf(stderr, "caso: %ls\n", one.title);
+        return done(false);
+    }
+    // Sem a pasta do motor, o motivo do computador vem antes. Não adianta mandar baixar.
+    write_bytes(folder->file(Store::settings), third());
+    machine.computer = [] { return Computer{true, false}; };
+    const auto bare = [&] {
+        Opened app;
+        CHECK(until([] { return announced() == 1; }) && balloon().title == L"Falta uma placa NVIDIA" && panel(L"Geral"));
+        CHECK(until([] { return panes::says(L"Este computador não serve para ditar"); }) && !panes::says(L"Falta o motor de fala") && silent() && announced() == 1 && app.close());
+        return true;
+    };
+    return done(bare());
+}
+
 // O modo de revisão muda com o programa aberto, e a estrela nunca liga o modelo sozinha.
 bool review() {
     const auto file = folder->file(Store::settings), star = folder->file(Store::look);
@@ -695,7 +749,7 @@ int wmain(int argc, wchar_t** argv) {
     Folder made;
     folder = &made;
     const std::map<std::wstring_view, bool (*)()> all{{L"upgrade", upgrade}, {L"foreign", foreign}, {L"local", local}, {L"crash", crash}, {L"open", open},
-        {L"folder", folders}, {L"review", review}, {L"arguments", arguments}, {L"startup", starting}, {L"installed", installed}, {L"swapped", swapped}, {L"leave", leave_when_asked}};
+        {L"folder", folders}, {L"review", review}, {L"arguments", arguments}, {L"startup", starting}, {L"installed", installed}, {L"swapped", swapped}, {L"leave", leave_when_asked}, {L"unfit", unfit}};
     const auto found = all.find(argv[2]);
     const bool passed = found != all.end() && found->second();
     const bool clean = until(exited);

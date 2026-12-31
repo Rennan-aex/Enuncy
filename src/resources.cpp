@@ -46,22 +46,28 @@ std::optional<Id> dedicated_usage(unsigned long pid) {
     return *bytes / mib;
 }
 
-// A primeira placa de verdade: quanta memória própria tem, e quanta está em uso.
+// A placa que o motor usaria: quanta memória própria tem, e quanta está em uso.
 static std::optional<Burden::Part> video() {
     Microsoft::WRL::ComPtr<IDXGIFactory1> factory;
     if (FAILED(CreateDXGIFactory1(IID_PPV_ARGS(&factory)))) return {};
-    for (UINT i = 0;; ++i) {
-        Microsoft::WRL::ComPtr<IDXGIAdapter1> adapter;
-        if (FAILED(factory->EnumAdapters1(i, &adapter))) return {};
+    std::vector<DXGI_ADAPTER_DESC1> descs;
+    std::vector<Adapter> cards;
+    Microsoft::WRL::ComPtr<IDXGIAdapter1> adapter;
+    for (UINT i = 0; SUCCEEDED(factory->EnumAdapters1(i, &adapter)); ++i) {
         DXGI_ADAPTER_DESC1 desc{};
-        if (FAILED(adapter->GetDesc1(&desc)) || (desc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE)) continue;
-        wchar_t prefix[64]{};
-        swprintf_s(prefix, L"luid_0x%08x_0x%08x_", unsigned(desc.AdapterLuid.HighPart),
-                   unsigned(desc.AdapterLuid.LowPart));
-        const auto used = usage(L"\\GPU Adapter Memory(*)\\Dedicated Usage", prefix);
-        if (!used || *used > desc.DedicatedVideoMemory) return {};
-        return Burden::Part{desc.DedicatedVideoMemory / mib, *used / mib};
+        if (FAILED(adapter->GetDesc1(&desc))) continue;
+        descs.push_back(desc);
+        cards.push_back({desc.VendorId, (desc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE) != 0, desc.DedicatedVideoMemory});
     }
+    const auto chosen = speech_card(cards);
+    if (!chosen) return {};
+    const auto& desc = descs[*chosen];
+    wchar_t prefix[64]{};
+    swprintf_s(prefix, L"luid_0x%08x_0x%08x_", unsigned(desc.AdapterLuid.HighPart),
+               unsigned(desc.AdapterLuid.LowPart));
+    const auto used = usage(L"\\GPU Adapter Memory(*)\\Dedicated Usage", prefix);
+    if (!used || *used > desc.DedicatedVideoMemory) return {};
+    return Burden::Part{desc.DedicatedVideoMemory / mib, *used / mib};
 }
 
 Memory available_memory() {
@@ -155,6 +161,65 @@ Resources::Claim Resources::admit(const Estimate& need) {
     return claim(need);
 }
 
+Lack Resources::measure() {
+    {
+        // Uma carga em curso já passou por aqui, e a consulta contaria a memória dela como ocupada.
+        std::lock_guard lock(claims_mutex_);
+        if (*claimed_.ram || *claimed_.vram) return Lack::none;
+    }
+    auto free = probe_();
+    // O revisor sai para dar lugar à fala.
+    if (resident_) {
+        if (free.ram) *free.ram += profile_.review.ram.value_or(0);
+        if (free.vram) *free.vram += profile_.review.vram.value_or(0);
+    }
+    const auto& need = profile_.speech;
+    if (fits(free, need)) return Lack::none;
+    if (!fits({free.ram, vram_floor}, {need.ram, 0})) return Lack::ram;
+    return free.vram ? Lack::vram : Lack::unread;
+}
+
+void Resources::inspect(std::function<void()> ended) {
+    if (!setup_.computer || inspected_.valid()) return;
+    std::promise<Lack> promise;
+    inspected_ = promise.get_future().share();
+    const auto look = [this] {
+        auto lack = judge(setup_.computer());
+        if (!lasting(lack)) {
+            lack = measure();
+            short_ = lack != Lack::none;
+        }
+        return lack;
+    };
+    try {
+        inspector_ = std::jthread([look, promise = std::move(promise), ended = std::move(ended)]() mutable {
+            promise.set_value(look());
+            // Só depois de o resultado valer, para quem recebe o aviso já o encontrar.
+            if (ended) ended();
+        });
+    } catch (const std::system_error&) {
+        // Sem thread disponível, a conferência ocorre aqui.
+        std::promise<Lack> here;
+        here.set_value(look());
+        inspected_ = here.get_future().share();
+    }
+}
+
+std::optional<Lack> Resources::found() const {
+    if (!setup_.computer) return Lack::none;
+    if (!inspected_.valid() || inspected_.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return {};
+    return inspected_.get();
+}
+
+Lack Resources::lack() {
+    if (!inspected_.valid()) return Lack::none;
+    if (const auto first = inspected_.get(); lasting(first)) return first;
+    if (!short_) return Lack::none;
+    const auto now = measure();
+    short_ = now != Lack::none;
+    return now;
+}
+
 void Resources::prepare(bool previews) {
     const auto helper = located(setup_.helper, setup_.folder);
     std::lock_guard lock(mutex_);
@@ -211,6 +276,7 @@ void Resources::start(bool previews) {
             // Sem folga para a prévia, a fala segue no modo direto.
             if (!previewing) ready.claim = feed ? claim(profile_.speech) : admit(profile_.speech);
             // Sem margem ou sem processo, a pausa tenta de novo e informa o motivo.
+            if (!ready.claim) short_ = true;
             if (ready.claim && chosen) ready.speech.launch(*chosen);
             *state = ready.speech ? Held::ready : Held::failed;
             if (!feed) return ready;
@@ -315,7 +381,10 @@ Response Resources::run(Task task, const std::string& text, std::stop_token stop
     const auto helper = located(setup_.helper, setup_.folder);
     if (!helper) return {Failure::missing};
     const auto held = admit(profile_.speech);
-    if (!held) return {Failure::resources};
+    if (!held) {
+        short_ = true;
+        return {Failure::resources};
+    }
     Transcriber speech;
     if (!speech.launch(*helper)) return {Failure::launch};
     return served(speech.run(task, stop, timeout, audio));

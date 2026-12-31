@@ -1052,8 +1052,8 @@ void EditorWindow::suit(const Scene& scene, bool visible) {
     const bool over = scene.dictation != scene_.dictation && (scene_.mood == Mood::delivering || scene_.mood == Mood::done);
     if (!visible || over) {
         shrunk_.reset();
-        // Um erro sem texto nem ditado aberto só existe para ser lido.
-        const bool speaking = mood == Mood::opening || mood == Mood::recording || leaving || (mood == Mood::error && !scene.fleeting && scene.text.empty());
+        // Um erro sem texto nem ditado aberto só existe para ser lido, e o de um motor que não serve também.
+        const bool speaking = mood == Mood::opening || mood == Mood::recording || leaving || (mood == Mood::error && !scene.fleeting && !scene.barred && scene.text.empty());
         return alone(look_.as_left ? look_.compact : speaking);
     }
     if (reached) {
@@ -1061,6 +1061,8 @@ void EditorWindow::suit(const Scene& scene, bool visible) {
         shrunk_.reset();
         return alone(false);
     }
+    // A janela às vezes aparece antes de se saber que o motor não serve.
+    if (scene.barred && !scene_.barred && !look_.as_left) return alone(false);
     const bool closed = mood == Mood::transcribing || mood == Mood::reviewing || mood == Mood::paused || (mood == Mood::idle && scene.editable);
     if (closed && !leaving && !look_.as_left && shrunk_ != scene.dictation) alone(false);
 }

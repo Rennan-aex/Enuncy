@@ -41,7 +41,7 @@ Em pixels a 100% de escala.
 | Topo e dicas | 14 e 13 |
 | Faixa do fio | 74 de altura |
 | Botões principais | 44 de altura, cantos de 12, com o atalho escrito |
-| Modo pequeno | 380 por 56. Com erro, 424. Com nota, 430 |
+| Modo pequeno | 380 por 56. Com erro, 424. Com nota, 430. Sem o motor, ou em um computador que não o carrega, a janela já abre grande, com o motivo escrito, desde [H5](../plans/h0.md#resultado-de-h5) |
 | Sublinhado | Reto, 2, na reformulação. Ondulado, 1,5, na atenção, sem falha nas letras |
 
 Reservar 10 abaixo da última linha do texto, para o ondulado não ser cortado.

@@ -33,6 +33,8 @@ struct Situation {
     // Por que a última revisão não veio.
     Failure waived = Failure::none;
     CaptureError capture = CaptureError::none;
+    // O que falta no computador, com CaptureError::computer.
+    Lack lack = Lack::none;
     Failure failure = Failure::none;
     // Fala retida sem texto, em milissegundos.
     Id retained_ms = 0;
@@ -99,7 +101,10 @@ public:
     bool load();
     // O mesmo ao abrir o programa, sem avisar se não couber. Espera a primeira fala, seja qual for o tempo ocioso.
     bool warm();
-    bool loadable() const { return external_ && preload_ && !sleeping_ && !busy() && session_.current().phase != Phase::dictating; }
+    bool loadable() const { return external_ && preload_ && resources_.capable() && !sleeping_ && !busy() && session_.current().phase != Phase::dictating; }
+    // Confere se o computador serve para o motor. ended roda em outra thread.
+    void inspect(std::function<void()> ended) { resources_.inspect(std::move(ended)); }
+    std::optional<Lack> lack() const { return resources_.found(); }
     bool loaded() { return resources_.loaded(); }
     // Verdadeiro uma vez quando o que foi pedido não coube ou não abriu.
     bool take_load_failure() { return resources_.take_failed(); }
@@ -302,6 +307,7 @@ private:
         Failure waived = Failure::none;
         bool limited = false;
         CaptureError capture = CaptureError::none;
+        Lack lack = Lack::none;
         // A última entrega recusada, e a versão do texto dela.
         Barrier refused = Barrier::none;
         Act tried = Act::insert;
