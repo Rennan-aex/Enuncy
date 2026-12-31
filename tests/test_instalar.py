@@ -521,7 +521,7 @@ class Install(unittest.TestCase):
                 # Se algo falhar, a janela não fica para trás. A segunda parte dele é filha da primeira.
                 self.addCleanup(lambda process=asking: process.poll() is None and subprocess.run(["taskkill", "/F", "/T", "/PID", str(process.pid)], capture_output=True))
                 form = answer_until("Remover o Enuncy")
-                self.assertTrue(form, windows())
+                self.assertTrue(form, [(window, children(window[0])) for window in windows()])
                 radios = {text: child for child, name, text in children(form) if "RadioButton" in name}
                 self.assertEqual(set(radios), {"&Manter", "&Apagar"})
                 user = ctypes.WinDLL("user32")
@@ -566,12 +566,15 @@ def children(window):
 
 
 def dismiss():
-    """Responde Sim ou OK às caixas do desinstalador, que não são a da pergunta."""
+    """Responde Sim ou OK às caixas do desinstalador, que não são a da pergunta.
+
+    No tema escuro, o Inno desenha a própria caixa. No claro, usa a do Windows, com os botões no idioma dele.
+    """
     user = ctypes.WinDLL("user32")
     for window, name, _ in windows():
-        if name == "TTaskDialogForm":
+        if name in ("TTaskDialogForm", "#32770"):
             for button, _, text in children(window):
-                if text.replace("&", "") in ("Sim", "OK"):
+                if text.replace("&", "") in ("Sim", "Yes", "OK"):
                     user.PostMessageW(wintypes.HWND(button), 0xF5, 0, 0)
 
 
