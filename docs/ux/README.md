@@ -407,6 +407,28 @@ A nota fica presa ao canto inferior esquerdo da janela. Se o tamanho muda, ela a
 
 As notas exatas estão no protótipo. O volume é o dos outros, −35 dB na curva A.
 
+## Boas-vindas (H6)
+
+**Aprovado por Rennan em 31/12/2026**, na segunda rodada, com as animações. O [protótipo](boas-vindas.html) abre com dois cliques e sem internet. Depois da aprovação entrou uma frase, em **Aprender com as correções**: "O arquivo não é cifrado."
+
+A janela aparece uma vez, na primeira abertura do programa, com 720 por 704. Em uma tela baixa, o conteúdo rola. Em uma estreita, as teclas ficam em cima das explicações.
+
+| Passo | O que mostra |
+| --- | --- |
+| Bem-vindo ao Enuncy | Os quatro atalhos, o que fazer sem os botões laterais e que o microfone só abre ao ditar |
+| O que você quer guardar? | O aviso de que tudo fica no computador e cinco opções desligadas. **Avisar conquistas** depende de **Estatísticas** |
+| O Enuncy fica perto do relógio | Um desenho da bandeja com o ícone marcado, como abrir os painéis e **Iniciar com o Windows**, desligado |
+
+| Movimento | Como é | Tempo |
+| --- | --- | --- |
+| Abertura | Só **Bem-vindo ao Enuncy**, em 440 por 128. Qualquer tecla ou clique pula | 1,25 s |
+| Crescer | A moldura vai ao tamanho final e o conteúdo assenta | 0,55 s |
+| Trocar de passo | O velho some, o novo chega com cor, desfoque, posição e opacidade, e a linha vermelha avança | 0,13 s para sair |
+| Concluir | A janela encolhe até o ícone na bandeja | 0,55 s |
+| Fechar ou abrir os painéis | Recolhe um pouco e some | 0,18 s |
+
+Sem animações no Windows, tudo troca na hora. No alto contraste valem as cores do sistema.
+
 ## Conferência
 
 Feita no Edge, com um roteiro automático e leitura das telas. São 60 verificações de uso, todas aprovadas: gravar, pausar, revisar, restaurar, desfazer, ditar no cursor, confirmar uma vez, cancelar, reabrir, rascunhos, erros nos dois tamanhos, notas e revisão desligada. A janela coube em 1366 × 768 a 100% e 150% e em 1920 × 1080 a 100% e 200%. Nenhum erro e nenhuma requisição de rede.

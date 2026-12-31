@@ -42,5 +42,8 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     // Uma importação que caiu no meio volta ao que era antes de qualquer arquivo ser lido.
     recover_import(profile.directory);
     Preferences preferences(profile);
-    return run_host(make_shell(request, profile, preferences.current(), machine), &preferences);
+    auto shell = make_shell(request, profile, preferences.current(), machine);
+    // Com argumentos, é uma bancada.
+    shell.greet = arguments.empty() && preferences.fresh();
+    return run_host(std::move(shell), &preferences);
 }

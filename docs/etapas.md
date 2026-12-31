@@ -2,7 +2,7 @@
 
 As seções estão na ordem em que foram feitas. A sigla no fim, como (D4), é a da etapa, e o [roadmap](../ROADMAP.md) diz o estado de cada uma. Para usar ou compilar o Enuncy, comece pelo [README](../README.md). Para o produto inteiro, com o que ainda é plano, veja [produto.md](produto.md).
 
-Cada seção diz quantos testes esperar com a etiqueta da etapa. A suíte completa tem hoje **591 testes**. Os comandos `ctest` e `cmake` são do terminal x64, na raiz do repositório.
+Cada seção diz quantos testes esperar com a etiqueta da etapa. A suíte completa tem hoje **597 testes**. Os comandos `ctest` e `cmake` são do terminal x64, na raiz do repositório.
 
 ## Compilar e testar a base B1
 
@@ -695,6 +695,14 @@ Execute `ctest --preset win-x64-debug -L "^H4$" --no-tests=error --output-on-fai
 Ao abrir, o programa confere em segundo plano se há AVX2, placa NVIDIA, driver a partir de 528.33 e memória livre. Se faltar algo, um balão do Windows diz o motivo uma vez. Ao tentar ditar, o cartão diz o mesmo, e o microfone não abre. A falta de memória é medida de novo a cada tentativa. As outras valem até o programa ser aberto outra vez, e a página **Geral** também as mostra. O que o Windows não informa sobre processador, placa e driver não impede de tentar. Com duas placas de vídeo, vale a NVIDIA com mais memória.
 
 Execute `ctest --preset win-x64-debug -L "^H5$" --no-tests=error --output-on-failure` e repita em Release. Espere dois testes H5. Veja o [resultado de H5](plans/h0.md#resultado-de-h5).
+
+### Boas-vindas (H6)
+
+Na primeira abertura, quando ainda não existe `settings.json`, o programa mostra uma janela com três passos: como ditar, o que guardar e onde ele fica. As opções são histórico, estatísticas, avisos de conquista, rascunhos, aprendizado e iniciar com o Windows. Todas começam desligadas e só valem depois de **Concluir** ou **Abrir os painéis**. Fechar com o X ou Esc deixa tudo desligado. A janela não volta, porque o arquivo é criado quando ela aparece. Nenhum microfone abre nela.
+
+Abrir o Enuncy com ele já aberto mostra os painéis, ou traz as boas-vindas para a frente se elas ainda estiverem na tela. O visual está em [Boas-vindas](ux/README.md#boas-vindas-h6).
+
+Execute `ctest --preset win-x64-debug -L "^H6$" --no-tests=error --output-on-failure` e repita em Release. Espere seis testes H6. `welcome_tests live` é o roteiro na tela em uso, só com autorização, porque move o mouse e digita.
 
 ### CI nativo no Windows
 

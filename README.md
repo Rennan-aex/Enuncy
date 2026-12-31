@@ -84,6 +84,7 @@ Downloads\Enuncy
 
 3. Abra o instalador. O projeto não paga uma assinatura digital, então o Windows avisa que o autor é desconhecido. No aviso azul, use **Mais informações** e **Executar assim mesmo**. Depois ele pede permissão de administrador.
 4. Siga até o fim. Os motores são copiados e conferidos junto. Se faltar algum, a última página diz.
+5. Deixe marcada a opção de abrir o Enuncy. Na primeira vez, uma tela de **boas-vindas** mostra como ditar, pergunta o que você quer guardar e diz onde o programa fica. Tudo começa desligado, e o que você ligar fica só no seu computador. Se desmarcar a opção, a tela aparece quando você abrir o Enuncy pelo menu Iniciar.
 
 Só agora, com o Enuncy instalado, você pode apagar a pasta `Downloads\Enuncy` e a do código.
 
@@ -93,13 +94,13 @@ Só agora, com o Enuncy instalado, você pode apagar a pasta `Downloads\Enuncy` 
 
 ### 3. Ditar
 
-O Enuncy fica na bandeja, perto do relógio. Os botões 4 e 5 do mouse são os laterais.
+O Enuncy fica na bandeja, perto do relógio, sem janela aberta. Os botões 4 e 5 do mouse são os laterais.
 
 1. Clique onde o texto deve entrar e aperte **Ctrl + Mouse 4**. Espere aparecer **Gravando** antes de falar.
 2. **Mouse 4** pausa. O texto aparece, e você pode corrigir à vontade ou apertar de novo para continuar.
 3. **Mouse 5** confirma, e o texto entra no programa. **Esc** cancela.
 
-Sem esses botões no mouse, troque os atalhos em **Painéis**, página **Áudio e atalhos**. Clique no ícone da bandeja com o botão direito para abrir os painéis.
+Sem esses botões no mouse, troque os atalhos em **Painéis**, página **Áudio e atalhos**. Para abrir os painéis, clique no ícone da bandeja com o botão direito, ou abra o Enuncy de novo pelo menu Iniciar.
 
 **Confira o texto antes de usar.** O reconhecimento erra, e às vezes troca o sentido. O áudio nunca é gravado em disco, e o texto só é guardado se você ligar isso em **Privacidade**.
 

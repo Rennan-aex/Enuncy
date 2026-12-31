@@ -265,6 +265,7 @@ inline DWORD running(const wchar_t* name) {
     return found;
 }
 inline void finish(const wchar_t* name) {
+    if (!_wcsicmp(name, L"Narrator.exe")) return leave_narrator();
     const auto id = running(name);
     const auto process = id ? OpenProcess(PROCESS_TERMINATE | SYNCHRONIZE, FALSE, id) : nullptr;
     if (!process) return;

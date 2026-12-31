@@ -4,6 +4,7 @@
 #include "panel_window.hpp"
 #include "transfer.hpp"
 #include "tray.hpp"
+#include "welcome_window.hpp"
 #include "engine_check.hpp"
 #include "keeper.hpp"
 #include "settings.hpp"
@@ -14,6 +15,7 @@
 #include <future>
 #include <set>
 #include <string>
+#include <tuple>
 #include <vector>
 #include <shellscalingapi.h>
 #include <shlobj.h>
@@ -46,6 +48,8 @@ constexpr UINT listed = WM_APP + 10;
 constexpr UINT weighed = WM_APP + 11;
 // O disco terminou um pedido de keeper.
 constexpr UINT stowed = WM_APP + 12;
+// A pessoa concluiu as boas-vindas. wParam tem o que ela ligou, e lParam diz se os painéis abrem.
+constexpr UINT greeted = WM_APP + 13;
 // O andamento da conferência nos painéis, e a folga devolvida depois de fechar.
 constexpr UINT_PTR progress_timer = 2, spare_timer = 3;
 // O desenho do teste de nível, e a conferência dos microfones com a página aberta.
@@ -290,6 +294,9 @@ struct Host {
     std::unique_ptr<EditorWindow> editor{};
     // Nasce e some com cada abertura. Usa o desenho de editor, então sai antes dele.
     std::unique_ptr<PanelWindow> panel{};
+    std::unique_ptr<WelcomeWindow> welcome{};
+    // O pedido de quem abriu o programa de novo.
+    UINT show = 0;
     // O menu aberto, só no modo local.
     std::unique_ptr<TrayMenu> popup{};
     // A última janela de outro programa que esteve em uso. O menu da bandeja e os painéis passam na frente dela.
@@ -645,6 +652,7 @@ struct Host {
     bool mine(HWND window) const {
         if (!window) return false;
         if (window == icon.hWnd || (editor && window == editor->window())) return true;
+        if (welcome && window == welcome->window()) return true;
         return panel && panel->window() && (window == panel->window() || GetAncestor(window, GA_ROOTOWNER) == panel->window());
     }
     // Uma janela de outro programa passou para a frente.
@@ -1644,6 +1652,41 @@ struct Host {
         }
     }
     bool looked = false, weighted = false;
+    // Só na primeira abertura. settings.json passa a existir agora, então ela não volta, mesmo se a pessoa fechar no meio.
+    void greet() {
+        if (!editor || closing) return;
+        welcome = std::make_unique<WelcomeWindow>(editor->kit());
+        welcome->done = [window = icon.hWnd](unsigned chosen, bool panels) { PostMessageW(window, greeted, chosen, panels); };
+        welcome->home = [this]() -> std::optional<POINT> {
+            NOTIFYICONIDENTIFIER id{sizeof(id), icon.hWnd, icon.uID, {}};
+            RECT at{};
+            if (FAILED(Shell_NotifyIconGetRect(&id, &at))) return {};
+            return POINT{(at.left + at.right) / 2, (at.top + at.bottom) / 2};
+        };
+        welcome->closed = [this] {
+            spares = 2;
+            SetTimer(icon.hWnd, spare_timer, 1000, nullptr);
+        };
+        if (!welcome->open(editor->look().theme, editor->look().still)) return welcome.reset();
+        persist();
+    }
+    // O que a pessoa ligou nas boas-vindas. O resto continua desligado.
+    void accept(unsigned chosen) {
+        if (unread) return;
+        const auto has = [&](WelcomeWindow::Gift gift) { return (chosen >> gift & 1) != 0; };
+        constexpr std::tuple<WelcomeWindow::Gift, Keep, bool Settings::*> kept[]{{WelcomeWindow::history, Keep::history, &Settings::history}, {WelcomeWindow::statistics, Keep::statistics, &Settings::statistics},
+            {WelcomeWindow::drafts, Keep::drafts, &Settings::drafts}, {WelcomeWindow::learning, Keep::learning, &Settings::learning}};
+        for (const auto& [gift, kind, field] : kept) if (has(gift) && !(settings.*field)) switch_keep(kind);
+        if (has(WelcomeWindow::statistics)) change(&Settings::prizes, has(WelcomeWindow::prizes));
+        if (has(WelcomeWindow::startup) && preferences) change(&Settings::startup, true);
+        update_worker();
+    }
+    // O programa foi aberto de novo pelo menu Iniciar.
+    void summon() {
+        if (menu_open || closing || !editor) return;
+        if (welcome && welcome->present_to_person()) return welcome->raise();
+        open_panels(PanelPage::general);
+    }
     void open_panels(PanelPage page) {
         if (!editor || closing) return;
         if (!panel) {
@@ -1717,7 +1760,7 @@ struct Host {
     }
     // Duas vezes, porque parte da memória do desenho só se solta depois. Um ditado aberto vem antes.
     void spare() {
-        if (panel && panel->window()) spares = 0;
+        if ((panel && panel->window()) || (welcome && welcome->window())) spares = 0;
         else if (input.situation().active || input.busy()) return;
         else if (spares-- > 0) PanelWindow::spare(editor->kit());
         if (spares <= 0) KillTimer(icon.hWnd, spare_timer);
@@ -2385,7 +2428,7 @@ struct Host {
 
     // O que só existe na tela ou na memória sai pela mão da pessoa, e nunca porque um instalador pediu.
     bool leavable() const {
-        return !input.situation().active && input.drafts().empty() && !input.confirming() && !(panel && panel->window() && IsWindowVisible(panel->window()));
+        return !input.situation().active && input.drafts().empty() && !input.confirming() && !(panel && panel->window() && IsWindowVisible(panel->window())) && !(welcome && welcome->window());
     }
 
     // Sem a janela do editor, só nos testes manuais dos atalhos e do microfone.
@@ -2619,8 +2662,8 @@ LRESULT CALLBACK dispatch(HWND window, UINT message, WPARAM w, LPARAM l) {
                 reinterpret_cast<HWND>(l) != focus)) return 0;
             // Esc fecha primeiro a consulta aberta e só depois cancela.
             if (action == Action::cancel && host->editor && host->editor->dismiss()) return 0;
-            // Com os painéis na frente, Esc é deles, e o ditado continua.
-            if (message == WM_HOTKEY && action == Action::cancel && host->panel && host->panel->window() == focus) {
+            // Com os painéis ou as boas-vindas na frente, Esc é deles, e o ditado continua.
+            if (message == WM_HOTKEY && action == Action::cancel && focus && ((host->panel && host->panel->window() == focus) || (host->welcome && host->welcome->window() == focus))) {
                 PostMessageW(focus, WM_KEYDOWN, VK_ESCAPE, 1);
                 return 0;
             }
@@ -2645,6 +2688,15 @@ LRESULT CALLBACK dispatch(HWND window, UINT message, WPARAM w, LPARAM l) {
         if (message == stored) {
             // O menu pode ter recolhido o resultado antes.
             if (host->pending.valid() && w == host->saves) host->saved();
+            return 0;
+        }
+        if (message == greeted) {
+            host->accept(static_cast<unsigned>(w));
+            if (l) host->open_panels(PanelPage::general);
+            return 0;
+        }
+        if (host->show && message == host->show) {
+            host->summon();
             return 0;
         }
         if (message == panel_request) {
@@ -2867,6 +2919,7 @@ int serve(Host& host, HINSTANCE module) {
             if (host.shell.engine) host.shell.engine->ready();
             host.adopt();
         }
+        if (!host.closing && host.shell.greet) host.greet();
         MSG msg{};
         while (!host.closing) {
             const auto status = GetMessageW(&msg, nullptr, 0, 0);
@@ -2899,6 +2952,7 @@ int serve(Host& host, HINSTANCE module) {
     host.destinations.reset();
     if (host.panel) host.panel->closed = {};
     host.panel.reset();
+    host.welcome.reset();
     if (host.editor) host.editor.reset();
     else if (host.indicator) DestroyWindow(host.indicator);
     host.shell.notify(NIM_DELETE, &icon);
@@ -2915,6 +2969,8 @@ bool desk_reachable() {
     return desk != nullptr;
 }
 
+std::wstring show_message(const wchar_t* instance) { return std::wstring(instance) + L".Show"; }
+
 int run_host(Shell shell, Preferences* preferences) {
     HANDLE lock = CreateMutexW(nullptr, FALSE, shell.instance);
     if (!lock) return 1;
@@ -2924,6 +2980,7 @@ int run_host(Shell shell, Preferences* preferences) {
         const auto before = shell.mode != Mode::local ? nullptr : SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
         Host host{shell, shell.register_message(L"TaskbarCreated")};
         host.preferences = preferences;
+        if (shell.mode == Mode::local) host.show = RegisterWindowMessageW(show_message(shell.instance).c_str());
         host.settings.preview = shell.preview;
         if (preferences) {
             host.settings = preferences->current();
@@ -2945,6 +3002,15 @@ int run_host(Shell shell, Preferences* preferences) {
             UnregisterClassW(window_class, wc.hInstance);
         }
         if (before) SetThreadDpiAwarenessContext(before);
+    } else if (shell.mode == Mode::local) {
+        // Já há um aberto nesta sessão. Só ele conhece este nome de mensagem.
+        const auto show = RegisterWindowMessageW(show_message(shell.instance).c_str());
+        for (HWND other = nullptr; show && (other = FindWindowExW(nullptr, other, window_class, nullptr)) != nullptr;) {
+            DWORD process = 0;
+            GetWindowThreadProcessId(other, &process);
+            AllowSetForegroundWindow(process);
+            PostMessageW(other, show, 0, 0);
+        }
     }
     CloseHandle(lock);
     return result;
