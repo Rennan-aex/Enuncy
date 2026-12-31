@@ -2,7 +2,7 @@
 
 As seções estão na ordem em que foram feitas. A sigla no fim, como (D4), é a da etapa, e o [roadmap](../ROADMAP.md) diz o estado de cada uma. Para usar ou compilar o Enuncy, comece pelo [README](../README.md). Para o produto inteiro, com o que ainda é plano, veja [produto.md](produto.md).
 
-Cada seção diz quantos testes esperar com a etiqueta da etapa. A suíte completa tem hoje **597 testes**. Os comandos `ctest` e `cmake` são do terminal x64, na raiz do repositório.
+Cada seção diz quantos testes esperar com a etiqueta da etapa. A suíte completa tem hoje **600 testes**. Os comandos `ctest` e `cmake` são do terminal x64, na raiz do repositório.
 
 ## Compilar e testar a base B1
 
@@ -449,7 +449,7 @@ Abra o menu do ícone da bandeja e escolha **Painéis**. As doze páginas do [vi
 - **Ícone.** Fio parado, círculo vermelho gravando e traço cortado com os atalhos suspensos. O texto do ícone diz o mesmo.
 - **Teclado.** **Tab** passa pelos controles, as setas trocam de página e de modo, **Espaço** muda uma chave e **Esc** fecha os painéis, sem cancelar um ditado aberto.
 
-Execute `ctest --preset win-x64-debug -L "^F4$" --no-tests=error --output-on-failure` e repita em Release. Espere nove [cenários de F4](plans/f0.md#resultado-de-f4). Eles usam área de trabalho, pasta e chave do registro próprias, motor e microfone falsos.
+Execute `ctest --preset win-x64-debug -L "^F4$" --no-tests=error --output-on-failure` e repita em Release. Espere 12 testes: os nove [cenários de F4](plans/f0.md#resultado-de-f4) e as três partes de `panel_fits`. Eles usam área de trabalho, pasta e chave do registro próprias, motor e microfone falsos.
 
 ### Áudio e atalhos (F5)
 
