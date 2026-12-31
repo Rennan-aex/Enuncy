@@ -1,14 +1,19 @@
 #Requires -RunAsAdministrator
 # Parte elevada das auditorias de C10, D10 e E10. Mexe so em regras proprias de firewall, auditoria WFP e rastreio de arquivos.
 # Nao executa programas da pasta nem comandos recebidos. Exporta so eventos dos PIDs informados e restaura tudo.
-param([Parameter(Mandatory)][guid]$Canal, [Parameter(Mandatory)][string]$Pasta, [ValidateRange(60,3600)][int]$Prazo = 900)
+param([Parameter(Mandatory)][guid]$Canal, [Parameter(Mandatory)][string]$Pasta, [ValidateRange(60,3600)][int]$Prazo = 900, [string]$Instalado = '')
 $ErrorActionPreference = 'Stop'
 $categoria = '{0CCE9226-69AE-11D9-BED3-505054503030}'
 $arquivosKernel = '{EDD08927-9CC4-4E65-B970-C2560FB5C289}'
 $sessao = "Enuncy-C10-$Canal"
 $Pasta = (Get-Item -LiteralPath $Pasta).FullName.TrimEnd('\')
-$programas = 'enuncy.exe','enuncy_whisper.exe','enuncy_llama.exe','enuncy_speech.exe','enuncy_review.exe','audit_tests.exe' |
-    ForEach-Object { (Get-Item -LiteralPath (Join-Path $Pasta "programas\$_")).FullName }
+$programas = @('enuncy.exe','enuncy_whisper.exe','enuncy_llama.exe','enuncy_speech.exe','enuncy_review.exe','audit_tests.exe' |
+    ForEach-Object { (Get-Item -LiteralPath (Join-Path $Pasta "programas\$_")).FullName })
+# O programa instalado roda de onde esta. As copias acima continuam bloqueadas.
+if ($Instalado) {
+    $Instalado = (Get-Item -LiteralPath $Instalado).FullName.TrimEnd('\')
+    $programas += 'enuncy.exe','enuncy_whisper.exe','enuncy_llama.exe' | ForEach-Object { (Get-Item -LiteralPath (Join-Path $Instalado $_)).FullName }
+}
 $privada = Join-Path $env:SystemRoot "Temp\$sessao"
 $registro = Join-Path $Pasta 'monitor.txt'
 function Anotar([string]$texto) { Add-Content -LiteralPath $registro -Value $texto -Encoding UTF8 }
@@ -46,7 +51,10 @@ function Confirmar-Bloqueio {
         }
     }
 }
-function Nome-Regra([string]$programa) { "$sessao-$([IO.Path]::GetFileNameWithoutExtension($programa))" }
+function Nome-Regra([string]$programa) {
+    $origem = if ($Instalado -and $programa.StartsWith("$Instalado\", 'OrdinalIgnoreCase')) { 'instalado-' } else { '' }
+    "$sessao-$origem$([IO.Path]::GetFileNameWithoutExtension($programa))"
+}
 function Rastreio-Ativo { logman.exe query $sessao -ets | Out-Null; return $LASTEXITCODE -eq 0 }
 
 # Le em grupos, porque o filtro do Windows aceita poucos termos.
@@ -57,12 +65,13 @@ function Exportar([hashtable]$origem, [string]$ids, [int[]]$processos, [string]$
             # O PID fica nos dados do evento. O caminho pega tambem um processo nao informado.
             $fim = '\programas\'
             $sufixo = ($Pasta.Substring(2) + $fim).ToLowerInvariant()
+            $fixo = if ($Instalado) { ($Instalado.Substring(2) + '\').ToLowerInvariant() } else { $sufixo }
             Get-WinEvent @origem -FilterXPath $ids -ErrorAction SilentlyContinue | ForEach-Object {
                 $xml = $_.ToXml()
                 $dados = ([xml]$xml).Event.EventData.Data
                 $pidEvento = ($dados | Where-Object Name -in 'ProcessID','ProcessId' | Select-Object -First 1).'#text'
                 $programa = [string]($dados | Where-Object Name -eq 'Application' | Select-Object -First 1).'#text'
-                if ($_.Id -in 1101,1102,1104,4719 -or $programa.ToLowerInvariant().Contains($sufixo) -or
+                if ($_.Id -in 1101,1102,1104,4719 -or $programa.ToLowerInvariant().Contains($sufixo) -or $programa.ToLowerInvariant().Contains($fixo) -or
                     ($pidEvento -and [int64]$pidEvento -in $processos)) { $escrita.WriteLine(($xml -replace '\s*[\r\n]+\s*', ' ')) }
             }
         } else {

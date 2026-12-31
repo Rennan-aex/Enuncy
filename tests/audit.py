@@ -14,6 +14,7 @@ Uso: python tests/audit.py <pasta do motor> <pasta da voz sintética> [segundos]
 sessão da pessoa, com os passos de tests/accept_panels.txt. --partes=desligado,antiga,ligado,sessao escolhe quais.
 --estatisticas é a de G7, sem o revisor: tudo desligado, uma cópia de cada pasta de --copia, tudo ligado e a sessão de tests/accept_figures.txt.
 As partes são desligado, copia, ligado e sessao. A pasta copiada só é lida.
+--instalado=<pasta> audita os executáveis de uma instalação, de onde estão. Só o auditor sai da pasta da compilação.
 --ensaio passa os passos sozinho, sem microfone e sem modelo. Com --aceite, ainda aperta os botões do perfil simulado.
 
 Em todos os modos, o programa usa uma pasta do usuário criada para a rodada. A pasta de verdade só é comparada antes e depois, sem ser lida.
@@ -42,6 +43,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 BUILD = ROOT / "out/build/win-x64-release"
 PROGRAMS = ["enuncy.exe", "enuncy_whisper.exe", "enuncy_llama.exe", "enuncy_speech.exe", "enuncy_review.exe", "audit_tests.exe"]
+# Os que a instalação tem.
+SHIPPED = PROGRAMS[:3]
 CONTROL_BYTES = 12345
 # Registros que o próprio driver de vídeo mantém. O conteúdo deles é conferido depois.
 DRIVER = re.compile(r"\\NVIDIA Corporation\\(ShadowPlay\\CaptureCore\.log|Drs\\nvAppTimestamps)$", re.IGNORECASE)
@@ -655,7 +658,11 @@ def main():
     paneling = "--paineis" in options or figuring
     chosen = [item for item in options if item.startswith("--partes=")]
     copies = [Path(item.partition("=")[2]).resolve() for item in options if item.startswith("--copia=")]
-    options = [item for item in options if item not in chosen and not item.startswith("--copia=")]
+    places = [Path(item.partition("=")[2]).resolve() for item in options if item.startswith("--instalado=")]
+    options = [item for item in options if item not in chosen and not item.startswith(("--copia=", "--instalado="))]
+    installed = places[0] if len(places) == 1 else None
+    if places and not (installed and all((installed / name).is_file() for name in SHIPPED)):
+        sys.exit(__doc__)
     known = ["desligado", "copia" if figuring else "antiga", "ligado", "sessao"]
     parts = chosen[0].partition("=")[2].split(",") if chosen else known if paneling else ["perfil"]
     targeting = "--destinos" in options or commanding or paneling
@@ -678,6 +685,9 @@ def main():
     for name in PROGRAMS:
         shutil.copy2(BUILD / name, programs / name)
         assert digest(BUILD / name) == digest(programs / name)
+    if installed:
+        os.environ["ENUNCY_INSTALADO"] = str(installed)
+        print("programa instalado: " + ", ".join(f"{name} {digest(installed / name)[:16]}" for name in SHIPPED))
     wanted = markers(sounds)
     ok = True
 
@@ -700,7 +710,7 @@ def main():
     print(f"controle da busca por conteúdo: {'encontrado' if found else 'inválido'}")
     ok &= bool(found)
 
-    watched = [programs, engine, *reports()]
+    watched = [programs, engine, *([installed] if installed else []), *reports()]
     # Um arquivo novo precisa aparecer na comparação.
     probe = Path(os.environ["TEMP"]) / f"enuncy-controle-{channel}"
     before, closed = snapshot(watched)
@@ -709,7 +719,8 @@ def main():
     probe.write_bytes(b"controle")
     if monitored:
         monitor = ROOT / "tests/monitor.ps1"
-        inner = (f"'-NoProfile','-ExecutionPolicy','Bypass','-File','\"{monitor}\"','-Canal','{channel}','-Pasta','\"{work}\"','-Prazo','3600'")
+        inner = (f"'-NoProfile','-ExecutionPolicy','Bypass','-File','\"{monitor}\"','-Canal','{channel}','-Pasta','\"{work}\"','-Prazo','3600'"
+                 + (f",'-Instalado','\"{installed}\"'" if installed else ""))
         asked = subprocess.run(["powershell.exe", "-NoProfile", "-Command",
                                 f"Start-Process powershell.exe -Verb RunAs -WindowStyle Hidden -ArgumentList {inner}"])
         limit = time.monotonic() + 180
@@ -797,6 +808,8 @@ def main():
     read = {path: contains(path, wanted) for path in fresh}
     states = collections.Counter(read.values())
     ours = [path for path in fresh if "enuncy" in str(path).lower() and not path.is_relative_to(ROOT)]
+    if installed:
+        ok &= not any(path.is_relative_to(installed) for path in fresh)
     print(f"pastas: {len(before)} arquivos comparados, controle {'visto' if probe in after else 'inválido'}, "
           f"subpastas sem acesso {len(closed)}")
     ok &= probe in after
