@@ -66,6 +66,9 @@ constexpr const char* paths[]{
     "M3.5 17L7.5 7l4 10M5 13.5h5M20 11v6M20 14a2.8 3 0 1 1-5.6 0 2.8 3 0 0 1 5.6 0z",
     "M4 12A8 8 0 0 1 20 12A8 8 0 0 1 4 12zM12 7.5V12l3.2 2",
     "M6.5 15A5.5 5.5 0 0 1 17.5 15A5.5 5.5 0 0 1 6.5 15zM9 10L6 3.5M15 10l3 -6.5M12 13v4",
+    "M7 14l5-5 5 5",
+    "M4 10a12 12 0 0 1 16 0M7 13.5a7.5 7.5 0 0 1 10 0M10.5 17a2.5 2.5 0 0 1 3 0",
+    "M4 10v4h4l5 4V6l-5 4zM17 9a4 4 0 0 1 0 6",
 };
 static_assert(std::size(paths) == static_cast<std::size_t>(Glyph::count));
 

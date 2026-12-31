@@ -1,5 +1,6 @@
 // Roteiro de F2 na tela em uso. Só roda com autorização e a pessoa avisada, porque abre janelas, move o mouse, digita, liga o
 // Narrador em voz alta e troca a área de transferência. Se outra janela ficar na frente, para sem digitar nela.
+#include "narrator.hpp"
 #include "panel_tests.hpp"
 #include "clipboard.hpp"
 #include "editor_window.hpp"
@@ -215,6 +216,7 @@ DWORD running(const wchar_t* name) {
     return found;
 }
 void finish(const wchar_t* name) {
+    if (!_wcsicmp(name, L"Narrator.exe")) return leave_narrator();
     const auto id = running(name);
     const auto process = id ? OpenProcess(PROCESS_TERMINATE | SYNCHRONIZE, FALSE, id) : nullptr;
     if (!process) return;

@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'"><title>Boas-vindas do Enuncy</title>
+<!-- Protótipo da etapa H6. Não é código do produto. Nada é guardado e o microfone não existe aqui. Cores e controles vêm de paineis.html. -->
+<style>
+*{box-sizing:border-box;min-width:0}html,body{height:100%;margin:0}
+body{font:15px/1.5 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased;background:linear-gradient(160deg,#16324f,#2d6b80 60%,#f2b880);display:grid;place-items:center;padding:16px 16px 96px;overflow:auto}
+@property --at{syntax:"<percentage>";inherits:true;initial-value:0%}
+:root{--spring:cubic-bezier(.2,1,.3,1)}
+[data-theme=light]{--bg:#fff;--bar:#f5f6f8;--ink:#15171b;--dim:#5c636e;--line:#dfe2e7;--btn:#f0f2f5;--edge:#868d97;--azul:#0b63d8;--live:#e0361f;--inv:#15171b;--invt:#fff;--on:#fff}
+[data-theme=dark]{--bg:#141517;--bar:#1a1c1f;--ink:#f3f3f1;--dim:#a8acb3;--line:#34373c;--btn:#2a2d31;--edge:#767c85;--azul:#78b0ff;--live:#ff6a52;--inv:#f3f3f1;--invt:#15171b;--on:#141517}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0}
+:focus-visible{outline:2px solid var(--azul);outline-offset:2px}
+h1:focus{outline:none}
+svg{display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}[hidden]{display:none!important}
+#win{width:min(720px,100%);height:704px;max-height:100%;background:var(--bg);color:var(--ink);border-radius:10px;overflow:hidden;position:relative;box-shadow:0 24px 70px rgba(10,20,40,.38),0 0 0 1px rgba(120,130,145,.3)}
+#in{position:absolute;left:0;top:0;width:min(720px,100vw - 32px);height:100%;display:flex;flex-direction:column}#win.small{border-radius:18px}#win.small #in{height:var(--h)}
+.bar{flex:none;height:40px;background:var(--bar);display:flex;align-items:center;padding-left:16px;font-size:13px;color:var(--dim)}.bar span{margin-right:auto}.bar button{width:46px;height:40px;display:grid;place-items:center}.bar button:hover{background:#c42b1c;color:#fff}.bar svg{width:16px;height:16px}
+main{flex:1;overflow:auto;padding:24px 32px 12px}
+h1{width:max-content;max-width:100%;transform-origin:0 0;font-size:24px;line-height:1.3;font-weight:600;margin:0}
+.fio{height:2px;margin:10px 0 14px;background:linear-gradient(90deg,var(--live) var(--at),var(--line) var(--at));transition:--at .5s var(--spring)}
+p{margin:0 0 14px;color:var(--dim)}p b,li b{color:var(--ink);font-weight:600}
+ol{list-style:none;margin:0;padding:0}ol li{display:grid;grid-template-columns:150px 1fr;gap:18px;align-items:center;padding:14px 0;border-top:1px solid var(--line);color:var(--dim)}ol li:first-child{border:0}
+kbd{font:600 14px "Segoe UI",sans-serif;color:var(--ink);background:var(--btn);border-radius:9px;padding:8px 12px;justify-self:start;white-space:nowrap}
+.box{display:flex;gap:12px;background:var(--btn);border-radius:12px;padding:12px 14px;margin:0 0 6px;font-size:14px;color:var(--ink)}.box svg{flex:none;width:20px;height:20px;margin-top:1px;color:var(--azul)}
+.row{display:flex;align-items:center;gap:20px;padding:11px 0;border-bottom:1px solid var(--line);cursor:pointer}.row:last-child{border:0}.row div{flex:1}.row b{display:block;font-weight:600}.row small{display:block;font-size:13px;color:var(--dim)}
+.row.sub{padding-left:24px}.row{transition:opacity .3s}.row.off{opacity:.5;cursor:default}
+.sw{flex:none;width:44px;height:24px;border-radius:12px;border:1.5px solid var(--edge);position:relative;transition:.2s}.sw::after{content:"";position:absolute;left:4px;top:4.5px;width:12px;height:12px;border-radius:50%;background:var(--edge);transition:.3s var(--spring)}.sw[aria-checked=true]{background:var(--azul);border-color:var(--azul)}.sw[aria-checked=true]::after{left:24px;background:var(--on)}
+.tray{display:flex;align-items:center;justify-content:flex-end;gap:16px;height:52px;padding:0 18px;border-radius:10px;background:var(--bar);border:1px solid var(--line);font-size:12px;line-height:1.35;color:var(--dim);margin:44px 0 18px}.tray svg{width:18px;height:18px}.tray .me{position:relative;width:36px;height:36px;border-radius:8px;display:grid;place-items:center;background:var(--btn);color:var(--ink);box-shadow:0 0 0 2px var(--live)}.tray .me::before{content:"O Enuncy fica aqui";position:absolute;bottom:50px;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:13px;font-weight:600;background:var(--inv);color:var(--invt);padding:5px 11px;border-radius:8px}.tray .t{text-align:right}
+footer{flex:none;display:flex;align-items:center;gap:8px;padding:14px 32px 20px;border-top:1px solid var(--line)}footer span{margin-right:auto;font-size:13px;color:var(--dim)}
+footer button{height:40px;padding:0 18px;border-radius:9px;font-size:14px;font-weight:600}footer button:hover{background:var(--btn)}footer .go{background:var(--inv);color:var(--invt)}footer .go:hover{background:var(--inv);opacity:.88}
+#gone{color:#fff;text-align:center;text-shadow:0 1px 6px rgba(0,0,0,.4)}#gone p{color:inherit}#gone button{background:#fff;color:#15171b;text-shadow:none;border-radius:9px;padding:9px 16px;font-weight:600}
+#demo{position:fixed;left:0;right:0;bottom:0;background:#0b0d11;color:#9aa2b0;font-size:13px;padding:10px 16px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}#demo span{margin-right:auto}#demo button{padding:5px 11px;border-radius:8px;background:#1b1f27;color:#e6e9ef}#demo [aria-pressed=true]{background:#e6e9ef;color:#0b0d11}
+@media(max-width:560px){main{padding:20px}footer{padding:12px 20px 16px;flex-wrap:wrap}ol li{grid-template-columns:1fr;gap:8px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(forced-colors:active){#win,.sw,.tray,kbd,footer button{border:1px solid CanvasText}.sw[aria-checked=true]{background:Highlight}.sw::after{background:CanvasText}.tray .me{outline:2px solid Highlight}}
+</style></head><body>
+<div id="win" role="dialog" aria-label="Boas-vindas do Enuncy">
+<div id="in"><div class="bar"><span>Enuncy</span><button id="x" aria-label="Fechar"><svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg></button></div>
+<main>
+<h1 tabindex="-1" id="ttl"></h1><div class="fio"></div>
+<section class="step" data-step="1">
+<p>Você fala, confere o texto e ele entra no programa que estiver usando. Tudo acontece neste computador, sem internet.</p>
+<ol>
+<li><kbd>Ctrl + Mouse 4</kbd><span><b>Começar.</b> Clique antes onde o texto deve entrar. Fale quando aparecer <b>Gravando</b>.</span></li>
+<li><kbd>Mouse 4</kbd><span><b>Pausar.</b> O texto aparece, e você pode corrigir. Aperte de novo para continuar falando.</span></li>
+<li><kbd>Mouse 5</kbd><span><b>Inserir.</b> O texto entra no seu programa.</span></li>
+<li><kbd>Esc</kbd><span><b>Cancelar.</b> Nada é inserido.</span></li>
+</ol>
+<p style="margin-top:12px">Mouse 4 e Mouse 5 são os botões laterais. Se o seu mouse não tem, troque os atalhos depois, em <b>Painéis</b>, <b>Áudio e atalhos</b>. O microfone só abre quando você começa a ditar.</p>
+</section>
+<section class="step" data-step="2" hidden>
+<div class="box"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span><b>Fica só neste computador e não é enviado para lugar nenhum.</b> Tudo começa desligado. Dá para mudar ou apagar quando quiser, em Painéis, Privacidade.</span></div>
+<div id="rows"></div>
+</section>
+<section class="step" data-step="3" hidden>
+<p>Daqui em diante ele não abre uma janela como esta. Procure o ícone na bandeja, no canto da barra de tarefas. Se não aparecer, clique na setinha <b>^</b>.</p>
+<div class="tray" role="img" aria-label="Canto da barra de tarefas, com o ícone do Enuncy ao lado do relógio"><svg viewBox="0 0 24 24"><path d="m7 14 5-5 5 5"/></svg><div class="me"><svg viewBox="0 0 24 24"><path d="M3 12h3l2-5 3 11 3-13 2 9 1.500-2H21"/></svg></div><svg viewBox="0 0 24 24"><path d="M4 10a12 12 0 0 1 16 0M7 13.500a7.500 7.500 0 0 1 10 0M10.500 17a2.500 2.500 0 0 1 3 0"/></svg><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6l-5 4zM17 9a4 4 0 0 1 0 6"/></svg><div class="t">14:32<br>31/12/2026</div></div>
+<p><b>Clique com o botão direito no ícone</b> para abrir os painéis, começar um ditado ou sair. Fechar a janela do ditado não fecha o Enuncy.</p>
+<div id="last"></div>
+</section>
+</main>
+<footer><span id="count"></span><button id="back">Voltar</button><button id="panels" hidden>Abrir os painéis</button><button id="next" class="go">Continuar</button></footer></div>
+</div>
+<div id="gone" hidden><p id="said"></p><button id="again">Ver de novo</button></div>
+<div id="demo"><span>Protótipo. Nada é guardado.</span><button id="replay">Repetir a abertura</button><button id="slow" aria-pressed="false">Lenta, 4 vezes</button><button data-t="light" aria-pressed="true">Claro</button><button data-t="dark" aria-pressed="false">Escuro</button></div>
+<script>
+const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
+const rows=[
+['historico','Histórico','Guarda os textos que você confirmou, cifrados, por 30 dias. Serve para achar e copiar de novo algo que já ditou.'],
+['estatisticas','Estatísticas','Conta palavras, dias seguidos e tempo poupado. Guarda só números e datas, nunca o que você disse. O arquivo não é cifrado.'],
+['conquistas','Avisar conquistas','Uma nota quando você alcança um marco ou um recorde. No máximo três por dia. Precisa das estatísticas.','estatisticas'],
+['rascunhos','Rascunhos','Guarda, cifrado, o ditado que você ainda não terminou. Serve para continuar mesmo depois de fechar o programa.'],
+['aprender','Aprender com as correções','Quando você corrige um nome, o Enuncy lembra dele nos próximos textos. Ele avisa, e dá para desfazer. O arquivo não é cifrado.']];
+const fim=[['inicio','Iniciar com o Windows','Abre só o ícone na bandeja. O microfone continua fechado.']];
+const titles=['','Bem-vindo ao Enuncy','O que você quer guardar?','O Enuncy fica perto do relógio'];
+const curve='cubic-bezier(.2,1,.3,1)',calm=matchMedia('(prefers-reduced-motion:reduce)');
+let on={},at=1,slow=1,turn=0;
+const still=()=>document.getAnimations().forEach(a=>{try{a.finish()}catch{}});
+const move=(e,k,ms,wait=0,o={})=>e.animate(k,{duration:calm.matches?0:ms*slow,delay:calm.matches?0:wait*slow,easing:curve,fill:'backwards',...o});
+const rest=ms=>new Promise(r=>setTimeout(r,calm.matches?0:ms*slow));
+const color=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+// O padrão do texto: posição, desfoque, opacidade e a cor da voz, que assenta na cor de sempre.
+const land=(e,x,y,wait)=>{move(e,[{opacity:0,transform:`translate(${x}px,${y}px)`,filter:'blur(9px)'},{opacity:1,transform:'none',filter:'blur(0)'}],500,wait);
+for(const t of e.querySelectorAll('b,small,kbd,p,li>span'))move(t,[{color:color('--live')},{color:color('--live'),offset:.25},{color:getComputedStyle(t).color}],600,wait,{easing:'ease-out'})};
+const parts=()=>[...$(`[data-step="${at}"]`).children].flatMap(e=>e.tagName==='OL'||e.id==='rows'?[...e.children]:[e]);
+const settle=(x,y)=>{const p=parts();p.forEach((e,i)=>land(e,x,y,p.length>1?i*120/(p.length-1):0))};
+const spell=t=>{const h=$('#ttl');h.setAttribute('aria-label',t);h.innerHTML=[...t].map(c=>`<span aria-hidden="true" style="display:inline-block;white-space:pre">${c}</span>`).join('');
+const l=[...h.children],ink=color('--ink'),live=color('--live');l.forEach((e,i)=>move(e,[{opacity:0,transform:`translateX(${10+i*1.5}px)`,filter:`blur(${3+i*.6}px)`,color:live},{opacity:1,transform:'none',filter:'blur(0)',color:live,offset:.55},{opacity:1,transform:'none',filter:'blur(0)',color:ink}],600))};
+const line=(id)=>[...rows,...fim].find(r=>r[0]===id);
+const paint=()=>{for(const id of [...rows,...fim].map(r=>r[0])){const[,,,need]=line(id),off=!!need&&!on[need],b=$('#s-'+id);b.disabled=off;b.ariaChecked=!!on[id]&&!off;b.closest('.row').classList.toggle('off',off)}};
+const draw=(box,list)=>{box.innerHTML='';for(const[id,t,d,need]of list){const r=document.createElement('div');r.className='row'+(need?' sub':'');
+r.innerHTML=`<div><b id="t-${id}">${t}</b><small id="d-${id}">${d}</small></div><button class="sw" id="s-${id}" role="switch" aria-labelledby="t-${id}" aria-describedby="d-${id}"></button>`;
+r.onclick=()=>{if(need&&!on[need])return;on[id]=!on[id];if(id==='estatisticas')on.conquistas=on[id];paint();$('#s-'+id).focus()};box.append(r)}};
+const show=n=>{at=n;all('.step').forEach(s=>s.hidden=+s.dataset.step!==n);$('.fio').style.setProperty('--at',n*100/3+'%');$('#count').textContent=`${n} de 3`;$('#back').hidden=n===1;$('#panels').hidden=n!==3;$('#next').textContent=n===3?'Concluir':'Continuar';$('main').scrollTop=0};
+const go=async n=>{const mine=++turn,side=n>at?1:-1,old=$(`[data-step="${at}"]`);still();
+for(const e of [old,$('#ttl')])move(e,[{opacity:1,transform:'none',filter:'blur(0)'},{opacity:0,transform:`translateX(${-18*side}px)`,filter:'blur(6px)'}],130,0,{fill:'forwards',easing:'ease-in'});
+await rest(130);if(mine!==turn)return;[old,$('#ttl')].forEach(e=>e.getAnimations().forEach(a=>a.cancel()));show(n);spell(titles[n]);settle(26*side,0);$('#ttl').focus({preventScroll:true})};
+// Abre pequena, só com o título. Depois a moldura cresce, o título vai até o lugar dele e o resto cai no lugar.
+const open=async()=>{const mine=++turn,w=$('#win'),h=$('#ttl');still();$('#gone').hidden=true;w.hidden=false;w.inert=false;w.getAnimations().forEach(a=>a.cancel());reset();show(1);$('.fio').style.setProperty('--at','0%');
+const W=w.offsetWidth,H=w.offsetHeight,sw=Math.min(440,W),sh=128;w.style.setProperty('--h',H+'px');spell(titles[1]);
+if(calm.matches){$('.fio').style.setProperty('--at','33.3%');h.focus({preventScroll:true});return}
+const k=Math.min(1.3,(sw-48)/h.offsetWidth),small=`translate(${(sw-h.offsetWidth*k)/2-h.offsetLeft}px,${(sh-h.offsetHeight*k)/2-h.offsetTop}px) scale(${k})`;
+w.classList.add('small');w.style.width=sw+'px';w.style.height=sh+'px';h.style.transform=small;const hidden=[$('.bar'),$('.fio'),$('footer'),...parts()];hidden.forEach(e=>e.style.opacity=0);
+move(w,[{opacity:0,transform:'scaleY(.2)'},{opacity:1,transform:'none'}],400);
+await rest(1250);if(mine!==turn){return}
+grow(W,H,sw,sh,small,hidden);h.focus({preventScroll:true})};
+const reset=()=>{const w=$('#win');w.classList.remove('small');w.style.width=w.style.height=$('#ttl').style.transform='';[$('.bar'),$('.fio'),$('footer'),...all('.step>*,.step li,.row')].forEach(e=>e.style.opacity='')};
+const grow=(W,H,sw,sh,small)=>{const w=$('#win');reset();move(w,[{width:sw+'px',height:sh+'px',borderRadius:'18px'},{width:W+'px',height:H+'px',borderRadius:'10px'}],550);move($('#ttl'),[{transform:small},{transform:'none'}],550);
+move($('#in'),[{height:H+'px'},{height:H+'px'}],550);for(const e of [$('.bar'),$('.fio'),$('footer')])move(e,[{opacity:0},{opacity:1}],400,120);$('.fio').style.setProperty('--at','33.3%');settle(0,-22)};
+// Qualquer clique ou tecla antes de crescer pula para a janela pronta.
+const skip=()=>{if(!$('#win').classList.contains('small'))return false;turn++;still();reset();$('.fio').style.setProperty('--at','33.3%');$('#ttl').focus({preventScroll:true});return true};
+// Concluir leva a janela até a bandeja, que é onde o programa fica. O X só recolhe e some.
+const close=async(t,tray)=>{const mine=++turn,w=$('#win'),b=w.getBoundingClientRect();still();w.inert=true;
+if(tray){move($('#in'),[{opacity:1,filter:'blur(0)'},{opacity:0,filter:'blur(8px)'}],380,0,{fill:'forwards'});move(w,[{opacity:1,transform:'none'},{opacity:1,offset:.6},{opacity:0,transform:`translate(${innerWidth-110-b.left-b.width/2}px,${innerHeight-70-b.top-b.height/2}px) scale(.06)`}],550,0,{fill:'forwards',easing:'cubic-bezier(.5,0,.3,1)'});await rest(550)}
+else{move(w,[{opacity:1,transform:'none'},{opacity:0,transform:'scale(.96)'}],180,0,{fill:'forwards'});await rest(180)}
+if(mine!==turn)return;w.hidden=true;[w,$('#in')].forEach(e=>e.getAnimations().forEach(a=>a.cancel()));$('#gone').hidden=false;$('#said').textContent=t;$('#again').focus()};
+const kept=()=>{const k=[...rows,...fim].filter(r=>on[r[0]]&&(!r[3]||on[r[3]])).map(r=>r[1]);return k.length?'Ligado: '+k.join(', ')+'.':'Tudo desligado.'};
+$('#next').onclick=()=>at<3?go(at+1):close('A janela fechou e o Enuncy ficou na bandeja. '+kept(),true);$('#back').onclick=()=>go(at-1);
+$('#panels').onclick=()=>close('Aqui os painéis abririam, na página Geral. '+kept());
+const quit=()=>close('Fechar antes do fim deixa tudo desligado. O Enuncy continua na bandeja, e esta janela não volta.');
+$('#x').onclick=quit;$('#win').addEventListener('pointerdown',e=>{if(skip())e.preventDefault()});
+addEventListener('keydown',e=>{if($('#win').hidden||$('#win').inert||e.target.closest?.('#demo'))return;if(skip()){e.preventDefault();return}if(e.key==='Escape')quit()});
+const again=()=>{on={};paint();$('#win').inert=false;open()};$('#again').onclick=$('#replay').onclick=again;
+$('#slow').onclick=e=>{slow=slow===1?4:1;e.currentTarget.ariaPressed=slow===4;document.documentElement.style.setProperty('--slow',slow)};
+all('#demo [data-t]').forEach(b=>b.onclick=()=>{document.documentElement.dataset.theme=b.dataset.t;all('#demo [data-t]').forEach(c=>c.setAttribute('aria-pressed',c===b))});
+draw($('#rows'),rows);draw($('#last'),fim);paint();open();
+</script></body></html>

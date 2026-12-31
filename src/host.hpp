@@ -25,6 +25,8 @@ enum class Mode { tray, test, local };
 // O instalador pergunta por esta mensagem se o programa pode fechar para ser trocado. Com wParam 1, ele fecha se puder.
 constexpr wchar_t leave_message[] = L"Enuncy.Leave";
 enum class Leave { staying = 1, leaving = 2 };
+// Abrir o programa de novo mostra os painéis do que já está aberto. O nome inclui o da instância, para só ela atender.
+std::wstring show_message(const wchar_t* instance);
 struct Shell {
     const wchar_t* instance = L"Local\\Enuncy.Host";
     decltype(&RegisterWindowMessageW) register_message = RegisterWindowMessageW;
@@ -55,6 +57,8 @@ struct Shell {
     std::shared_ptr<FolderCheck> engine{}, reviewer{};
     // O revisor foi pedido por argumento. Vence o modo de revisão guardado.
     bool insist = false;
+    // Primeira abertura: mostra as boas-vindas. Quem decide é wWinMain.
+    bool greet = false;
     // Por onde saem os três sons, e quem mede a memória do computador. Vazios, nada toca e a página não mostra barras.
     SoundOutput sound = {};
     std::function<Burden()> burden = {};

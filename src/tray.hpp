@@ -15,6 +15,8 @@ constexpr int tray_icons = 3;
 constexpr int tray_sizes[]{16, 20, 24, 32};
 // Ícone na cor da barra de tarefas. Quem recebe libera com DestroyIcon. Nulo se não deu para desenhar.
 HICON make_tray_icon(Kit& kit, TrayIcon icon, int size, bool dark);
+// O mesmo desenho do ícone em repouso, em uma tela de 16, para outra janela mostrar.
+void draw_tray_idle(Kit& kit, ID2D1RenderTarget* target, const D2D1_COLOR_F& ink);
 // Falso quando a barra de tarefas é clara.
 bool dark_taskbar();
 

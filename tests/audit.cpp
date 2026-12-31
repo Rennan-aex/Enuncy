@@ -1188,7 +1188,11 @@ bool panels(Jobs& jobs, const std::filesystem::path& program, const Plan& plan) 
 
 bool audit(const Plan& plan) {
     const auto& [output, folder, sounds, review, voices, seconds, blocked, dictated, rehearsal] = plan;
-    const auto program = std::filesystem::path(self()).replace_filename(L"enuncy.exe");
+    auto program = std::filesystem::path(self()).replace_filename(L"enuncy.exe");
+    // Com --instalado, o programa é o da instalação, e só este auditor roda da pasta da bancada.
+    wchar_t installed[MAX_PATH]{};
+    if (const auto size = GetEnvironmentVariableW(L"ENUNCY_INSTALADO", installed, MAX_PATH); size && size < MAX_PATH)
+        program = std::filesystem::path(installed) / L"enuncy.exe";
     Ears ears;
     Jobs jobs;
     jobs.phase("controle");

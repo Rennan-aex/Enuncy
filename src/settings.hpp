@@ -228,6 +228,8 @@ public:
     explicit Preferences(Profile profile);
     const Settings& current() const { return settings_; }
     bool writable() const { return writable_; }
+    // O arquivo ainda não existe. É a primeira abertura nesta conta.
+    bool fresh() const { return writable_ && !original_; }
     bool save(const Settings& next);
     // Lê o arquivo de novo, depois que a pessoa mexeu nele. Falso se ele ainda não foi entendido.
     bool reload();

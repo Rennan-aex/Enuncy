@@ -1,6 +1,7 @@
 // Roteiro de D2 na tela em uso. Só roda com autorização, com a pessoa avisada, porque move o mouse, digita e usa a
 // área de transferência. As partes live-narrador, live-contraste e live-escala também mudam o Windows e desfazem no fim.
 // Se outra janela ficar na frente, o roteiro para sem digitar nela.
+#include "narrator.hpp"
 #include "scale.hpp"
 #include "window.hpp"
 
@@ -483,11 +484,7 @@ bool narrator_part() {
     if (press(window, {VK_CONTROL, VK_RIGHT}) && press(window, {VK_INSERT, 'I'})) { Sleep(6000); line = said("ler a linha"); }
     if (press(window, {VK_INSERT, 'K'})) { Sleep(2500); word = said("ler a palavra"); }
     if (press(window, {VK_SHIFT, VK_CONTROL, VK_RIGHT}) && press(window, {VK_INSERT, VK_SHIFT, VK_DOWN})) { Sleep(3000); selected = said("ler a seleção"); }
-    if (const auto id = running(L"Narrator.exe")) if (const auto process = OpenProcess(PROCESS_TERMINATE | SYNCHRONIZE, FALSE, id)) {
-        TerminateProcess(process, 0);
-        WaitForSingleObject(process, 5000);
-        CloseHandle(process);
-    }
+    leave_narrator();
     CHECK(focus.find(L"Enuncy") != focus.npos);
     // A linha é falada frase por frase, e a cópia traz a última. A palavra é só registrada, porque a posição lida
     // atrasa com teclas enviadas por programa, também em um campo comum.

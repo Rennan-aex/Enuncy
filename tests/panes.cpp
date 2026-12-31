@@ -1,6 +1,7 @@
 // Janela dos painéis, menu da bandeja e ícone de F4. Tudo em uma área de trabalho própria, com pasta e registro do teste.
 #include "aside.hpp"
 #include "clipboard.hpp"
+#include "narrator.hpp"
 #include "opened.hpp"
 #include "panel_window.hpp"
 #include "tally_file.hpp"

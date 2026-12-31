@@ -1,6 +1,7 @@
 // Roteiro de D4 a D7, de D10 e de E10 na tela em uso. Só roda com autorização e a pessoa avisada, porque abre janelas, move o mouse e digita.
 // Não usa microfone. A parte "editar" apaga o que a pessoa tinha copiado. Se outra janela ficar na frente, para sem digitar nela.
 // Um painel próprio cobre o fundo, para que as imagens nunca mostrem o que está aberto no computador.
+#include "narrator.hpp"
 #include "clipboard.hpp"
 #include "desk.hpp"
 #include "scale.hpp"
@@ -608,6 +609,7 @@ DWORD running(const wchar_t* name) {
     return found;
 }
 void finish(const wchar_t* name) {
+    if (!_wcsicmp(name, L"Narrator.exe")) return leave_narrator();
     const auto id = running(name);
     const auto process = id ? OpenProcess(PROCESS_TERMINATE | SYNCHRONIZE, FALSE, id) : nullptr;
     if (!process) return;

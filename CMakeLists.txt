@@ -53,7 +53,7 @@ add_library(enuncy_core STATIC src/preview.cpp src/capture.cpp src/audio_convert
 target_link_libraries(enuncy_core PUBLIC winmm psapi dxgi pdh shell32 ole32 oleaut32 advapi32 bcrypt crypt32 normaliz version)
 target_include_directories(enuncy_core PUBLIC src)
 # Janela do editor. Só quem monta o host precisa dela.
-add_library(enuncy_editor STATIC src/editor_window.cpp src/panel_window.cpp src/tray.cpp src/motion.cpp src/surface.cpp src/text_box.cpp)
+add_library(enuncy_editor STATIC src/editor_window.cpp src/panel_window.cpp src/welcome_window.cpp src/tray.cpp src/motion.cpp src/surface.cpp src/text_box.cpp)
 target_link_libraries(enuncy_editor PUBLIC enuncy_core d2d1 d3d11 dcomp dwmapi dwrite dxgi dxguid imm32 ole32 oleaut32 shcore shell32 uiautomationcore wtsapi32)
 # Só o desinstalador usa. Apaga os dados da pessoa, a pedido dela.
 add_part(removal_part src/removal.cpp)
@@ -237,6 +237,10 @@ add_dependencies(prefs_tests speech_whisper fake_whisper review_llama fake_llama
 add_executable(panes_tests tests/panes.cpp $<TARGET_OBJECTS:launch_part> $<TARGET_OBJECTS:host_part> $<TARGET_OBJECTS:local_part> $<TARGET_OBJECTS:settings_double> $<TARGET_OBJECTS:engine_files_part> $<TARGET_OBJECTS:fake_files_part> $<TARGET_OBJECTS:fake_review_files_part> $<TARGET_OBJECTS:worker_double>)
 target_compile_definitions(panes_tests PRIVATE WORKER_TEST SETTINGS_TEST)
 target_link_libraries(panes_tests PRIVATE enuncy_editor)
+# As boas-vindas da primeira abertura, e abrir o programa de novo.
+add_executable(welcome_tests tests/welcome.cpp $<TARGET_OBJECTS:launch_part> $<TARGET_OBJECTS:host_part> $<TARGET_OBJECTS:local_part> $<TARGET_OBJECTS:settings_double> $<TARGET_OBJECTS:engine_files_part> $<TARGET_OBJECTS:fake_files_part> $<TARGET_OBJECTS:fake_review_files_part> $<TARGET_OBJECTS:worker_double>)
+target_compile_definitions(welcome_tests PRIVATE WORKER_TEST SETTINGS_TEST)
+target_link_libraries(welcome_tests PRIVATE enuncy_editor)
 # Página Áudio e atalhos: microfones, teste de nível e teclas.
 add_executable(sounds_tests tests/sounds.cpp $<TARGET_OBJECTS:wasapi_part> $<TARGET_OBJECTS:launch_part> $<TARGET_OBJECTS:host_part> $<TARGET_OBJECTS:local_part> $<TARGET_OBJECTS:settings_double> $<TARGET_OBJECTS:engine_files_part> $<TARGET_OBJECTS:fake_files_part> $<TARGET_OBJECTS:fake_review_files_part> $<TARGET_OBJECTS:worker_double>)
 target_compile_definitions(sounds_tests PRIVATE WORKER_TEST SETTINGS_TEST)
@@ -257,6 +261,7 @@ target_link_libraries(privacy_tests PRIVATE enuncy_editor)
 add_dependencies(privacy_tests destination_tests speech_whisper fake_whisper review_llama fake_llama enuncy_speech enuncy_review)
 add_dependencies(looks_tests speech_whisper fake_whisper review_llama fake_llama enuncy_speech enuncy_review)
 add_dependencies(sounds_tests speech_whisper fake_whisper review_llama fake_llama enuncy_speech enuncy_review)
+add_dependencies(welcome_tests speech_whisper fake_whisper review_llama fake_llama enuncy_speech enuncy_review)
 add_dependencies(panes_tests speech_whisper fake_whisper review_llama fake_llama enuncy_speech enuncy_review)
 
 # O mesmo com o Turbo e o revisor reais, só em bancada autorizada.
@@ -430,7 +435,7 @@ foreach(version IN ITEMS 1.0.0 1.1.0)
     list(GET parts 2 PROJECT_VERSION_PATCH)
 endforeach()
 
-foreach(target IN LISTS shared_parts installed_doubles ITEMS motors_tests package_tests runtime_double needs_runtime transfer_tests tally_tests learning_tests words_tests panes_real looks_real looks_tests lists_tests privacy_tests sounds_tests panes_tests prefs_tests together_tests enuncy_llama review_llama fake_llama llama_tests review_tests changes_tests real_review_tests enuncy_editor panel_tests editor_tests edit_tests drafts_tests rules_tests voice_tests scene_tests document_tests delivery_tests destination_tests insertion_tests targets_tests window_tests onset_tests audit_tests contention_tests gpu_occupier overlap_tests local_tests setup_tests whisper_measured resident_tests real_tests enuncy_whisper speech_whisper fake_whisper whisper_tests budget_tests speech_measured measure_tests resume_tests preview_tests speech_engine engine_tests speech_detect detection_tests speech_exact transport_tests capture_tests audio_converter_tests audio_queue_tests resource_tests review_barrier priority_tests enuncy_speech enuncy_review worker_tests enuncy_core enuncy enuncy_tests host_tests settings_tests session_tests shortcut_tests)
+foreach(target IN LISTS shared_parts installed_doubles ITEMS motors_tests package_tests runtime_double needs_runtime transfer_tests tally_tests learning_tests words_tests panes_real looks_real welcome_tests looks_tests lists_tests privacy_tests sounds_tests panes_tests prefs_tests together_tests enuncy_llama review_llama fake_llama llama_tests review_tests changes_tests real_review_tests enuncy_editor panel_tests editor_tests edit_tests drafts_tests rules_tests voice_tests scene_tests document_tests delivery_tests destination_tests insertion_tests targets_tests window_tests onset_tests audit_tests contention_tests gpu_occupier overlap_tests local_tests setup_tests whisper_measured resident_tests real_tests enuncy_whisper speech_whisper fake_whisper whisper_tests budget_tests speech_measured measure_tests resume_tests preview_tests speech_engine engine_tests speech_detect detection_tests speech_exact transport_tests capture_tests audio_converter_tests audio_queue_tests resource_tests review_barrier priority_tests enuncy_speech enuncy_review worker_tests enuncy_core enuncy enuncy_tests host_tests settings_tests session_tests shortcut_tests)
     target_compile_definitions(${target} PRIVATE UNICODE _UNICODE)
     target_compile_options(${target} PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:/W4;/permissive-;/utf-8>")
 endforeach()
@@ -646,6 +651,10 @@ foreach(scenario IN ITEMS menu models icon)
     add_test(NAME tray_${scenario} COMMAND panes_tests ${scenario})
 endforeach()
 set_tests_properties(panel_pages panel_quiet panel_apply panel_review panel_star panel_access tray_menu tray_models tray_icon PROPERTIES LABELS F4 TIMEOUT 120)
+foreach(scenario IN ITEMS look choices moves once kept again)
+    add_test(NAME welcome_${scenario} COMMAND welcome_tests ${scenario})
+    set_tests_properties(welcome_${scenario} PROPERTIES LABELS H6 TIMEOUT 120)
+endforeach()
 foreach(scenario IN ITEMS audio_devices audio_missing audio_test keys_capture keys_conflict keys_hold keys_double keys_rescue)
     add_test(NAME ${scenario} COMMAND sounds_tests ${scenario})
 endforeach()
@@ -902,6 +911,7 @@ set(paced budget capture destination drafts edit editor engine host insertion ke
     transfer_warning transfer_use transfer_off
     stats_off stats_file stats_foreign stats_busy stats_secret stats_erase stats_transfer
     figures_live figures_reader figures_states figures_years figures_idle
+    welcome_once welcome_kept welcome_again
     typing_private typing_page typing_kept prize small move install_ask)
 list(JOIN paced "|" paced)
 foreach(test IN LISTS every_test)

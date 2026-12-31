@@ -99,6 +99,7 @@ std::size_t accent(const std::wstring& text, wchar_t letter) {
 std::wstring counted(std::size_t count) { return std::to_wstring(count) + (count == 1 ? L" rascunho" : L" rascunhos"); }
 } // namespace
 
+void draw_tray_idle(Kit& kit, ID2D1RenderTarget* target, const D2D1_COLOR_F& ink) { draw_state(kit, target, TrayIcon::idle, {ink, ink, ink}); }
 bool dark_taskbar() {
     if (windows_contrast()) {
         const auto back = GetSysColor(COLOR_WINDOW);
