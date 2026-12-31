@@ -375,9 +375,15 @@ struct Host {
     // Quem escreve no destino. Usa destinations e editor, então sai antes deles.
     std::unique_ptr<Insertion> insertion{};
 
-    // O modelo em uso, ou por que ele não serve agora.
     bool local() const { return shell.mode == Mode::local; }
+    // O que falta no computador e não muda com o programa aberto. A falta de memória só é dita ao abrir e ao falar, porque passa.
+    std::optional<Card> unfit() const {
+        const auto lack = input.lack();
+        return lack && lasting(*lack) ? explain(*lack) : std::nullopt;
+    }
+    // O modelo em uso, ou por que ele não serve agora.
     std::wstring engine_name() const {
+        if (unfit()) return L"computador sem suporte ao motor";
         if (!shell.engine || shell.engine->state() == FolderState::ready) return shell.speech.model;
         switch (shell.engine->state()) {
         case FolderState::waiting: case FolderState::checking: return L"conferindo o motor " + std::to_wstring(shell.engine->percent()) + L"%";
@@ -465,9 +471,25 @@ struct Host {
         announce();
         update_worker();
     }
+    // Um aviso do Windows, uma vez, se o computador não serve. Verdadeiro enquanto isso vale mais do que o estado da pasta:
+    // não adianta mandar buscar um motor que não vai funcionar.
+    bool measured = false;
+    bool fitness() {
+        const auto lack = input.lack();
+        // Ainda não se sabe. O aviso chega quando a conferência terminar.
+        if (!lack) return true;
+        // Sem uma pasta aceita, é ela que falta primeiro. A memória pode voltar até lá.
+        const auto state = shell.engine ? shell.engine->state() : FolderState::ready;
+        const bool later = !lasting(*lack) && (state == FolderState::none || state == FolderState::foreign || state == FolderState::refused);
+        if (!std::exchange(measured, true) && !later) if (const auto why = explain(*lack); why && !input.situation().active && !(panel && panel->window()))
+            balloon(why->title, why->body + (lasting(*lack) ? L" O microfone não abre." : L" Até lá, o microfone não abre."));
+        if (lasting(*lack)) badging();
+        return lasting(*lack);
+    }
     // O ícone diz como está o motor. Sem ele, um aviso do Windows aparece uma vez, porque não há janela aberta.
     void announce() {
-        if (!local() || !shell.engine) return;
+        if (!local() || fitness()) return;
+        if (!shell.engine) return;
         const auto state = shell.engine->state();
         const bool lacking = state == FolderState::none || state == FolderState::foreign || state == FolderState::refused;
         // Com um ditado aberto, o motivo já está na janela.
@@ -502,7 +524,8 @@ struct Host {
         }
         facts.suspended = settings.suspended;
         facts.enabled = input.enabled();
-        if (shell.engine && shell.engine->state() != FolderState::ready) {
+        if (auto why = unfit()) facts.engine = std::move(why);
+        else if (shell.engine && shell.engine->state() != FolderState::ready) {
             facts.engine = shorten(*shell.engine);
             facts.checking = shell.engine->state() == FolderState::waiting || shell.engine->state() == FolderState::checking;
         }
@@ -912,6 +935,7 @@ struct Host {
         facts.resting = settings.review != Reviewing::direct && !editor->look().review;
         facts.engine = describe_folder(shell.engine.get(), shell.engine_given);
         facts.reviewer = describe_folder(shell.reviewer.get(), shell.reviewer_given);
+        facts.unfit = unfit();
         facts.reviewing = input.reviewing();
         facts.cramped = cramped;
         facts.visible = input.situation().active || input.enabled();
@@ -2838,6 +2862,7 @@ int serve(Host& host, HINSTANCE module) {
         if (!host.closing && host.local()) {
             for (const auto& folder : {host.shell.engine, host.shell.reviewer})
                 if (folder) folder->watch([window] { PostMessageW(window, checked, 0, 0); });
+            host.input.inspect([window] { PostMessageW(window, checked, 0, 0); });
             // Só olha tamanhos e datas. Ler tudo, que fora de uma pasta protegida acontece a cada abertura, é de outra thread, e o aviso chega depois.
             if (host.shell.engine) host.shell.engine->ready();
             host.adopt();

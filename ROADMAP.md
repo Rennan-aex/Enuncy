@@ -174,7 +174,7 @@ Encerrado com ressalvas em 22/12/2026. O [plano de C0](docs/plans/c0.md) e a [ma
 
 Encerrado com ressalvas. O [plano de execução e aceite](docs/plans/b0.md) é a referência para cada entrega. B terminou com o programa na bandeja, offline, com auxiliares simulados.
 
-- [x] B1 — [Compilação x64 reproduzível e teste mínimo](README.md#compilar-e-testar-a-base-b1)
+- [x] B1 — [Compilação x64 reproduzível e teste mínimo](docs/etapas.md#compilar-e-testar-a-base-b1)
 - [x] B2 — [CI nativo no Windows](.github/workflows/native.yml)
 - [x] B3 — Host Win32, instância única e bandeja com navegação por teclado
 - [x] B4 — Configurações locais versionadas

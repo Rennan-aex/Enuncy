@@ -139,6 +139,19 @@ std::wstring unsent(Barrier barrier, SendKey key, const std::wstring& confirm) {
 }
 } // namespace
 
+std::optional<Card> explain(Lack lack) {
+    switch (lack) {
+    case Lack::processor: return Card{L"Processador sem AVX2", L"O motor de fala não funciona neste processador."};
+    case Lack::card: return Card{L"Falta uma placa NVIDIA", L"O motor de fala só funciona em uma placa de vídeo NVIDIA, com o driver dela instalado."};
+    case Lack::driver: return Card{L"Driver da NVIDIA antigo", L"Instale a versão 528.33 ou mais nova e abra o Enuncy de novo."};
+    // As sobras são as de turbo_profile, com a folga.
+    case Lack::ram: return Card{L"Pouca memória livre", L"O motor de fala precisa de 2,7 GB livres. Feche outros programas e tente de novo."};
+    case Lack::vram: return Card{L"Pouca memória na placa de vídeo", L"O motor de fala precisa de 2,9 GB livres nela. Feche jogos e outros programas e tente de novo."};
+    case Lack::unread: return Card{L"Memória da placa sem leitura", L"O Windows não informou quanto há livre. Reinicie o computador e tente de novo."};
+    default: return {};
+    }
+}
+
 Note outcome_note(const Conclusion& done, const Aim& aim, const std::wstring& confirm) {
     const auto text = widen(done.text);
     const auto at = aim.name.empty() ? std::wstring() : L" no " + aim.name;
@@ -487,6 +500,10 @@ Scene Composer::compose(Shortcuts& input) {
             // Nunca troca sozinho. A troca é um botão dos painéis.
             if (now.capture == CaptureError::missing && picked && picked())
                 scene.card = Card{L"O microfone escolhido sumiu", sentence(L"O Enuncy não troca sozinho. Conecte-o de novo ou use o padrão do Windows.", kept_text), L"Escolher microfone", Command::microphones};
+            if (now.capture == CaptureError::computer) if (const auto why = explain(now.lack)) {
+                scene.card->title = why->title;
+                scene.card->body = sentence(why->body, kept_text);
+            }
             if (now.capture == CaptureError::engine && engine) if (const auto why = engine()) {
                 scene.card->title = why->title;
                 scene.card->body = sentence(why->body, kept_text);

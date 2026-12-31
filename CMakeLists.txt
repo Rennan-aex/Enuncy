@@ -49,7 +49,7 @@ add_part(llama_helper_part src/helper.cpp REVIEW_HELPER REVIEW_ENGINE)
 target_include_directories(whisper_engine_part SYSTEM PRIVATE third_party/whisper.cpp)
 target_include_directories(llama_engine_part SYSTEM PRIVATE third_party/llama.cpp)
 
-add_library(enuncy_core STATIC src/preview.cpp src/capture.cpp src/audio_converter.cpp src/audio_queue.cpp src/resources.cpp src/core.cpp src/chord.cpp src/settings.cpp src/vault.cpp src/keeper.cpp src/engine_check.cpp src/site.cpp src/document.cpp src/rules.cpp src/voice.cpp src/words.cpp src/word_file.cpp src/transfer.cpp src/learning.cpp src/pattern.cpp src/review.cpp src/changes.cpp src/session.cpp src/tally.cpp src/tally_file.cpp src/typing.cpp src/delivery.cpp src/destination.cpp src/field.cpp src/insertion.cpp src/clipboard.cpp src/shortcuts.cpp src/scene.cpp src/scheduler.cpp src/worker.cpp src/sound.cpp)
+add_library(enuncy_core STATIC src/preview.cpp src/capture.cpp src/audio_converter.cpp src/audio_queue.cpp src/computer.cpp src/resources.cpp src/core.cpp src/chord.cpp src/settings.cpp src/vault.cpp src/keeper.cpp src/engine_check.cpp src/site.cpp src/document.cpp src/rules.cpp src/voice.cpp src/words.cpp src/word_file.cpp src/transfer.cpp src/learning.cpp src/pattern.cpp src/review.cpp src/changes.cpp src/session.cpp src/tally.cpp src/tally_file.cpp src/typing.cpp src/delivery.cpp src/destination.cpp src/field.cpp src/insertion.cpp src/clipboard.cpp src/shortcuts.cpp src/scene.cpp src/scheduler.cpp src/worker.cpp src/sound.cpp)
 target_link_libraries(enuncy_core PUBLIC winmm psapi dxgi pdh shell32 ole32 oleaut32 advapi32 bcrypt crypt32 normaliz version)
 target_include_directories(enuncy_core PUBLIC src)
 # Janela do editor. Só quem monta o host precisa dela.
@@ -862,6 +862,11 @@ foreach(scenario IN ITEMS installed swapped)
     set_tests_properties(prefs_${scenario} PROPERTIES LABELS H2 TIMEOUT 90)
 endforeach()
 
+# O que o motor pede do computador.
+add_test(NAME resources_computer COMMAND resource_tests computer)
+add_test(NAME prefs_unfit COMMAND prefs_tests unfit)
+set_tests_properties(resources_computer prefs_unfit PROPERTIES LABELS H5 TIMEOUT 120)
+
 # O pedido do instalador ao programa aberto.
 add_test(NAME prefs_leave COMMAND prefs_tests leave)
 set_tests_properties(prefs_leave PROPERTIES LABELS H3 TIMEOUT 90)
@@ -900,7 +905,7 @@ set(paced budget capture destination drafts edit editor engine host insertion ke
     typing_private typing_page typing_kept prize small move install_ask)
 list(JOIN paced "|" paced)
 foreach(test IN LISTS every_test)
-    if(test MATCHES "^(${paced})(_|$)" AND NOT test STREQUAL "local_setup")
+    if(test MATCHES "^(${paced})(_|$)" AND NOT test MATCHES "^(local_setup|resources_computer)$")
         set_property(TEST ${test} APPEND PROPERTY LABELS janela)
     endif()
 endforeach()

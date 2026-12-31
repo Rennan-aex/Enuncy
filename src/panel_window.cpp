@@ -154,11 +154,19 @@ void explain(Block& block, const FolderFacts& folder, const FolderActs& acts, co
 }
 
 void general(std::vector<Block>& page, const PanelFacts& facts) {
-    if (facts.engine.stand == Stand::none) {
+    if (facts.unfit) {
+        page.push_back(heading(facts.unfit->title.c_str()));
+        Block block{.kind = Block::Kind::column, .title = L"Este computador não serve para ditar"};
+        block.note = facts.unfit->body + L" O microfone não abre.";
+        block.alarm = true;
+        page.push_back(std::move(block));
+    }
+    // Sem o computador certo, não adianta pedir a pasta.
+    if (facts.engine.stand == Stand::none && !facts.unfit) {
         page.push_back(heading(L"Falta o motor de fala"));
         page.push_back(paragraph(L"O Enuncy não baixa nada. Mostre a pasta onde o motor e o modelo Turbo já estão. Os arquivos são conferidos antes do primeiro uso, e o microfone só abre depois."));
         page.push_back({.kind = Block::Kind::column, .buttons = {{PanelAct::engine_choose, L"Escolher a pasta", Button::Look::primary, Glyph::folder}}, .bare = true});
-    } else {
+    } else if (facts.engine.stand != Stand::none) {
         page.push_back(heading(L"Motor de fala"));
         Block block{.kind = Block::Kind::column, .title = facts.engine.path};
         const bool running = facts.engine.stand == Stand::waiting || facts.engine.stand == Stand::checking;

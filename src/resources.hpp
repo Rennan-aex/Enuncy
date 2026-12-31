@@ -1,10 +1,12 @@
 #pragma once
+#include "computer.hpp"
 #include "preview.hpp"
 #include <atomic>
 #include <filesystem>
 #include <functional>
 #include <future>
 #include <mutex>
+#include <thread>
 #include <utility>
 
 namespace enuncy {
@@ -67,6 +69,8 @@ struct SpeechSetup {
     // A pasta aceita neste instante, no lugar da que está no comando. Vazio quando ela não muda com o programa aberto.
     // Sem pasta aceita, nenhum auxiliar é criado.
     std::function<std::optional<std::filesystem::path>()> folder{};
+    // O que este computador tem, consultado uma vez. Vazia, nada é conferido antes de abrir a fonte.
+    std::function<Computer()> computer{};
 };
 
 class Idle {
@@ -99,6 +103,14 @@ public:
         : probe_(probe), setup_(std::move(setup)) {}
     // Falso se faltar um arquivo do motor.
     bool present() const { return !setup_.present || setup_.present(); }
+    // Confere o computador em outra thread, uma vez, e chama ended nela.
+    void inspect(std::function<void()> ended);
+    // O que falta para falar agora. Espera a primeira conferência. Só mede a memória de novo se ela faltou na última vez.
+    Lack lack();
+    // O que a primeira conferência achou. Não espera. Vazio enquanto ela não termina.
+    std::optional<Lack> found() const;
+    // Falso se este computador nunca vai carregar o motor, ou se ainda não se sabe.
+    bool capable() const { const auto known = found(); return known && !lasting(*known); }
     Response run(Task task, const std::string& text, std::stop_token stop, unsigned timeout,
                  const Audio& audio = {});
     // Cria o auxiliar de fala e inicia a carga em outra thread. Não espera.
@@ -140,6 +152,8 @@ private:
     Claim claim(const Estimate& need);
     // Sem margem para a fala, dispensa o revisor residente e consulta de novo.
     Claim admit(const Estimate& need);
+    // Se a fala cabe na memória livre, e o que falta.
+    Lack measure();
     // O comando com a pasta aceita agora. Vazio se não há uma.
     template<class Command> static std::optional<Command> located(const Command& helper, const std::function<std::optional<std::filesystem::path>()>& folder) {
         if (!folder) return helper;
@@ -176,5 +190,10 @@ private:
     std::wstring prepared_folder_;
     Idle idle_;
     std::future<bool> releasing_;
+    // A memória faltou na última vez.
+    std::atomic<bool> short_ = false;
+    // Sai primeiro. A conferência usa tudo o que está acima.
+    std::shared_future<Lack> inspected_;
+    std::jthread inspector_;
 };
 } // namespace enuncy

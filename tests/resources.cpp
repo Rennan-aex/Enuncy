@@ -1,3 +1,4 @@
+#include "scene.hpp"
 #include "shortcuts.hpp"
 #include <windows.h>
 #include <psapi.h>
@@ -204,6 +205,30 @@ int main(int argc, char** argv) {
         CHECK(margin({1, 0}, 16, 8) == Margin::insufficient);
         CHECK(margin({{}, 1032}, 16, 8) == Margin::unknown);
         CHECK(margin({2064, {}}, 16, 8) == Margin::unknown);
+        return 0;
+    }
+    if (mode == "computer") {
+        CHECK(judge({}) == Lack::none && judge({true, true, 52833}) == Lack::none && judge({true, true, 61088}) == Lack::none);
+        CHECK(judge({true, true, 52832}) == Lack::driver && judge({true, true, 0}) == Lack::driver);
+        CHECK(judge({true, false, {}}) == Lack::card && judge({false, false, 0}) == Lack::processor);
+        CHECK(driver_number(15, 2833) == 52833 && driver_number(16, 1088) == 61088 && driver_number(13, 7633) == 37633);
+        // Um notebook: a placa do processador vem primeiro, e o Windows põe a dele no fim.
+        constexpr Adapter intel{0x8086, false, 128 << 20}, small{nvidia_vendor, false, 4ull << 30}, big{nvidia_vendor, false, 8ull << 30},
+            amd{0x1002, false, 16ull << 30}, basic{0x1414, true, 0};
+        const auto card = [](std::initializer_list<Adapter> all) { return speech_card({all.begin(), all.size()}); };
+        CHECK(card({intel, big, basic}) == 1u && card({small, big}) == 1u && card({big, small}) == 0u && card({amd, small}) == 1u);
+        CHECK(card({basic, intel}) == 1u && card({intel, amd}) == 0u && !card({basic}) && !card({}));
+        // O que esta máquina diz não importa, só que a leitura termina.
+        const auto here = this_computer();
+        std::printf("avx2=%d nvidia=%d driver=%u\n", here.avx2, here.nvidia, here.driver.value_or(1));
+        // As frases dizem os mesmos números do perfil medido.
+        const auto need = [](Id most, Id floor) {
+            const auto tenths = ((most + floor) * 10 + 512) / 1024;
+            return std::to_wstring(tenths / 10) + L"," + std::to_wstring(tenths % 10) + L" GB";
+        };
+        CHECK(explain(Lack::ram)->body.find(need(*turbo_profile.speech.ram, ram_floor)) != std::wstring::npos);
+        CHECK(explain(Lack::vram)->body.find(need(*turbo_profile.speech.vram, vram_floor)) != std::wstring::npos);
+        CHECK(!explain(Lack::none));
         return 0;
     }
     if (mode == "refusal") {

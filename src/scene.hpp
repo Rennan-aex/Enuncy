@@ -35,6 +35,8 @@ struct Card {
     Command command = Command::none;
     bool operator==(const Card&) const = default;
 };
+// Por que o motor de fala não funciona neste computador agora. Vazio sem nada faltando.
+std::optional<Card> explain(Lack lack);
 struct Underline {
     Range range;
     bool attention = false;

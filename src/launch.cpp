@@ -42,6 +42,7 @@ Shell make_shell(const Request& request, const Profile& profile, const Settings&
         shell.engine = engine_check(settings.engine.path, settings.engine.seal, beside(L"fala"));
         shell.speech = local_setup(shell.engine, machine.speech);
     } else shell.speech = local_setup(request.engine, machine.speech);
+    shell.speech.computer = machine.computer;
     // O revisor fica sempre preparado, e quem decide se ele trabalha é o modo de revisão, a cada fala.
     if (request.reviewer.empty()) {
         shell.reviewer = reviewer_check(settings.reviewer.path, settings.reviewer.seal, beside(L"revisor"));

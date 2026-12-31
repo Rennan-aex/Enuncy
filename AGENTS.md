@@ -1,6 +1,6 @@
 # Como trabalhar no Enuncy
 
-Responda em português brasileiro. Leia [README.md](README.md) e [ROADMAP.md](ROADMAP.md) antes de alterar o projeto. O repositório é público. O aplicativo deve funcionar offline, sem login, telemetria ou download obrigatório em execução.
+Responda em português brasileiro. Leia [README.md](README.md) e [ROADMAP.md](ROADMAP.md) antes de alterar o projeto. Os requisitos do produto estão em [docs/produto.md](docs/produto.md), e o funcionamento de cada parte, em [docs/etapas.md](docs/etapas.md). O repositório é público. O aplicativo deve funcionar offline, sem login, telemetria ou download obrigatório em execução.
 
 ## Autonomia e escopo
 
