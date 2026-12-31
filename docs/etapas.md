@@ -690,6 +690,12 @@ Com outro programa na frente, o Narrador diz o resultado do ditado, inclusive **
 
 Execute `ctest --preset win-x64-debug -L "^H4$" --no-tests=error --output-on-failure` e repita em Release. Espere 1 teste H4. Veja o [resultado de H4](plans/h0.md#resultado-de-h4).
 
+### Computador sem suporte ao motor (H5)
+
+Ao abrir, o programa confere em segundo plano se há AVX2, placa NVIDIA, driver a partir de 528.33 e memória livre. Se faltar algo, um balão do Windows diz o motivo uma vez. Ao tentar ditar, o cartão diz o mesmo, e o microfone não abre. A falta de memória é medida de novo a cada tentativa. As outras valem até o programa ser aberto outra vez, e a página **Geral** também as mostra. O que o Windows não informa sobre processador, placa e driver não impede de tentar. Com duas placas de vídeo, vale a NVIDIA com mais memória.
+
+Execute `ctest --preset win-x64-debug -L "^H5$" --no-tests=error --output-on-failure` e repita em Release. Espere dois testes H5. Veja o [resultado de H5](plans/h0.md#resultado-de-h5).
+
 ### CI nativo no Windows
 
 Os testes são divididos em dois grupos, cada um com jobs de Debug e Release. Por decisão de Rennan de 27/12/2026, só o primeiro barra a PR:
