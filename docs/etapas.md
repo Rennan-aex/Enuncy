@@ -707,6 +707,8 @@ O segundo grupo tem o rótulo `janela`, posto pelo nome do teste no fim do [CMak
 
 O limite de cada job é de 25 minutos, porque a mesma compilação já levou de três a dez minutos nos computadores do GitHub. Um teste travado cai antes, pelo prazo próprio dele no [CMakeLists.txt](../CMakeLists.txt). Os arquivos usados por vários executáveis são compilados uma vez só, e o CTest começa pelos testes demorados e pelos que dividem a área de transferência.
 
+Um terceiro workflow, o do [instalador em rascunho](../.github/workflows/instalador.yml), só roda a pedido, a partir da `main`. Ele compila em Release, roda os testes do primeiro grupo, monta o instalador e o guarda em um rascunho de versão, com o SHA-256. Só quem pode escrever no repositório vê o rascunho, e publicar é um passo à parte. Um rascunho que já exista não é trocado, para o arquivo publicado ser o mesmo que foi testado.
+
 Quando a janela dos painéis não responde, o teste imprime onde a thread dela está parada.
 
 Um teste que só passa em um computador rápido falha no CI de vez em quando. Para achar esses casos antes da PR, execute `python scripts/slow_tests.py` na raiz, no terminal x64. Ele [copia o código](../scripts/slow_tests.py) para `out/build/slow`, põe paradas curtas ao abrir e fechar o microfone falso, ao iniciar, contar e encerrar auxiliares, ao mudar o título, ao abrir os painéis, ao gravar as preferências e os números das estatísticas e ao importar, e roda os testes uma vez com cada parada. Aceita argumentos do CTest, como `-L "^F5$"`.
