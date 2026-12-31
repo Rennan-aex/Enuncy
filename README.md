@@ -23,7 +23,7 @@ A fully offline, native Windows voice dictation app with real-time transcription
 
 O Enuncy transforma fala em texto editável no programa que você já usa. Você aperta um botão, fala, confere e o texto entra onde estava o cursor. Sem conta, internet, telemetria ou serviços externos.
 
-**Estado em 30/12/2026.** O programa dita, edita, insere, aprende nomes e já tem instalador. **Ainda não há versão publicada:** por enquanto, é preciso [compilar](#compilar). Foi aceito com uma voz e um computador. O [roadmap](ROADMAP.md) diz o que está pronto e o que falta.
+**Estado em 30/12/2026.** O programa dita, edita, insere, aprende nomes e já tem instalador. **Ainda não há versão publicada:** até lá, só dá para usar [compilando](#compilar). Foi aceito com uma voz e um computador. O [roadmap](ROADMAP.md) diz o que está pronto e o que falta.
 
 [Usar](#usar) · [Compilar](#compilar) · [O produto](docs/produto.md) · [O que cada etapa entregou](docs/etapas.md) · [Roadmap](ROADMAP.md) · [Licença MIT](LICENSE) · [Avisos de terceiros](AVISOS.txt)
 
@@ -53,7 +53,7 @@ Se faltar algo, o Enuncy abre assim mesmo, diz o motivo e não liga o microfone.
 Um script baixa três arquivos das origens oficiais, confere cada um e monta a pasta `motores`. São 2,4 GB para baixar e 2,9 GB depois de pronto. Deixe uns 6 GB livres.
 
 1. Baixe [o código do Enuncy](https://github.com/Rennan-aex/Enuncy/archive/refs/heads/main.zip) e extraia tudo: clique no arquivo com o botão direito e escolha **Extrair Tudo**.
-2. Na pasta extraída, entre em `scripts` e depois em `motores`.
+2. Na pasta extraída, entre em `scripts` e depois em `motores`. Aqui só há o script. Os motores vão para outra pasta, em Downloads.
 3. Clique na barra de endereço da janela, digite `powershell` e aperte **Enter**. Abre uma janela de texto.
 4. Cole a linha abaixo e aperte **Enter**. Ela cria a pasta `Enuncy` dentro de Downloads.
 
@@ -61,7 +61,9 @@ Um script baixa três arquivos das origens oficiais, confere cada um e monta a p
 powershell -ExecutionPolicy Bypass -File .\montar.ps1 -Destino "$HOME\Downloads\Enuncy\motores" -Baixar "$HOME\Downloads\Enuncy\baixados"
 ~~~
 
-Espere a linha que começa com **Pronto. 10 arquivos conferidos em fala**. A pasta `motores` está montada, e não é preciso mover nada. Se quiser também o [Qwen, opcional](#o-qwen-opcional), junte agora, na mesma janela. Senão, vá para [2. Instalar](#2-instalar).
+Espere a linha que começa com **Pronto. 10 arquivos conferidos em fala**. **Acabou:** os motores estão em `Downloads\Enuncy\motores`. Não mova nem apague nada ainda.
+
+Se quiser também o [Qwen, opcional](#o-qwen-opcional), junte agora, na mesma janela. Senão, vá para [2. Instalar](#2-instalar).
 
 Se a internet cair, cole a mesma linha de novo: ela continua de onde parou. Se não conseguir baixar por aqui, há [outro jeito, pelo navegador](#baixar-pelo-navegador).
 
@@ -69,7 +71,8 @@ Se a internet cair, cole a mesma linha de novo: ela continua de onde parou. Se n
 
 ### 2. Instalar
 
-1. Ponha o instalador, `Enuncy-1.0.0-instalador.exe`, **ao lado** da pasta `motores`, e não dentro dela. Enquanto não há versão publicada, ele sai da [compilação](#o-pacote-e-o-instalador).
+1. Baixe o `Enuncy-1.0.0-instalador.exe` na [página de versões](https://github.com/Rennan-aex/Enuncy/releases). Não é preciso compilar nada. **A versão ainda não foi publicada**, então por enquanto a página está vazia.
+2. Mova o instalador para `Downloads\Enuncy`, a pasta que o passo anterior criou. Ele fica **ao lado** da pasta `motores`, e não dentro dela:
 
 ~~~text
 Downloads\Enuncy
@@ -79,10 +82,10 @@ Downloads\Enuncy
     └── licencas
 ~~~
 
-2. Abra o instalador. O projeto não paga uma assinatura digital, então o Windows avisa que o autor é desconhecido. No aviso azul, use **Mais informações** e **Executar assim mesmo**. Depois ele pede permissão de administrador.
-3. Siga até o fim. Os motores são copiados e conferidos junto. Se faltar algum, a última página diz.
+3. Abra o instalador. O projeto não paga uma assinatura digital, então o Windows avisa que o autor é desconhecido. No aviso azul, use **Mais informações** e **Executar assim mesmo**. Depois ele pede permissão de administrador.
+4. Siga até o fim. Os motores são copiados e conferidos junto. Se faltar algum, a última página diz.
 
-Terminada a instalação, a pasta `Downloads\Enuncy` pode ser apagada.
+Só agora, com o Enuncy instalado, você pode apagar a pasta `Downloads\Enuncy` e a do código.
 
 - **Já instalou sem o motor?** Abra o instalador de novo, com a pasta `motores` ao lado. Ou abra **Painéis**, página **Geral**, e escolha a pasta `fala`.
 - **Atualizar.** Abra o instalador novo por cima. Os seus dados ficam como estão.
@@ -109,7 +112,7 @@ Sem esses botões no mouse, troque os atalhos em **Painéis**, página **Áudio 
 - Pede perto de **4,2 GB livres na placa, além do que o Whisper usa**. Na prática, uma placa de 8 GB sem jogo aberto. Sem essa folga, o programa segue com as regras locais e avisa.
 - São mais 3,3 GB para baixar e 3,9 GB depois de pronto.
 
-Para incluir, cole esta linha na mesma janela do [passo 4 da montagem](#1-montar-o-motor-de-fala), a que foi aberta na pasta `scripts\motores`. Com as pastas ainda lá, só o Qwen é baixado:
+Para incluir, cole esta linha na mesma janela do [passo 4 da montagem](#1-montar-o-motor-de-fala), a que foi aberta na pasta `scripts\motores`. Com a pasta `motores` ainda lá, só o Qwen é baixado:
 
 ~~~powershell
 powershell -ExecutionPolicy Bypass -File .\montar.ps1 -Destino "$HOME\Downloads\Enuncy\motores" -Baixar "$HOME\Downloads\Enuncy\baixados" -Revisor
@@ -182,7 +185,9 @@ ctest --preset win-x64-release --parallel 4 -L "^janela$"
 
 ### O pacote e o instalador
 
-O pacote é a pasta com os dez arquivos do programa. No mesmo terminal:
+Só para quem quer montar o instalador por conta própria. Faça antes o [passo a passo](#passo-a-passo) inteiro, porque o pacote usa o programa já compilado.
+
+O pacote é a pasta com os dez arquivos do programa. Na mesma janela do passo a passo:
 
 ~~~bat
 cmake --build --preset win-x64-release --target pacote

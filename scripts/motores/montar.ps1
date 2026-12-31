@@ -247,4 +247,5 @@ foreach ($motor in $motores) {
 }
 if ($problemas) { Recusar 'A pasta não foi aceita:' $problemas }
 Write-Host "Pronto. $contados arquivos conferidos em $($motores -join ' e '): $Destino"
+if (!$Conferir) { Write-Host "Não mova nem apague essa pasta. O instalador do Enuncy vai ao lado dela, em: $(Split-Path -Parent $Destino)" }
 exit 0
