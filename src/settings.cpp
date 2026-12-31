@@ -697,6 +697,11 @@ bool Preferences::reload() {
     return writable_ = true;
 }
 
+void Preferences::keep_startup() const {
+    bool changed = false;
+    if (writable_ && settings_.startup) set_startup(profile_, true, changed);
+}
+
 bool Preferences::replaceable() {
     if (!writable_) return false;
     if (older_) return save(Settings(settings_));

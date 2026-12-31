@@ -700,6 +700,8 @@ Execute `ctest --preset win-x64-debug -L "^H5$" --no-tests=error --output-on-fai
 
 Na primeira abertura, quando ainda não existe `settings.json`, o programa mostra uma janela com três passos: como ditar, o que guardar e onde ele fica. As opções são histórico, estatísticas, avisos de conquista, rascunhos, aprendizado e iniciar com o Windows. Todas começam desligadas e só valem depois de **Concluir** ou **Abrir os painéis**. Fechar com o X ou Esc deixa tudo desligado. A janela não volta, porque o arquivo é criado quando ela aparece. Nenhum microfone abre nela.
 
+Remover o Enuncy e manter os dados tira o registro de **Iniciar com o Windows**. Com a escolha ligada nas preferências, o programa o devolve na abertura seguinte, sem tocar no de outra cópia.
+
 Abrir o Enuncy com ele já aberto mostra os painéis, ou traz as boas-vindas para a frente se elas ainda estiverem na tela. O visual está em [Boas-vindas](ux/README.md#boas-vindas-h6).
 
 Execute `ctest --preset win-x64-debug -L "^H6$" --no-tests=error --output-on-failure` e repita em Release. Espere seis testes H6. `welcome_tests live` é o roteiro na tela em uso, só com autorização, porque move o mouse e digita.
