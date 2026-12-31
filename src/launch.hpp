@@ -9,7 +9,8 @@
 namespace enuncy {
 // O que a linha de comando pede. Sem argumento, é o modo local com as pastas guardadas.
 struct Request {
-    enum class Kind { refused, self_test, shortcuts, capture, local } kind = Kind::refused;
+    // erase apaga os dados da conta, a pedido do desinstalador, e erase_own é o mesmo já na conta da pessoa.
+    enum class Kind { refused, self_test, shortcuts, capture, local, erase, erase_own } kind = Kind::refused;
     // Pedidas por argumento. Vencem as guardadas só nesta execução e nunca vão para o arquivo.
     std::filesystem::path engine{}, reviewer{};
 };

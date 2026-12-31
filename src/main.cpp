@@ -1,5 +1,6 @@
 #include "core.hpp"
 #include "launch.hpp"
+#include "removal.hpp"
 #include "transfer.hpp"
 #include "wasapi.hpp"
 
@@ -22,6 +23,8 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         core.stop();
         return started && !core.running() ? 0 : 1;
     }
+    if (request.kind == Request::Kind::erase || request.kind == Request::Kind::erase_own)
+        return static_cast<int>(request.kind == Request::Kind::erase && elevated() ? as_person(L"--erase-own-data") : erase_own_data(user_profile().directory, Shell{}.instance));
     // O microfone só abre com o atalho, o botão ou o menu, em qualquer modo.
     Machine machine{[](const std::string& microphone) -> SourceFactory {
         return [id = std::wstring(microphone.begin(), microphone.end())] { return wasapi_source(id); };

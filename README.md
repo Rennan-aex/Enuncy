@@ -6,7 +6,7 @@ A fully offline, native Windows voice dictation app with real-time transcription
 
 O Enuncy transforma fala em texto editável no aplicativo que você já usa. A prioridade é escrever prompts e notas com naturalidade, sem conta, internet, telemetria ou serviços externos.
 
-**Estado em 30/12/2026.** O programa já dita, edita, insere no programa em uso, aprende nomes e tem as doze páginas de painéis, com a de estatísticas, que só conta e avisa se você ligar. Um comando já [monta a pasta do programa](#montar-o-pacote-do-programa-h1), na versão 1.0.0, e outro [monta a dos motores](#montar-os-motores-h2). Ainda não há instalador, e o [plano dele](docs/plans/h0.md) está aprovado. Para usar, é preciso [compilar](#compilar-e-testar-a-base-b1) e ter os arquivos do [motor de fala](#modo-local-com-motor-real-c10), que o repositório não traz. Foi aceito com uma voz e um computador. O [roadmap](ROADMAP.md) diz o que está pronto e o que falta.
+**Estado em 30/12/2026.** O programa já dita, edita, insere no programa em uso, aprende nomes e tem as doze páginas de painéis, com a de estatísticas, que só conta e avisa se você ligar. Um comando já [monta a pasta do programa](#montar-o-pacote-do-programa-h1), na versão 1.0.0, outro [monta a dos motores](#montar-os-motores-h2), e um terceiro, [o instalador](#montar-o-instalador-h3). Ainda não há versão publicada. Para usar, é preciso [compilar](#compilar-e-testar-a-base-b1) e ter os arquivos do [motor de fala](#modo-local-com-motor-real-c10), que o repositório não traz. Foi aceito com uma voz e um computador. O [roadmap](ROADMAP.md) diz o que está pronto e o que falta.
 
 As seções com uma sigla no fim, como (D4), descrevem o que existe, na ordem em que foi feito. Depois de [Um ditado do começo ao fim](#um-ditado-do-começo-ao-fim), o texto descreve o produto completo e diz o que ainda é plano.
 
@@ -50,7 +50,7 @@ Abra `out\build\win-x64-release\enuncy.exe` sem argumentos. Desde F3, ele abre o
 
 Use **Win+B** e as setas para localizar **Enuncy**. Expanda os ícones ocultos se necessário. Pressione **Enter** ou **Shift+F10** para abrir o menu. O alto do menu diz o estado. Use **S** para suspender, **R** para retomar e **A** para sair, ou as setas e **Enter**. **Esc** fecha o menu. A suspensão persiste entre sessões desde B4. Com `--shortcut-test`, os atalhos controlam uma sessão fictícia e nada captura áudio.
 
-O alvo adicional `host_tests.exe` simula a bandeja e usa a janela e a fila reais. Execute `ctest --preset win-x64-debug -L "^B3$" --no-tests=error --output-on-failure` e repita com `win-x64-release`. Espere cinco testes B3 e 570 na suíte completa. Veja o [roteiro de desktop](docs/plans/b0.md).
+O alvo adicional `host_tests.exe` simula a bandeja e usa a janela e a fila reais. Execute `ctest --preset win-x64-debug -L "^B3$" --no-tests=error --output-on-failure` e repita com `win-x64-release`. Espere cinco testes B3 e 588 na suíte completa. Veja o [roteiro de desktop](docs/plans/b0.md).
 
 ### Configurações locais (B4)
 
@@ -84,13 +84,13 @@ Veja o [roteiro de teste físico](docs/plans/b0.md#b6--atalhos-contextuais). `--
 
 Mantenha `enuncy_speech.exe` e `enuncy_review.exe` na pasta de `enuncy.exe`. A simulação padrão usa apenas fala. O perfil `--shortcut-test` também exercita a revisão fictícia. Ao pausar, é possível retomar com Mouse 4 durante a transcrição ou a revisão. Para confirmar, use Mouse 5. Se a fala ainda estiver sendo transcrita, aguarde o fim de **Processando**. Uma revisão em andamento não atrasa a confirmação. Esc cancela. Em caso de falha, o host conserva o texto já recebido em memória. Use Mouse 4 para retomar e pause novamente para outra tentativa.
 
-Execute `ctest --preset win-x64-debug -L "^B7$" --no-tests=error --output-on-failure` e repita em Release. Espere 13 testes B7 e 570 na suíte completa. Veja o [protocolo e os cenários](docs/plans/b0.md#b7--auxiliares-e-comunicação-local).
+Execute `ctest --preset win-x64-debug -L "^B7$" --no-tests=error --output-on-failure` e repita em Release. Espere 13 testes B7 e 588 na suíte completa. Veja o [protocolo e os cenários](docs/plans/b0.md#b7--auxiliares-e-comunicação-local).
 
 ### Prioridade e concorrência (B8)
 
 O ditado adia novas revisões. Retomar invalida a sugestão do trecho anterior e libera a próxima fala para começar mesmo durante o cancelamento. O texto original permanece no rascunho.
 
-Execute `ctest --preset win-x64-debug -L "^B8$" -V` e repita em Release. Espere 11 testes B8 e 570 na suíte completa. Veja as [medidas de fila e execução](docs/plans/b0.md#b8--prioridade-e-concorrência).
+Execute `ctest --preset win-x64-debug -L "^B8$" -V` e repita em Release. Espere 11 testes B8 e 588 na suíte completa. Veja as [medidas de fila e execução](docs/plans/b0.md#b8--prioridade-e-concorrência).
 
 ### Recursos e recuperação (B9)
 
@@ -601,7 +601,7 @@ Em **Estatísticas**, **Fazer o teste** mostra um texto curto para copiar por um
 - **Tempo poupado.** O tempo que levaria para digitar as mesmas palavras, menos o tempo dos seus ditados, do início até confirmar. **É uma estimativa.** Sem ganho, a página diz **Ainda sem tempo poupado**.
 - **Refazer.** Troca o texto. Vale o último teste, e a estimativa inteira muda com ele.
 
-Execute `ctest --preset win-x64-debug -L "^G5$" --no-tests=error --output-on-failure` e repita em Release. Espere 16 testes, sete deles [novos em G5](docs/plans/g0.md#resultado-de-g5), e 570 na suíte completa. Eles usam área de trabalho, pasta e chave do registro próprias, textos e números inventados, motor e microfone falsos.
+Execute `ctest --preset win-x64-debug -L "^G5$" --no-tests=error --output-on-failure` e repita em Release. Espere 16 testes, sete deles [novos em G5](docs/plans/g0.md#resultado-de-g5), e 588 na suíte completa. Eles usam área de trabalho, pasta e chave do registro próprias, textos e números inventados, motor e microfone falsos.
 
 ### Avisos e som de conquista (G6)
 
@@ -614,7 +614,7 @@ Com as estatísticas ligadas, uma nota embaixo da janela de ditado conta quando 
 - **Desligar.** **Avisar conquistas**, no fim da página **Estatísticas**. Com **Avisos de sucesso** desligado em **Aparência e sons**, a nota também não aparece, e só o leitor de tela a diz.
 - **O som** faz parte do grupo **Avisos** e começa desligado, como os outros. O botão **Conquista**, em **Aparência e sons**, toca o exemplo.
 
-Execute `ctest --preset win-x64-debug -L "^G6$" --no-tests=error --output-on-failure` e repita em Release. Espere 21 testes, sete deles [novos em G6](docs/plans/g0.md#resultado-de-g6), e 570 na suíte completa. Eles usam área de trabalho, pasta e chave do registro próprias, números inventados, motor, microfone e saída de som falsos.
+Execute `ctest --preset win-x64-debug -L "^G6$" --no-tests=error --output-on-failure` e repita em Release. Espere 21 testes, sete deles [novos em G6](docs/plans/g0.md#resultado-de-g6), e 588 na suíte completa. Eles usam área de trabalho, pasta e chave do registro próprias, números inventados, motor, microfone e saída de som falsos.
 
 ### Movimento e janela pequena (G6B)
 
@@ -628,7 +628,7 @@ A janela do ditado começa pequena e se abre quando você pausa. Quem insere dir
 - **Movimentos.** A troca de tamanho, o ano nas estatísticas, as listas, as chaves e o tema mudam com transições de até 0,6 segundo. Nada espera por elas: cliques e teclas valem desde o início. Com as animações desligadas, no Windows ou em **Aparência e sons**, tudo vai direto ao fim.
 - **Sons novos.** Falta 1 minuto, apagar um item, desfazer nos painéis, ação que não é possível, fim do teste de digitação e fim de algo demorado, como conferir a pasta de um motor. Eles seguem as chaves dos grupos e começam desligados.
 
-Execute `ctest --preset win-x64-debug -L "^G6B$" --no-tests=error --output-on-failure` e repita em Release. Espere 23 testes, 13 deles [novos em G6B](docs/plans/g6b.md#etapa), e 570 na suíte completa. Eles usam área de trabalho, pasta e chave do registro próprias, números inventados, motor, microfone e saída de som falsos.
+Execute `ctest --preset win-x64-debug -L "^G6B$" --no-tests=error --output-on-failure` e repita em Release. Espere 23 testes, 13 deles [novos em G6B](docs/plans/g6b.md#etapa), e 588 na suíte completa. Eles usam área de trabalho, pasta e chave do registro próprias, números inventados, motor, microfone e saída de som falsos.
 
 ### Montar o pacote do programa (H1)
 
@@ -642,7 +642,7 @@ O comando compila o que faltar, monta `out\build\win-x64-release\pacote\Enuncy` 
 
 Os motores e os modelos não vão na pasta. A origem, a licença e o SHA-256 de cada arquivo estão no [inventário](docs/benchmarks/licencas.md#h1--uma-linha-por-arquivo). A versão fica na linha `project` do [CMakeLists.txt](CMakeLists.txt) e aparece nas propriedades dos três executáveis.
 
-Execute `ctest --preset win-x64-debug -L "^H1$" --no-tests=error --output-on-failure` e repita em Release. Espere sete testes H1 e 570 na suíte completa. Para conferir também os motores deste computador, sem carregar nenhum, use `package_tests.exe engines <pasta da fala> <pasta do revisor>`. Veja o [resultado de H1](docs/plans/h0.md#resultado-de-h1).
+Execute `ctest --preset win-x64-debug -L "^H1$" --no-tests=error --output-on-failure` e repita em Release. Espere sete testes H1 e 588 na suíte completa. Para conferir também os motores deste computador, sem carregar nenhum, use `package_tests.exe engines <pasta da fala> <pasta do revisor>`. Veja o [resultado de H1](docs/plans/h0.md#resultado-de-h1).
 
 ### Montar os motores (H2)
 
@@ -662,7 +662,33 @@ Com a pasta `motores` ao lado de `enuncy.exe`, o programa acha os motores sozinh
 
 **Proteção contra troca.** Em uma pasta que a sua conta pode mudar, o programa confere tudo a cada abertura, em segundo plano, e segura os arquivos até fechar. Enquanto isso, o Windows recusa mudar, renomear ou apagar qualquer um deles. Em Arquivos de Programas, onde só um administrador escreve, bastam a primeira conferência e, depois, tamanho e data. Com os argumentos `--local` e `--review`, usados em bancada, o programa olha só nomes e tamanhos. A proteção não vale contra quem já é administrador do computador.
 
-Execute `ctest --preset win-x64-debug -L "^H2$" --no-tests=error --output-on-failure` e repita em Release. Espere 19 testes H2 e 570 na suíte completa. Eles usam arquivos falsos e não baixam nada. Para medir a conferência com os seus arquivos, use `motors_tests.exe time <pasta da fala> <pasta do revisor>`. Veja o [resultado de H2](docs/plans/h0.md#resultado-de-h2).
+Execute `ctest --preset win-x64-debug -L "^H2$" --no-tests=error --output-on-failure` e repita em Release. Espere 19 testes H2 e 588 na suíte completa. Eles usam arquivos falsos e não baixam nada. Para medir a conferência com os seus arquivos, use `motors_tests.exe time <pasta da fala> <pasta do revisor>`. Veja o [resultado de H2](docs/plans/h0.md#resultado-de-h2).
+
+### Montar o instalador (H3)
+
+O instalador é um arquivo só, em português, feito com o [Inno Setup](https://jrsoftware.org/isinfo.php) 7.1.1. Quem instala o Enuncy não precisa dele, só quem monta. Prepare uma vez, em uma pasta só dele, sem administrador:
+
+~~~powershell
+powershell -ExecutionPolicy Bypass -File scripts\instalador\inno.ps1 -Destino D:\inno -Baixar
+~~~
+
+O [script](scripts/instalador/inno.ps1) confere o tamanho, o SHA-256 e a assinatura do arquivo oficial. Depois, no terminal x64:
+
+~~~bat
+set ENUNCY_INNO=D:\inno
+cmake --preset win-x64-release
+cmake --build --preset win-x64-release --target instalador
+~~~
+
+O resultado é `out\build\win-x64-release\instalador\Enuncy-1.0.0-instalador.exe`, com o SHA-256 ao lado. Ele instala em Arquivos de Programas, com uma permissão de administrador, e nem ele nem o programa acessam a internet.
+
+- **Motores.** Com a pasta `motores` ao lado do instalador, os que estiverem nela vão junto, conferidos enquanto são copiados. Sem o motor de fala, o fim da instalação diz o que falta.
+- **Atualizar.** Abra o instalador novo por cima. Os seus dados não são tocados, uma versão mais velha é recusada, e motores que já estão certos não são copiados de novo.
+- **Programa aberto.** Sem texto nem página aberta, o Enuncy fecha sozinho. Com um texto, a atualização espera você terminar.
+- **Interrupção.** Se faltar energia ou espaço, abra o instalador de novo.
+- **Remover.** Pela lista de aplicativos do Windows. Ele pergunta o que fazer com os seus dados, com **Manter** já marcado. **Apagar** tira só os arquivos que o Enuncy conhece, da conta que está usando o computador.
+
+Execute `ctest --preset win-x64-debug -L "^H3$" --no-tests=error --output-on-failure` e repita em Release. Espere 18 testes H3 e 588 na suíte completa. Eles usam o instalador com programa e motores inventados, em pastas próprias e sem administrador. Sem `ENUNCY_INNO`, 17 deles ficam de fora. Veja o [resultado de H3](docs/plans/h0.md#resultado-de-h3).
 
 ### CI nativo no Windows
 
@@ -745,7 +771,7 @@ Aprendizado externo opcional, limitado ao trecho recém-inserido, por tempo curt
 
 ### Estatísticas e conquistas
 
-O programa [conta e guarda](#guardar-as-estatísticas-g3) os números, com a chave desligada no começo, e a [página](#página-estatísticas-g4) os mostra. O [teste de digitação](#teste-de-digitação-e-tempo-poupado-g5) estima o tempo poupado, e os [avisos](#avisos-e-som-de-conquista-g6) contam cada conquista. A [contagem](docs/plans/g0.md#resultado-de-g2) fica no núcleo. Execute `ctest --preset win-x64-debug -L "^G2$" --no-tests=error --output-on-failure` e repita em Release. Espere sete testes de G2 e 570 na suíte completa. O [visual](docs/ux/README.md#estatísticas-e-conquistas-g1) e o som de conquista já foram aprovados. O plano diz [o que conta](docs/plans/g0.md#o-que-conta), [o que fica no disco](docs/plans/g0.md#o-que-fica-no-disco) e [quando um aviso aparece](docs/plans/g0.md#marcos-recordes-e-avisos).
+O programa [conta e guarda](#guardar-as-estatísticas-g3) os números, com a chave desligada no começo, e a [página](#página-estatísticas-g4) os mostra. O [teste de digitação](#teste-de-digitação-e-tempo-poupado-g5) estima o tempo poupado, e os [avisos](#avisos-e-som-de-conquista-g6) contam cada conquista. A [contagem](docs/plans/g0.md#resultado-de-g2) fica no núcleo. Execute `ctest --preset win-x64-debug -L "^G2$" --no-tests=error --output-on-failure` e repita em Release. Espere sete testes de G2 e 588 na suíte completa. O [visual](docs/ux/README.md#estatísticas-e-conquistas-g1) e o som de conquista já foram aprovados. O plano diz [o que conta](docs/plans/g0.md#o-que-conta), [o que fica no disco](docs/plans/g0.md#o-que-fica-no-disco) e [quando um aviso aparece](docs/plans/g0.md#marcos-recordes-e-avisos).
 
 Contar palavras confirmadas uma vez, sem contar prévias nem reenvios. Mostrar dia, semana, total, atividade, tempo falando, palavras por minuto, ditados, termos aprendidos e recordes. Manter agregados mesmo com o histórico textual desligado, se autorizado.
 

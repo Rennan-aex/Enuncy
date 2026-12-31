@@ -22,6 +22,9 @@ class FolderCheck;
 // tray só guarda preferências e atalhos. test liga os auxiliares fictícios. local é o de uso, com a janela do editor.
 bool desk_reachable();
 enum class Mode { tray, test, local };
+// O instalador pergunta por esta mensagem se o programa pode fechar para ser trocado. Com wParam 1, ele fecha se puder.
+constexpr wchar_t leave_message[] = L"Enuncy.Leave";
+enum class Leave { staying = 1, leaving = 2 };
 struct Shell {
     const wchar_t* instance = L"Local\\Enuncy.Host";
     decltype(&RegisterWindowMessageW) register_message = RegisterWindowMessageW;
