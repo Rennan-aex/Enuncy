@@ -473,7 +473,7 @@ Mais duas páginas dos [painéis](#painéis-e-bandeja-f4). Tudo vale na hora, se
 
 - **Janela.** Tema, opacidade de 50% a 100% com exemplo ao vivo e texto sempre legível, três larguras, animações e avisos de sucesso. Com o alto contraste do Windows, a janela fica sempre opaca. Animações desligadas no Windows continuam desligadas aqui.
 - **Posição.** **Fixa** é onde você a deixou. **Perto do campo** pergunta ao programa em uso onde você vai escrever, ao abrir o ditado. **Perto do mouse** abre junto do ponteiro. A janela não cobre o campo quando há espaço ao lado, não sai da tela e não anda sozinha durante o ditado. Se o programa não responder logo, ou o campo for de senha, **Perto do campo** usa a posição fixa, no monitor desse programa. Só a posição do campo é perguntada, nunca o conteúdo.
-- **Sons.** Todos desligados no começo. **Tocar sons** é a chave geral, e cada grupo tem a sua: Ditado, Janela, Avisos e Painéis. Cada som tem um botão para ouvir. **Pode falar** toca depois que o microfone já está recebendo, e, com ele aberto, só toca também o **Falta 1 minuto**. Quando dois acontecimentos caem juntos, toca só o mais importante. Tudo o que um som diz também está escrito na janela. Sem saída de som, o ditado segue igual.
+- **Sons.** Todos ligados no começo, desde H6. **Tocar sons** é a chave geral, e cada grupo tem a sua: Ditado, Janela, Avisos e Painéis. Cada som tem um botão para ouvir. **Pode falar** toca depois que o microfone já está recebendo, e, com ele aberto, só toca também o **Falta 1 minuto**. Quando dois acontecimentos caem juntos, toca só o mais importante. Tudo o que um som diz também está escrito na janela. Sem saída de som, o ditado segue igual.
 - **Desempenho.** Cada perfil muda só quatro valores: carregar ao abrir, tempo parado até liberar, prévia e manter o revisor carregado. Mudar um deles passa para **Personalizado**. A página mostra a memória em uso e tem **Carregar modelos** e **Liberar agora**. A proteção de memória vale em todos os perfis.
 - **Auxiliar pronto.** Fora do **Econômico**, o programa deixa a fala carregada para o próximo ditado até o tempo escolhido acabar.
 
@@ -606,7 +606,7 @@ Com as estatísticas ligadas, uma nota embaixo da janela de ditado conta quando 
 - **Com uma palavra aprendida** no mesmo ditado, são duas notas, a do dicionário com **Desfazer** e a da conquista, e um som só.
 - **Desfazer a inserção** tira o marco da conta. Alcançar de novo não repete a nota enquanto o Enuncy estiver aberto.
 - **Desligar.** **Avisar conquistas**, no fim da página **Estatísticas**. Com **Avisos de sucesso** desligado em **Aparência e sons**, a nota também não aparece, e só o leitor de tela a diz.
-- **O som** faz parte do grupo **Avisos** e começa desligado, como os outros. O botão **Conquista**, em **Aparência e sons**, toca o exemplo.
+- **O som** faz parte do grupo **Avisos** e começa ligado, como os outros. O botão **Conquista**, em **Aparência e sons**, toca o exemplo.
 
 Execute `ctest --preset win-x64-debug -L "^G6$" --no-tests=error --output-on-failure` e repita em Release. Espere 21 testes, sete deles [novos em G6](plans/g0.md#resultado-de-g6),. Eles usam área de trabalho, pasta e chave do registro próprias, números inventados, motor, microfone e saída de som falsos.
 
@@ -620,7 +620,7 @@ A janela do ditado começa pequena e se abre quando você pausa. Quem insere dir
 - **Nove minutos.** Cada trecho gravado vai até dez minutos. Aos nove, aparece **Falta 1 minuto**, embaixo da janela pequena ou do texto. Pausar e retomar recomeça a conta.
 - **Dez minutos.** A gravação para, e a janela se abre com o que você falou e o cartão **A gravação parou**, que sai com **Entendi**.
 - **Movimentos.** A troca de tamanho, o ano nas estatísticas, as listas, as chaves e o tema mudam com transições de até 0,6 segundo. Nada espera por elas: cliques e teclas valem desde o início. Com as animações desligadas, no Windows ou em **Aparência e sons**, tudo vai direto ao fim.
-- **Sons novos.** Falta 1 minuto, apagar um item, desfazer nos painéis, ação que não é possível, fim do teste de digitação e fim de algo demorado, como conferir a pasta de um motor. Eles seguem as chaves dos grupos e começam desligados.
+- **Sons novos.** Falta 1 minuto, apagar um item, desfazer nos painéis, ação que não é possível, fim do teste de digitação e fim de algo demorado, como conferir a pasta de um motor. Eles seguem as chaves dos grupos e começam ligados.
 
 Execute `ctest --preset win-x64-debug -L "^G6B$" --no-tests=error --output-on-failure` e repita em Release. Espere 23 testes, 13 deles [novos em G6B](plans/g6b.md#etapa),. Eles usam área de trabalho, pasta e chave do registro próprias, números inventados, motor, microfone e saída de som falsos.
 

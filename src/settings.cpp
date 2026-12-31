@@ -275,12 +275,15 @@ std::optional<Look> decode_look(View input) {
     bool moving = true;
     if (!chosen("review", look.review) || !chosen("voice", look.voice) || !chosen("animations", moving) || !chosen("successNotes", look.notes) || !chosen("openAsLeft", look.as_left)) return {};
     look.still = !moving;
+    // Antes, os sons começavam desligados, e o arquivo só dizia os ligados. Com algum ligado, o que ele não diz está desligado.
+    const auto on = [&](View name) { return fields.contains(name) && fields[name] == "true"; };
+    if (on("sounds") || std::ranges::any_of(group_names, on) || std::ranges::any_of(older_sounds, [&](const auto& one) { return on(one.first); })) look.sounds = false, look.groups = {};
     if (!chosen("sounds", look.sounds)) return {};
     for (std::size_t i = 0; i < look.groups.size(); ++i) if (!chosen(group_names[i], look.groups[i])) return {};
     for (const auto& [name, group] : older_sounds) {
-        bool on = false;
-        if (!chosen(name, on)) return {};
-        if (on) look.sounds = look.groups[group] = true;
+        bool old = false;
+        if (!chosen(name, old)) return {};
+        if (old) look.sounds = look.groups[group] = true;
     }
     if (fields.contains("opacity") && (++extra, !integer(fields["opacity"], look.opacity))) return {};
     if (fields.contains("placing")) {
@@ -304,8 +307,8 @@ std::string encode(const Look& look) {
     if (look.still) text += R"(,"animations":false)";
     if (!look.notes) text += R"(,"successNotes":false)";
     if (look.as_left) text += R"(,"openAsLeft":true)";
-    if (look.sounds) text += R"(,"sounds":true)";
-    for (std::size_t i = 0; i < look.groups.size(); ++i) if (look.groups[i]) text += std::format(R"(,"{}":true)", group_names[i]);
+    if (!look.sounds) text += R"(,"sounds":false)";
+    for (std::size_t i = 0; i < look.groups.size(); ++i) if (!look.groups[i]) text += std::format(R"(,"{}":false)", group_names[i]);
     return text + "}\n";
 }
 

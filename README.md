@@ -102,6 +102,8 @@ O Enuncy fica na bandeja, perto do relógio, sem janela aberta. Os botões 4 e 5
 
 Sem esses botões no mouse, troque os atalhos em **Painéis**, página **Áudio e atalhos**. Para abrir os painéis, clique no ícone da bandeja com o botão direito, ou abra o Enuncy de novo pelo menu Iniciar.
 
+O programa toca sons curtos ao começar, pausar e entregar o texto. Para desligar, use **Painéis**, página **Aparência e sons**. Com caixa de som, o som de começar pode entrar na gravação, então prefira fone.
+
 **Confira o texto antes de usar.** O reconhecimento erra, e às vezes troca o sentido. O áudio nunca é gravado em disco, e o texto só é guardado se você ligar isso em **Privacidade**.
 
 ### O Qwen, opcional
