@@ -168,7 +168,7 @@ A configuração e a compilação não baixam nada. O programa fica em `out\buil
 Os testes acima são os que não dependem da velocidade da máquina. Os outros abrem janelas e contam tempo, e podem falhar em um computador ocupado:
 
 ~~~bat
-ctest --preset win-x64-release -L "^janela$"
+ctest --preset win-x64-release --parallel 4 -L "^janela$"
 ~~~
 
 ### O pacote e o instalador
