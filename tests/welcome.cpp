@@ -234,9 +234,9 @@ bool kept() {
         for (int i = 0; i < 12 && focused() != name; ++i) { const auto before = focused(); type(VK_TAB); if (!until([&] { return focused() != before; })) return false; }
         return focused() == name;
     };
-    // Uma tecla durante a abertura só pula a abertura.
-    type(VK_TAB);
-    CHECK(until([&] { return focused() == L"Bem-vindo ao Enuncy"; }) && reach(L"Continuar"));
+    // Durante a abertura, a primeira tecla só a pula. Depois dela, ou sem animações no Windows, já anda..
+    SendMessageW(welcome(), WM_KEYDOWN, VK_TAB, 1);
+    CHECK(reach(L"Continuar"));
     type(VK_RETURN);
     CHECK(until([&] { return focused() == L"O que você quer guardar?"; }));
     for (const auto* name : {L"Histórico", L"Estatísticas", L"Avisar conquistas", L"Rascunhos", L"Aprender com as correções"}) {
