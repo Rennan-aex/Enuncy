@@ -7,6 +7,7 @@
 #include <atomic>
 #include <functional>
 #include <map>
+#include <mutex>
 #include <random>
 #include <string_view>
 #include <thread>
@@ -561,7 +562,12 @@ bool access() {
 }
 struct Listener : IUIAutomationEventHandler, IUIAutomationFocusChangedEventHandler, IUIAutomationNotificationEventHandler {
     std::atomic<int> moves = 0, focused = 0;
-    std::string read, states;
+    std::string read, states, calls;
+    std::mutex turn;
+    void call(const wchar_t* open, BSTR text, const wchar_t* close) {
+        const std::lock_guard held(turn);
+        calls += narrow(open + std::wstring(text) + close);
+    }
     HRESULT STDMETHODCALLTYPE QueryInterface(REFIID id, void** out) override {
         *out = id == __uuidof(IUnknown) || id == __uuidof(IUIAutomationEventHandler) ? static_cast<IUIAutomationEventHandler*>(this) :
             id == __uuidof(IUIAutomationFocusChangedEventHandler) ? static_cast<IUIAutomationFocusChangedEventHandler*>(this) :
@@ -570,7 +576,14 @@ struct Listener : IUIAutomationEventHandler, IUIAutomationFocusChangedEventHandl
     }
     ULONG STDMETHODCALLTYPE AddRef() override { return 2; }
     ULONG STDMETHODCALLTYPE Release() override { return 1; }
-    HRESULT STDMETHODCALLTYPE HandleAutomationEvent(IUIAutomationElement*, EVENTID) override {
+    HRESULT STDMETHODCALLTYPE HandleAutomationEvent(IUIAutomationElement* from, EVENTID event) override {
+        // De trás, o Narrador só fala o alerta, e o que ele lê é o nome.
+        if (event == UIA_SystemAlertEventId) {
+            BSTR name = nullptr;
+            if (SUCCEEDED(from->get_CurrentName(&name)) && name) call(L"{", name, L"}");
+            SysFreeString(name);
+            return S_OK;
+        }
         ++moves;
         return S_OK;
     }
@@ -581,6 +594,7 @@ struct Listener : IUIAutomationEventHandler, IUIAutomationFocusChangedEventHandl
     HRESULT STDMETHODCALLTYPE HandleNotificationEvent(IUIAutomationElement*, NotificationKind, NotificationProcessing, BSTR text, BSTR subject) override {
         if (text && subject && std::wstring_view(subject) == L"Enuncy.Texto") read += "<" + narrow(text) + ">";
         if (text && subject && std::wstring_view(subject) == L"Enuncy.Estado") states += "<" + narrow(text) + ">";
+        if (text) call(L"[", text, L"]");
         return S_OK;
     }
 };
@@ -651,7 +665,7 @@ int peek(HWND window, bool hear) {
 }
 // Ouve, de outro processo, só os avisos de estado e na ordem em que saem. A janela pode nem ter foco nem estar à vista.
 std::wstring told_event(HWND window, const wchar_t* which) { return L"Local\\Enuncy.E10." + std::to_wstring(reinterpret_cast<std::uintptr_t>(window)) + which; }
-int overhear(HWND window) {
+int overhear(HWND window, bool all) {
     using Microsoft::WRL::ComPtr;
     const auto ready = OpenEventW(EVENT_MODIFY_STATE, FALSE, told_event(window, L".pronto").c_str());
     const auto end = OpenEventW(SYNCHRONIZE, FALSE, told_event(window, L".fim").c_str());
@@ -664,12 +678,19 @@ int overhear(HWND window) {
         Listener own;
         if (FAILED(CoCreateInstance(CLSID_CUIAutomation8, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&automation))) || FAILED(patient(automation.Get())) || FAILED(automation.As(&newer)) ||
             FAILED(automation->ElementFromHandle(window, &root)) || FAILED(newer->AddNotificationEventHandler(root.Get(), TreeScope_Subtree, nullptr, &own))) return 2;
+        ComPtr<IUIAutomationElement> herald;
+        if (all) {
+            HWND quiet = nullptr;
+            while ((quiet = FindWindowExW(nullptr, quiet, L"Enuncy.Alerta", nullptr)) != nullptr && GetWindow(quiet, GW_OWNER) != window) {}
+            if (!quiet || IsWindowVisible(quiet) || FAILED(automation->ElementFromHandle(quiet, &herald)) ||
+                FAILED(automation->AddAutomationEventHandler(UIA_SystemAlertEventId, herald.Get(), TreeScope_Element, nullptr, &own))) return 3;
+        }
         SetEvent(ready);
         WaitForSingleObject(end, 12000);
         // O último aviso ainda pode estar a caminho.
         Sleep(300);
         automation->RemoveAllEventHandlers();
-        std::printf("%s", own.states.c_str());
+        std::printf("%s", all ? own.calls.c_str() : own.states.c_str());
     }
     CoUninitialize();
     return 0;
@@ -773,7 +794,11 @@ bool told() {
                 look.compact = compact, look.as_left = true;
                 EditorWindow::Options options{false};
                 options.motion = motion ? +[] { return true; } : +[] { return false; };
+                // Na frente, o resultado sai no aviso de estado. De trás, sai no alerta, e quem confere é behind.
+                static HWND ahead;
+                options.front = +[]() -> HWND { return ahead; };
                 CHECK(editor.create(look, options));
+                ahead = editor.window();
                 const auto ready = CreateEventW(nullptr, TRUE, FALSE, told_event(editor.window(), L".pronto").c_str());
                 const auto end = CreateEventW(nullptr, TRUE, FALSE, told_event(editor.window(), L".fim").c_str());
                 CHECK(ready && end);
@@ -808,6 +833,87 @@ bool told() {
             }
     return true;
 }
+// H4. Com outro programa na frente, o resultado e o que impede ditar saem uma vez, no alerta que o Narrador fala. O resto continua no comum.
+bool behind() {
+    static HWND ahead;
+    ahead = nullptr;
+    const auto ends = [](const wchar_t* title, bool attention, const wchar_t* brief = L"") {
+        Scene scene;
+        scene.rest = true;
+        scene.closed = 1;
+        scene.note = Note{attention ? Glyph::eye : Glyph::check, title, L"2 palavras", L"", attention, brief};
+        return scene;
+    };
+    const auto stops = [](const wchar_t* title, bool refused) {
+        Scene scene;
+        scene.mood = Mood::error;
+        scene.text = L"uma frase";
+        scene.dictation = scene.generation = 1;
+        scene.refused = refused;
+        scene.card = Card{title, L"Seu texto está guardado.", L"Tentar de novo", Command::retry};
+        return scene;
+    };
+    auto recording = stops(L"", false);
+    recording.mood = Mood::recording;
+    recording.card.reset();
+    struct Case { const char* name; Scene scene; const char *wide, *tiny; bool ours = false, talking = false; };
+    const Case cases[]{
+        {"inserido", ends(L"Inserido no Bloco de Notas", false), "{Inserido no Bloco de Notas. 2 palavras}", "{Inserido no Bloco de Notas}"},
+        {"não conferido", ends(L"Não conferido no Bloco de Notas", true, L"Não conferido. Olhe lá"), "{Não conferido no Bloco de Notas. 2 palavras}", "{Não conferido. Olhe lá}"},
+        {"microfone", stops(L"Microfone não encontrado", false), "{Microfone não encontrado. Seu texto está guardado.}", "{Microfone não encontrado. Seu texto está guardado.}"},
+        {"senha", stops(L"Campo de senha", true), "{Campo de senha. Seu texto está guardado.}", "{Campo de senha. Seu texto está guardado.}"},
+        // Com o microfone aberto, a voz do Narrador entraria no ditado.
+        {"gravando", recording, "", "", false, true},
+        // Na frente, tudo sai como antes de H4.
+        {"na frente, inserido", ends(L"Inserido no Bloco de Notas", false), "[Inserido no Bloco de Notas. 2 palavras]", "[Inserido no Bloco de Notas]", true},
+        {"na frente, microfone", stops(L"Microfone não encontrado", false), "", "", true},
+    };
+    for (const bool compact : {false, true})
+        for (const auto& c : cases) {
+            EditorWindow editor;
+            Look look;
+            look.compact = compact, look.as_left = true;
+            EditorWindow::Options options{false};
+            options.motion = +[] { return false; };
+            options.front = +[]() -> HWND { return ahead; };
+            CHECK(editor.create(look, options));
+            ahead = c.ours ? editor.window() : nullptr;
+            const auto ready = CreateEventW(nullptr, TRUE, FALSE, told_event(editor.window(), L".pronto").c_str());
+            const auto end = CreateEventW(nullptr, TRUE, FALSE, told_event(editor.window(), L".fim").c_str());
+            CHECK(ready && end);
+            Scene scene;
+            scene.mood = Mood::paused;
+            scene.text = L"uma frase";
+            scene.dictation = scene.generation = 1;
+            CHECK(editor.show(scene));
+            int step = 0;
+            ULONGLONG at = 0;
+            const auto said = outside(editor.window(), L"behind", [&] {
+                if (step == 0 && WaitForSingleObject(ready, 0) == WAIT_OBJECT_0) {
+                    if (c.scene.rest) {
+                        scene.mood = Mood::delivering;
+                        editor.show(scene);
+                    }
+                    editor.show(c.scene);
+                    if (c.talking) editor.tell(L"Pause antes de trocar de rascunho");
+                    // A mesma cena de novo, como o host faz a cada mudança. Não pode repetir o aviso.
+                    editor.show(c.scene);
+                    ++step;
+                    at = GetTickCount64();
+                }
+                if (step == 1 && GetTickCount64() - at > 1500) { ++step; SetEvent(end); }
+            });
+            CloseHandle(ready);
+            CloseHandle(end);
+            const std::string wanted = compact ? c.tiny : c.wide;
+            std::printf("%s, %s: %s\n", compact ? "pequena" : "grande", c.name, said.c_str());
+            CHECK(step == 2 && said.find("uma frase") == said.npos);
+            const auto first = said.find('{');
+            if (c.ours || wanted.empty()) CHECK(first == said.npos && said.find(wanted) != said.npos);
+            else CHECK(said.find(wanted) != said.npos && said.find(wanted) == first && said.find('{', first + 1) == said.npos);
+        }
+    return true;
+}
 } // namespace
 
 int wmain(int argc, wchar_t** argv) {
@@ -817,7 +923,7 @@ int wmain(int argc, wchar_t** argv) {
     const std::wstring_view which = argc > 1 ? argv[1] : L"";
     if (which == L"peek" && argc == 3) return peek(reinterpret_cast<HWND>(std::wcstoull(argv[2], nullptr, 10)), false);
     if (which == L"hear" && argc == 3) return peek(reinterpret_cast<HWND>(std::wcstoull(argv[2], nullptr, 10)), true);
-    if (which == L"told" && argc == 3) return overhear(reinterpret_cast<HWND>(std::wcstoull(argv[2], nullptr, 10)));
+    if ((which == L"told" || which == L"behind") && argc == 3) return overhear(reinterpret_cast<HWND>(std::wcstoull(argv[2], nullptr, 10)), which == L"behind");
     if (which == L"clipboard") {
         // Estação própria: a área de transferência pertence a ela, e não à sessão da pessoa.
         // Os outros cenários não copiam nem colam, e precisam do teclado e do mouse da estação comum.
@@ -833,6 +939,6 @@ int wmain(int argc, wchar_t** argv) {
     if (!desktop || !SetThreadDesktop(desktop)) return 1;
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     const bool passed = which == L"keys" ? keys() : which == L"arrive" ? arrive() : which == L"meanwhile" ? meanwhile() : which == L"timeline" ? timeline() : which == L"random" ? random() : which == L"resume" ? resume() :
-        which == L"focus" ? focus() : which == L"clipboard" ? clipboard() : which == L"escape" ? escape() : which == L"access" ? access() : which == L"reader" ? reader() : which == L"told" ? told() : which == L"hushed" && hushed();
+        which == L"focus" ? focus() : which == L"clipboard" ? clipboard() : which == L"escape" ? escape() : which == L"access" ? access() : which == L"reader" ? reader() : which == L"told" ? told() : which == L"behind" ? behind() : which == L"hushed" && hushed();
     return passed ? 0 : 1;
 }

@@ -13,7 +13,7 @@
 namespace enuncy {
 namespace {
 constexpr wchar_t window_class[] = L"Enuncy.Editor", bubble_class[] = L"Enuncy.Aviso";
-constexpr UINT_PTR frame_timer = 0xE001, offer_timer = 0xE002, consult_timer = 0xE003, read_timer = 0xE004, menu_timer = 0xE005, after_timer = 0xE006, aside_timer = 0xE007, ghost_timer = 0xE008;
+constexpr UINT_PTR frame_timer = 0xE001, offer_timer = 0xE002, consult_timer = 0xE003, read_timer = 0xE004, menu_timer = 0xE005, after_timer = 0xE006, aside_timer = 0xE007, ghost_timer = 0xE008, report_timer = 0xE009;
 // O texto mudou fora das teclas. E o pedido de um leitor de tela, com a chave do botão.
 constexpr UINT synced = WM_APP + 1, invoked = WM_APP + 2;
 // Aviso curto do protótipo: entra e sai em 0,35 s e fica 2,4 s. O ícone volta antes.
@@ -207,9 +207,9 @@ public:
     }
     void child(IRawElementProviderSimple* value) { if (value) value->QueryInterface(IID_PPV_ARGS(&child_)); }
     void detach() { child_.Reset(); owner_ = nullptr; }
+    void rename(const wchar_t* state) { name_ = std::wstring(L"Enuncy, ") + state; }
     void name(const wchar_t* state) {
-        name_ = std::wstring(L"Enuncy, ") + state;
-        // O leitor de tela anuncia a troca de estado mesmo sem foco na janela.
+        rename(state);
         tell(state);
     }
     void tell(const wchar_t* state, const wchar_t* subject = L"Enuncy.Estado") {
@@ -299,6 +299,73 @@ private:
     HWND window_;
     std::wstring name_ = L"Enuncy, editor";
     ComPtr<IRawElementProviderFragment> child_;
+};
+
+// O Narrador só fala o aviso comum de quem está na frente. De trás, ele só fala um alerta do Windows, e lê o nome de quem o deu.
+// Em uma janela à vista, ele também lê "barra de título". Por isso o alerta sai de uma janela própria, que nunca aparece.
+class Herald : public IRawElementProviderSimple {
+public:
+    static Herald* create(HWND owner) {
+        WNDCLASSW wc{};
+        wc.lpfnWndProc = route;
+        wc.hInstance = GetModuleHandleW(nullptr);
+        wc.lpszClassName = L"Enuncy.Alerta";
+        RegisterClassW(&wc);
+        auto* made = new Herald;
+        made->window_ = CreateWindowExW(WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW, wc.lpszClassName, L"", WS_POPUP, 0, 0, 0, 0, owner, nullptr, wc.hInstance, made);
+        return made;
+    }
+    // A janela sai antes. Um leitor de tela ainda pode segurar este objeto.
+    void close() {
+        if (window_) DestroyWindow(window_);
+        Release();
+    }
+    void alert(std::wstring text) {
+        if (!window_ || !UiaClientsAreListening()) return;
+        text_ = std::move(text);
+        UiaRaiseAutomationEvent(this, UIA_SystemAlertEventId);
+    }
+    ULONG STDMETHODCALLTYPE AddRef() override { return InterlockedIncrement(&count_); }
+    ULONG STDMETHODCALLTYPE Release() override {
+        const auto left = InterlockedDecrement(&count_);
+        if (!left) delete this;
+        return left;
+    }
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID id, void** out) override {
+        *out = id == __uuidof(IUnknown) || id == __uuidof(IRawElementProviderSimple) ? static_cast<IRawElementProviderSimple*>(this) : nullptr;
+        if (!*out) return E_NOINTERFACE;
+        AddRef();
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE get_ProviderOptions(ProviderOptions* value) override {
+        *value = static_cast<ProviderOptions>(ProviderOptions_ServerSideProvider | ProviderOptions_UseComThreading);
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE GetPatternProvider(PATTERNID, IUnknown** value) override { *value = nullptr; return S_OK; }
+    HRESULT STDMETHODCALLTYPE GetPropertyValue(PROPERTYID id, VARIANT* value) override {
+        VariantInit(value);
+        if (id == UIA_NamePropertyId) { value->vt = VT_BSTR; value->bstrVal = SysAllocString(text_.c_str()); }
+        if (id == UIA_ControlTypePropertyId) { value->vt = VT_I4; value->lVal = UIA_TextControlTypeId; }
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE get_HostRawElementProvider(IRawElementProviderSimple** value) override { return UiaHostProviderFromHwnd(window_, value); }
+
+private:
+    virtual ~Herald() = default;
+    static LRESULT CALLBACK route(HWND window, UINT message, WPARAM w, LPARAM l) {
+        if (message == WM_NCCREATE) SetWindowLongPtrW(window, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(reinterpret_cast<CREATESTRUCTW*>(l)->lpCreateParams));
+        auto* self = reinterpret_cast<Herald*>(GetWindowLongPtrW(window, GWLP_USERDATA));
+        if (message == WM_GETOBJECT && self && static_cast<long>(l) == UiaRootObjectId) return UiaReturnRawElementProvider(window, w, l, self);
+        if (message == WM_DESTROY && self) {
+            UiaReturnRawElementProvider(window, 0, 0, nullptr);
+            SetWindowLongPtrW(window, GWLP_USERDATA, 0);
+            self->window_ = nullptr;
+        }
+        return DefWindowProcW(window, message, w, l);
+    }
+    LONG count_ = 1;
+    HWND window_{};
+    std::wstring text_;
 };
 
 EditorButton::EditorButton(EditorRoot* root, int key) : root_(root), key_(key) { root_->AddRef(); }
@@ -501,6 +568,7 @@ EditorWindow::~EditorWindow() {
     warn_.reset();
     ghost_.reset();
     for (auto& one : asides_) one.reset();
+    if (herald_) herald_->close();
     if (window_) DestroyWindow(window_);
     if (root_) { root_->detach(); root_->Release(); }
 }
@@ -525,6 +593,7 @@ bool EditorWindow::create(const Look& look, Options options) {
     if (!window_ || !kit_.create() || !box_.create(window_, kit_.writing(), synced)) return false;
     root_ = new EditorRoot(this);
     root_->child(box_.provider(root_));
+    herald_ = Herald::create(window_);
     motion_ = options_.motion() && !look_.still;
     recolor();
     // O primeiro ditado não pode esperar a placa de vídeo, então tudo fica pronto aqui.
@@ -1151,6 +1220,7 @@ void EditorWindow::adopt(const Scene& scene, bool moving) {
 bool EditorWindow::show(const Scene& given) {
     if (!window_) return false;
     auto scene = given;
+    listening_ = !given.rest && (given.mood == Mood::recording || given.mood == Mood::opening);
     // As linhas do tempo de ditados que saíram da memória saem também.
     std::erase_if(histories_, [&](const auto& h) { return std::find(scene.alive.begin(), scene.alive.end(), h.first) == scene.alive.end(); });
     if (scene.rest && scene.note && motion_ && IsWindowVisible(window_) && scene.closed != offered_ && scene.closed != parked_ &&
@@ -1193,7 +1263,8 @@ bool EditorWindow::show(const Scene& given) {
         leave();
         said_ = scene.note->title;
         // Vale como estado da janela. Um "Confirmado" logo depois calaria o resultado, até o que não foi conferido.
-        root_->name(said_.c_str());
+        root_->rename(said_.c_str());
+        report(said_);
     } else {
         if (!scene.rest) parked_ = 0;
         offer(scene);
@@ -1212,6 +1283,7 @@ bool EditorWindow::show(const Scene& given) {
             hide();
         }
         dismissed_.reset();
+        blocked_.reset();
         return true;
     }
     if (dismissed_ && *dismissed_ == scene) return true;
@@ -1254,6 +1326,8 @@ bool EditorWindow::show(const Scene& given) {
         bubbles(true);
         InvalidateRect(window_, nullptr, FALSE);
     }
+    // Na frente, o cartão está ao alcance do Tab. Atrás, ouvir é o único jeito de saber o que impede ditar ou inserir.
+    if (const auto before = std::exchange(blocked_, scene.card); scene.card && before != scene.card && !ahead()) report(scene.card->title + L". " + scene.card->body);
     if (soon) root_->tell((std::wstring(soon_title) + L". " + soon_body).c_str());
     // Cada fala é avisada uma vez, mesmo que a pessoa volte ao rascunho dela.
     if (scene.heard && scene.echo > echo_) {
@@ -2943,10 +3017,23 @@ void EditorWindow::tell(const std::wstring& text) {
     unremark();
     if (!IsWindowVisible(window_)) return;
     copied_ = now();
-    root_->tell(text.c_str());
+    report(text);
     bubbles(true);
     InvalidateRect(window_, nullptr, FALSE);
     animate();
+}
+
+bool EditorWindow::ahead() const {
+    DWORD process = 0;
+    const auto front = options_.front();
+    return front && GetWindowThreadProcessId(front, &process) && process == GetCurrentProcessId();
+}
+// O resultado e o que impede ditar. Nunca leva o texto ditado. parting diz que o foco vai voltar ao outro programa, e o Narrador perderia um aviso que chegasse junto.
+void EditorWindow::report(const std::wstring& text, bool parting) {
+    if (ahead() && !parting) return root_->tell(text.c_str());
+    if (reported_.empty()) reported_ = text;
+    else if (reported_ != text) reported_ += (reported_.back() == L'.' ? L" " : L". ") + text;
+    SetTimer(window_, report_timer, read_wait, nullptr);
 }
 
 void EditorWindow::notice(const Note& note) {
@@ -3185,7 +3272,7 @@ void EditorWindow::offer(const Scene& scene) {
     end_offer();
     offered_ = scene.closed;
     // Quem não quer ver o aviso ainda ouve o resultado pelo leitor de tela.
-    if (scene.note && scene.note->fine && !look_.notes) return root_->tell((scene.note->title + L". " + scene.note->detail).c_str());
+    if (scene.note && scene.note->fine && !look_.notes) return report(scene.note->title + L". " + scene.note->detail, origin_ != nullptr);
     farewell_ = scene.farewell;
     notice_ = scene.note;
     raise_offer();
@@ -3226,7 +3313,7 @@ void EditorWindow::raise_offer() {
     }
     offered_at_ = now();
     offer_settled_ = false;
-    root_->tell(notice_ ? (notice_->title + L". " + notice_->detail).c_str() : (farewell_ + L". Dá para reabrir pela bandeja").c_str());
+    report(notice_ ? notice_->title + L". " + notice_->detail : farewell_ + L". Dá para reabrir pela bandeja", origin_ != nullptr);
     paint_offer();
     SetTimer(window_, offer_timer, 15, nullptr);
 }
@@ -3708,6 +3795,15 @@ LRESULT EditorWindow::handle(UINT message, WPARAM w, LPARAM l) {
             KillTimer(window_, read_timer);
             // Com o microfone aberto, a leitura entraria no ditado.
             if (!at_ && !compact() && !live() && !scene_.text.empty()) root_->tell(scene_.text.substr(0, read_limit).c_str(), L"Enuncy.Texto");
+            return 0;
+        }
+        if (w == report_timer) {
+            KillTimer(window_, report_timer);
+            const auto text = std::exchange(reported_, {});
+            // Com o microfone aberto, a voz entraria no ditado.
+            if (listening_) return 0;
+            if (ahead()) root_->tell(text.c_str());
+            else herald_->alert(text);
             return 0;
         }
         if (w == after_timer) {

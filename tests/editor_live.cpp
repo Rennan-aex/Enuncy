@@ -625,25 +625,127 @@ bool open_narrator() {
     Sleep(1500);
     return true;
 }
+// O botão que troca entre a grande e a pequena.
+void toggle() {
+    ui([] {
+        const auto at = editor->middle(Command::none);
+        const auto where = MAKELPARAM(at.x, at.y);
+        SendMessageW(editor->window(), WM_LBUTTONDOWN, MK_LBUTTON, where);
+        SendMessageW(editor->window(), WM_LBUTTONUP, 0, where);
+    });
+}
+// Cada aviso só é dito uma vez por ditado e por fala, então cada cena leva um número novo.
+void present(const wchar_t* name) {
+    static Id serial = 0;
+    auto scene = sample(name).scene;
+    scene.echo = ++serial;
+    if (scene.mood != Mood::idle || !scene.note) { ui([&] { editor->show(scene); }); return; }
+    // Como no produto: a entrega termina, a janela sai e o resultado fica no aviso.
+    auto going = sample(L"put").scene;
+    going.act = scene.note->glyph == Glyph::copy ? Act::copy : scene.note->glyph == Glyph::plane ? Act::send : Act::insert;
+    Scene over;
+    over.rest = true;
+    over.closed = serial;
+    over.note = scene.note;
+    ui([&] { editor->show(going); editor->show(over); });
+}
+// H4. O Narrador com outro programa na frente, nos dois monitores. A última frase dele é copiada para conferir o que foi dito.
+bool aside() {
+    CHECK(open_narrator());
+    const auto outside = GetAncestor(field, GA_ROOT), window = editor->window();
+    int wrong = 0, entries = 0;
+    std::wstring past;
+    const auto forward = [&] {
+        if (front(outside)) return true;
+        const auto r = frame(field);
+        const POINT p{(r.left + r.right) / 2, (r.top + r.bottom) / 2};
+        if (!ours(p)) return false;
+        move(p); button(true); button(false);
+        return until([&] { return front(outside); }, 1000);
+    };
+    const auto last = [&] {
+        std::wstring value;
+        if (!front(outside) && !front(window)) return value;
+        ui([&] { copy_text(window, L" "); });
+        key(VK_INSERT, true); key(VK_CONTROL, true); key('X', true); key('X', false); key(VK_CONTROL, false); key(VK_INSERT, false);
+        Sleep(700);
+        ui([&] { value = paste_text(window).value_or(L""); });
+        Sleep(2200);
+        return value;
+    };
+    const auto step = [&](const char* title, const std::function<void()>& work, const wchar_t* wanted, int wait = 5500, bool ours = false) {
+        std::printf("%s, instante %llu\n", title, GetTickCount64());
+        work();
+        Sleep(wait);
+        const bool kept = front(ours ? window : outside) && editor->activations == entries;
+        const auto heard = last();
+        // Calado, a última frase continua a de antes.
+        const bool good = kept && (!wanted || (*wanted ? heard.find(wanted) != heard.npos : heard == past));
+        past = heard;
+        wrong += !good;
+        std::printf("  foco %s, ouvido \"%s\"%s\n", kept ? "mantido" : "PERDIDO", narrow(heard).c_str(), good ? "" : "  ERRADO");
+    };
+    const auto scene = [](const wchar_t* name) { return [name] { present(L"pausa"); Sleep(300); present(name); }; };
+    CHECK(forward());
+    Sleep(5000);
+    step("inserido", scene(L"ins"), L"Inserido no Bloco de Notas");
+    step("não conferido", scene(L"n-nc"), L"Não conferido no Bloco de Notas", 6500);
+    step("administrador", scene(L"e-admin"), L"Programa aberto como administrador", 7500);
+    step("gravando", [] { present(L"a-rec"); ui([] { editor->tell(L"Pause antes de trocar de rascunho"); }); }, L"", 2500);
+    const auto before = typed();
+    step("digitando", [&] { present(L"pausa"); present(L"ins"); wrong += !letters(outside, "casa azul perto da praia"); }, nullptr, 6500);
+    if (typed() != before + L"casa azul perto da praia") { ++wrong; std::printf("  a digitação mudou: %s\n", narrow(typed()).c_str()); }
+    present(L"pausa");
+    toggle();
+    CHECK(until([] { return editor->look().compact; }, 1000));
+    step("pequena, não conferido", scene(L"n-nc"), L"Não conferido. Olhe lá");
+    present(L"pausa");
+    toggle();
+    CHECK(until([] { return !editor->look().compact; }, 1000));
+    Scene rest;
+    rest.rest = true;
+    ui([&] { editor->show(rest); });
+    // Na frente, o aviso é o de sempre, sem a palavra Alerta. Se a entrega devolve o foco, o resultado chega depois dele.
+    // O texto é curto, para a leitura ao entrar acabar antes do aviso.
+    ui([] {
+        auto brief = sample(L"pausa").scene;
+        brief.text = L"Uma frase.";
+        brief.spoken.clear();
+        brief.selection = {};
+        editor->show(brief);
+        editor->enter();
+    });
+    CHECK(until([&] { return front(window); }, 1000));
+    entries = editor->activations;
+    Sleep(7000);
+    step("na frente, copiado", [] { ui([] { editor->tell(L"Copiado"); }); }, L"Copiado", 3000, true);
+    if (past.find(L"Alerta") != past.npos) { ++wrong; std::printf("  saiu como alerta\n"); }
+    step("da frente para o outro programa", [] { present(L"n-nc"); }, L"Não conferido no Bloco de Notas", 7500);
+    SecondScreen second;
+    if (second.find()) {
+        const auto area = second.area();
+        SetWindowPos(stage, HWND_TOPMOST, area.left, area.top, std::min<LONG>(1200, area.right - area.left), std::min<LONG>(900, area.bottom - area.top), SWP_NOACTIVATE);
+        SetWindowPos(outside, HWND_TOPMOST, area.left + 700, area.top + 60, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
+        CHECK(forward());
+        Sleep(3000);
+        // A janela abre no monitor do programa em uso.
+        ui([] { Look look = editor->look(); look.placing = Placing::pointer; editor->restyle(look); });
+        const auto r = frame(field);
+        move({(r.left + r.right) / 2, (r.top + r.bottom) / 2});
+        step("segundo monitor, inserido", scene(L"ins"), L"Inserido no Bloco de Notas");
+        step("segundo monitor, microfone", scene(L"mic"), L"Microfone não encontrado", 7000);
+        std::printf("janela no segundo monitor: %s\n", MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST) == MonitorFromWindow(outside, MONITOR_DEFAULTTONEAREST) ? "sim" : "não");
+    } else std::printf("sem segundo monitor\n");
+    finish(L"Narrator.exe");
+    ui([&] { copy_text(window, L" "); });
+    std::printf("%d passos errados\n", wrong);
+    return !wrong;
+}
 // Os estados de E4 a E9 com o Narrador ligado. A bancada imprime o instante de cada um, para ligar à gravação da voz dele.
 bool speaking() {
     CHECK(open_narrator());
     const auto window = editor->window();
-    // Cada aviso só é dito uma vez por ditado e por fala, então cada cena leva um número novo.
-    Id serial = 0;
-    const auto show = [&](const wchar_t* name) {
-        auto scene = sample(name).scene;
-        scene.echo = ++serial;
-        if (scene.mood != Mood::idle || !scene.note) { ui([&] { editor->show(scene); }); return; }
-        // Como no produto: a entrega termina, a janela sai e o resultado fica no aviso.
-        auto going = sample(L"put").scene;
-        going.act = scene.note->glyph == Glyph::copy ? Act::copy : scene.note->glyph == Glyph::plane ? Act::send : Act::insert;
-        Scene over;
-        over.rest = true;
-        over.closed = serial;
-        over.note = scene.note;
-        ui([&] { editor->show(going); editor->show(over); });
-    };
+    const auto show = present;
     const auto step = [](const char* name) { std::printf("%s, instante %llu\n", name, GetTickCount64()); Sleep(4500); };
     show(L"s-pausa");
     ui([] { editor->enter(); });
@@ -669,14 +771,6 @@ bool speaking() {
     };
     tell({{L"ins", "inserido"}, {L"s-env", "enviado"}, {L"s-sem", "não enviado"}, {L"s-inc", "envio sem confirmação"}, {L"n-nc", "não conferido"},
           {L"a-copiado", "copiado"}, {L"e-admin", "administrador"}, {L"e-mudou", "destino mudou"}, {L"e-desfazer", "não desfeito"}, {L"cmd", "comando de voz"}});
-    const auto toggle = [&] {
-        ui([&] {
-            const auto at = editor->middle(Command::none);
-            const auto where = MAKELPARAM(at.x, at.y);
-            SendMessageW(window, WM_LBUTTONDOWN, MK_LBUTTON, where);
-            SendMessageW(window, WM_LBUTTONUP, 0, where);
-        });
-    };
     // Só o indicador: o resultado toma o lugar do fio.
     show(L"pausa");
     toggle();
@@ -843,7 +937,7 @@ int live(const std::wstring& part, const std::wstring& folder) {
                 if (ours(p)) { move(p); button(true); button(false); }
                 if (until([&] { return front(outside); }, 1000))
                     passed = part == L"digitar" ? typing() : part == L"editar" ? editing() : part == L"rascunhos" ? drafting() : part == L"regras" ? correcting() :
-                        part == L"contraste" ? contrasting() : part == L"escala" ? scaling() : part == L"narrador" ? narrating() : part == L"destinos" ? speaking() : opening() && states() && pull();
+                        part == L"contraste" ? contrasting() : part == L"escala" ? scaling() : part == L"narrador" ? narrating() : part == L"destinos" ? speaking() : part == L"atras" ? aside() : opening() && states() && pull();
                 else std::printf("o campo não veio para a frente\n");
                 PostMessageW(hub, WM_NULL, 0, 0);
                 ui([] { PostQuitMessage(0); });

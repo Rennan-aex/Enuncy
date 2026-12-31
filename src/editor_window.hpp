@@ -31,6 +31,7 @@ std::optional<Berth> find_berth(const RECT& work, const RECT& field, std::option
 std::array<int, 2> transposed(const std::array<int, 2>& at, const RECT& from, const RECT& to);
 
 class EditorRoot;
+class Herald;
 
 class EditorWindow {
 public:
@@ -332,6 +333,7 @@ private:
     TextBox box_;
     HWND window_{};
     EditorRoot* root_ = nullptr;
+    Herald* herald_ = nullptr;
     UINT dpi_ = 96;
     Palette palette_{};
     Look look_;
@@ -466,5 +468,11 @@ private:
     // Último aviso de comandos já mostrado.
     Id echo_ = 0;
     std::vector<std::pair<int, std::wstring>> told_;
+    // Alguma janela do Enuncy está na frente.
+    bool ahead() const;
+    void report(const std::wstring& text, bool parting = false);
+    std::wstring reported_;
+    std::optional<Card> blocked_;
+    bool listening_ = false;
 };
 } // namespace enuncy
