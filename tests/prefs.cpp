@@ -490,6 +490,8 @@ bool unfit() {
         press(start);
         CHECK(until([&] { return scene().mood == Mood::error && scene().card && scene().card->title == one.title; }) && silent());
         CHECK(scene().card->body.find(one.detail) != std::wstring::npos);
+        // O motivo já aparece escrito, sem abrir a janela pequena.
+        CHECK(until([] { return panes::find(L"Só o indicador", editor).has_value(); }) && !panes::find(L"Mostrar o texto", editor));
         // Tentar de novo não abre nada enquanto o motivo valer.
         ask(Command::retry);
         CHECK(caught_up() && silent() && device.attempts == attempts && created() == before);

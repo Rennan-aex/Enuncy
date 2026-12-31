@@ -497,6 +497,7 @@ Scene Composer::compose(Shortcuts& input) {
         if (now.retained) scene.card = retained_card(now);
         else if (now.capture != CaptureError::none) {
             scene.card = source_card(now.capture, kept_text);
+            scene.barred = now.capture == CaptureError::engine || now.capture == CaptureError::computer;
             // Nunca troca sozinho. A troca é um botão dos painéis.
             if (now.capture == CaptureError::missing && picked && picked())
                 scene.card = Card{L"O microfone escolhido sumiu", sentence(L"O Enuncy não troca sozinho. Conecte-o de novo ou use o padrão do Windows.", kept_text), L"Escolher microfone", Command::microphones};
