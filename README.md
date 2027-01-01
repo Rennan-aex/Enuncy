@@ -2,7 +2,7 @@
 
 A fully offline, native Windows voice dictation app with real-time transcription, AI-powered text correction, and an adaptive personal dictionary.
 
-**Em desenvolvimento · Windows x64 · Português brasileiro**
+**Versão 1.0.0 · Windows x64 · Português brasileiro**
 
 ![C++ 20](https://img.shields.io/badge/C%2B%2B-20-00599C?style=for-the-badge)
 ![Win32](https://img.shields.io/badge/Win32-0078D4?style=for-the-badge)
@@ -23,7 +23,7 @@ A fully offline, native Windows voice dictation app with real-time transcription
 
 O Enuncy transforma fala em texto editável no programa que você já usa. Você aperta um botão, fala, confere e o texto entra onde estava o cursor. Sem conta, internet, telemetria ou serviços externos.
 
-**Estado em 01/01/2027.** O programa dita, edita, insere, aprende nomes e já tem instalador. **Ainda não há versão publicada:** até lá, só dá para usar [compilando](#compilar). Foi aceito com uma voz e um computador. O [roadmap](ROADMAP.md) diz o que está pronto e o que falta.
+**Estado em 01/01/2027.** O programa dita, edita, insere, aprende nomes e já tem instalador. A versão 1.0.0 sai na [página de versões](https://github.com/Rennan-aex/Enuncy/releases). Foi aceito com uma voz e um computador. O [roadmap](ROADMAP.md) diz o que está pronto e o que falta.
 
 [Usar](#usar) · [Compilar](#compilar) · [O produto](docs/produto.md) · [O que cada etapa entregou](docs/etapas.md) · [Roadmap](ROADMAP.md) · [Licença MIT](LICENSE) · [Avisos de terceiros](AVISOS.txt)
 
@@ -71,7 +71,7 @@ Se a internet cair, cole a mesma linha de novo: ela continua de onde parou. Se n
 
 ### 2. Instalar
 
-1. Baixe o `Enuncy-1.0.0-instalador.exe` na [página de versões](https://github.com/Rennan-aex/Enuncy/releases). Não é preciso compilar nada. **A versão ainda não foi publicada**, então por enquanto a página está vazia.
+1. Baixe o `Enuncy-1.0.0-instalador.exe` na [página de versões](https://github.com/Rennan-aex/Enuncy/releases). Não é preciso compilar nada.
 2. Mova o instalador para `Downloads\Enuncy`, a pasta que o passo anterior criou. Ele fica **ao lado** da pasta `motores`, e não dentro dela:
 
 ~~~text

@@ -51,6 +51,9 @@ def make():
         shutil.copyfile(ROOT / "AVISOS.txt", package / "AVISOS.txt")
         subprocess.run(["cmake", f"-DINNO={os.environ['ENUNCY_INNO']}", f"-DPACKAGE={package.as_posix()}", f"-DROOT={ROOT.as_posix()}", f"-DENGINES={(MADE / 'motores.json').as_posix()}",
                         f"-DTO={MADE.as_posix()}", f"-DVERSION={version}", "-DTESTING=1", "-P", str(ROOT / "scripts/instalador/montar.cmake")], check=True, timeout=120)
+        # sha256sum -c, fora do Windows, só aceita a linha terminada em \n.
+        setup = MADE / f"Enuncy-{version}-instalador.exe"
+        assert (MADE / f"{setup.name}.sha256").read_bytes() == f"{hashlib.sha256(setup.read_bytes()).hexdigest()}  {setup.name}\n".encode()
 
 
 def contents(folder):
