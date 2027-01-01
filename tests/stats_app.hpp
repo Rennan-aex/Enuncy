@@ -27,7 +27,8 @@ bool holds(std::uint64_t words, std::uint64_t dictations, ULONGLONG limit = 1000
     std::fprintf(stderr, "em statistics.json: %s\n", bytes_now().c_str());
     return false;
 }
-bool nothing() { return !fs::exists(file(Store::statistics)); }
+// Enquanto o Windows apaga o arquivo, consultar por ele é recusado, e fs::exists sem o erro lançaria uma exceção.
+bool nothing() { std::error_code refused; return !fs::exists(file(Store::statistics), refused) && !refused; }
 // Mais que o intervalo entre duas gravações.
 bool still_nothing() { Sleep(1500); return nothing(); }
 bool begin(const std::map<std::string, std::string>& chosen = on) { return learning::begin(chosen); }
