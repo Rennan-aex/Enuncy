@@ -2789,7 +2789,8 @@ int serve(Host& host, HINSTANCE module) {
     icon.uID = 1;
     icon.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP | NIF_SHOWTIP;
     icon.uCallbackMessage = callback;
-    icon.hIcon = LoadIconW(nullptr, IDI_APPLICATION);
+    icon.hIcon = LoadIconW(module, MAKEINTRESOURCEW(1));
+    if (!icon.hIcon) icon.hIcon = LoadIconW(nullptr, IDI_APPLICATION);
     wcscpy_s(icon.szTip, L"Enuncy");
     if (host.local()) {
         // O ícone próprio já na primeira vez. O desenho das janelas ainda não existe.
@@ -2989,6 +2990,7 @@ int run_host(Shell shell, Preferences* preferences) {
         WNDCLASSW wc{};
         wc.lpfnWndProc = dispatch;
         wc.hInstance = GetModuleHandleW(nullptr);
+        wc.hIcon = LoadIconW(wc.hInstance, MAKEINTRESOURCEW(1));
         wc.lpszClassName = window_class;
         result = 1;
         if (host.taskbar && RegisterClassW(&wc)) {

@@ -28,6 +28,7 @@ VersionInfoVersion={#Version}
 VersionInfoDescription=Instalador do Enuncy
 UninstallDisplayName=Enuncy
 UninstallDisplayIcon={app}\enuncy.exe
+SetupIconFile={#SourcePath}..\..\src\enuncy.ico
 SetupArchitecture=x64
 ArchitecturesAllowed=x64os
 ArchitecturesInstallIn64BitMode=x64os

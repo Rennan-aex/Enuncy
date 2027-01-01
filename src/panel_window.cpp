@@ -1653,6 +1653,8 @@ bool PanelWindow::open(PanelPage page, const PanelFacts& facts, Theme theme, con
     type.style = CS_DBLCLKS;
     type.hInstance = GetModuleHandleW(nullptr);
     type.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+    // O ícone do programa, na barra de tarefas e no Alt+Tab.
+    type.hIcon = LoadIconW(type.hInstance, MAKEINTRESOURCEW(1));
     type.lpszClassName = window_class;
     RegisterClassW(&type);
     MONITORINFO info{sizeof(info), {}, {}, 0};

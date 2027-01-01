@@ -2,6 +2,9 @@
 #pragma code_page(65001)
 #include <winver.h>
 
+// O primeiro ícone é o que o Windows mostra no arquivo, no menu Iniciar e na lista de programas. Sai de scripts/icone.py.
+1 ICON "@CMAKE_SOURCE_DIR@/src/enuncy.ico"
+
 VS_VERSION_INFO VERSIONINFO
 FILEVERSION @PROJECT_VERSION_MAJOR@,@PROJECT_VERSION_MINOR@,@PROJECT_VERSION_PATCH@,0
 PRODUCTVERSION @PROJECT_VERSION_MAJOR@,@PROJECT_VERSION_MINOR@,@PROJECT_VERSION_PATCH@,0
