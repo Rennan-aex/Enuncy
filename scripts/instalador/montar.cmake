@@ -80,5 +80,6 @@ if(NOT result EQUAL 0 OR NOT EXISTS "${TO}/${name}.exe")
     message(FATAL_ERROR "O instalador não foi montado: ${said}")
 endif()
 file(SHA256 "${TO}/${name}.exe" hash)
-file(WRITE "${TO}/${name}.exe.sha256" "${hash}  ${name}.exe\n")
+# Com a quebra de linha do Unix, porque sha256sum -c lê a do Windows como parte do nome.
+file(CONFIGURE OUTPUT "${TO}/${name}.exe.sha256" CONTENT "${hash}  ${name}.exe\n" @ONLY NEWLINE_STYLE UNIX)
 message(STATUS "Instalador em ${TO}/${name}.exe\n${hash}")
