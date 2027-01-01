@@ -584,6 +584,7 @@ bool EditorWindow::create(const Look& look, Options options) {
     wc.lpfnWndProc = route;
     wc.hInstance = GetModuleHandleW(nullptr);
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+    wc.hIcon = LoadIconW(wc.hInstance, MAKEINTRESOURCEW(1));
     wc.lpszClassName = window_class;
     RegisterClassW(&wc);
     // Em janela sem o estilo de barra de título, o Narrador não fala letra nem linha quando o cursor anda.

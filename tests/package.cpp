@@ -226,6 +226,18 @@ std::string version_problem(const fs::path& path) {
     return {};
 }
 
+// Quantos tamanhos tem o ícone que o Windows mostra. Zero sem ícone.
+int icon_sizes(const fs::path& path) {
+    const auto module = LoadLibraryExW(path.c_str(), nullptr, LOAD_LIBRARY_AS_DATAFILE | LOAD_LIBRARY_AS_IMAGE_RESOURCE);
+    if (!module) return 0;
+    const auto found = FindResourceW(module, MAKEINTRESOURCEW(1), RT_GROUP_ICON);
+    const auto loaded = found ? LoadResource(module, found) : nullptr;
+    const auto* head = loaded ? static_cast<const WORD*>(LockResource(loaded)) : nullptr;
+    const int count = head && SizeofResource(module, found) >= 6 ? head[2] : 0;
+    FreeLibrary(module);
+    return count;
+}
+
 // Assinatura inteira e da Microsoft: o arquivo saiu do Visual Studio sem mudança. Não consulta a rede.
 bool from_microsoft(const fs::path& path) {
     WINTRUST_FILE_INFO file{sizeof file, path.c_str()};
@@ -386,8 +398,9 @@ int check_versions() {
     for (const auto& name : programs) {
         const auto problem = version_problem(beside() / name);
         if (!problem.empty()) std::fprintf(stderr, "%s\n", problem.c_str());
-        CHECK(problem.empty());
+        CHECK(problem.empty() && icon_sizes(beside() / name) == 9);
     }
+    CHECK(!icon_sizes(beside() / "enuncy_speech.exe"));
     CHECK(!version_problem(beside() / "enuncy_speech.exe").empty());
     return 0;
 }

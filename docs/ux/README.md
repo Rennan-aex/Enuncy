@@ -212,6 +212,8 @@ Os quatro grupos da lista são Geral a Desempenho, Comandos de voz a Destinos, H
 
 O ícone muda de forma junto com a cor: **fio** quando parado, **círculo vermelho cheio com o fio** quando grava e **fio cortado** quando suspenso. Foi desenhado para 16, 20, 24 e 32 pixels, em barra clara e escura.
 
+**Fora da bandeja**, o programa e o instalador têm um ícone só: o fio parado, branco, sobre um quadro escuro. O fio sozinho sumiria em fundo claro ou escuro. Rennan pediu em 01/01/2027, antes de publicar. Ele está em [enuncy.ico](../../src/enuncy.ico), com nove tamanhos, e sai de [icone.py](../../scripts/icone.py).
+
 O menu começa pelo estado e segue esta ordem. Cada item aparece só quando vale.
 
 1. **Iniciar ditado**, com a tecla, **Abrir editor vazio** e **Abrir rascunhos**.
