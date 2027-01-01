@@ -295,11 +295,24 @@ bool verify(std::string_view scenario, const Profile& profile, HKEY key) {
         CHECK(GetModuleFileNameW(nullptr, exe, MAX_PATH) && command == L"\""s + exe + L"\"");
         Preferences again(profile);
         CHECK(again.current() == next);
+        // O programa foi removido, com os dados mantidos, e instalado de novo.
+        CHECK(RegDeleteValueW(key, L"Enuncy") == ERROR_SUCCESS && count() == 0);
+        again.keep_startup();
+        wchar_t returned[MAX_PATH]{};
+        CHECK(count() == 1 && RegGetValueW(key, nullptr, L"Enuncy", RRF_RT_REG_SZ, nullptr, returned, &(bytes = sizeof(returned))) == ERROR_SUCCESS && command == std::wstring(returned));
         next.startup = false;
         CHECK(again.save(next) && count() == 0 && read_bytes(path) == good);
+        again.keep_startup();
+        CHECK(count() == 0);
         CHECK(RegSetValueExW(key, L"Enuncy", 0, REG_BINARY, nullptr, 0) == ERROR_SUCCESS);
         next.startup = true;
         CHECK(!again.save(next) && count() == 1 && read_bytes(path) == good);
+        // O registro de outra cópia fica como está, mesmo com a escolha ligada.
+        CHECK(RegDeleteValueW(key, L"Enuncy") == ERROR_SUCCESS && again.save(next) && count() == 1);
+        constexpr wchar_t other[] = L"\"C:\\Outra\\enuncy.exe\"";
+        CHECK(RegSetValueExW(key, L"Enuncy", 0, REG_SZ, reinterpret_cast<const BYTE*>(other), sizeof(other)) == ERROR_SUCCESS);
+        again.keep_startup();
+        CHECK(RegGetValueW(key, nullptr, L"Enuncy", RRF_RT_REG_SZ, nullptr, returned, &(bytes = sizeof(returned))) == ERROR_SUCCESS && std::wstring(returned) == other);
         return true;
     }
     return false;

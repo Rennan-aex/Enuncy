@@ -45,5 +45,6 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     auto shell = make_shell(request, profile, preferences.current(), machine);
     // Com argumentos, é uma bancada.
     shell.greet = arguments.empty() && preferences.fresh();
+    if (arguments.empty()) preferences.keep_startup();
     return run_host(std::move(shell), &preferences);
 }

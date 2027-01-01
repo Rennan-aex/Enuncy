@@ -2,7 +2,7 @@
 
 [Produto e requisitos](README.md) · [Fluxo dos agentes](AGENTS.md)
 
-**Atualizado em 30/12/2026.** Sete dos oito blocos estão encerrados, de A a G, e a etapa extra do revisor também. O titular confirmou o encerramento do bloco **G**, estatísticas e conquistas, com as ressalvas do [Resultado de G7](docs/plans/g0.md#resultado-de-g7). Na sessão, a contagem bateu com as palavras contadas à mão, e a auditoria não achou nenhuma conexão. O [plano do bloco **H**](docs/plans/h0.md), que deixa o programa pronto para instalar, foi aprovado pelo titular em 30/12/2026. **H1**, o pacote do programa, **H2**, a pasta dos motores com proteção contra troca de arquivo, **H3**, o instalador, **H4**, o Narrador com outro programa na frente, e **H5**, os requisitos mínimos e o guia de compilação, estão prontas. O próximo passo é **H6**, os testes finais com o programa instalado.
+**Atualizado em 01/01/2027.** Sete dos oito blocos estão encerrados, de A a G, e a etapa extra do revisor também. O titular confirmou o encerramento do bloco **G**, estatísticas e conquistas, com as ressalvas do [Resultado de G7](docs/plans/g0.md#resultado-de-g7). Na sessão, a contagem bateu com as palavras contadas à mão, e a auditoria não achou nenhuma conexão. O [plano do bloco **H**](docs/plans/h0.md), que deixa o programa pronto para instalar, foi aprovado pelo titular em 30/12/2026. **H1**, o pacote do programa, **H2**, a pasta dos motores com proteção contra troca de arquivo, **H3**, o instalador, **H4**, o Narrador com outro programa na frente, **H5**, os requisitos mínimos e o guia de compilação, e **H6**, os testes finais com o programa instalado, estão prontas. O próximo passo é **H7**, publicar a versão 1.0.0.
 
 ## O que o Enuncy já faz
 
@@ -61,7 +61,7 @@ O [plano de H0](docs/plans/h0.md) define sete etapas, um último passo local, oi
 - [x] H3 — [Instalar, atualizar e remover](docs/plans/h0.md#resultado-de-h3), aprovado em 30/12/2026: um arquivo só, em português e sem internet, que atualiza sem tocar nos dados e, ao remover, pergunta o que fazer com eles
 - [x] H4 — [Narrador com outro programa na frente](docs/plans/h0.md#resultado-de-h4), aprovado em 30/12/2026: ele diz o resultado e o que impede ditar, uma vez, sem ler o ditado nem tirar o foco
 - [x] H5 — [Requisitos mínimos e guia de compilação](docs/plans/h0.md#resultado-de-h5), aprovado em 30/12/2026: README para usar e para compilar, com o passo a passo dos motores, o que foi testado e o aviso sobre o Qwen. O programa diz por que o motor não funciona em um computador, sem ligar o microfone
-- [ ] H6 — [Testes finais com o programa instalado](docs/plans/h0.md#h6--testes-finais-com-o-programa-instalado): acessibilidade, desempenho e privacidade
+- [x] H6 — [Testes finais com o programa instalado](docs/plans/h0.md#resultado-de-h6), aprovados com ressalvas em 01/01/2027: o titular instalou sozinho e aprovou o uso. Privacidade, acessibilidade, desempenho e dez minutos seguidos passaram. O Qwen ficou sem teste, por escolha dele
 - [ ] H7 — [Publicar a versão e encerrar](docs/plans/h0.md#h7--publicar-e-encerrar-no-github)
 - [ ] Último passo — [Limpar o computador do titular](docs/plans/h0.md#último-passo--limpar-o-computador), a pedido dele. É local e não gera PR
 
@@ -74,11 +74,11 @@ O plano de H0 [dá um destino a cada linha](docs/plans/h0.md#pendências-sem-blo
 | Falar no instante exato do botão perde de 50 a 72 ms. A orientação é esperar **Gravando** | [C10.6](docs/plans/c0.md#resultado-de-c106), reprovado e aceito |
 | Trocar o microfone padrão durante a fala e usar um aparelho com outra taxa só foram testados com microfone falso | [C10.5](docs/plans/c0.md#resultado-de-c105), falta o aparelho |
 | O envio automático nunca foi usado em uma conversa real | [E10](docs/plans/e0.md#resultado-de-e10), opcional |
-| O filtro atual do revisor não foi testado com voz real e errou um caso com gravidade na prova | [Terceira prova](docs/plans/r0.md#resultado-da-terceira-prova), aceito |
+| O filtro atual do revisor não foi testado com voz real e errou um caso com gravidade na prova. O titular não quis testar o Qwen instalado | [Terceira prova](docs/plans/r0.md#resultado-da-terceira-prova), aceito, e [H6](docs/plans/h0.md#resultado-de-h6) |
 | Os sons não foram medidos com caixa de som | [F6](docs/plans/f0.md#resultado-de-f6), o titular só tem fone |
 | Semanas, meses, marcos grandes e o recorde de velocidade só foram vistos com números inventados | [G7](docs/plans/g0.md#resultado-de-g7), aceito. Só o tempo de uso prova |
-| Ninguém falou dez minutos seguidos com o microfone de verdade | [G7](docs/plans/g0.md#resultado-de-g7), aceito |
-| O programa instalado ainda não foi usado em uma conta comum nem com a placa de vídeo | [H3](docs/plans/h0.md#resultado-de-h3), fica para H6 |
+| Ninguém falou dez minutos seguidos com o microfone de verdade. Com voz sintética, passou em H6 | [G7](docs/plans/g0.md#resultado-de-g7), aceito |
+| Em uma conta comum do Windows, o programa instalado abriu, mas ninguém ditou | [H6](docs/plans/h0.md#resultado-de-h6) |
 | Outra placa, outro processador, outro driver ou menos memória nunca foram testados. As faltas foram simuladas | [H5](docs/plans/h0.md#resultado-de-h5), falta o aparelho |
 | Dos leitores de tela, só o Narrador foi testado | [H4](docs/plans/h0.md#resultado-de-h4) |
 | Tudo foi aceito com uma voz e um computador, com RTX 4060 de 8 GB | Aceites de C a G |

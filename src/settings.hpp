@@ -235,6 +235,8 @@ public:
     bool reload();
     // O arquivo pode dar lugar a outro agora. Falso se alguém mexeu nele depois da última leitura. Um de versão anterior ganha antes a cópia dele.
     bool replaceable();
+    // Remover o Enuncy e manter os dados tira o registro do Windows e deixa a escolha no arquivo. Isto devolve o registro, sem tocar no de outra cópia.
+    void keep_startup() const;
 
 private:
     Profile profile_;

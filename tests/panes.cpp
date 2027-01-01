@@ -382,8 +382,16 @@ bool pages(const wchar_t* path) {
         CHECK(thin || (near_to(pixel(image, 100, frame.h - 4), dark ? RGB(0x1a, 0x1c, 0x1f) : RGB(0xf5, 0xf6, 0xf8)) && near_to(pixel(image, 29, 67.f + 38 * static_cast<float>(page_of(scene)) + (page_of(scene) >= PanelPage::voice ? 12 : 0) + (page_of(scene) >= PanelPage::history ? 12 : 0) + (page_of(scene) >= PanelPage::privacy ? 12 : 0)), live)));
     }
     CHECK(good);
-    // Nada é cortado em outra escala, em janela estreita ou em alto contraste.
-    for (const auto& [scene, ignored] : scenes) for (const UINT dpi : {96u, 120u, 144u, 192u}) for (const LONG wide : {960L, 720L, 480L}) for (const bool contrast : {false, true}) {
+    return true;
+}
+// Nada é cortado em outra escala, em janela estreita ou em alto contraste. São três partes, porque em um computador lento uma só passava do prazo.
+bool fits_in(const wchar_t* path, std::size_t part) {
+    Kit kit;
+    CHECK(kit.create() && part < 3);
+    const auto scenes = prototype(path);
+    CHECK(scenes.size() == 150);
+    std::size_t index = 0, tried = 0;
+    for (const auto& [scene, ignored] : scenes) if (index++ % 3 == part && ++tried) for (const UINT dpi : {96u, 120u, 144u, 192u}) for (const LONG wide : {960L, 720L, 480L}) for (const bool contrast : {false, true}) {
         if (contrast && dpi != 96) continue;
         PanelWindow panel(kit);
         CHECK(panel.open(page_of(scene), facts_of(scene), Theme::light, {false, dpi, still_motion, SetForegroundWindow, contrast ? contrast_palette() : light_palette(), {wide, 1700}, stopped_clock}));
@@ -404,6 +412,7 @@ bool pages(const wchar_t* path) {
             CHECK(a.x + a.w <= b.x + .5f || b.x + b.w <= a.x + .5f || a.y + a.h <= b.y + .5f || b.y + b.h <= a.y + .5f);
         }
     }
+    CHECK(tried == 50);
     return true;
 }
 // Estatísticas, com os números e as datas mais largos que cabem na página, nos três períodos. Também as notas das barras.
@@ -1111,6 +1120,7 @@ int wmain(int argc, wchar_t** argv) {
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     const std::wstring_view which = argv[2];
     if (which == L"pages" && argc == 4) return pages(argv[3]) ? 0 : 1;
+    if (which == L"fits" && argc == 5) return fits_in(argv[3], argv[4][0] - L'0') ? 0 : 1;
     if (which == L"stills" && argc == 5) return stills(argv[3], argv[4]) ? 0 : 1;
     const std::pair<std::wstring_view, bool (*)()> scenarios[] = {{L"quiet", quiet}, {L"apply", applied}, {L"review", reviewed}, {L"star", star},
         {L"menu", items}, {L"models", models}, {L"icon", icons}, {L"access", access}, {L"figures", figures}};
