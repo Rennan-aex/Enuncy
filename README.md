@@ -23,7 +23,7 @@ A fully offline, native Windows voice dictation app with real-time transcription
 
 O Enuncy transforma fala em texto editável no programa que você já usa. Você aperta um botão, fala, confere e o texto entra onde estava o cursor. Sem conta, internet, telemetria ou serviços externos.
 
-**Estado em 31/12/2026.** O programa dita, edita, insere, aprende nomes e já tem instalador. **Ainda não há versão publicada:** até lá, só dá para usar [compilando](#compilar). Foi aceito com uma voz e um computador. O [roadmap](ROADMAP.md) diz o que está pronto e o que falta.
+**Estado em 01/01/2027.** O programa dita, edita, insere, aprende nomes e já tem instalador. **Ainda não há versão publicada:** até lá, só dá para usar [compilando](#compilar). Foi aceito com uma voz e um computador. O [roadmap](ROADMAP.md) diz o que está pronto e o que falta.
 
 [Usar](#usar) · [Compilar](#compilar) · [O produto](docs/produto.md) · [O que cada etapa entregou](docs/etapas.md) · [Roadmap](ROADMAP.md) · [Licença MIT](LICENSE) · [Avisos de terceiros](AVISOS.txt)
 
