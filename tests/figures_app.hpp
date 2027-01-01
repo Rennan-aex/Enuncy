@@ -436,7 +436,8 @@ bool idle() {
     const auto bytes = stats::bytes_now();
     // Quantas vezes o programa olha o relógio enquanto a pessoa não faz nada. No último minuto do dia, o prazo até a virada é mínimo e se repete.
     const auto looks_in = [&](int ms) { caught_up(); Sleep(200); const int before = asked; Sleep(ms); return asked - before; };
-    CHECK(panel(counted) && shown(L"100 palavras hoje.") && looks_in(1500) == 0);
+    // A página lê a pasta ao abrir e se atualiza uma vez quando a leitura termina, o que um disco lento atrasa. Um relógio que se repete nunca deixa um segundo e meio quieto.
+    CHECK(panel(counted) && shown(L"100 palavras hoje.") && until([&] { return looks_in(1500) == 0; }));
     minute = 1440;
     CHECK(panel(general_page) && looks_in(1000) == 0 && panel(counted) && looks_in(1000) > 5);
     CHECK(panel(general_page) && looks_in(1000) == 0 && panel(counted) && looks_in(1000) > 5);
