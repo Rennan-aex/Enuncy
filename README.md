@@ -23,7 +23,7 @@ A fully offline, native Windows voice dictation app with real-time transcription
 
 O Enuncy transforma fala em texto editável no programa que você já usa. Você aperta um botão, fala, confere e o texto entra onde estava o cursor. Sem conta, internet, telemetria ou serviços externos.
 
-**Estado em 01/01/2027.** O programa dita, edita, insere, aprende nomes e já tem instalador. A versão 1.0.0 sai na [página de versões](https://github.com/Rennan-aex/Enuncy/releases). Foi aceito com uma voz e um computador. O [roadmap](ROADMAP.md) diz o que está pronto e o que falta.
+**Estado em 01/01/2027.** O programa dita, edita, insere, aprende nomes e já tem instalador. A [versão 1.0.0](https://github.com/Rennan-aex/Enuncy/releases/tag/v1.0.0) foi publicada neste dia. Foi aceito com uma voz e um computador. O [roadmap](ROADMAP.md) diz o que está pronto e o que falta.
 
 [Usar](#usar) · [Compilar](#compilar) · [O produto](docs/produto.md) · [O que cada etapa entregou](docs/etapas.md) · [Roadmap](ROADMAP.md) · [Licença MIT](LICENSE) · [Avisos de terceiros](AVISOS.txt)
 
@@ -39,12 +39,12 @@ Só uma máquina foi testada. A segunda coluna vem dos arquivos usados e da mem�
 | --- | --- | --- |
 | Windows | 11, de 64 bits | 10, de 64 bits, sem o fundo translúcido |
 | Processador | AMD Ryzen 5 5600G | Outro com AVX2, que quase todos têm desde 2015. ARM não serve |
-| Placa de vídeo | NVIDIA RTX 4060 de 8 GB | Outra NVIDIA de 6 GB ou mais. Com 4 GB, fica no limite. AMD e Intel não servem |
+| Placa de vídeo | NVIDIA RTX 4060 de 8 GB de VRAM, a memória da placa | Outra NVIDIA com 6 GB de VRAM ou mais. Com 4 GB, fica no limite. AMD e Intel não servem |
 | Driver da NVIDIA | 610.88 | [528.33](https://docs.nvidia.com/deploy/cuda-compatibility/latest/minor-version-compatibility.html) ou mais novo, que aceita CUDA 12 |
-| Memória | 16 GB | 8 GB, com pouca coisa aberta |
+| Memória RAM | 16 GB | 8 GB, com pouca coisa aberta |
 | Disco | SSD, com 2,9 GB para o Whisper | Disco comum, com espera maior ao abrir |
 
-Para ditar, o Whisper precisa de perto de **2,7 GB livres** na memória e **2,9 GB livres** na placa, já com a folga que o programa deixa para o resto.
+Para ditar, o Whisper precisa de perto de **2,7 GB livres** de memória RAM e **2,9 GB livres** de VRAM, já com a folga que o programa deixa para o resto.
 
 Se faltar algo, o Enuncy abre assim mesmo, diz o motivo e não liga o microfone.
 
@@ -111,8 +111,8 @@ O programa toca sons curtos ao começar, pausar e entregar o texto. Para desliga
 **A recomendação é usar só o Whisper**, que é mais leve e basta para ditar. O Qwen sugere correções de português depois que o texto aparece. Antes de montar, saiba:
 
 - É **experimental e pode errar**, inclusive mudar o sentido. Confira cada destaque.
-- Só foi testado em **uma RTX 4060 de 8 GB**. O Whisper também só foi testado nela.
-- Pede perto de **4,2 GB livres na placa, além do que o Whisper usa**. Na prática, uma placa de 8 GB sem jogo aberto. Sem essa folga, o programa segue com as regras locais e avisa.
+- Só foi testado em **uma RTX 4060 de 8 GB de VRAM**. O Whisper também só foi testado nela.
+- Pede perto de **4,2 GB de VRAM livres, além do que o Whisper usa**. Na prática, uma placa de 8 GB de VRAM sem jogo aberto. Sem essa folga, o programa segue com as regras locais e avisa.
 - São mais 3,3 GB para baixar e 3,9 GB depois de pronto.
 
 Para incluir, cole esta linha na mesma janela do [passo 4 da montagem](#1-montar-o-motor-de-fala), a que foi aberta na pasta `scripts\motores`. Com a pasta `motores` ainda lá, só o Qwen é baixado:

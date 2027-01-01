@@ -2,11 +2,11 @@
 
 [Produto e requisitos](README.md) · [Fluxo dos agentes](AGENTS.md)
 
-**Atualizado em 01/01/2027.** Sete dos oito blocos estão encerrados, de A a G, e a etapa extra do revisor também. O titular confirmou o encerramento do bloco **G**, estatísticas e conquistas, com as ressalvas do [Resultado de G7](docs/plans/g0.md#resultado-de-g7). Na sessão, a contagem bateu com as palavras contadas à mão, e a auditoria não achou nenhuma conexão. O [plano do bloco **H**](docs/plans/h0.md), que deixa o programa pronto para instalar, foi aprovado pelo titular em 30/12/2026. **H1**, o pacote do programa, **H2**, a pasta dos motores com proteção contra troca de arquivo, **H3**, o instalador, **H4**, o Narrador com outro programa na frente, **H5**, os requisitos mínimos e o guia de compilação, e **H6**, os testes finais com o programa instalado, estão prontas. O próximo passo é **H7**, publicar a versão 1.0.0.
+**Atualizado em 01/01/2027.** Os oito blocos estão encerrados, de A a H, e a etapa extra do revisor também. A [versão 1.0.0](https://github.com/Rennan-aex/Enuncy/releases/tag/v1.0.0) está publicada, com instalador. O arquivo público é o mesmo que o titular instalou e testou, como mostra o [Resultado de H7](docs/plans/h0.md#resultado-de-h7). Falta só o [último passo](docs/plans/h0.md#último-passo--limpar-o-computador), limpar o computador do titular, que é local e não gera PR.
 
 ## O que o Enuncy já faz
 
-Funciona no computador do titular, compilado do código. Já há um instalador, testado em um Windows limpo, mas ainda sem versão publicada.
+A versão 1.0.0 funciona instalada no computador do titular. O instalador também foi testado em um Windows limpo.
 
 - **Ditar.** Ctrl + Mouse 4 abre o microfone, o Whisper Turbo transcreve na placa de vídeo, sem internet, e uma prévia aparece durante a fala.
 - **Editar.** A janela flutuante deixa corrigir, ditar no meio do texto, desfazer e manter até cinco rascunhos.
@@ -29,7 +29,7 @@ Nada do que se fala vai para o disco, a menos que a pessoa ligue em **Privacidad
 | [x] R | [Revisor que corrige mais](docs/plans/r0.md), etapa extra | [Concluída](docs/plans/r0.md#resultado-da-terceira-prova) em 26/12/2026 |
 | [x] F | [Personalização e aprendizado](docs/plans/f0.md) | [Encerrado com ressalvas](docs/plans/f0.md#resultado-de-f13) em 29/12/2026 |
 | [x] G | [Estatísticas e conquistas](docs/plans/g0.md) | [Encerrado com ressalvas](docs/plans/g0.md#resultado-de-g7) em 30/12/2026 |
-| [ ] H | [Estabilização e distribuição](docs/plans/h0.md) | Plano aprovado em 30/12/2026. [H1](docs/plans/h0.md#resultado-de-h1), [H2](docs/plans/h0.md#resultado-de-h2), [H3](docs/plans/h0.md#resultado-de-h3) e [H4](docs/plans/h0.md#resultado-de-h4) prontas |
+| [x] H | [Estabilização e distribuição](docs/plans/h0.md) | [Encerrado com ressalvas](docs/plans/h0.md#resultado-de-h7) em 01/01/2027 |
 
 Cada bloco começa por uma etapa de planejamento. Em X0, leia os requisitos, defina escolhas, riscos, dependências e testes, e desdobre apenas esse bloco em X1, X2 e quantas entregas pequenas forem necessárias. Planejamento termina com critérios verificáveis para X1. Aguarde uma tarefa de implementação para começar X1.
 
@@ -62,7 +62,7 @@ O [plano de H0](docs/plans/h0.md) define sete etapas, um último passo local, oi
 - [x] H4 — [Narrador com outro programa na frente](docs/plans/h0.md#resultado-de-h4), aprovado em 30/12/2026: ele diz o resultado e o que impede ditar, uma vez, sem ler o ditado nem tirar o foco
 - [x] H5 — [Requisitos mínimos e guia de compilação](docs/plans/h0.md#resultado-de-h5), aprovado em 30/12/2026: README para usar e para compilar, com o passo a passo dos motores, o que foi testado e o aviso sobre o Qwen. O programa diz por que o motor não funciona em um computador, sem ligar o microfone
 - [x] H6 — [Testes finais com o programa instalado](docs/plans/h0.md#resultado-de-h6), aprovados com ressalvas em 01/01/2027: o titular instalou sozinho e aprovou o uso. Privacidade, acessibilidade, desempenho e dez minutos seguidos passaram. O Qwen ficou sem teste, por escolha dele
-- [ ] H7 — [Publicar a versão e encerrar](docs/plans/h0.md#h7--publicar-e-encerrar-no-github)
+- [x] H7 — [Publicar a versão e encerrar](docs/plans/h0.md#resultado-de-h7), em 01/01/2027: a versão 1.0.0 está no GitHub, com o instalador que o titular testou. A pedido dele, o programa ganhou ícone
 - [ ] Último passo — [Limpar o computador do titular](docs/plans/h0.md#último-passo--limpar-o-computador), a pedido dele. É local e não gera PR
 
 ### Pendências sem bloco definido
